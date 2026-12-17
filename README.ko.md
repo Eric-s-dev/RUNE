@@ -10,17 +10,29 @@
 
 **[GPL-3.0-only](LICENSE)**　전체 소스와 모든 어댑터를 무료로 사용할 수 있습니다. 외부 API, 모델 및 호스팅에는 비용이나 승인이 필요할 수 있습니다. [비용과 권한](docs/costs.ko.md)을 참고하세요.
 
-[빠른 시작](#빠른-시작) · [브라우저 입력](#browser) · [CLI 실습](#cli-실습) · [사용 설명서](docs/guide.ko.md) · [에이전트 연동](#에이전트-연동) · [검증 및 문제 해결](#검증-및-문제-해결) · [기여 및 라이선스](#기여-및-라이선스) · [장기 목표와 공개 조건](docs/milestones.ko.md) · [기능 및 이미지별 구현 범위](docs/coverage.ko.md)
+[빠른 시작](#빠른-시작) · [양식과 철회](#forms) · [브라우저 입력](#browser) · [CLI 실습](#cli-실습) · [사용 설명서](docs/guide.ko.md) · [에이전트 연동](#에이전트-연동) · [검증 및 문제 해결](#검증-및-문제-해결) · [기여 및 라이선스](#기여-및-라이선스) · [장기 목표와 공개 조건](docs/milestones.ko.md) · [기능 및 이미지별 구현 범위](docs/coverage.ko.md)
 
 ## 빠른 시작
 
 SQLite가 포함된 Python 3.9 이상과 POSIX 환경이 필요합니다. macOS에서 검증했습니다. [소스 ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/main.zip)을 받아 압축을 푼 폴더로 이동하거나 새 디렉터리에 복제하세요. 데모는 네트워크 연결이나 의존성 설치 없이 실행됩니다.
+
+**버전 안내**　복제와 다운로드는 공개 브랜치 기준입니다. 아래 `intake-demo`와 `doctor` 명령은 0.2.0 개발 소스에서 실행하세요. `python3 -I -S -B run.py --version`으로 확인할 수 있습니다.
 
 <!-- example: clone -->
 ```sh
 git clone https://github.com/Eric-s-dev/RUNE.git
 cd RUNE
 ```
+
+<a name="forms"></a>
+### 새 기능 · 양식 가져오기와 철회 실습
+
+<!-- example: intakeDemo -->
+```sh
+python3 -I -S -B run.py intake-demo
+```
+
+터미널에 표시된 전체 주소를 열고 **문의 양식**을 미리 봅니다. 13행 중 4건 추가, 1건 중복, 8건 제외입니다. 7행의 거절을 확인하고 저장한 뒤 검토 목록에서 80점인 `CA` 항목을 승인합니다. **철회 목록**을 미리 보고 적용하면 3건이 남고 승인은 0건입니다. `Ctrl+C`로 종료하면 초기화됩니다. [화면과 따라 하기](docs/intake.ko.md#desk) 및 [파일과 붙여넣기](docs/intake.ko.md#file)를 참고하세요.
 
 <a name="guided"></a>
 ### 빈 목록에서 시작하기

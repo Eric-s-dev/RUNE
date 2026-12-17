@@ -28,7 +28,30 @@ function inspect(kind, language) {
   check(document.documentElement.lang === language, 'language');
   check(!find('script,img,iframe,video,audio,link,object,embed'), 'inline document');
   fit(document.documentElement, 'page');
-  if (kind === 'preview' || kind === 'replay') {
+  if (kind.startsWith('intake-')) {
+    fit(find('.intake'), 'intake');
+    fit(find('.steps'), 'stages');
+    if (kind === 'intake-start') {
+      button('[data-sample=inquiries]');
+      button('[data-sample=withdrawals]');
+    } else if (kind === 'intake-file') {
+      const form=find('.file-form');
+      check(form && form.enctype==='multipart/form-data' && !form.checkValidity(),'file gate');
+      find('details summary').click();
+      fit(form, 'form');
+      button('.file-form button');
+    } else if (kind === 'intake-review' || kind === 'intake-hold') {
+      fit(find('.results'), 'scope');
+      fit(find('.hold'), 'notice');
+      check(!find('#commit').checkValidity(), 'confirm gate');
+      button('button[form=commit]');
+      button('.confirm-row form button');
+    } else if (kind === 'intake-receipt') {
+      button('[data-queue]');
+    } else {
+      button('[role=alert] a');
+    }
+  } else if (kind === 'preview' || kind === 'replay') {
     const sample = find('form[action="./sample"]');
     const keys = Array.from(new FormData(sample).keys()).sort().join(',');
     check(keys === 'csrf,expected,ui' && sample.method === 'post', 'sample fields');

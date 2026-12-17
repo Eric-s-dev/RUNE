@@ -93,6 +93,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 <a name="inputs"></a>
 ## 3. 파일과 선택한 텍스트 가져오기
 
+각 행에 허가, 거절 또는 철회가 있으면 [전용 양식 절차](intake.ko.md#file)를 이용하세요. 일반 `import`는 허가 열을 처리하지 않습니다. 양식과 일반 입력은 별도 출처이므로 구분해 사용하세요.
+
 아래 명령은 별도 작업 `inbox`를 사용합니다. `sales`의 검토 상태에는 영향이 없습니다.
 
 <a name="plan"></a>
@@ -260,6 +262,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-review --se
 
 <a name="mcp"></a>
 ## 8. 호스트 설치 없이 MCP 확인
+
+먼저 `python3 -I -S -B run.py doctor`로 두 프로토콜의 조회 결과와 읽기 전용 권한을 비교하세요. RUNE 프로세스만 시작합니다. [검사 범위와 호스트 차이](host-tests.ko.md#doctor)를 확인하세요.
 
 아래 명령은 마지막 `RPC` 줄에서 표준 입력을 닫습니다. JSON 객체 하나를 한 줄로 유지하세요. `mcp`만 실행하고 입력하지 않으면 프로세스는 클라이언트를 기다립니다.
 

@@ -2,7 +2,7 @@
 
 # 离线验收 · Offline checks · 오프라인 검증
 
-2026-12-17 KST · macOS · Python 3.9.6 · SQLite 3.51.0
+2026-12-17 KST · macOS · Python 3.9.6 · SQLite 3.51.0 · 0.2.0 development
 
 <!-- example: verify -->
 ```sh
@@ -24,12 +24,15 @@ python3 -I -S -B tests/guides.py
 | [browser.py](../tests/browser.py) | 38 | OK |
 | [sources.py](../tests/sources.py) | 16 | OK |
 | [exports.py](../tests/exports.py) | 20 | OK |
-| [intake.py](../tests/intake.py) | 10 | OK |
-| [guides.py](../tests/guides.py) | 24 | OK |
-| **Total** | **183** | **OK** |
+| [intake.py](../tests/intake.py) | 21 | OK |
+| [guides.py](../tests/guides.py) | 25 | OK |
+| **Total** | **195** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
+
+- **[表单导入与撤回](intake.md#desk)**　使用独立的 13 行合成表单。GEO 新增 4、重复 1、过滤 8，物流新增 3、重复 1、过滤 9。通过后按编号撤回，列表、证据、MCP 和后续下载不再返回原记录。验证两个进程争用、旧页面、重复提交、整批回滚和回环上传校验。系统 WebKit 在内存中构造测试文件，实际上传 CSV、粘贴 TSV 并提交表单。另检查 6 个状态 × 3 种语言 × 3 个宽度，共 54 个组合。未调用系统文件选择器。
+- **[本机自检](host-tests.md#doctor)**　仅启动 RUNE 自己的 CLI 和 MCP 子进程。比较 5 条记录和 80 分样本，确认拒绝审核写入并复核数据库字节。11 份宿主预览为静态检查，本轮没有启动外部客户端。
 
 - **[本机浏览器实测](../tests/loopback.js)**　系统 WebKit 的非持久会话实际加载两个合成任务的本机地址，点击确认导入、重放、地区筛选、证据、审核、导出预览和选文提交。只在 HTTP 测试里核对下载字节，不写浏览器下载目录。复现并修正同源表单 403 与空闲预连接阻塞，仍拒绝 `Origin: null`。验证产生的测试数据库在独立临时目录中，结束后清理。
 - **[从空库开始](../README.md#guided)**　两个业务分别运行三种语言的 HTTP 表单。先预览并确认，再重复导入，按页面实际链接打开证据、确认审核和下载 JSON、CSV。检查退出重置、导入前后数量、错误的摘要、跨来源请求、非法字段和旧预览返回 409。另用系统 WebKit 的非持久会话检查 72 个组合，涵盖 8 个界面、3 种语言、1260 / 390 / 320 三种像素宽度，核对布局、表单和按钮是否被遮挡。无页面联网，未做真机或外部浏览器自动化验证。
@@ -58,6 +61,9 @@ python3 -I -S -B tests/guides.py
 <a name="en"></a>
 ## English record
 
+- **[Form intake and withdrawals](intake.en.md#desk)**　Separate 13-row fixture. GEO adds 4, with 1 duplicate and 8 filtered. Logistics adds 3, with 1 duplicate and 9 filtered. Withdrawing an approved reference excludes it from lists, evidence, MCP and future downloads. Tests cover concurrent writers, stale forms, replay, atomic rollback and loopback validation. System WebKit constructs a file in memory, uploads CSV, pastes TSV and submits the forms. Another 54 checks cover 6 states, 3 languages and 3 widths. The OS file picker was not exercised.
+- **[Local diagnostics](host-tests.en.md#doctor)**　Only RUNE CLI and MCP processes run. Checks compare the five records and 80-point example, require review writes to fail and compare database bytes. Eleven host fragments are static previews. No external client started in this run.
+
 - **[Native loopback forms](../tests/loopback.js)**　Nonpersistent system WebKit visits two local demo sessions and clicks import, replay, region filter, evidence, review, export preview and selection submission. HTTP tests check download bytes without writing the browser's download folder. Fixed same-origin form failures and idle preconnection stalls. `Origin: null` stays blocked. Test databases live in separate temporary directories and are cleaned up.
 - **[Start empty](../README.en.md#guided)**　Real loopback submissions for both profiles in three languages follow the rendered links from preview and confirmation through replay, evidence and approval to JSON and CSV downloads. Checks include restart, counts, bad digests, cross-origin submissions, extra fields and HTTP 409 for stale previews. A separate nonpersistent system WebKit run checks 72 combinations of 8 screens, 3 languages and widths of 1260 / 390 / 320 pixels for layout, form fields and unobstructed buttons. No page network access, physical device or external browser automation.
 
@@ -84,6 +90,9 @@ Run the commands above from the project root. The suites use synthetic inputs, t
 
 <a name="ko"></a>
 ## 한국어 검증 기록
+
+- **[양식과 철회](intake.ko.md#desk)**　별도 가상 양식 13행을 사용했습니다. GEO는 추가 4건, 중복 1건, 제외 8건이고 물류는 추가 3건, 중복 1건, 제외 9건입니다. 승인 후 번호를 철회하면 목록, 근거, MCP와 이후 다운로드에서 제외됩니다. 동시 쓰기, 만료된 양식, 재전송, 전체 롤백과 루프백 입력 검사를 확인했습니다. 시스템 WebKit에서 메모리 파일로 CSV 업로드, TSV 붙여넣기와 제출을 수행했습니다. 상태 6개, 언어 3개, 너비 3개로 54개 조합도 검사했습니다. 운영체제 파일 선택 창은 사용하지 않았습니다.
+- **[로컬 진단](host-tests.ko.md#doctor)**　RUNE의 CLI와 MCP 프로세스만 시작해 5건의 자료와 80점 예시, 검토 쓰기 거절과 DB 바이트 일치를 확인했습니다. 호스트 11개의 설정 예시는 정적으로 검사했습니다. 이번 검사에서 외부 클라이언트를 실행하지 않았습니다.
 
 - **[로컬 브라우저 실습](../tests/loopback.js)**　시스템 WebKit 비영구 세션에서 로컬 데모 두 개를 열고 가져오기, 재입력, 지역 필터, 근거, 검토, 내보내기 미리보기와 선택문 제출을 클릭했습니다. HTTP 테스트에서 다운로드 바이트를 확인했고 브라우저 다운로드 폴더에는 저장하지 않았습니다. 동일 출처 양식의 403 오류와 유휴 연결 지연을 고쳤고 `Origin: null`은 계속 차단합니다. 테스트 데이터베이스는 별도 임시 디렉터리에 만들고 종료 시 정리합니다.
 - **[빈 목록에서 시작](../README.ko.md#guided)**　두 업종과 세 언어에서 로컬 HTTP 양식을 실제로 제출했습니다. 미리보기, 확인, 재입력, 근거, 승인, JSON과 CSV 다운로드 순으로 화면의 링크를 따라갔습니다. 재시작, 건수, 잘못된 해시, 다른 출처 요청, 추가 필드와 이전 미리보기의 HTTP 409를 확인했습니다. 시스템 WebKit의 비영구 세션에서도 화면 8개와 언어 3개, 너비 1260 / 390 / 320픽셀의 조합 72개를 검사해 배치와 양식, 버튼 가림 여부를 확인했습니다. 네트워크를 사용하지 않았으며 실제 모바일 기기와 외부 브라우저 자동화는 검증하지 않았습니다.

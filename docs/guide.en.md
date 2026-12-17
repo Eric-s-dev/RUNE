@@ -93,6 +93,8 @@ Expect this receipt for the import.
 <a name="inputs"></a>
 ## 3. Import files and selections
 
+When each row has a permission, refusal or withdrawal, follow the [form workflow](intake.en.md#file). Generic `import` does not process permission fields. Forms and ordinary imports have separate source identities. Keep them separate.
+
 These commands create a separate `inbox` task. The review state of `sales` stays intact.
 
 <a name="plan"></a>
@@ -260,6 +262,8 @@ The status tabs show task-wide counts. Choose **Rejected** to check item 4, then
 
 <a name="mcp"></a>
 ## 8. Test MCP without installing a host
+
+Start with `python3 -I -S -B run.py doctor` to check read-only permissions and compare queries across two protocol versions. It launches only RUNE processes. See [scope and host differences](host-tests.en.md#doctor).
 
 The here-document below closes standard input after the final `RPC` line. Keep each JSON object on its own line. Running `mcp` without input leaves the process waiting for a client.
 

@@ -4,6 +4,54 @@
 
 把自有表单或主动询问的最小化导出文件转成可审核的记录。先核实用途，移除个人资料、登录信息和多余列。只使用获准处理的非个人资料。文件中的许可是操作者声明，软件无法证明授权。审核通过也不会联系任何人。
 
+<a name="desk"></a>
+
+## 在浏览器里试一遍
+
+从开发版源码根目录运行。两份文件都是内置合成数据。工作台只监听本机回环地址，演示不接收其他文件。
+
+<!-- example: intakeDemo -->
+```sh
+python3 -I -S -B run.py intake-demo
+```
+
+1. 在本机浏览器中打开终端显示的完整地址，保留随机端口和末尾的 `/intake`。点「询问表单」下方的「预览这批数据」。检查输入 13 行、预计新增 4、重复 1、过滤 8。审核列表此时仍为 0。
+2. 右侧显示第 7 行 `r1` 已明确拒绝，对本批新增 1 个限制。核对将隐藏 0 条，再勾选并「确认并写入」。如选择「取消预览」，可回到上一步重试。
+3. 进入「审核列表」，按地区 `CA` 查询。查看 `g2` 的原文、上下文和 80 分的依据。返回后勾选编号 2，选择从待审改为通过，点「审核所选」。打开通过列表里的「导出已通过记录」，应只有 1 条。下载可跳过。
+4. 回到列表，点「表单导入」，预览「撤回清单」。检查 `g2`、`l1` 及影响范围，应隐藏 1 条已通过记录。确认后审核列表剩 3 条，通过数变为 0。再次预览原询问表，预计新增 0 条。
+
+![表单审核预览和逐编号限制确认](media/intake-zh.png)
+
+用 `Ctrl+C` 结束，内存任务随之销毁。下载或已显示的页面不会自动清除。物流可用 `python3 -I -S -B run.py intake-demo logistics`，第一批新增 3、重复 1、过滤 9。
+
+<a name="file"></a>
+
+## 选择本机文件或粘贴表格
+
+下面另建本机练习库。`--intake-source` 和 `--intake-basis` 必须成对指定，授权预览、写入和确认撤回。`--allow-review` 与 `--allow-export` 分别开启审核与跨页下载，可按需省略。未启用表单的 `desk` 不接收上传。
+
+<!-- example: intakeDesk -->
+```sh
+DESK_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
+python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${DESK_DIR:?}" desk sales --intake-source web --intake-basis synthetic --allow-review --allow-export
+```
+
+选择 `examples/inquiries.csv`，格式选 CSV。也可以选择 TSV 并把下面两行粘贴到文本框。请勿同时上传和粘贴。勾选用途与许可确认，再预览。下例预计新增 1 条，100 分。自定义表头请展开映射区，粘贴映射文件中的 JSON 内容。
+
+<pre>submission_ref	permission	service_request	region
+demo_1	allowed	GEO quote	SG</pre>
+
+只保留本次服务的一个待确认预览。新预览、确认、取消、5 分钟到期或数据库发生其他写入后，旧预览失效。切换语言可以重看有效预览。页面显示的限制按每个编号列出，超过两个时展开查看。出现 `plan_changed` 请重新预览。若未收到确认回执，先查记录再决定是否重试。
+
+按 `Ctrl+C` 停止。这个练习库会保留。仍在同一终端时可执行以下命令，复核批次和审核队列。再次启动只需上一段的最后一行。
+
+<!-- example: intakeDeskLog -->
+```sh
+python3 -I -S -B run.py --state "${DESK_DIR:?}" intake-log sales
+python3 -I -S -B run.py --state "${DESK_DIR:?}" list sales
+```
+
 ## 在独立目录练习
 
 在可信源码目录，用 Bash 或 zsh 在同一终端运行以下命令。`FORM_DIR` 是新的私有练习目录。此流程只读取仓库内的[虚构询问](../examples/inquiries.csv)。默认只预览。
@@ -16,6 +64,8 @@ python3 -I -S -B run.py --state "${FORM_DIR:?}" intake sales examples/inquiries.
 ```
 
 13 行中新增 4、重复 1、过滤 8。`new_holds` 为 1，对应拒绝处理的 `r1`。`would_hide` 为 0。核对 `rows` 中每行的处置和分数。脚本将用相同参数再次生成预览并提取 `plan_id`。仅对固定合成练习使用这个快捷方法。自己的资料应人工核对预览后把本次编号传给 `--apply`。
+
+在 `rows` 中看 `new_hold`。每个新增限制只标一次，其中列出原数据行号、将隐藏的版本数和已通过数量。命令行按数据行号定位，表头不计入行号。
 
 <!-- example: intakeApply -->
 ```sh

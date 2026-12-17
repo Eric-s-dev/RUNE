@@ -5,6 +5,8 @@
 
 ## 0.2.0 · 未发布
 
+- 新增[三语表单工作台](docs/intake.md#desk)和 `intake-demo`。支持文件与粘贴、逐编号核对、预览取消和过期。旧版无法执行撤回限制，请勿降级打开含表单的库。
+
 - 支持自有表单的 CSV、TSV、JSON 映射，预览后确认，拒绝与撤回按来源和编号生效。
 
 - 新增本机 `doctor`，对照 CLI 与两种 MCP 协议并检查默认只读权限。新协议回应补齐 `resultType`。
@@ -25,6 +27,8 @@
 
 ## 0.2.0 · Unreleased
 
+- Added the [three-language forms desk](docs/intake.en.md#desk) and `intake-demo`. Choose a file or paste, inspect affected references, cancel or let a preview expire. Older versions cannot enforce holds. Do not downgrade a store with form data.
+
 - Added CSV, TSV and JSON form mappings with preview, explicit confirmation and source-scoped refusals and withdrawals.
 
 - Added a local `doctor` check comparing CLI and two MCP paths, including read-only enforcement. Modern responses now include `resultType`.
@@ -44,6 +48,8 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 # RUNE 변경 기록
 
 ## 0.2.0 · 미배포
+
+- [3개 언어 양식 화면](docs/intake.ko.md#desk)과 `intake-demo`를 추가했습니다. 파일 또는 붙여넣기, 차단 영향 확인, 미리보기 취소와 만료를 지원합니다. 구버전은 차단을 적용하지 못하므로 양식이 있는 저장소를 이전 버전으로 열지 마세요.
 
 - CSV, TSV, JSON 양식 매핑과 미리보기, 확인, 출처별 거절 및 철회 처리를 추가했습니다.
 

@@ -66,12 +66,14 @@ git status --short
 | --- | --- |
 | `profiles.json` · `app/core.py` | 词表、数据与审核 · rules, storage and review · 규칙, 저장, 검토 |
 | `app/exports.py` · `tests/exports.py` | 已通过记录导出与回放 · approved summaries and workflow checks · 승인 내역 내보내기 및 흐름 검증 |
+| `app/intake.py` · `app/intake_desk.py` · `app/intake_views.py` · `tests/intake.py` | [表单权限与撤回](docs/intake.md) · [Forms and withdrawals](docs/intake.en.md) · [양식과 철회](docs/intake.ko.md) |
 | `tests/desk.js` · `tests/loopback.js` | 合成页面布局和本机表单 · synthetic WebKit layouts and loopback forms · 가상 WebKit 화면 및 로컬 양식 |
 | `app/storage.py` | 私有目录与整库备份 · private storage and snapshots · 개인 디렉터리와 전체 백업 |
 | `run.py` · `app/desk.py` | 命令行与本机 HTTP · CLI and loopback HTTP · CLI와 로컬 HTTP |
 | `app/views.py` · `app/labels.py` · `app/desk.css` | 界面与多语言 · interface and translations · 화면과 번역 |
 | `docs/media/` | 只用本地合成演示截图 · only synthetic desk captures · 가상 데이터로 만든 로컬 화면만 허용 |
 | `app/mcp.py` · `app/hosts.py` | 工具协议与配置预览 · tools and previews · 도구와 설정 미리보기 |
+| `app/doctor.py` · `tests/offline.py` | CLI 与 MCP 离线自检 · local CLI and MCP diagnostics · CLI 및 MCP 로컬 진단 |
 | `app/adapters/` · `tests/contracts.py` | [渠道契约](docs/channels.md) · [platform contracts](docs/channels.en.md) · [채널 연동 규격](docs/channels.ko.md) |
 | `browser/` · `app/selection.py` · `app/handoff.py` · `app/browser_client.py` | [选文和授权读取](docs/browser.md) · [Selections and grants](docs/browser.en.md) · [선택문과 권한](docs/browser.ko.md) |
 | `app/feeds.py` · `app/ports.py` | 订阅文件、停用的网络路径与平台限制 · feed files, disabled network paths and platform limits · 피드 파일, 비활성 네트워크 경로, 플랫폼 제한 |

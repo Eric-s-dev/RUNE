@@ -93,6 +93,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 <a name="inputs"></a>
 ## 3. 从文件和选文导入
 
+如果输入带逐行许可、拒绝或撤回，使用[专用表单流程](intake.md#file)。通用 `import` 不处理许可字段。表单和普通导入按来源独立，不能替换使用。
+
 以下命令使用新任务 `inbox`，不会改变 `sales` 的审核状态。
 
 <a name="plan"></a>
@@ -260,6 +262,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-review --se
 
 <a name="mcp"></a>
 ## 8. 不安装宿主也能验证 MCP
+
+先用 `python3 -I -S -B run.py doctor` 比对两个协议的查询结果和只读权限。命令只启动 RUNE 自己的进程。[检查范围与宿主差异](host-tests.md#doctor)。
 
 下面的文档内嵌输入会在最后一行 `RPC` 后关闭标准输入。每个 JSON 对象必须独占一行。直接运行 `mcp` 而不提供输入时，进程会等待客户端。
 

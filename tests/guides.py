@@ -293,10 +293,7 @@ class Documentation(unittest.TestCase):
         # Only program-generated synthetic views. Reject text metadata and
         # unreviewed EXIF. This known block holds resolution, size and color space.
         approved = '6013c15086c0cd3893fe790faffbd63495425421eea025e801af2fff30137f6a'
-        for lang, ui in zip(LANGS,('zh','en','ko')):
-            path = f'docs/media/desk-{ui}.png'
-            self.assertIn(']('+path+')',source('README',lang))
-            data = (ROOT/path).read_bytes()
+        def check_png(data):
             self.assertEqual(data[:8], b'\x89PNG\r\n\x1a\n')
             pos = 8
             seen = []
@@ -313,6 +310,12 @@ class Documentation(unittest.TestCase):
             self.assertEqual(pos,len(data))
             self.assertEqual((seen[0],seen[-1],seen.count(b'IEND')),(b'IHDR',b'IEND',1))
             self.assertIn(b'IDAT',seen)
+
+        for lang, ui in zip(LANGS,('zh','en','ko')):
+            for base,view,prefix in [('README','desk','docs/'), ('docs/intake','intake','')]:
+                path = f'media/{view}-{ui}.png'
+                self.assertIn(']('+prefix+path+')',source(base,lang))
+                check_png((ROOT/'docs'/path).read_bytes())
 
     def test_setup_blocks(self):
         readme = recipes('README')
@@ -776,6 +779,72 @@ class Walkthrough(unittest.TestCase):
             self.assertEqual(result['total'],1)
         self.check_desk('desk', False)
         self.assertIn('[mcp_servers.local_review]', self.replay('preview')[0])
+
+    def test_form_guide_recipes(self):
+        # Compare recipes literally. Only known arguments and bundled synthetic inputs run here.
+        guide = recipes('docs/intake')
+        self.assertEqual(guide['intakeDemo'], recipes('README')['intakeDemo'])
+        self.assertEqual(guide['intakeDemo'], 'python3 -I -S -B run.py intake-demo')
+        template = 'python3 -I -S -B run.py --state "${FORM_DIR:?}" '
+        scope = ' --source web --basis synthetic'
+        first = 'intake sales examples/inquiries.csv' + scope
+        last = 'intake sales examples/withdrawals.csv' + scope
+        mapped = ('intake sales examples/inquiries-zh.csv --source store --basis synthetic '
+                  '--mapping examples/inquiry-map.json')
+        create = 'create sales geo'
+        fresh = 'FORM_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"'
+        preview = (' | python3 -I -S -B -c \'import json,sys; '
+                   'print(json.load(sys.stdin)["plan_id"])\')"')
+        self.assertEqual(guide['intakeStart'].splitlines(),[fresh,template+create,template+first])
+        self.assertEqual(guide['intakeApply'].splitlines(),
+                         ['PLAN="$('+template+first+preview,
+                          template+first+' --apply "${PLAN:?}" --confirm-holds',
+                          template+'list sales --region CA',template+'review sales approved 2',
+                          template+'export sales'])
+        self.assertEqual(guide['intakeWithdraw'],template+last)
+        self.assertEqual(guide['intakeConfirm'].splitlines(),
+                         ['STOP_PLAN="$('+template+last+preview,
+                          template+last+' --apply "${STOP_PLAN:?}" --confirm-holds',
+                          template+'export sales',template+'intake-log sales'])
+        self.assertEqual(guide['intakeMap'],template+mapped)
+        desk = template.replace('FORM_DIR','DESK_DIR')
+        args = 'desk sales --intake-source web --intake-basis synthetic --allow-review --allow-export'
+        self.assertEqual(guide['intakeDesk'].splitlines(),
+                         [fresh.replace('FORM_DIR','DESK_DIR'),desk+create,desk+args])
+        self.assertEqual(guide['intakeDeskLog'].splitlines(),[desk+'intake-log sales',desk+'list sales'])
+        parsed = run.parser().parse_args(args.split())
+        self.assertTrue(parsed.allow_export and parsed.allow_review)
+        self.assertEqual((parsed.intake_source,parsed.intake_basis),('web','synthetic'))
+
+        def call(command,*more):
+            argv = CLI+['--state',str(self.state),*command.split(),*more]
+            p = subprocess.run(argv,cwd=ROOT,stdin=subprocess.DEVNULL,capture_output=True,timeout=12)
+            self.assertEqual(p.returncode,0,p.stderr[:160])
+            self.assertFalse(p.stderr)
+            return json.loads(p.stdout)
+        call(create)
+        a = call(first)
+        self.assertEqual(a['rows'][6]['new_hold']['would_hide'],0)
+        self.assertEqual(call(first,'--apply',a['plan_id'],'--confirm-holds')['added'],4)
+        self.assertEqual([r['score'] for r in call('list sales --region CA')['items']],[80])
+        call('review sales approved 2')
+        self.assertEqual(call('export sales')['total'],1)
+        self.assertEqual(call(first)['duplicates'],5)
+        b = call(last)
+        self.assertEqual(call(last,'--apply',b['plan_id'],'--confirm-holds')['approved_hidden'],1)
+        self.assertEqual(call('export sales')['total'],0)
+        self.assertEqual(call('list sales')['total'],3)
+        self.assertEqual(len(call('intake-log sales')),2)
+        self.assertEqual(call(mapped)['rows'][0]['score'],80)
+        samples = [re.findall('<pre>([^<]+)</pre>',source('docs/intake',lang)) for lang in LANGS]
+        self.assertEqual(samples,[['submission_ref\tpermission\tservice_request\tregion\n'
+                                    'demo_1\tallowed\tGEO quote\tSG']]*3)
+        from intake import Batch
+        db = run.core.database(':memory:')
+        self.addCleanup(db.close)
+        run.core.create(db,'sales',run.core.task_config(json.loads((ROOT/'profiles.json').read_text()),'geo'))
+        plan = Batch(samples[0][0],'tsv').run(db,'sales','web','synthetic')
+        self.assertEqual(plan['rows'][0]['score'],100)
 
     def test_guide(self):
         self.assertEqual(self.replay('seed')[-1], ['sales'])

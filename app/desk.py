@@ -11,6 +11,8 @@ import core
 import exports
 import selection
 import handoff
+import intake_desk
+import intake_views
 
 from labels import LANGUAGES
 from views import render, receipt, check_query
@@ -72,7 +74,8 @@ class Page(BaseHTTPRequestHandler):
         ui = 'zh'
         try:
             u = urlsplit(self.path)
-            if u.netloc or u.path not in (s.prefix+'/', s.prefix+'/export'):
+            intake_page = u.path == s.prefix+'/intake' and s.intake is not None
+            if u.scheme or u.netloc or (not intake_page and u.path not in (s.prefix+'/', s.prefix+'/export')):
                 return self.reply(404,'Not found')
             core.require(not u.fragment and not re.search(r'%(?![a-fA-F0-9]{2})', u.query))
             params = (parse_qs(u.query, max_num_fields=18, errors='strict',
@@ -82,8 +85,12 @@ class Page(BaseHTTPRequestHandler):
             q = {k:v[0] for k,v in params.items() if v[0]}
             core.require(q.get('ui','zh') in LANGUAGES)
             ui = q.get('ui','zh')
+            if intake_page:
+                core.require(set(params) <= {'ui'})
+                return self.reply(200, intake_views.render(s.intake,ui,s.token))
             body, result = render(s.db,s.task,q,s.token,s.basis,s.writable,s.demo,s.allow_stop,s.allow_export,
-                                  guided=s.guided)
+                                  guided=s.guided,intake_enabled=s.intake is not None,
+                                  intake_demo=s.intake is not None and s.intake.synthetic)
             if u.path == s.prefix+'/export':
                 return self.reply(200,core.dumps(result),'page.json')
             self.reply(200,body)
@@ -92,29 +99,52 @@ class Page(BaseHTTPRequestHandler):
 
     def do_POST(self):
         s = self.server
+        action = {s.prefix+'/intake-'+key:key for key in ('preview','apply','cancel')}.get(self.path)
+        multipart = (self.headers.get_content_type()=='multipart/form-data' and action=='preview'
+                     and s.intake is not None and not s.intake.synthetic)
         if (not self.same_site(writing=True) or self.headers.get_all('Origin') != ['http://'+s.host]
                 or len(self.headers.get_all('Content-Type', [])) != 1
-                or self.headers.get_content_type() != 'application/x-www-form-urlencoded'
+                or (action=='preview' and s.intake is not None and not s.intake.synthetic and not multipart)
+                or (not multipart and self.headers.get_content_type() != 'application/x-www-form-urlencoded')
                 or self.headers.get('Transfer-Encoding') is not None):
             return self.reply(403,'Forbidden')
         ui = 'zh'
+        authenticated = False
         try:
             core.require(len(self.headers.get_all('Content-Length',[])) == 1)
             length = self.headers['Content-Length']
-            core.require(re.fullmatch(r'[0-9]{1,5}', length))
+            core.require(re.fullmatch(r'[0-9]{1,7}' if multipart else r'[0-9]{1,5}',length))
             size = int(length)
-            core.require(0 < size <= 65536)
+            if multipart and size > intake_desk.MAX_BODY:
+                return self.reply(413, 'Upload too large')
+            core.require(0 < size <= (intake_desk.MAX_BODY if multipart else 65536))
             raw = self.rfile.read(size)
-            core.require(len(raw) == size and not re.search(rb'%(?![a-fA-F0-9]{2})', raw))
-            fields = parse_qs(raw.decode(), max_num_fields=110, errors='strict',
-                              strict_parsing=True, keep_blank_values=True)
+            core.require(len(raw) == size)
+            if multipart:
+                fields = intake_desk.form(raw, self.headers['Content-Type'])
+            else:
+                core.require(not re.search(rb'%(?![a-fA-F0-9]{2})',raw))
+                fields = parse_qs(raw.decode(), max_num_fields=110, errors='strict',
+                                  strict_parsing=True, keep_blank_values=True)
             if fields.pop('csrf',None) != [s.token]:
                 return self.reply(403,'Forbidden')
+            authenticated = True
             ids = fields.pop('ids',[])
             core.require(all(len(values) == 1 for values in fields.values()))
             data = {k:v[0] for k,v in fields.items()}
             core.require(data.get('ui','zh') in LANGUAGES)
             ui = data.pop('ui','zh')
+            if action:
+                if s.intake is None:
+                    return self.reply(403,'Disabled')
+                core.require(not ids)
+                if action == 'preview':
+                    s.intake.preview(data)
+                    result = None
+                else:
+                    result = s.intake.finish(action,data)
+                return self.reply(200,intake_views.render(s.intake,ui,s.token,result=result,
+                                                         cancelled=action=='cancel'))
             if self.path in (s.prefix+'/select', s.prefix+'/selection-json') and s.basis:
                 core.require(not ids and data.pop('allowed',None)=='yes')
                 if self.path == s.prefix+'/selection-json':
@@ -153,8 +183,16 @@ class Page(BaseHTTPRequestHandler):
             else:
                 return self.reply(403,'Disabled')
             self.reply(200,receipt(ui,result,guided=s.guided is not None))
-        except (KeyError,ValueError,sqlite3.Error):
-            self.reply(400,receipt(ui,error='conflict'))
+        except (KeyError,ValueError,sqlite3.Error) as exc:
+            if authenticated and action and s.intake is not None:
+                code = str(exc) if isinstance(exc,core.Problem) else 'invalid_input_or_storage'
+                status = 409 if code=='plan_changed' else 413 if code=='size_limit' else 400
+                try:
+                    page = intake_views.render(s.intake,ui,s.token,error=code)
+                except (ValueError,sqlite3.Error):
+                    return self.reply(503,'Could not read local state. Check intake-log before retrying.')
+                return self.reply(status, page)
+            self.reply(400,receipt(ui,error='invalid' if action else 'conflict'))
 
 
 class Local(HTTPServer):
@@ -183,6 +221,8 @@ class Local(HTTPServer):
                               (client_address, time.monotonic() + request.gettimeout()))
 
     def service_actions(self):
+        if self.intake is not None:
+            self.intake.expire()
         for key, _ in self.waiting.select(0):
             client = key.fileobj
             self.waiting.unregister(client)
@@ -209,13 +249,18 @@ class Local(HTTPServer):
         pass
 
 
-def server(db, task, basis, writable, demo=None, allow_stop=False, allow_export=False, *, guided=None):
+def server(db, task, basis, writable, demo=None, allow_stop=False, allow_export=False, *, guided=None,
+           intake=None):
     core.config(db,task)
     core.require(guided is None or (not basis and writable and not demo and not allow_stop and allow_export))
+    core.require(intake is None or (isinstance(intake, intake_desk.Session)
+                 and intake.db is db and intake.task == task and guided is None and not demo),
+                 'invalid_intake_session')
     trial = GuidedSample(db,task,guided) if guided is not None else None
     s = Local(('127.0.0.1',0),Page)
     s.demo = demo
     s.guided = trial
+    s.intake = intake
     s.allow_stop = allow_stop
     s.allow_export = allow_export
     s.host = '127.0.0.1:'+str(s.server_port)
@@ -225,7 +270,8 @@ def server(db, task, basis, writable, demo=None, allow_stop=False, allow_export=
     return s
 
 
-def serve(db,task,basis,writable,demo=None,allow_stop=False,allow_export=False,*,guided=None):
-    with server(db,task,basis,writable,demo,allow_stop,allow_export,guided=guided) as s:
-        print('http://'+s.host+s.prefix+'/',file=sys.stderr,flush=True)
+def serve(db,task,basis,writable,demo=None,allow_stop=False,allow_export=False,*,guided=None,intake=None):
+    with server(db,task,basis,writable,demo,allow_stop,allow_export,guided=guided,intake=intake) as s:
+        entry = '/intake' if intake is not None else '/'
+        print('http://'+s.host+s.prefix+entry,file=sys.stderr,flush=True)
         s.serve_forever()

@@ -4,6 +4,54 @@
 
 Turn a minimal export from your own form or incoming inquiry into a review queue. Verify the purpose and remove personal information, authentication data and extra columns before use. Use only permitted non-personal material. Permission flags are operator assertions. RUNE cannot verify entitlement. Approval never contacts anyone.
 
+<a name="desk"></a>
+
+## Try the browser desk
+
+Run from the development source root. This demo only accepts two bundled synthetic files and listens on loopback.
+
+<!-- example: intakeDemo -->
+```sh
+python3 -I -S -B run.py intake-demo
+```
+
+1. Open the full local address from the terminal, including the random port and trailing `/intake`. Under **Inquiry export**, select **Preview batch**. Expect 13 input rows, 4 to add, 1 duplicate and 8 filtered. The review queue is still empty.
+2. The confirmation panel shows a refusal on row 7 for `r1`. This adds one hold and hides zero records. Check the scope, tick the box and click **Confirm and save**. You can also cancel the preview and start again.
+3. Open **Review queue** and filter by region `CA`. Inspect the text, context and 80 points for `g2`. Return, select record 2, change pending to approved and click **Review selected**. Open **Export approved** from the approved list. Expect one item. Downloading is optional.
+4. Go back to the list, open **Form intake** and preview **Withdrawal list**. Inspect `g2` and `l1`. One approved record should be hidden. After confirmation the queue has 3 records with 0 approved. Previewing the original file again should add none.
+
+![Preview with the impact of each affected reference](media/intake-en.png)
+
+Stop with `Ctrl+C` to discard the in-memory task. Downloads and pages already displayed remain. For logistics use `python3 -I -S -B run.py intake-demo logistics`. The first batch adds 3 records, with 1 duplicate and 9 filtered.
+
+<a name="file"></a>
+
+## Choose a local file or paste a table
+
+This creates a separate practice store. Supply both `--intake-source` and `--intake-basis` to enable preview, save and confirmed holds. Omit `--allow-review` or `--allow-export` to disable review or cross-page downloads independently. With intake off, `desk` rejects uploads.
+
+<!-- example: intakeDesk -->
+```sh
+DESK_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
+python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${DESK_DIR:?}" desk sales --intake-source web --intake-basis synthetic --allow-review --allow-export
+```
+
+Choose `examples/inquiries.csv` and CSV, or select TSV and paste the two lines below. Use just one input. Confirm permitted use and preview. The pasted example adds one 100-point record. For custom headers, expand the mapping section and paste the JSON contents of the mapping file.
+
+<pre>submission_ref	permission	service_request	region
+demo_1	allowed	GEO quote	SG</pre>
+
+The server holds one pending preview. A new preview, confirmation, cancellation, a five-minute timeout or other database writes invalidate it. A language switch can redisplay a valid preview. Expand the impact list when more than two references will be held. After `plan_changed`, preview again. If you missed the receipt, check the log before retrying.
+
+Stop with `Ctrl+C`. This store persists. Run these checks in the same terminal to inspect batches and the queue. To restart, run only the last command from the previous block.
+
+<!-- example: intakeDeskLog -->
+```sh
+python3 -I -S -B run.py --state "${DESK_DIR:?}" intake-log sales
+python3 -I -S -B run.py --state "${DESK_DIR:?}" list sales
+```
+
 ## Try a clean task
 
 In a trusted source directory, run these commands in the same Bash or zsh session. `FORM_DIR` is a new private practice directory. This exercise reads [invented inquiries](../examples/inquiries.csv) from the repository. Preview is the default.
@@ -16,6 +64,8 @@ python3 -I -S -B run.py --state "${FORM_DIR:?}" intake sales examples/inquiries.
 ```
 
 Expect 4 new, 1 duplicate and 8 filtered out of 13. `new_holds` is 1 for declined reference `r1`. `would_hide` is 0. Inspect outcomes and scores in `rows`. The next snippet repeats the preview with the same arguments to extract `plan_id`. Use this shortcut only for the fixed synthetic exercise. With your own material, inspect the preview and pass that exact identifier to `--apply` manually.
+
+Check `new_hold` in `rows`. Each new hold appears once with its input row, affected revisions and approved count. The CLI identifies data rows by number, excluding the header.
 
 <!-- example: intakeApply -->
 ```sh

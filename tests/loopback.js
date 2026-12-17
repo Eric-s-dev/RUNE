@@ -6,7 +6,9 @@ ObjC.import('WebKit');
 function run(argv) {
   const data = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
   const url = ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data,$.NSUTF8StringEncoding));
-  if (!/^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/[A-Za-z0-9_-]{32}\/$/.test(url)) throw Error('loopback only');
+  const intake=['intake','intake-file'].includes(argv[0]);
+  const path=intake && url.endsWith('/intake') ? url.slice(0,-6) : url;
+  if (!/^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/[A-Za-z0-9_-]{32}\/$/.test(path)) throw Error('loopback only');
   $.NSApplication.sharedApplication;
   const config = $.WKWebViewConfiguration.alloc.init;
   config.websiteDataStore = $.WKWebsiteDataStore.nonPersistentDataStore;
@@ -57,6 +59,62 @@ function run(argv) {
     waitFor(expected);
   }
   view.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(url+'?ui=en')));
+  if (argv[0]==='intake') {
+    waitFor('[data-sample=inquiries]');
+    click('[data-sample=inquiries]', '.results li[data-reason=declined]');
+    if (evaluate("String(document.querySelectorAll('.results li').length)")!=='13')
+      throw Error('preview rows');
+    if (evaluate("String(document.getElementById('commit').checkValidity())")!=='false')
+      throw Error('hold acknowledgement missing');
+    evaluate("document.querySelector('input[name=confirm_holds]').click()");
+    click('button[form=commit]','[data-added="4"][data-hidden="0"]');
+    click('[data-queue]', 'tbody input[value="2"]');
+    if (evaluate("document.querySelector('.mode').innerText")!=='Offline demo · Synthetic data')
+      throw Error('synthetic label missing');
+    evaluate("document.querySelector('tbody input[value=\"2\"]').click()");
+    click('.review button','.receipt nav a + a');
+    click('.receipt nav a + a','.meta a[href*="approved_export"]');
+    click('[data-intake]','[data-sample=withdrawals]');
+    click('[data-sample=withdrawals]','.results li[data-reason=withdrawn]');
+    evaluate("document.querySelector('input[name=confirm_holds]').click()");
+    click('button[form=commit]', '[data-added="0"][data-hidden="1"]');
+    click('[data-queue]', 'tbody input[value="1"]');
+    if (evaluate("String(document.querySelectorAll('tbody tr').length)")!=='3' ||
+        evaluate("String(document.querySelector('tbody').innerText.includes('Could you send a quote?'))")!=='false')
+      throw Error('withdrawal visibility');
+    return 'withheld';
+  }
+  if (argv[0]==='intake-file') {
+    waitFor('.file-form');
+    const load='('+function(){
+      const form=document.querySelector('.file-form');
+      const bytes='submission_ref,permission,service_request\nwf1,allowed,GEO quote\n';
+      const data=new DataTransfer();
+      data.items.add(new File([bytes],'fixture.csv',{type:'text/csv'}));
+      form.elements.upload.files=data.files;
+      if (form.checkValidity()) return 'missing gate';
+      form.elements.allowed.click();
+      return form.checkValidity() ? 'ok' : 'invalid';
+    }.toString()+')()';
+    if (evaluate(load)!=='ok') throw Error('file gate');
+    click('.file-form button','.results li[data-outcome=would_add]');
+    click('button[form=commit]','[data-added="1"]');
+    click('.confirm-row > a:first-child','.file-form');
+    const paste='('+function(){
+      const form=document.querySelector('.file-form');
+      form.elements.fmt.value='tsv';
+      form.elements.pasted.value='submission_ref\tpermission\tservice_request\nwf2\tallowed\tAI 검색 견적';
+      form.elements.allowed.click();
+      return form.checkValidity() ? 'ok' : 'invalid';
+    }.toString()+')()';
+    if (evaluate(paste)!=='ok') throw Error('paste gate');
+    click('.file-form button','.results li[data-outcome=would_add]');
+    click('button[form=commit]','[data-added="1"]');
+    click('[data-queue]', 'tbody tr');
+    if (evaluate("String(document.querySelectorAll('tbody tr').length)")!=='2')
+      throw Error('file plus paste');
+    return 'imported';
+  }
   if (argv[0]==='preloaded') {
     // Submit actual GET controls, then the ordinary bulk-review form.
     waitFor('tbody input[value="4"]');

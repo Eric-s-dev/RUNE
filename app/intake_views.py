@@ -1,0 +1,231 @@
+"""Server-rendered form intake in the same three languages as the review desk."""
+import re
+
+import core
+import intake
+from labels import LANGUAGES, labels
+from views import MARK, h, hidden, href, page
+
+TEXT = {
+    'step1': ('选择表单','Choose input','양식 선택'),
+    'step2': ('核对变更','Check changes','변경 확인'),
+    'step3': ('处理结果','Result','처리 결과'),
+    'queue': ('审核列表 · {n}','Review queue · {n}','검토 목록 · {n}'),
+    'basis_label': ('处理依据','Permission basis','처리 근거'),
+    'source_tag': ('来源标识','Local source','로컬 출처'),
+    'choose': ('导入获准使用的询问','Import permitted inquiries','허가된 문의 가져오기'),
+    'demo_heading': ('从一批询问开始','Start with a batch of inquiries','문의 묶음으로 시작하기'),
+    'intro': ('选择本机文件或粘贴表格，二选一。仅使用已清理的非个人资料，先移除联系方式和额外列。',
+              'Choose a local file or paste a table. Use permitted non-personal data only. Remove contact details and extra columns first.',
+              '로컬 파일 또는 표 붙여넣기 중 하나를 선택하세요. 허가된 비개인 자료만 사용하고 연락처와 불필요한 열은 미리 제거하세요.'),
+    'sample_intro': ('用两份虚构表单练习导入和撤回。确认前不会写入，关闭演示后重置。',
+                     'Try importing and withdrawing with two synthetic files. Changes require confirmation and reset on exit.',
+                     '가상 파일 두 개로 가져오기와 철회를 실습합니다. 확인해야 적용되며 종료 시 초기화됩니다.'),
+    'inquiries': ('询问表单','Inquiry export','문의 양식'),
+    'withdrawals': ('撤回清单','Withdrawal list','철회 목록'),
+    'sample_one': ('13 行 · 中英韩三种语言，含重复、拒绝和许可不明的记录。',
+                   '13 rows in three languages, including duplicates, refusals and unclear permissions.',
+                   '세 언어로 작성한 13행입니다. 중복, 거절, 허가 불명 사례가 포함됩니다.'),
+    'sample_two': ('先导入询问表单，再核对 g2 和 l1 的撤回范围。',
+                   'Import the inquiries first, then check withdrawals for g2 and l1.',
+                   '문의 양식을 먼저 가져온 뒤 g2와 l1의 철회 범위를 확인하세요.'),
+    'sample_preview': ('预览这批数据','Preview batch','묶음 미리보기'),
+    'local_file': ('选择文件','Select file','파일 선택'),
+    'paste': ('或粘贴数据','Or paste data','또는 자료 붙여넣기'),
+    'paste_hint': ('包含表头。表格软件复制的内容请选择 TSV。','Include the header. Choose TSV for spreadsheet cells.','열 이름도 포함하세요. 스프레드시트에서 복사할 때는 TSV를 선택합니다.'),
+    'format': ('格式','Format','형식'),
+    'limits': ('UTF-8 · 最大 1 MiB · 最多 500 行','UTF-8 · 1 MiB · up to 500 rows','UTF-8 · 최대 1 MiB · 500행'),
+    'mapping': ('自定义表头映射（JSON）','Custom column names (JSON)','열 이름 매핑 (JSON)'),
+    'permission_check': ('我已核实数据用途与许可，且文件不含个人信息。','I verified the permitted use and removed personal information.','사용 목적과 허가를 확인하고 개인 정보를 제거했습니다.'),
+    'instructions': ('字段与许可','Fields and permission','필드 및 허가'),
+    'required_fields': ('记录编号和许可必填。获准行另需询问正文。','A reference and permission are required. Allowed rows also need inquiry text.','번호와 허가 열이 필수입니다. 허가된 행에는 문의 내용도 필요합니다.'),
+    'allowed': ('允许本地审核','Local review allowed','로컬 검토 허가'),
+    'declined': ('明确拒绝','Declined','거절'),
+    'unknown': ('许可不明，跳过','Unknown, skip','허가 불명, 제외'),
+    'withdrawn': ('撤回','Withdrawn','철회'),
+    'withheld': ('编号已受限','Reference held','번호 차단됨'),
+    'hold_help': ('拒绝和撤回按任务、来源和编号生效，优先于允许。','Refusals and withdrawals take precedence for this task, source and reference.','거절과 철회는 이 작업, 출처, 번호에서 허용보다 우선합니다.'),
+    'review_changes': ('确认范围','Confirm scope','범위 확인'),
+    'will_add': ('确认后将新增 {n} 条待审记录。', 'Pending records to add · {n}', '확인하면 대기 항목 {n}건이 추가됩니다.'),
+    'preview_heading': ('确认前核对每一行','Review before applying','적용 전 각 행 확인'),
+    'expires_in': ('尚未写入。预览 5 分钟内有效，可取消。','Nothing saved yet. The preview expires after 5 minutes.','아직 저장되지 않았습니다. 미리보기는 5분 후 만료됩니다.'),
+    'received': ('输入行','Input rows','입력 행'),
+    'would_add': ('预计新增','To add','추가 예정'),
+    'added': ('已新增','Added','추가됨'),
+    'duplicates': ('重复','Duplicates','중복'),
+    'filtered': ('已过滤','Filtered','제외'),
+    'preview_changes': ('新增受限编号 {n} 个，隐藏 {hide} 条记录，其中 {approved} 条已通过。',
+                        'New holds {n} · Records to hide {hide} · Already approved {approved}',
+                        '새 차단 {n}개 · 숨길 항목 {hide}건 · 이미 승인된 항목 {approved}건'),
+    'hold_warning': ('该范围内的所有版本都会退出列表和后续导出，不能在此恢复。原文仍在数据库，旧备份和下载不受影响。',
+                     'All matching revisions leave the queue and future exports. This cannot be undone here. SQLite retains the evidence. Old backups and downloads remain unchanged.',
+                     '해당하는 모든 버전을 목록과 이후 내보내기에서 제외합니다. 여기서 복구할 수 없습니다. 원문은 DB에 남으며 기존 백업과 다운로드에는 영향이 없습니다.'),
+    'hold_rows': ('核对受限编号','Check affected references','차단 번호 확인'),
+    'row_effect': ('隐藏 {would_hide} · 已通过 {approved_to_hide}',
+                   'Hide {would_hide} · Approved {approved_to_hide}',
+                   '숨김 {would_hide} · 승인 {approved_to_hide}'),
+    'confirm_holds': ('我已核对受限编号，确认应用这些限制。','I checked the references and accept these holds.','번호를 확인했으며 차단 적용에 동의합니다.'),
+    'apply_intake': ('确认并写入','Confirm and save','확인 후 저장'),
+    'cancel_intake': ('取消预览','Cancel preview','미리보기 취소'),
+    'done_intake': ('本批已处理','Batch processed','묶음 처리 완료'),
+    'result_changes': ('新增限制 {n} 个，已隐藏 {hide} 条，其中已通过 {approved} 条。',
+                       'New holds {n} · Hidden {hide} · Previously approved {approved}',
+                       '새 차단 {n}개 · 숨김 {hide}건 · 이전 승인 {approved}건'),
+    'again': ('继续导入','Another batch','다른 묶음'),
+    'recent': ('此来源的近期记录','Recent batches from this source','이 출처의 최근 기록'),
+    'changes': ('新增 {added} · 重复 {duplicates} · 隐藏 {hidden}','Added {added} · Duplicates {duplicates} · Hidden {hidden}','신규 {added} · 중복 {duplicates} · 숨김 {hidden}'),
+    'no_changes': ('尚无已确认批次','No confirmed batches yet','아직 확인된 묶음이 없습니다'),
+    'check_input': ('未保存。请检查表头、许可、内容和格式。','Nothing saved. Check columns, permission, values and format.','저장하지 않았습니다. 열, 허가, 내용과 형식을 확인하세요.'),
+    'bad_encoding': ('请将文件另存为 UTF-8。','Save the file as UTF-8.','UTF-8로 다시 저장하세요.'),
+    'one_input': ('选择一个文件或粘贴表格，不能同时使用。','Choose one file or paste data, not both.','파일과 붙여넣기 중 하나만 사용하세요.'),
+    'requires_hold': ('请核对并确认限制范围，再重新预览。','Check the scope of holds and preview again before confirming.','차단 범위를 확인하고 다시 미리보기하세요.'),
+    'no_changes_saved': ('预览已取消。未修改数据库。','Preview cancelled. No records changed.','미리보기를 취소했습니다. 변경된 기록이 없습니다.'),
+}
+
+
+def _scope(t, session):
+    return (f'<div class="scope"><div><small>{t["source_tag"]}</small><b>{h(session.source)}</b></div>'
+            f'<div><small>{t["basis_label"]}</small><b>{h(session.basis)}</b></div></div>')
+
+
+def _instructions(t):
+    rows = ''.join(f'<li><code>{state}</code><span>{t[state]}</span></li>'
+                   for state in ('allowed','unknown','declined','withdrawn'))
+    return f"""<section class="panel manual"><h3>{t['instructions']}</h3>
+    <p>{t['required_fields']}</p><code>submission_ref, permission, service_request</code>
+    <ul>{rows}</ul><p>{t['hold_help']}</p></section>"""
+
+
+def _history(t, session):
+    recent = intake.log(session.db,session.task,source=session.source)[:5]
+    data = ''.join(f'<li><time>{h(entry["at"][:19])} UTC</time>'
+                   f'<span>{h(t["changes"].format(**entry))}</span></li>' for entry in recent)
+    return (f'<section class="panel recent"><h3>{t["recent"]}</h3>'
+            + (f'<ul>{data}</ul>' if data else f'<p>{t["no_changes"]}</p>') + '</section>')
+
+
+def _start(t, session, csrf):
+    if session.synthetic:
+        cards = ''
+        for i,key in enumerate(('inquiries','withdrawals'),1):
+            cards += f"""<form class="fixture" method="post" action="./intake-preview">
+              {csrf}{hidden('sample',key)}
+              <div><small>0{i}　/　{key}.csv</small><h3>{t[key]}</h3>
+              <p>{t['sample_one' if i==1 else 'sample_two']}</p></div>
+              <button class="{'accent' if i==1 else 'btn'}" type="submit" data-sample="{key}">{t['sample_preview']} →</button>
+            </form>"""
+        content = f'<h2>{t["demo_heading"]}</h2><p>{t["sample_intro"]}</p>{cards}'
+    else:
+        example = h('{"source_id":"ref","permission":"scope","text":"question"}')
+        content = f"""<h2>{t['choose']}</h2><p>{t['intro']}</p>
+        <form class="file-form" action="./intake-preview" method="post" enctype="multipart/form-data"
+              autocomplete="off">{csrf}
+        <div class="file-row"><label>{t['local_file']}
+        <input name="upload" type="file" accept=".csv,.tsv,.json"></label>
+        <label>{t['format']}<select name="fmt"><option value="csv">CSV</option>
+        <option value="tsv">TSV</option><option value="json">JSON</option></select></label></div>
+        <small>{t['limits']}</small>
+        <label>{t['paste']}<textarea name="pasted" dir="auto" spellcheck="false"
+            placeholder="{h(t['paste_hint'])}" rows="5"></textarea></label>
+        <details><summary>{t['mapping']}</summary>
+        <textarea name="mapping" aria-label="{t['mapping']}" spellcheck="false" rows="2"
+            maxlength="1024" placeholder="{example}"></textarea></details>
+        <label class="permission"><input type="checkbox" name="allowed" value="yes" required>
+        <span>{t['permission_check']}</span></label>
+        <button type="submit">{t['sample_preview']} →</button></form>"""
+    return (f'<div class="intake-grid"><section class="panel">{content}</section>'
+            f'<div>{_instructions(t)}{_history(t,session)}</div></div>')
+
+
+def _metrics(t, data, preview):
+    slots = ('received','would_add' if preview else 'added','duplicates','filtered')
+    total = data['received']
+    nums = [data[k] if k!='filtered' else sum(data[k].values()) for k in slots]
+    cells = ''.join(f'<div><small>{t[k]}</small><b>{n}</b></div>' for k,n in zip(slots, nums))
+    bar = ''.join(f'<i style="width:{100*n/total:.4f}%"></i>' for n in nums[1:])
+    return f'<div class="metrics">{cells}</div><div class="proportions" aria-hidden="true">{bar}</div>'
+
+
+def _preview(t, session, csrf):
+    current = session.pending
+    plan = current['plan']
+    ticket = hidden('ticket',current['ticket'])
+    rows = []
+    for row in current['rows']:
+        key = row.get('reason',row['outcome'])
+        text = t[key] if key in ('declined','withdrawn','unknown','withheld') else t['plan_'+key].format(**row)
+        rows.append(f'<li data-outcome="{row["outcome"]}" data-reason="{key}">'
+                    f'<b>{row["row"]} · {h(row["ref"])}</b><span dir="auto">{h(row["excerpt"]) or "—"}</span>'
+                    f'<em>{h(text)}</em></li>')
+    hold = ''
+    if plan['new_holds']:
+        warning = t['preview_changes'].format(n=plan['new_holds'],hide=plan['would_hide'],
+                                              approved=plan['approved_to_hide'])
+        changes = ''.join(
+            f'<li><bdi>#{r["row"]} · {h(r["ref"])}</bdi> <span>{t["row_effect"].format(**r["new_hold"])}</span></li>'
+            for r in current['rows'] if 'new_hold' in r)
+        impact = f'<ul class="impact" tabindex="0">{changes}</ul>'
+        if plan['new_holds'] > 2:
+            impact = f'<details><summary>{t["hold_rows"]}</summary>{impact}</details>'
+        hold = f"""<div class="hold"><b>{warning}</b>{impact}<p>{t['hold_warning']}</p>
+        <label class="permission"><input type="checkbox" name="confirm_holds" value="yes" required>
+        <span>{t['confirm_holds']}</span></label></div>"""
+    return f"""<section class="panel"><h2>{t['preview_heading']}</h2><p>{t['expires_in']}</p>
+    {_metrics(t,plan,True)}
+    <div class="preview-grid">
+    <ol class="results" aria-label="{t['show_plan']}" tabindex="0">{''.join(rows)}</ol>
+    <section class="confirm-panel"><h3>{t['review_changes']}</h3>
+    <p>{t['will_add'].format(n=plan['would_add'])}</p>
+    <form action="./intake-apply" method="post" id="commit">{csrf}{ticket}{hold}</form>
+    <div class="confirm-row"><form action="./intake-cancel" method="post">{csrf}{ticket}
+    <button type="submit" class="btn">{t['cancel_intake']}</button></form>
+    <button type="submit" form="commit" class="accent">{t['apply_intake']} →</button></div>
+    </section></div></section>"""
+
+
+def _summary(t, result, queue, back):
+    message = t['result_changes'].format(n=result['new_holds'],hide=result['hidden'],approved=result['approved_hidden'])
+    return f"""<section class="panel" data-added="{result['added']}" data-hidden="{result['hidden']}">
+    <h2>{t['done_intake']}</h2><p>{message}</p>{_metrics(t,result,False)}
+    <div class="confirm-row"><a class="btn" href="{back}">{t['again']}</a>{queue}</div></section>"""
+
+
+def _error(t, code, back):
+    key = {'plan_changed':'stale_plan','confirm_holds_required':'requires_hold',
+           'invalid_encoding':'bad_encoding','choose_one_input':'one_input'}.get(code, 'check_input')
+    public = code if re.fullmatch(r'(?:row_\d+:)?[a-z_0-9]{1,48}',code) else 'invalid_form'
+    return (f'<section class="panel" role="alert"><h2>{t[key]}</h2><p><code>{h(public)}</code></p>'
+            f'<a class="btn" href="{back}">← {t["again"]}</a></section>')
+
+
+def render(session, ui, token, *, result=None, error=None, cancelled=False):
+    t = labels(ui)
+    index = tuple(LANGUAGES).index(ui)
+    t.update({k:v[index] for k,v in TEXT.items()})
+    csrf = hidden('csrf',token)+hidden('ui',ui)
+    task = core.details(session.db,session.task)
+    queue = (f'<a class="btn accent" data-queue href="{href({},ui=ui)}">'
+             f'{t["queue"].format(n=task["total"])} →</a>')
+    back = href({},path='./intake',ui=ui)
+    langs = '<nav class="langs">'+''.join(
+        f'<a lang="{k}" aria-current="{"true" if k==ui else "false"}" '
+        f'href="{href({},path="./intake",ui=k)}">{v}</a>' for k,v in LANGUAGES.items())+'</nav>'
+    session.expire(check_changes=True)
+    step = 3 if result else 2 if session.pending else 1
+    steps = ''.join(f'<li aria-current="{"step" if idx==step else "false"}"><b>0{idx}</b>'
+                    f'<span>{t["step"+str(idx)]}</span></li>' for idx in (1,2,3))
+    if error:
+        content = _error(t,error,back)
+    elif result:
+        content = _summary(t,result,queue,back)
+    elif session.pending:
+        content = _preview(t,session,csrf)
+    else:
+        content = (f'<p role="status">{t["no_changes_saved"]}</p>' if cancelled else '') + _start(t,session,csrf)
+    mode = t['synthetic'] if session.synthetic else t['local']
+    return page(ui,t['intake'],f"""<main class="intake" data-step="{step}">
+      <header><div class="title">{MARK}<h1>RUNE <span>{t['intake']}</span></h1>
+        <span class="project">{h(task['task'])}</span><span class="profile">{h(task['config']['business'])}</span>
+      </div><div class="right"><span class="mode">{mode}</span>{langs}</div></header>
+      <div class="intake-nav"><ol class="steps">{steps}</ol>{queue if not result else ''}</div>
+      {_scope(t,session)}{content}<footer>{t['notice']}</footer></main>""")

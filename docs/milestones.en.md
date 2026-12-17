@@ -8,7 +8,11 @@ Build a free, open-source review tool for multiple regions and industries. Use e
 
 Run `verify.py` and the GEO exercise in the [quick start](../README.en.md). Filter by `CA` for one item scoring 80. After review expect 5 total and 4 pending. Logistics keeps 3 from the same synthetic batch. Restarting the demo resets progress. See the [guide](guide.en.md) for persistent tasks, configuration, deduplication, evidence, backups and the local MCP check. The [test record](acceptance.md#en) lists the environment and limitations.
 
+The [forms exercise](intake.en.md#desk) has a separate 13-row fixture. Confirm the refusal on row 7, approve `g2` and apply its withdrawal. Check that future exports and MCP queries exclude it.
+
 ## 2　Host compatibility partly verified
+
+The [built-in check](host-tests.en.md#doctor) compares RUNE CLI and MCP processes only. The following host probes were recorded separately in an earlier run.
 
 In [isolated checks](host-tests.en.md), Cursor Agent discovered four read-only tools in a temporary home. Claude Code stopped for approval. Codex stopped at managed preference synchronization. None called a business tool. Other clients have [configuration references](agents.en.md) only. Test versions, deployment modes and subscriptions separately.
 

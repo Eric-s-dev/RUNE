@@ -60,6 +60,8 @@ def parser():
     demo.add_argument('--channel', choices=['all', *adapters.DEMO_NAMES],
                       help='Use bundled, decoded synthetic responses for the review desk')
     demo.add_argument('--capability', help='Select one channel variant')
+    batch = commands.add_parser('intake-demo',allow_abbrev=False,help='Try two fixed synthetic form batches in memory')
+    batch.add_argument('business',choices=['geo','logistics'],nargs='?',default='geo')
     c = command('create','Freeze a new task from a business profile')
     c.add_argument('business')
     c.add_argument('--profiles', default=str(ROOT/'profiles.json'))
@@ -82,7 +84,7 @@ def parser():
                           help='Write only if the input, basis, task and preview still match')
     intake = command('intake', 'Preview a permitted local form export. Write only with --apply PLAN_ID')
     intake.add_argument('file', help='UTF-8 CSV, TSV or JSON file, or - for stdin')
-    intake.add_argument('--source', required=True, help='Local form name, up to 35 characters')
+    intake.add_argument('--source', required=True, help='Local form name, up to 30 characters')
     intake.add_argument('--basis', required=True, help='Permission reference, no personal information')
     intake.add_argument('--format', choices=('csv','tsv','json'))
     intake.add_argument('--mapping', help='Optional local JSON mapping of field names to headers')
@@ -152,6 +154,8 @@ def parser():
         if mode == 'mcp':
             s.add_argument('--browser-run',help='Expose only a single authorized browser handoff')
         else:
+            s.add_argument('--intake-source',help='Enable preview and confirmed holds for one local form name')
+            s.add_argument('--intake-basis',help='Operator permission for that form, no personal information')
             s.add_argument('--allow-browser-stop',action='store_true',
                            help='Allow stopping an existing local browser grant, never creating one')
     source = commands.add_parser('sources',help='Show free project access, offline contracts and unavailable live adapters')
@@ -259,8 +263,14 @@ def execute(db, args):
         return mcp.Server(db,t,args.selection_basis,args.allow_review,args.browser_run,
                           allow_export=args.allow_export).serve()
     if op == 'desk':
+        intake_session = None
+        if args.intake_source is not None or args.intake_basis is not None:
+            from intake_desk import Session
+            core.require(args.intake_source and args.intake_basis,'intake_scope_required')
+            intake_session = Session(db,t,args.intake_source,args.intake_basis)
         return desk.serve(db,t,args.selection_basis,args.allow_review,
-                          allow_stop=args.allow_browser_stop,allow_export=args.allow_export)
+                          allow_stop=args.allow_browser_stop,allow_export=args.allow_export,
+                          intake=intake_session)
 
 
 def task_connection(args):
@@ -275,7 +285,8 @@ def task_connection(args):
     if args.action in ('desk', 'mcp'):
         readonly = not (args.selection_basis or args.allow_review
                         or getattr(args, 'browser_run', None) is not None
-                        or getattr(args, 'allow_browser_stop', False))
+                        or getattr(args, 'allow_browser_stop', False)
+                        or getattr(args, 'intake_source', None))
     # Grant operations can expire or revoke tickets, even during a status check.
     return storage.open_existing(args.state, readonly=readonly)
 
@@ -291,6 +302,16 @@ def main():
         return
     if args.action == 'browser-demo':
         return browser_demo.demo(args.business, args.webkit, args.desk)
+    if args.action == 'intake-demo':
+        from intake_desk import Session
+        db = core.database(':memory:')
+        try:
+            task = 'forms-'+args.business
+            core.create(db,task,core.task_config(core.decode(read(ROOT/'profiles.json')),args.business))
+            intake_session = Session(db,task,'web','synthetic',synthetic=True)
+            return desk.serve(db,task,'',True,allow_export=True,intake=intake_session)
+        finally:
+            db.close()
     if args.action == 'demo':
         core.require(not args.guided or args.channel is None and args.capability is None,
                      'guided_sample_only')

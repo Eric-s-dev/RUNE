@@ -149,7 +149,7 @@ def languages(current, params):
         f'href="{href(params,ui=code)}">{name}</a>' for code,name in LANGUAGES.items()) + '</nav>'
 
 
-def toolbar(t, info, params, basis, browser=False):
+def toolbar(t, info, params, basis, browser=False, intake_enabled=False):
     totals = t['totals'].format(total=info['total'], **info['counts'])
     result = f'<div class="actions"><nav class="tabs" aria-label="{totals}">'
     for key, count in dict(all=info['total'], **info['counts']).items():
@@ -160,6 +160,8 @@ def toolbar(t, info, params, basis, browser=False):
     result += f'</nav><nav><a class="btn" href="{href(params,panel="rules")}">{t["rules"]}</a>'
     if browser:
         result += f'<a class="btn" href="{href(params,panel="browser")}">{t["browser"]}</a>'
+    if intake_enabled:
+        result += f'<a class="btn" data-intake href="{href({},path="./intake",ui=params["ui"])}">{t["intake"]}</a>'
     if basis:
         result += f'<a class="btn accent" href="{href(params,panel="selection")}">＋ {t["import"]}</a>'
     return result + '</nav></div>'
@@ -375,7 +377,7 @@ def check_query(q, *, page_export=False):
             core.require(value.isascii() and value.isdigit() and len(value) <= 19)
 
 
-def render(db, task, q, token, basis, writable, demo=None, allow_stop=False, allow_export=False, *, guided=None):
+def render(db, task, q, token, basis, writable, demo=None, allow_stop=False, allow_export=False, *, guided=None, intake_enabled=False, intake_demo=False):
     ui = q.get('ui','zh')
     t = labels(ui)
     info = core.details(db,task)
@@ -422,14 +424,16 @@ def render(db, task, q, token, basis, writable, demo=None, allow_stop=False, all
     banner = sample_label(t,demo,params) if demo else ''
     if guided is not None:
         banner = guided_banner(t,ui,db,info,guided,csrf)
-    mode = t['local'] + (' · '+t['read_only'] if not (writable or basis or allow_stop) else '')
+    mode = t['local'] + (' · '+t['read_only'] if not (writable or basis or allow_stop or intake_enabled) else '')
+    if intake_demo:
+        mode = t['synthetic']
     if allow_stop:
         mode += ' · '+t['stop_mode']
     body = f"""<main{' inert' if content else ''}><header>
     <div class="title">{MARK}<h1 title="{h(notice.PRODUCT)}">RUNE <span>{t["title"]}</span></h1><span class="project">{h(task)}</span>
     <span class="profile">{h(cfg['business'])}</span></div>
     <div class="right"><span class="mode">{mode}</span>{languages(ui,params)}</div></header>
-    {banner}<section class="workspace">{toolbar(t,info,params,basis,browser)}{filters(t,params)}
+    {banner}<section class="workspace">{toolbar(t,info,params,basis,browser,intake_enabled)}{filters(t,params)}
     <nav class="meta"><b>{t["matches"].format(n=result['total'])}</b>
     <a href="{href(params,path='./export')}">↓ {t['export']}</a>{approved_link}</nav>"""
     grid = table(t,params,result,writable)

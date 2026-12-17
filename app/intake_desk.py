@@ -1,0 +1,122 @@
+"""Strict browser upload framing and a single short-lived, in-memory import preview."""
+import re
+import secrets
+import sqlite3
+import time
+
+import core
+import intake
+import selection
+from core import require
+
+MAX_BODY = intake.LIMIT + 16384
+LIFETIME = 300
+FIELDS = {'csrf', 'ui', 'allowed', 'fmt', 'mapping', 'upload', 'pasted'}
+BOUNDARY = re.compile(r'multipart/form-data;[ \t]*boundary=(?:"([a-zA-Z0-9._+-]{1,70})"|([a-zA-Z0-9._+-]{1,70}))', re.I)
+PART = re.compile(rb'Content-Disposition: form-data; name="([a-z]{2,12})"'
+                  rb'(?:; filename="([^"\x00-\x1f\x7f]{0,1024})")?', re.I)
+FILE_MIME = re.compile(rb'Content-Type: [a-z0-9_.+-]+/[a-z0-9_.+-]+(?:; charset=utf-8)?', re.I)
+
+
+def form(raw, content_type):
+    """Accept the exact flat form emitted by this desk. No filename, path or MIME dispatch."""
+    boundary = BOUNDARY.fullmatch(content_type)
+    require(boundary and 0 < len(raw) <= MAX_BODY, 'invalid_upload')
+    sep = b'--' + (boundary[1] or boundary[2]).encode('ascii')
+    require(raw.startswith(sep+b'\r\n'), 'invalid_upload')
+    parts = raw[len(sep):].split(b'\r\n'+sep, len(FIELDS)+1)
+    require(len(parts) == len(FIELDS)+1 and parts[-1] in (b'--',b'--\r\n'), 'invalid_upload')
+    fields = {}
+    for part in parts[:-1]:
+        require(part.startswith(b'\r\n'), 'invalid_upload')
+        headings, blank, payload = part[2:].partition(b'\r\n\r\n')
+        require(blank and len(headings) <= 2048, 'invalid_upload')
+        headers = headings.split(b'\r\n')
+        disp = PART.fullmatch(headers[0])
+        require(disp, 'invalid_upload')
+        key = disp[1].decode('ascii')
+        require(key in FIELDS and key not in fields, 'invalid_upload')
+        if key == 'upload':
+            require(disp[2] is not None and (disp[2] or not payload)
+                    and (len(headers)==1 or (len(headers)==2 and FILE_MIME.fullmatch(headers[1]))),
+                    'invalid_upload')
+        else:
+            require(disp[2] is None and len(headers)==1, 'invalid_upload')
+        require(len(payload) <= (intake.LIMIT if key in ('upload','pasted') else 4096), 'size_limit')
+        fields[key] = [payload if key == 'upload' else payload.decode('utf-8')]
+    require(set(fields)==FIELDS, 'invalid_upload')
+    return fields
+
+
+class Session:
+    """One source and permission basis fixed by the local operator, outside page data."""
+    def __init__(self, db, task, source, basis, *, synthetic=False):
+        intake.source_name(source)
+        selection.excerpt(basis,240)
+        core.config(db,task)
+        if synthetic:
+            require(db.execute('PRAGMA database_list').fetchone()[2] == ''
+                    and source == 'web' and basis == 'synthetic', 'invalid_sample')
+        self.db, self.task, self.source, self.basis = db,task,source,basis
+        self.synthetic = synthetic
+        self.pending = None
+
+    def _version(self):
+        # data_version changes for commits by other connections, total_changes for local writes.
+        return (self.db.execute('PRAGMA data_version').fetchone()[0], self.db.total_changes)
+
+    def expire(self, *, check_changes=False):
+        if self.pending is None:
+            return
+        if time.monotonic() >= self.pending['expiry']:
+            self.pending = None
+        elif check_changes:
+            try:
+                if self.pending['version'] != self._version():
+                    self.pending = None
+            except sqlite3.Error:
+                self.pending = None
+                raise
+
+    def preview(self, fields):
+        self.pending = None
+        if self.synthetic:
+            require(set(fields) == {'sample'}, 'invalid_sample')
+            batch = intake.Batch(intake.sample(fields['sample']), 'csv')
+        else:
+            require(set(fields) == FIELDS-{'ui','csrf'}, 'invalid_upload')
+            require(fields['allowed']=='yes', 'permission_required')
+            require(bool(fields['upload']) != bool(fields['pasted']), 'choose_one_input')
+            mapping = None
+            if fields['mapping'].strip():
+                mapping = core.decode(fields['mapping'])
+                require(isinstance(mapping,dict), 'invalid_mapping')
+            payload = fields['upload'] or fields['pasted']
+            if isinstance(payload, bytes):
+                try:
+                    payload = payload.decode('utf-8')
+                except UnicodeDecodeError:
+                    raise core.Problem('invalid_encoding') from None
+            batch = intake.Batch(payload, fields['fmt'], mapping)
+        snippets = []
+        version = self._version()
+        plan = batch.run(self.db,self.task,self.source,self.basis,preview_rows=snippets)
+        require(self._version() == version, 'plan_changed')
+        self.pending = dict(version=version, ticket=secrets.token_urlsafe(32), expiry=time.monotonic()+LIFETIME,
+                            batch=batch, plan=plan, rows=snippets)
+
+    def finish(self, action, fields):
+        self.expire(check_changes=True)
+        require(action in ('apply','cancel') and 'ticket' in fields
+                and (set(fields)=={'ticket'} or
+                     (action=='apply' and set(fields)=={'ticket','confirm_holds'}
+                      and fields['confirm_holds']=='yes')), 'invalid_form')
+        pending = self.pending
+        require(pending and secrets.compare_digest(pending['ticket'].encode(),fields['ticket'].encode()),
+                'plan_changed')
+        self.pending = None
+        if action == 'cancel':
+            return None
+        return pending['batch'].run(self.db,self.task,self.source,self.basis,
+                                    expected=pending['plan']['plan_id'],
+                                    confirm_holds=fields.get('confirm_holds')=='yes')

@@ -10,17 +10,29 @@
 
 **[GPL-3.0-only](LICENSE)**　完整源码和所有适配器均免费。外部 API、模型和托管可能收费或需要批准，详见[费用与权限](docs/costs.md)。
 
-[快速开始](#快速开始) · [浏览器路径](#browser) · [命令行实操](#命令行实操) · [操作手册](docs/guide.md) · [Agent 接入](#agent-接入) · [验证与排错](#验证与排错) · [贡献与许可](#贡献与许可) · [长期目标与发布条件](docs/milestones.md) · [功能状态与图片覆盖矩阵](docs/coverage.md)
+[快速开始](#快速开始) · [表单与撤回](#forms) · [浏览器路径](#browser) · [命令行实操](#命令行实操) · [操作手册](docs/guide.md) · [Agent 接入](#agent-接入) · [验证与排错](#验证与排错) · [贡献与许可](#贡献与许可) · [长期目标与发布条件](docs/milestones.md) · [功能状态与图片覆盖矩阵](docs/coverage.md)
 
 ## 快速开始
 
 使用包含 SQLite 的 Python 3.9 或更高版本，在 macOS 或其他 POSIX 环境中运行。macOS 已实测。先[下载源码 ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/main.zip) 并进入解压目录，或在空闲位置克隆。运行演示无需联网，也无需安装依赖。
+
+**版本提示**　克隆和上述下载获取公开分支。下方的 `intake-demo` 和 `doctor` 需要包含它们的 0.2.0 开发源码。先用 `python3 -I -S -B run.py --version` 核对。
 
 <!-- example: clone -->
 ```sh
 git clone https://github.com/Eric-s-dev/RUNE.git
 cd RUNE
 ```
+
+<a name="forms"></a>
+### 新功能 · 导入表单并测试撤回
+
+<!-- example: intakeDemo -->
+```sh
+python3 -I -S -B run.py intake-demo
+```
+
+打开终端显示的完整地址，预览「询问表单」。13 行中应新增 4 条、重复 1 条、过滤 8 条。确认第 7 行的拒绝后写入，在审核列表通过 `CA` 的 80 分记录。预览并确认「撤回清单」，队列应剩 3 条，已通过记录归零。`Ctrl+C` 退出并重置。参见[逐步截图](docs/intake.md#desk)和[本机文件与粘贴](docs/intake.md#file)。
 
 <a name="guided"></a>
 ### 从空列表开始

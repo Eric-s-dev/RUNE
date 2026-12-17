@@ -19,8 +19,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'app'))
 
 import core
+import desk
 import exports
 import intake
+import intake_desk
+import intake_views
 import mcp
 import storage
 
@@ -132,6 +135,21 @@ class Intake(unittest.TestCase):
         with self.assertRaisesRegex(core.Problem,'plan_changed'):
             self.plan(ONE,expected=preview['plan_id'])
 
+    def test_per_reference_impact_for_mixed_and_repeated_refusals(self):
+        other = dict(ONE,submission_ref='demo_b')
+        self.apply([ONE,dict(ONE,service_request='GEO audit'),other])
+        core.review(self.db,'sales',[1,3],'approved')
+        plan = self.plan([dict(STOP,permission='declined'),dict(STOP,submission_ref='demo_b'),
+                          STOP,STOP,dict(STOP,submission_ref='abc'),ONE])
+        impacts = [r['new_hold'] for r in plan['rows'] if 'new_hold' in r]
+        self.assertEqual(impacts,[dict(row=2,would_hide=1,approved_to_hide=1),
+                                  dict(row=3,would_hide=2,approved_to_hide=1),
+                                  dict(row=5,would_hide=0,approved_to_hide=0)])
+        self.assertEqual(len(impacts),plan['new_holds'])
+        self.assertNotIn('demo_a',core.dumps(plan))
+        self.apply([STOP])
+        self.assertNotIn('new_hold',self.plan(STOP)['rows'][0])
+
     def test_uncommitted_schema_and_failed_hold_are_atomic(self):
         with patch('core._insert',side_effect=sqlite3.OperationalError):
             with self.assertRaises(sqlite3.OperationalError):
@@ -215,6 +233,13 @@ class Cli(unittest.TestCase):
         self.assertFalse(p.stderr)
         return json.loads(p.stdout)
 
+    def test_desk_scope_must_be_explicit_and_paired(self):
+        for option in [('--intake-source','web'),('--intake-basis','synthetic')]:
+            self.invoke('desk','sales',*option,error='intake_scope_required')
+        self.invoke('desk','sales','--intake-source','a'*31,'--intake-basis','synthetic',
+                    error='invalid_source')
+        self.assertFalse(self.invoke('intake-log','sales'))
+
     def test_cli_preview_apply_and_snapshot(self):
         db = self.state/'local.sqlite'
         before = hashlib.sha256(db.read_bytes()).digest()
@@ -283,6 +308,278 @@ class Cli(unittest.TestCase):
         self.assertEqual((custom['would_add'],custom['rows'][0]['score']),(1,80))
         self.invoke(*args,'--apply',custom['plan_id'])
         self.assertEqual(self.invoke('info','sales')['total'],2)
+
+
+class Native(unittest.TestCase):
+    @unittest.skipUnless(sys.platform=='darwin' and Path('/usr/bin/osascript').is_file(),
+                         'System WebKit for macOS only')
+    def test_layout_and_consent_in_three_languages(self):
+        pages=[]
+        for ui in ('zh','en','ko'):
+            db=core.database(':memory:')
+            self.addCleanup(db.close)
+            core.create(db,'sales',core.task_config(PROFILES,'geo'))
+            session=intake_desk.Session(db,'sales','web','synthetic',synthetic=True)
+            upload=intake_desk.Session(db,'sales','x'*30,'y'*240)
+
+            def add(kind,s=session,**options):
+                body=intake_views.render(s,ui,'synthetic',**options)
+                policy=('<meta http-equiv="Content-Security-Policy" '
+                        'content="default-src \'none\'; style-src \'unsafe-inline\'; form-action \'none\'">')
+                self.assertNotRegex(body, r'(?:href|action|src)="(?:https?:|//)')
+                pages.append(dict(kind='intake-'+kind,language=ui,html=body.replace('<head>','<head>'+policy)))
+            add('start')
+            add('file',upload)
+            session.preview({'sample':'inquiries'})
+            add('review')
+            ack=session.finish('apply',{'ticket':session.pending['ticket'],'confirm_holds':'yes'})
+            add('receipt',result=ack)
+            session.preview({'sample':'withdrawals'})
+            add('hold')
+            add('error',error='plan_changed')
+        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as d:
+            p=subprocess.run(['/usr/bin/osascript','-l','JavaScript',str(ROOT/'tests/desk.js')],
+                    cwd=d,env=dict(HOME=d,TMPDIR=d,LANG='en_US.UTF-8',PATH='/usr/bin:/bin'),
+                    text=True,input=json.dumps(pages),capture_output=True,timeout=45)
+            self.assertEqual(p.returncode,0,p.stderr[:180])
+            result=json.loads(p.stdout)
+            self.assertEqual(result['checks'],54)
+            self.assertFalse(result['issues'],result['issues'][:4])
+
+    @unittest.skipUnless(sys.platform=='darwin' and Path('/usr/bin/osascript').is_file(),
+                         'System WebKit for macOS only')
+    def test_intake_in_webkit(self):
+        import select
+        for mode in ('intake','intake-file'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
+                env = dict(HOME=temp,TMPDIR=temp,PATH='/usr/bin:/bin',LANG='en_US.UTF-8')
+                command=[*CLI,'--state',str(Path(temp)/'state')]
+                if mode=='intake-file':
+                    subprocess.run(command+['create','sales','geo'],cwd=temp,env=env,
+                                   stdin=subprocess.DEVNULL,capture_output=True,check=True,timeout=12)
+                    args=['desk','sales','--intake-basis','synthetic','--intake-source','web']
+                else:
+                    args=['intake-demo']
+                server=subprocess.Popen(command+args,cwd=temp,env=env,stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+                try:
+                    self.assertTrue(select.select([server.stderr],[],[],8)[0])
+                    address = server.stderr.readline().decode().strip()
+                    self.assertRegex(address, r'^http://127\.0\.0\.1:\d+/[\w-]{32}/intake$')
+                    p = subprocess.run(['/usr/bin/osascript','-l','JavaScript',
+                                        str(ROOT/'tests/loopback.js'),mode], input=address,
+                                       text=True,cwd=temp,env=env,capture_output=True,timeout=45)
+                    self.assertEqual(p.returncode,0,p.stderr[-180:])
+                    self.assertEqual(p.stdout.strip(), 'imported' if mode=='intake-file' else 'withheld')
+                    if mode=='intake':
+                        self.assertFalse((Path(temp)/'state').exists())
+                    else:
+                        result = subprocess.check_output(command+['list','sales'],env=env,cwd=temp,timeout=8)
+                        self.assertEqual({r['source_id'] for r in json.loads(result)['items']},{'wf1','wf2'})
+                finally:
+                    server.terminate()
+                    server.wait(timeout=5)
+                    server.stderr.close()
+
+
+class Web(unittest.TestCase):
+    """Real HTTP messages to a loopback listener, with an isolated synthetic store."""
+    mime = 'multipart/form-data; boundary="Rune.Test-01"'
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name)/'test.sqlite'
+        self.db = core.database(self.path)
+        self.addCleanup(self.db.close)
+        core.create(self.db,'sales',core.task_config(PROFILES,'geo'))
+        self.session = intake_desk.Session(self.db,'sales','web','synthetic')
+        self.s = desk.server(self.db,'sales','',True,allow_export=True,intake=self.session)
+        self.addCleanup(self.s.server_close)
+        self.s.timeout = 3
+
+    def request(self, path, data=None, *, status=200, headers=None):
+        conn = http.client.HTTPConnection('127.0.0.1',self.s.server_port,timeout=4)
+        try:
+            default = {'Origin':'http://'+self.s.host}
+            if isinstance(data,dict):
+                data = urlencode(dict({'ui':'en','csrf':self.s.token},**data))
+                default['Content-Type'] = 'application/x-www-form-urlencoded'
+            elif data is not None:
+                default['Content-Type'] = self.mime
+            default.update(headers or {})
+            conn.request('GET' if data is None else 'POST',self.s.prefix+path,data,default)
+            self.s.handle_request()
+            response = conn.getresponse()
+            body = response.read().decode()
+            self.assertEqual(response.status,status,(path,body[-170:]))
+            self.assertEqual(response.getheader('Cache-Control'),'no-store')
+            self.assertIn("form-action 'self'",response.getheader('Content-Security-Policy'))
+            return body
+        finally:
+            conn.close()
+
+    def form(self, **overrides):
+        values = dict(csrf=self.s.token,ui='en',allowed='yes',fmt='json',
+                      mapping='',upload=core.dumps(ONE).encode(),pasted='')
+        values.update(overrides)
+        body = b''
+        for key,value in values.items():
+            heading = '--Rune.Test-01\r\nContent-Disposition: form-data; name="'+key+'"'
+            if key == 'upload':
+                heading += '; filename="../../ignored.csv"\r\nContent-Type: text/csv'
+            raw = value if isinstance(value,bytes) else value.encode()
+            body += heading.encode()+b'\r\n\r\n'+raw+b'\r\n'
+        return body+b'--Rune.Test-01--\r\n'
+
+    def preview(self, **changes):
+        body = self.request('/intake-preview',self.form(**changes))
+        self.assertIn('data-step="2"',body)
+        match = re.findall(r'name="ticket" value="([\w-]{43})"',body)
+        self.assertEqual(len(match),2)
+        self.assertEqual(match[0],match[1])
+        return {'ticket':match[0]}
+
+    def test_cancel_replace_expire_and_replay(self):
+        self.assertIn('enctype="multipart/form-data"',self.request('/intake'))
+        first = self.preview()
+        self.assertIn(first['ticket'],self.request('/intake?ui=ko'))
+        self.assertFalse(core.details(self.db,'sales')['total'])
+        newer = self.preview()
+        self.assertNotEqual(first,newer)
+        self.request('/intake-apply',first,status=409)
+        self.assertIn('Preview cancelled',self.request('/intake-cancel',newer))
+        self.request('/intake-apply',newer,status=409)
+        expired = self.preview()
+        self.session.pending['expiry'] = 0
+        self.request('/intake-apply',expired,status=409)
+        self.assertIsNone(self.session.pending)
+        self.assertFalse(intake.log(self.db,'sales'))
+        ticket = self.preview()
+        self.request('/intake-apply',dict(ticket,csrf='bad'),status=403)
+        self.request('/intake-apply',dict(ticket,ids=1),status=400)
+        self.request('/intake-apply',dict(ticket,source='other'),status=400)
+        self.assertIn('data-added="1"',self.request('/intake-apply',ticket))
+        self.request('/intake-apply',ticket,status=409)
+        self.assertEqual(len(intake.log(self.db,'sales')),1)
+        self.assertIn('Added 1',self.request('/intake?ui=en'))
+
+    def test_withdrawal_covers_queue_evidence_approval_and_download(self):
+        self.request('/intake-apply',self.preview())
+        self.request('/review',dict(ids='1',status='approved',expected='pending'))
+        self.assertIn('GEO quote',self.request('/?id=1'))
+        expected = exports.approved(self.db,'sales',{})['items_sha256']
+        data = dict(format='json',filters='{}',expected=expected)
+        self.assertEqual(json.loads(self.request('/approved',data))['total'],1)
+        blocked = dict(STOP,service_request='NEVER_RENDER_THIS')
+        ticket = self.preview(upload=core.dumps(blocked))
+        preview = self.request('/intake?ui=en')
+        self.assertIn('Already approved 1',preview)
+        self.assertIn('#1 · demo_a</bdi>',preview)
+        self.assertIn('Hide 1 · Approved 1',preview)
+        self.assertNotIn('NEVER_RENDER_THIS',preview)
+        self.assertIn('confirm_holds_required',self.request('/intake-apply',ticket,status=400))
+        self.assertEqual(core.details(self.db,'sales')['total'],1)
+        ticket = self.preview(upload=core.dumps(blocked))
+        result = self.request('/intake-apply',dict(ticket,confirm_holds='yes'))
+        self.assertIn('data-hidden="1"',result)
+        self.assertEqual(json.loads(self.request('/export'))['total'],0)
+        self.request('/?id=1',status=400)
+        self.request('/approved',data,status=409)
+        self.request('/review',dict(ids=1,status='pending',expected='approved'),status=400)
+        self.assertNotIn('GEO quote',self.request('/intake-preview',self.form()))
+        self.assertNotIn('NEVER_RENDER_THIS','\n'.join(self.db.iterdump()))
+
+    def test_changes_in_another_connection_disable_an_old_preview(self):
+        ticket = self.preview()
+        peer = core.database(self.path)
+        self.addCleanup(peer.close)
+        args = peer,'sales','web','synthetic',core.dumps(STOP),'json'
+        plan = intake.process(*args)
+        intake.process(*args,expected=plan['plan_id'],confirm_holds=True)
+        body = self.request('/intake?ui=en')
+        self.assertNotIn('GEO quote',body)
+        self.assertIn('data-step="1"',body)
+        self.assertIsNone(self.session.pending)
+        self.request('/intake-apply',ticket,status=409)
+        self.assertFalse(core.details(self.db,'sales')['total'])
+        self.assertNotIn('GEO quote',self.request('/intake-preview',self.form()))
+
+    def test_scope_and_review_changes_invalidate_pending_upload(self):
+        self.request('/intake-apply',self.preview())
+        ticket = self.preview(upload=core.dumps(STOP))
+        core.review(self.db,'sales',[1],'approved')
+        core.review(self.db,'sales',[1],'pending',expected='approved')
+        self.request('/intake-apply',dict(ticket,confirm_holds='yes'),status=409)
+        self.assertEqual(core.get(self.db,'sales',1)['status'],'pending')
+        self.assertEqual(len(intake.log(self.db,'sales',source='web')),1)
+        self.assertEqual(intake.log(self.db,'sales',source='other'),[])
+
+    def test_headers_disabled_and_demo_paths_fail_closed(self):
+        for headers in [{'Host':'localhost'}, {'Origin':'null'}, {'Sec-Fetch-Site':'cross-site'},
+                        {'Content-Type':'application/json'}, {'Transfer-Encoding':'identity'}]:
+            self.request('/intake-preview',self.form(),headers=headers,status=403)
+        self.request('/intake-preview',self.form(),headers={'Content-Length':str(intake_desk.MAX_BODY+1)},
+                     status=413)
+        self.request('/intake-preview',self.form(csrf='invalid'),status=403)
+        self.request('/intake-preview',dict(sample='inquiries'),status=403)
+        self.request('/intake?ui=en&ui=zh',status=400)
+        self.request('/intake?id=1',status=400)
+        self.request('/intake?ui=xx',status=400)
+        self.s.intake = None
+        self.request('/intake',status=404)
+        self.request('/intake-preview',self.form(),status=403)
+        self.request('/intake-apply',{'ticket':'bogus'},status=403)
+        with self.assertRaisesRegex(core.Problem,'invalid_sample'):
+            intake_desk.Session(self.db,'sales','web','synthetic',synthetic=True)
+        memory = core.database(':memory:')
+        self.addCleanup(memory.close)
+        core.create(memory,'sales',core.task_config(PROFILES,'geo'))
+        self.s = desk.server(memory,'sales','',True,allow_export=True,
+                             intake=intake_desk.Session(memory,'sales','web','synthetic',synthetic=True))
+        self.addCleanup(self.s.server_close)
+        self.request('/intake-preview',self.form(),status=403)
+        self.request('/intake-preview',dict(sample='../inquiries'),status=400)
+        self.request('/intake-preview',dict(sample='inquiries',upload='fake'),status=400)
+        with patch('intake.Path.read_bytes',return_value=b'changed'):
+            self.assertIn('sample_changed',self.request('/intake-preview',dict(sample='inquiries'),status=400))
+        self.assertFalse(intake.log(self.db,'sales'))
+        self.assertFalse(intake.log(memory,'sales'))
+
+    def test_flat_upload_parser_and_validation(self):
+        good = self.form()
+        self.assertEqual(intake_desk.form(good[:-2],self.mime)['upload'],[core.dumps(ONE).encode()])
+        for data in [good+b'\r\n',good[:-4],b'a'+good,good.replace(b'\r\n',b'\n'),
+                     good.replace(b'name="fmt"',b'name="ui"'),
+                     good.replace(b'name="fmt"',b'name="unknown"'),
+                     good.replace(b'ignored.csv',b'bad"\r\nX: 1'),
+                     good.replace(b'text/csv',b'multipart/mixed; boundary=child'),
+                     good.replace(b'../../ignored.csv',b''), self.form(mapping='m'*4097),
+                     self.form(fmt='bad'), self.form(mapping='[]'), self.form(ui='xx'),
+                     self.form(pasted='both'), self.form(upload=b''), self.form(allowed='no'),
+                     self.form(upload=b'\xff'), self.form(pasted=b'\xff',upload=b'')]:
+            with self.subTest(length=len(data)):
+                self.request('/intake-preview',data,status=400)
+        for mime in ['text/plain',self.mime+'; other=value',self.mime.replace('Rune.Test-01','x'*71)]:
+            with self.assertRaises(core.Problem):
+                intake_desk.form(good,mime)
+        with self.assertRaisesRegex(core.Problem,'size_limit'):
+            intake_desk.form(self.form(upload=b'a'*(intake.LIMIT+1)),self.mime)
+        self.assertFalse(intake.log(self.db,'sales'))
+        self.assertIsNone(self.session.pending)
+        self.assertFalse(core.details(self.db,'sales')['total'])
+
+    def test_mapped_fields_and_escaped_rendering(self):
+        doc = 'id\tstatus\tbody\r\nq2\tallowed\tGEO <b>quote</b>\r\nq3\tunknown\tNEVER_SHOW'
+        mapping = dict(source_id='id',permission='status',text='body')
+        ticket = self.preview(upload=b'',pasted=doc,mapping=core.dumps(mapping),fmt='tsv')
+        page = self.request('/intake?ui=ko')
+        self.assertIn('&lt;b&gt;quote&lt;/b&gt;',page)
+        self.assertNotIn('<b>quote</b>',page)
+        self.assertNotIn('NEVER_SHOW',page)
+        self.request('/intake-apply',ticket)
+        self.assertEqual(core.get(self.db,'sales',1)['evidence']['text'],'GEO <b>quote</b>')
+        self.assertNotIn('NEVER_SHOW','\n'.join(self.db.iterdump()))
 
 
 if __name__=='__main__':

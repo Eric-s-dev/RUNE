@@ -154,30 +154,47 @@ def _create_tables(db):
                   at TEXT NOT NULL, source TEXT NOT NULL, summary TEXT NOT NULL)""")
 
 
-def log(db, task):
+def log(db, task, *, source=None):
     core.config(db, task)
     if not _initialized(db):
         return []
+    sql = 'SELECT id,at,source,summary FROM intake_log WHERE task=?'
+    params = [task]
+    if source is not None:
+        source_name(source)
+        sql += ' AND source=?'
+        params.append(source)
     return [dict(id=row[0], at=row[1], source=row[2], **core.decode(row[3]))
-            for row in db.execute('SELECT id,at,source,summary FROM intake_log '
-                                  'WHERE task=? ORDER BY id DESC LIMIT 100', (task,))]
+            for row in db.execute(sql+' ORDER BY id DESC LIMIT 100', params)]
 
 
 def _scope(db, task, source, rows, refusals, initialized):
     keys = {r['source_id']:core.digest([task,source,r['source_id']]) for _,r in rows}
-    prior, affected = set(), []
+    prior, affected, impact = set(), [], {}
     if initialized:
         for ref, digest in keys.items():
             if db.execute('SELECT 1 FROM intake_holds WHERE task=? AND ref=?',
                           (task,digest)).fetchone():
                 prior.add(ref)
             elif ref in refusals:
-                affected.extend(tuple(row) for row in db.execute(
+                versions = [tuple(row) for row in db.execute(
                     """SELECT l.id,l.status,(SELECT max(rowid) FROM history WHERE lead=l.id)
                        FROM intake_keys k JOIN leads l ON l.id=k.lead AND l.task=k.task
-                       WHERE k.task=? AND k.ref=? ORDER BY l.id""", (task,digest)))
+                       WHERE k.task=? AND k.ref=? ORDER BY l.id""", (task,digest))]
+                affected.extend(versions)
+                impact[ref] = versions
     pending = [(keys[ref],reason) for ref,reason in refusals.items() if ref not in prior]
-    return keys, prior, affected, pending
+    # Assign the impact to the first row carrying the effective (strongest) refusal.
+    # Only row numbers and counts leave the CLI. Never echo an input reference there.
+    changes = {}
+    for n,(permission,item) in enumerate(rows,1):
+        ref = item['source_id']
+        if ref in prior or permission != refusals.get(ref) or ref in changes:
+            continue
+        versions = impact.get(ref,())
+        changes[ref] = dict(row=n, would_hide=len(versions),
+                            approved_to_hide=sum(status=='approved' for _,status,_ in versions))
+    return keys, prior, affected, pending, {c['row']:c for c in changes.values()}
 
 
 def _apply(db, task, source, basis, prepared, affected, pending, summary):
@@ -192,7 +209,10 @@ def _apply(db, task, source, basis, prepared, affected, pending, summary):
     for assessed,ref in prepared:
         outcome = core._insert(db,task,[assessed],'intake:'+source,basis)
         require(outcome['added'] == 1, 'plan_changed')
-        db.execute('INSERT INTO intake_keys(lead,task,ref) VALUES(last_insert_rowid(),?,?)', (task,ref))
+        linked = db.execute("""INSERT INTO intake_keys(lead,task,ref)
+                            SELECT id,task,? FROM leads WHERE task=? AND fingerprint=?""",
+                            (ref,task,assessed[2]))
+        require(linked.rowcount == 1, 'plan_changed')
     db.execute('INSERT INTO intake_log(task,at,source,summary) VALUES(?,?,?,?)',
                (task,when,source,core.dumps(summary)))
 
@@ -230,7 +250,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         cfg = core.config(db, task)
         created = db.execute("SELECT created FROM tasks WHERE name=?", (task,)).fetchone()[0]
         initialized = _initialized(db)
-        keys, prior, affected, pending = _scope(db,task,source,rows,refusals,initialized)
+        keys, prior, affected, pending, changes = _scope(db,task,source,rows,refusals,initialized)
         revision = db.execute("SELECT max(id) FROM intake_log WHERE task=? AND source=?",
                               (task,source)).fetchone()[0] if initialized else None
         counts = dict(received=len(rows), would_add=0, duplicates=0, filtered={},
@@ -280,6 +300,8 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
             if reason:
                 counts['filtered'][reason] = counts['filtered'].get(reason,0)+1
                 outcome.update(outcome='filtered',reason=reason)
+            if n in changes:
+                outcome['new_hold'] = changes[n]
             outcomes.append(outcome)
             if preview_rows is not None:
                 snippets.append(dict(outcome, ref=ref, excerpt=snippet))
