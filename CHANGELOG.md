@@ -5,6 +5,8 @@
 
 ## 0.2.0 · 未发布
 
+- 支持自有表单的 CSV、TSV、JSON 映射，预览后确认，拒绝与撤回按来源和编号生效。
+
 - 新增本机 `doctor`，对照 CLI 与两种 MCP 协议并检查默认只读权限。新协议回应补齐 `resultType`。
 
 ## 0.1.0 · 2026-12-17
@@ -23,6 +25,8 @@
 
 ## 0.2.0 · Unreleased
 
+- Added CSV, TSV and JSON form mappings with preview, explicit confirmation and source-scoped refusals and withdrawals.
+
 - Added a local `doctor` check comparing CLI and two MCP paths, including read-only enforcement. Modern responses now include `resultType`.
 
 ## 0.1.0 · 2026-12-17
@@ -40,6 +44,8 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 # RUNE 변경 기록
 
 ## 0.2.0 · 미배포
+
+- CSV, TSV, JSON 양식 매핑과 미리보기, 확인, 출처별 거절 및 철회 처리를 추가했습니다.
 
 - 로컬 `doctor`에서 CLI와 MCP 두 버전, 기본 읽기 전용 권한을 대조합니다. 새 규약 응답에 `resultType`을 추가했습니다.
 

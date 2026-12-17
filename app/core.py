@@ -237,7 +237,7 @@ def create(db, task, cfg):
 def details(db, task):
     cfg = config(db, task)
     counts = dict.fromkeys(STATES, 0)
-    counts.update(dict(db.execute("SELECT status,count(*) FROM leads WHERE task=? GROUP BY status", (task,))))
+    counts.update(dict(db.execute("SELECT status,count(*) FROM leads WHERE task=? AND status!='withheld' GROUP BY status", (task,))))
     return dict(task=task, config=cfg, counts=counts, total=sum(counts.values()))
 
 
@@ -254,6 +254,8 @@ def _assess(cfg, items, origin, basis):
     for i, obj in enumerate(items, 1):
         try:
             r = record(obj)
+            if r['platform'].startswith('rune_form_'):
+                require(origin == 'intake:'+r['platform'][10:], 'reserved_intake_source')
             if origin == 'browser':
                 require(r.get('url'), 'missing_url')
         except Problem as err:
@@ -331,7 +333,7 @@ def checked_import(db, task, items, origin, basis, expected=None):
 
 def get(db, task, id):
     require(type(id) is int and 0 < id < 2**63, "invalid_id")
-    row = db.execute("SELECT * FROM leads WHERE id=? AND task=?", (id, tag(task))).fetchone()
+    row = db.execute("SELECT * FROM leads WHERE id=? AND task=? AND status!='withheld'", (id, tag(task))).fetchone()
     require(row, "not_found")
     item = dict(row)
     for k in ('evidence','reasons'):
@@ -361,7 +363,7 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
     require(type(minimum) is int and 0 <= minimum <= 100, "invalid_range")
     require(type(after_id) is int and 0 <= after_id < 2**63, 'invalid_cursor')
     require(status in ('', *STATES), "invalid_filter")
-    conditions = ["task=?", "score>=?"]
+    conditions = ["task=?", "status!='withheld'", "score>=?"]
     bind = [task, minimum]
     conditions.append("id>?")
     bind.append(after_id)

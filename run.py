@@ -80,6 +80,15 @@ def parser():
                           help='Preview row outcomes in an existing task without storing inputs')
     approval.add_argument('--expect-plan', metavar='PLAN_ID',
                           help='Write only if the input, basis, task and preview still match')
+    intake = command('intake', 'Preview a permitted local form export. Write only with --apply PLAN_ID')
+    intake.add_argument('file', help='UTF-8 CSV, TSV or JSON file, or - for stdin')
+    intake.add_argument('--source', required=True, help='Local form name, up to 35 characters')
+    intake.add_argument('--basis', required=True, help='Permission reference, no personal information')
+    intake.add_argument('--format', choices=('csv','tsv','json'))
+    intake.add_argument('--mapping', help='Optional local JSON mapping of field names to headers')
+    intake.add_argument('--apply', metavar='PLAN_ID')
+    intake.add_argument('--confirm-holds', action='store_true', help='Accept the previewed reference holds')
+    command('intake-log', 'Show the last 100 local intake summaries without excerpts')
     notice_file = command('notice-file', 'Import one cleared, non-personal TED eForms procedure title')
     notice_file.add_argument('file')
     notice_file.add_argument('--language', required=True, help='Exact three-letter eForms language, e.g. ENG')
@@ -179,6 +188,18 @@ def execute(db, args):
         if args.dry_run or args.expect_plan is not None:
             return core.checked_import(db, t, items, fmt, args.basis, args.expect_plan)
         return core.ingest(db, t, items, fmt, args.basis)
+    if op in ('intake','intake-log'):
+        import intake
+        if op == 'intake-log':
+            return intake.log(db,t)
+        fmt = args.format or Path(args.file).suffix.lower().lstrip('.')
+        mapping = None
+        if args.mapping is not None:
+            core.require(args.mapping != '-', 'invalid_mapping')
+            mapping = core.decode(read(args.mapping))
+            core.require(isinstance(mapping,dict), 'invalid_mapping')
+        return intake.process(db,t,args.source,args.basis,read(args.file),fmt,mapping,
+                              expected=args.apply,confirm_holds=args.confirm_holds)
     if op == 'notice-file':
         return eforms.receive(db, t, read(args.file).encode('utf-8'), args.language,
                               args.synthetic, args.permission_ref)
@@ -249,6 +270,8 @@ def task_connection(args):
     readonly = args.action in ('info', 'tasks', 'list', 'show', 'selection-log', 'export')
     if args.action == 'import':
         readonly = args.dry_run
+    if args.action in ('intake','intake-log'):
+        readonly = args.action == 'intake-log' or args.apply is None
     if args.action in ('desk', 'mcp'):
         readonly = not (args.selection_basis or args.allow_review
                         or getattr(args, 'browser_run', None) is not None

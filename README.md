@@ -116,6 +116,8 @@ python3 -I -S -B run.py sources
 
 ## 命令行实操
 
+**自有表单**　将获准处理的非个人询问按[表单指南](docs/intake.md)映射成 CSV、TSV 或 JSON。`intake` 先预览每行的许可、去重和评分结果。操作人确认后才写入。撤回会屏蔽该来源和编号下的全部版本，SQLite 仍保留原文。
+
 下面创建一个与演示隔离的持久任务。请按顺序在**同一个终端**执行。`REVIEW_DIR` 指向项目下新建的私有目录。保存打印的路径，重开终端后可以恢复。`${REVIEW_DIR:?}` 在变量未设置时阻止命令继续。
 
 <!-- example: fresh -->
@@ -221,7 +223,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 验证与排错
 
-**先做快速自检。** 在源码根目录运行下面的命令，七组共 21 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
+**先做快速自检。** 在源码根目录运行下面的命令，八组共 25 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
 
 <!-- example: quickCheck -->
 ```sh
@@ -238,10 +240,11 @@ python3 -I -S -B tests/contracts.py
 python3 -I -S -B tests/browser.py
 python3 -I -S -B tests/sources.py
 python3 -I -S -B tests/exports.py
+python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/guides.py
 ```
 
-七组检查覆盖业务与协议、独立进程、渠道契约、浏览器、来源边界、导出和文档示例。每组应以 `OK` 结束。非 macOS 系统会跳过部分原生测试。详见[验收记录](docs/acceptance.md#zh)。
+八组检查覆盖业务与协议、独立进程、渠道契约、浏览器、来源边界、导出、表单权限和文档示例。每组应以 `OK` 结束。非 macOS 系统会跳过部分原生测试。详见[验收记录](docs/acceptance.md#zh)。
 
 | 现象 | 处理 |
 | --- | --- |

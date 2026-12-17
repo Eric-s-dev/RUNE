@@ -55,6 +55,7 @@ python3 -I -S -B tests/contracts.py
 python3 -I -S -B tests/browser.py
 python3 -I -S -B tests/sources.py
 python3 -I -S -B tests/exports.py
+python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/guides.py
 git diff --check
 git diff --cached --check

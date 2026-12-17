@@ -1,0 +1,14 @@
+submission_ref,permission,service_request,context,region,language,published
+g1,allowed,企业想提高 GEO 可见度并询价,官网资料,SG,zh,2026-05-10T09:00:00+08:00
+g2,allowed,Could you send a quote?,AI search audit,CA,en,2026-05-10T10:00:00-04:00
+g3,allowed,AI 검색 견적을 요청합니다.,,KR,ko,2026-05-11T09:00:00+09:00
+l1,allowed,Looking for a freight quote.,,GB,en,2026-05-11T10:00:00Z
+l2,allowed,海运到仁川怎么收费？,,KR,zh,2026-05-12T08:00:00+09:00
+g1,allowed,企业想提高 GEO 可见度并询价,官网资料,SG,zh,2026-05-10T09:00:00+08:00
+r1,declined,,,,,
+u1,unknown,,,,,
+o1,allowed,We offer GEO and shipping services.,,GB,en,2026-05-13T11:30:00Z
+x1,allowed,请问包装有其他颜色吗？,,SG,zh,2026-05-14T14:20:00+08:00
+l1,allowed,Looking for a freight quote.,,GB,en,2026-05-11T10:00:00Z
+g4,allowed,Comparing GEO tools.,,US,en,2026-05-14T13:00:00Z
+l3,allowed,해상 운송에 관심이 있습니다.,,KR,ko,2026-05-15T09:00:00+09:00

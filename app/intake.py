@@ -1,0 +1,301 @@
+"""Permission-aware intake of minimal, operator-provided form exports. No remote I/O."""
+import csv
+import hashlib
+import io
+import re
+import unicodedata
+from pathlib import Path
+
+import core
+import selection
+from core import Problem, require
+
+FIELDS = ('source_id', 'permission', 'text', 'context', 'region', 'language', 'published', 'url')
+DEFAULT = {k:k for k in FIELDS}
+DEFAULT.update(source_id='submission_ref', text='service_request')
+LIMIT = 1024 * 1024
+HOLD = ('declined', 'withdrawn')
+SAMPLES = {
+    'inquiries':'40629d4decf7963cb71108d67a991fd4e90e93a1cf53193b9b2dca365b2a9af7',
+    'withdrawals':'6ef6546d51c2bb164dade39e6842be1c5d4909dbe0768791a8fd84eee706b73c',
+}
+
+
+def sample(name):
+    require(name in SAMPLES, 'invalid_sample')
+    path = Path(__file__).resolve().parents[1]/'examples'/(name+'.csv')
+    require(path.resolve() == path and path.is_file() and path.stat().st_size <= 16384, 'sample_changed')
+    raw = path.read_bytes().replace(b'\r\n', b'\n')
+    require(hashlib.sha256(raw).hexdigest() == SAMPLES[name], 'sample_changed')
+    return raw.decode('utf-8')
+
+
+def source_name(source):
+    require(len(core.tag(source)) <= 30, 'invalid_source')
+    selection.excerpt(source, 30)
+    return 'rune_form_' + source
+
+
+def _header(value):
+    clean = selection.excerpt(value, 64)
+    require(clean == clean.strip() and clean.isprintable(), 'invalid_header')
+    return clean
+
+
+def _keys(header, mapping):
+    require(0 < len(header) <= len(FIELDS), 'invalid_header')
+    require(len({core.norm(_header(k)) for k in header}) == len(header), 'invalid_header')
+    lookup = {v:k for k,v in mapping.items()}
+    require(set(header) <= set(lookup), 'unexpected_column')
+    require({mapping['source_id'], mapping['permission']} <= set(header), 'missing_column')
+    return lookup
+
+
+def _raw_rows(raw, fmt):
+    if fmt == 'json':
+        items = core.decode(raw)
+        if isinstance(items, dict):
+            items = [items]
+        require(isinstance(items, list) and 1 <= len(items) <= 500, 'expected_1_to_500')
+        for item in items:
+            require(isinstance(item, dict), 'invalid_form')
+            yield item
+        return
+    require(fmt in ('csv', 'tsv'), 'invalid_format')
+    reader = csv.reader(io.StringIO(raw, newline=''), strict=True,
+                        delimiter='\t' if fmt == 'tsv' else ',')
+    try:
+        names = next(reader, [])
+        require(names and len(names) <= len(FIELDS) and len(set(names)) == len(names), 'invalid_header')
+        for fields in reader:
+            require(len(fields) == len(names), 'invalid_csv')
+            yield dict(zip(names, fields))
+    except csv.Error:
+        raise Problem('invalid_csv') from None
+
+
+def _prepare(raw, fmt, mapping):
+    require(isinstance(raw, str) and len(raw.encode('utf-8')) <= LIMIT, 'size_limit')
+    if mapping is None:
+        mapping = DEFAULT
+    require(isinstance(mapping, dict) and {'source_id', 'permission'} <= set(mapping) <= set(FIELDS),
+            'invalid_mapping')
+    names = [core.norm(_header(v)) for v in mapping.values()]
+    require(len(set(names)) == len(names), 'invalid_mapping')
+    rows = []
+    refusals = {}
+    undecided = set()
+    for n, item in enumerate(_raw_rows(raw.removeprefix('\ufeff'), fmt), 1):
+        require(n <= 500, 'expected_1_to_500')
+        try:
+            lookup = _keys(list(item), mapping)
+            require(all(isinstance(v, str) for v in item.values()), 'non_text_cell')
+            r = {lookup[k]:v for k,v in item.items()}
+            ref = r['source_id']
+            require(re.fullmatch('[a-z0-9][a-z0-9_-]{0,63}', ref), 'invalid_reference')
+            selection.excerpt(ref, 64)
+            permission = r.pop('permission') or 'unknown'
+            require(permission in ('allowed', 'unknown', *HOLD), 'invalid_permission')
+            if permission in HOLD:
+                # A refusal takes priority over all permitted versions, irrespective of order.
+                if ref not in refusals or permission == 'withdrawn':
+                    refusals[ref] = permission
+            elif permission == 'unknown':
+                undecided.add(ref)
+            rows.append((permission, r if permission == 'allowed' else {'source_id':ref}))
+        except Problem as exc:
+            raise Problem(f'row_{n}:{exc}') from None
+    require(rows, 'expected_1_to_500')
+    for permission, row in rows:
+        ref = row['source_id']
+        if ref in refusals or ref in undecided:
+            row.clear()
+            row['source_id'] = ref
+    return rows, refusals, undecided
+
+
+def _validate(row, platform):
+    row = core.input_lines(row)
+    require(row.get('text'), 'missing_text')
+    for key, value in row.items():
+        if value == '' or key == 'published':
+            continue
+        if key in ('language','region'):
+            require(value.isprintable() and value.strip() == value and len(value) <= 64, 'invalid_label')
+        if key == 'url':
+            selection.url(value)
+        selection.excerpt(value, 4000 if key == 'text' else 1024 if key in ('url','context') else 200)
+        if key in ('text','context'):
+            reason = selection.barrier(value)
+            if reason:
+                raise Problem(reason)
+        first = next((ch for ch in unicodedata.normalize('NFKC', value)
+                      if not ch.isspace() and unicodedata.category(ch) != 'Cf'), '')
+        require(first and first not in '=+-@', 'unsafe_cell')
+    return core.record(dict(row, platform=platform))
+
+
+def _initialized(db):
+    names = {row[0] for row in db.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN "
+        "('intake_keys','intake_holds','intake_log')")}
+    require(len(names) in (0,3), 'incomplete_intake_schema')
+    return bool(names)
+
+
+def _create_tables(db):
+    # Keep DDL inside the same transaction as the first confirmed batch. No executescript.
+    db.execute("""CREATE TABLE intake_keys(lead INTEGER PRIMARY KEY REFERENCES leads(id),
+                  task TEXT NOT NULL REFERENCES tasks(name), ref TEXT NOT NULL)""")
+    db.execute("CREATE INDEX intake_by_key ON intake_keys(task,ref)")
+    db.execute("""CREATE TABLE intake_holds(task TEXT NOT NULL REFERENCES tasks(name),
+                  ref TEXT NOT NULL, at TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(task,ref))""")
+    db.execute("""CREATE TABLE intake_log(id INTEGER PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks(name),
+                  at TEXT NOT NULL, source TEXT NOT NULL, summary TEXT NOT NULL)""")
+
+
+def log(db, task):
+    core.config(db, task)
+    if not _initialized(db):
+        return []
+    return [dict(id=row[0], at=row[1], source=row[2], **core.decode(row[3]))
+            for row in db.execute('SELECT id,at,source,summary FROM intake_log '
+                                  'WHERE task=? ORDER BY id DESC LIMIT 100', (task,))]
+
+
+def _scope(db, task, source, rows, refusals, initialized):
+    keys = {r['source_id']:core.digest([task,source,r['source_id']]) for _,r in rows}
+    prior, affected = set(), []
+    if initialized:
+        for ref, digest in keys.items():
+            if db.execute('SELECT 1 FROM intake_holds WHERE task=? AND ref=?',
+                          (task,digest)).fetchone():
+                prior.add(ref)
+            elif ref in refusals:
+                affected.extend(tuple(row) for row in db.execute(
+                    """SELECT l.id,l.status,(SELECT max(rowid) FROM history WHERE lead=l.id)
+                       FROM intake_keys k JOIN leads l ON l.id=k.lead AND l.task=k.task
+                       WHERE k.task=? AND k.ref=? ORDER BY l.id""", (task,digest)))
+    pending = [(keys[ref],reason) for ref,reason in refusals.items() if ref not in prior]
+    return keys, prior, affected, pending
+
+
+def _apply(db, task, source, basis, prepared, affected, pending, summary):
+    when = core.stamp()
+    for digest,reason in pending:
+        db.execute('INSERT INTO intake_holds VALUES(?,?,?,?)', (task,digest,when,reason))
+    for ident,status,_ in affected:
+        require(db.execute("UPDATE leads SET status='withheld' WHERE id=? AND task=? AND status=?",
+                          (ident,task,status)).rowcount == 1, 'plan_changed')
+        db.execute("INSERT INTO history VALUES(?,?,?,?,?)",
+                   (ident,status,'withheld',when,'intake_hold'))
+    for assessed,ref in prepared:
+        outcome = core._insert(db,task,[assessed],'intake:'+source,basis)
+        require(outcome['added'] == 1, 'plan_changed')
+        db.execute('INSERT INTO intake_keys(lead,task,ref) VALUES(last_insert_rowid(),?,?)', (task,ref))
+    db.execute('INSERT INTO intake_log(task,at,source,summary) VALUES(?,?,?,?)',
+               (task,when,source,core.dumps(summary)))
+
+
+def process(db, task, source, basis, raw, fmt='csv', mapping=None, *, expected=None,
+            confirm_holds=False, preview_rows=None):
+    """Default to read-only planning. Bind the batch, mapping, rules and current review state."""
+    batch = Batch(raw, fmt, mapping)
+    return batch.run(db, task, source, basis, expected=expected,
+                     confirm_holds=confirm_holds, preview_rows=preview_rows)
+
+
+class Batch:
+    """Parsed once in memory. Exclude raw uploads and refused text from the pending preview."""
+    def __init__(self, raw, fmt, mapping=None):
+        self.rows, self.refusals, self.undecided = _prepare(raw, fmt, mapping)
+        self.content_id = core.digest([raw, fmt, mapping])
+        self.fmt = fmt
+
+    def run(self, db, task, source, basis, *, expected=None, confirm_holds=False, preview_rows=None):
+        return _process(db, task, source, basis, self, expected, confirm_holds, preview_rows)
+
+
+def _process(db, task, source, basis, batch, expected, confirm_holds, preview_rows):
+    require(not db.in_transaction, 'transaction_in_progress')
+    require(expected is None or (isinstance(expected, str) and
+            re.fullmatch('[0-9a-f]{64}', expected)), 'invalid_plan_id')
+    require(type(confirm_holds) is bool and (not confirm_holds or expected is not None),
+            'preview_required')
+    platform = source_name(source)
+    selection.excerpt(basis, 240)
+    rows, refusals, undecided = batch.rows, batch.refusals, batch.undecided
+    with db:
+        db.execute('BEGIN' if expected is None else 'BEGIN IMMEDIATE')
+        cfg = core.config(db, task)
+        created = db.execute("SELECT created FROM tasks WHERE name=?", (task,)).fetchone()[0]
+        initialized = _initialized(db)
+        keys, prior, affected, pending = _scope(db,task,source,rows,refusals,initialized)
+        revision = db.execute("SELECT max(id) FROM intake_log WHERE task=? AND source=?",
+                              (task,source)).fetchone()[0] if initialized else None
+        counts = dict(received=len(rows), would_add=0, duplicates=0, filtered={},
+                      new_holds=len(pending), would_hide=len(affected),
+                      approved_to_hide=sum(status=='approved' for _,status,_ in affected))
+        outcomes, prepared, first, snippets = [], [], {}, []
+        for n,(permission,input_row) in enumerate(rows,1):
+            ref = input_row['source_id']
+            outcome = dict(row=n)
+            snippet = ''
+            reason = None
+            if permission != 'allowed':
+                reason = permission
+            elif ref in prior or ref in refusals:
+                # Never cache the content of a previously blocked reference in a desk preview.
+                input_row.clear()
+                input_row['source_id'] = ref
+                reason = 'withheld'
+            elif ref in undecided:
+                reason = 'unknown'
+            else:
+                try:
+                    record = _validate(input_row,platform)
+                except Problem as err:
+                    raise Problem(f'row_{n}:{err}') from None
+                assessed = core._assess(cfg, [record], 'intake:'+source, basis)[0]
+                _, score, fingerprint = assessed
+                if isinstance(score, str):
+                    reason = score
+                elif fingerprint in first:
+                    counts['duplicates'] += 1
+                    outcome.update(outcome='duplicate_in_batch', first_row=first[fingerprint])
+                elif db.execute("SELECT 1 FROM leads WHERE task=? AND fingerprint=?",
+                                (task,fingerprint)).fetchone():
+                    require(initialized and db.execute(
+                        """SELECT 1 FROM intake_keys k JOIN leads l ON l.id=k.lead AND l.task=k.task
+                           WHERE k.task=? AND k.ref=? AND l.fingerprint=?""",
+                        (task, keys[ref], fingerprint)).fetchone(), 'source_conflict')
+                    counts['duplicates'] += 1
+                    outcome.update(outcome='already_stored')
+                else:
+                    first[fingerprint] = n
+                    counts['would_add'] += 1
+                    outcome.update(outcome='would_add',score=score[0],points=score[1]['points'])
+                    prepared.append((assessed,keys[ref]))
+                    snippet = record['text'][:160]
+            if reason:
+                counts['filtered'][reason] = counts['filtered'].get(reason,0)+1
+                outcome.update(outcome='filtered',reason=reason)
+            outcomes.append(outcome)
+            if preview_rows is not None:
+                snippets.append(dict(outcome, ref=ref, excerpt=snippet))
+        plan = core.digest(['rune-intake-v1', task,created,cfg,source,basis,revision,
+                            batch.content_id,counts,outcomes,affected,pending])
+        if expected is None:
+            if preview_rows is not None:
+                preview_rows.extend(snippets)
+            return dict(counts, task=task,source=source,dry_run=True,rows=outcomes,plan_id=plan)
+        require(expected == plan, 'plan_changed')
+        require(not pending or confirm_holds, 'confirm_holds_required')
+        counts['added'] = counts.pop('would_add')
+        counts['hidden'] = counts.pop('would_hide')
+        counts['approved_hidden'] = counts.pop('approved_to_hide')
+        summary = dict(counts, format=batch.fmt, applied_plan=plan, basis_sha256=core.digest(basis))
+        if not initialized:
+            _create_tables(db)
+        _apply(db, task, source, basis, prepared, affected, pending, summary)
+        return dict(summary, task=task, source=source)

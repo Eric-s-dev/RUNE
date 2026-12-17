@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parent
 QUICK = {
     'check': ('Review.test_profiles_and_evidence', 'Review.test_versions_and_review',
               'Protocol.test_modern', 'Cli.test_real_stdio', 'Feeds.test_feed'),
-    'offline': ('Acceptance.test_geo', 'Acceptance.test_logistics'),
+    'offline': ('Acceptance.test_geo', 'Acceptance.test_logistics',
+                'Doctor.test_real_subprocess_both_protocols_and_clean_state'),
     'contracts': ('Contracts.test_registry_is_offline_and_all_samples_are_executable',
                   'ProcessBoundary.test_stdio_contract_discovery_no_import'),
     'browser': ('Selections.test_manual_permission_and_local_json_form',
@@ -23,6 +24,8 @@ QUICK = {
     'exports': ('Workflow.test_cli_mcp_desk_roundtrip', 'Workflow.test_desk_selection_and_bulk_review',
                 'Workflow.test_guided_from_empty', 'Workflow.test_native_form_submissions',
                 'Workflow.test_preconnect_cannot_stall_the_desk'),
+    'intake': ('Intake.test_profile_replay_and_summary', 'Intake.test_hold_scope_versions_and_all_readers',
+               'Intake.test_stale_approval_and_single_use_plan'),
     'guides': ('Documentation.test_local_links', 'Documentation.test_language_parity',
                'Walkthrough.test_quick_start'),
 }
@@ -82,7 +85,7 @@ def verify(full=False, progress=None):
 
 def main():
     flags = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    flags.add_argument('--full', action='store_true', help='Run all seven suites, including native checks where available')
+    flags.add_argument('--full', action='store_true', help='Run all eight suites, including native checks where available')
     flags.add_argument('--json', action='store_true', help='Emit a single machine-readable summary')
     args = flags.parse_args()
 

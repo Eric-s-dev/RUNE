@@ -116,6 +116,8 @@ python3 -I -S -B run.py sources
 
 ## CLI walkthrough
 
+**Own form exports**　[Map permitted non-personal inquiries](docs/intake.en.md) from CSV, TSV or JSON. `intake` previews permission, duplicates and scores per row. A person must confirm the write. Withdrawal hides all versions for that source and reference. SQLite retains the original evidence.
+
 Create a persistent task separate from the demo. Run all steps **in the same terminal**, in order. `REVIEW_DIR` points to a fresh private directory under the project. Keep the printed path to resume in another session. `${REVIEW_DIR:?}` stops the command if the variable is unset or empty.
 
 <!-- example: fresh -->
@@ -221,7 +223,7 @@ See the [offline MCP check](docs/guide.en.md#mcp) and [host configuration matrix
 
 ## Verification and troubleshooting
 
-**Start with a quick check.** From the source root run the command below. It covers 21 tests across seven suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+**Start with a quick check.** From the source root run the command below. It covers 25 tests across eight suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
 
 <!-- example: quickCheck -->
 ```sh
@@ -238,10 +240,11 @@ python3 -I -S -B tests/contracts.py
 python3 -I -S -B tests/browser.py
 python3 -I -S -B tests/sources.py
 python3 -I -S -B tests/exports.py
+python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/guides.py
 ```
 
-Seven suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](docs/acceptance.md#en).
+Eight suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports, form permissions and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](docs/acceptance.md#en).
 
 | Symptom | Action |
 | --- | --- |

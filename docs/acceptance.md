@@ -12,6 +12,7 @@ python3 -I -S -B tests/contracts.py
 python3 -I -S -B tests/browser.py
 python3 -I -S -B tests/sources.py
 python3 -I -S -B tests/exports.py
+python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/guides.py
 ```
 
@@ -23,8 +24,9 @@ python3 -I -S -B tests/guides.py
 | [browser.py](../tests/browser.py) | 38 | OK |
 | [sources.py](../tests/sources.py) | 16 | OK |
 | [exports.py](../tests/exports.py) | 20 | OK |
+| [intake.py](../tests/intake.py) | 10 | OK |
 | [guides.py](../tests/guides.py) | 24 | OK |
-| **Total** | **173** | **OK** |
+| **Total** | **183** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录

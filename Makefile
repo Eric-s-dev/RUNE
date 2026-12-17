@@ -8,7 +8,7 @@ help:
 	  'make demo     Run the local guided demo with synthetic data' \
 	  'make doctor   Compare read-only MCP calls with our CLI, without a host' \
 	  'make quick    Run the focused offline checks' \
-	  'make test     Run all seven test suites (JSON)' \
+	  'make test     Run all eight test suites (JSON)' \
 	  'make version  Show the application version and license'
 
 demo:

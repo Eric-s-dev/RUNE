@@ -116,6 +116,8 @@ python3 -I -S -B run.py sources
 
 ## CLI 실습
 
+**자체 양식**　[허가된 비개인 문의](docs/intake.ko.md)를 CSV, TSV 또는 JSON으로 연결합니다. `intake`는 행별 허가, 중복 여부와 점수를 미리 보여 줍니다. 확인 후에만 저장됩니다. 철회하면 같은 출처와 번호의 모든 버전이 숨겨지며 SQLite에 원문은 남습니다.
+
 데모와 분리된 작업을 만들어 디스크에 저장합니다. 아래 명령을 **같은 터미널에서 순서대로** 실행하세요. `REVIEW_DIR`은 프로젝트 아래 새로 만든 개인용 디렉터리입니다. 다른 터미널에서 이어서 작업하려면 출력된 경로를 보관하세요. `${REVIEW_DIR:?}`는 변수가 비어 있거나 설정되지 않았을 때 실행을 중단합니다.
 
 <!-- example: fresh -->
@@ -221,7 +223,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 검증 및 문제 해결
 
-**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 7개 묶음에서 21개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
+**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 8개 묶음에서 25개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
 
 <!-- example: quickCheck -->
 ```sh
@@ -238,10 +240,11 @@ python3 -I -S -B tests/contracts.py
 python3 -I -S -B tests/browser.py
 python3 -I -S -B tests/sources.py
 python3 -I -S -B tests/exports.py
+python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/guides.py
 ```
 
-일곱 테스트 묶음은 업무 규칙과 프로토콜, 독립 프로세스, 채널 연동 규격, 브라우저, 데이터 출처 범위, 내보내기와 문서 예시를 검사합니다. 각 실행이 `OK`로 끝나야 합니다. macOS 외 환경에서는 일부 기본 엔진 검증을 건너뜁니다. [검증 기록](docs/acceptance.md#ko)을 확인하세요.
+여덟 테스트 묶음은 업무 규칙과 프로토콜, 독립 프로세스, 채널 연동 규격, 브라우저, 데이터 출처 범위, 내보내기, 양식 권한과 문서 예시를 검사합니다. 각 실행이 `OK`로 끝나야 합니다. macOS 외 환경에서는 일부 기본 엔진 검증을 건너뜁니다. [검증 기록](docs/acceptance.md#ko)을 확인하세요.
 
 | 증상 | 해결 방법 |
 | --- | --- |
