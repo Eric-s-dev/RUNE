@@ -1,0 +1,254 @@
+[简体中文](README.md) · **English** · [한국어](README.ko.md)
+
+# <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
+
+**An offline lead review desk for browsers, the CLI and MCP.** Import permitted inquiries once. RUNE flags duplicates, explains each match and keeps the evidence with every human decision. Export only the records you approve.
+
+**Python standard library · Local SQLite · No account or API key required**　Try the GEO and logistics profiles or define your own industry, regions and keywords. Fixtures are synthetic. Live platform and browser-agent integrations remain on the roadmap. RUNE never contacts people.
+
+**[GPL-3.0-only](LICENSE)**　The complete source and all adapters are free. External APIs, models and hosting may charge fees or require approval. See [costs and permissions](docs/costs.en.md).
+
+[Quick start](#quick-start) · [Browser paths](#browser) · [CLI walkthrough](#cli-walkthrough) · [Operator guide](docs/guide.en.md) · [Agent integration](#agent-integration) · [Verification and troubleshooting](#verification-and-troubleshooting) · [Contributing and license](#contributing-and-license) · [Milestones and release checks](docs/milestones.en.md) · [Features and image coverage](docs/coverage.en.md)
+
+## Quick start
+
+Use Python 3.9 or later with SQLite on a POSIX system. Tested on macOS. [Download the source ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/main.zip) and enter the extracted folder, or clone into a new directory. The demo runs without network access or dependency installation.
+
+<!-- example: clone -->
+```sh
+git clone https://github.com/Eric-s-dev/RUNE.git
+cd RUNE
+```
+
+<a name="guided"></a>
+### Start with an empty list
+
+Run this from the project root. The walkthrough accepts only the 12 bundled synthetic inputs. It reads no persistent task or web page.
+
+<!-- example: guided -->
+```sh
+python3 -I -S -B run.py demo --guided
+```
+
+1. Open the full `http://127.0.0.1` address printed in the terminal, including the random path and final `/`. Choose English, then **Show each input**. Inspect each score, duplicate or filter reason. The list is still empty.
+2. Choose **Confirm import**. Expect 5 added, 1 duplicate and 6 filtered. Choose **Continue demo**, then **Import the same batch**. Expect 0 added, 6 duplicates and 6 filtered. Inputs 2 and 12 are identical and both match a stored record on replay.
+3. Choose **Continue demo** and **Inspect evidence for #4**. Check the text, context and 80-point breakdown against source `g4`. To accept it, choose **Approve #4**. This changes only the local review status.
+4. Choose **Export approved**. Check the count of 1, download JSON or CSV and verify `source_id` and `score`. The separate page export can include pending items. Stop with `Ctrl+C` to reset. Downloaded files remain on disk.
+
+Run `python3 -I -S -B run.py demo logistics --guided` in a new session for logistics. Expect 3 added, 0 duplicates and 9 filtered, then 0 added, 3 duplicates and 9 filtered. Check the 100-point score for `l3`. See the [guide](docs/guide.en.md#guided) for options and expired previews.
+
+### Open a preloaded list
+
+Run this command in the directory containing `run.py`. On macOS you can also double-click [Demo.command](Demo.command), which uses `/usr/bin/python3`.
+
+<!-- example: demo -->
+```sh
+python3 -I -S -B run.py demo
+```
+
+1. Open the full `http://127.0.0.1` address printed in the terminal, including the random port, path and trailing `/`. The browser will not open automatically. Select **English** at the top right. The default is Simplified Chinese.
+2. Enter `CA` in **Region**, choose **Search / refresh**, then **View**. Expect one inquiry with a score of **80**.
+3. Return to the list and select the row. Below the table, change **Pending** (`pending`) to **Approved** (`approved`) and choose **Review selected**. On the result page, choose **Back to list**. The total stays at 5 and the pending count drops to 4. Approval changes only the local record.
+4. Choose **Approved**, then **Export approved**. Check the across-page count of 1 and choose JSON or CSV. Open the evidence panel for the original text. The download includes up to 240 characters per excerpt.
+5. Press `Ctrl+C` to stop the server. The in-memory demo resets on exit. Any summaries you downloaded in your browser remain on disk.
+
+![English desk with five synthetic inquiries, matched terms, scores and pending status](docs/media/desk-en.png)
+
+**Why 80 points?** [Example g4](examples/demo.json) says only “Could we get a quote?” The word `quote` earns 50 points for intent. The phrase `AI search` in the associated context ties the request to the business and adds 30. A generic request without a relevant topic is filtered out. Scores help prioritize review and provide no estimate of purchase probability.
+
+Try a different set of rules on the same 12 inputs. Stop the first demo, then start the cross-border logistics demo.
+
+<!-- example: logistics -->
+```sh
+python3 -I -S -B run.py demo logistics
+```
+
+| Profile | Inputs | Added | Duplicates | Filtered |
+| --- | ---: | ---: | ---: | ---: |
+| Generative engine optimization (GEO) | 12 | 5 | 1 | 6 |
+| Cross-border logistics | 12 | 3 | 0 | 9 |
+
+Filtering runs before deduplication within a task. These counts describe only the example data. Switch between Simplified Chinese, English and Korean. Applied filters and original evidence stay intact. Unsaved form edits do not carry over.
+
+<a name="channels"></a>
+## Explore 11 channels offline
+
+<!-- example: channelDemo -->
+```sh
+python3 -I -S -B run.py demo geo --channel all
+```
+
+Open the new loopback URL and choose **Channel samples**. The panel shows **11 platforms, 15 contracts and 0 live connections**. Eight channels supply 16 bundled items after deduplication. The GEO rules select 8. Choose TikTok to see one synthetic inquiry from a mapped form. Press `Ctrl+C` to stop.
+
+Xiaohongshu, WeChat, Douyin, Kuaishou, TikTok, Facebook, Instagram and Threads have reviewable synthetic samples. YouTube, X, Reddit and both video catalogs run only in isolation. Use `contract` to check synthetic responses and `sources` to inspect coverage via CLI or MCP. No live permissions or business outcomes have been verified. See the [walkthrough and extension guide](docs/channels.en.md) and [permissions, regions and quotas in Chinese](docs/roadmap.md).
+
+**Organizational demand**　[Import a TED procurement title offline](docs/open-data.en.md), inspect its publication ID, date and classification, then review it against the business rules. Only synthetic XML has been tested. No live notice was queried.
+
+<a name="browser"></a>
+## Browser excerpts and the permission demo
+
+Open the local [excerpt preview](browser/selection.html), load the synthetic sample, review the selection and manually copy JSON into the desk. No extension is required. To try stopping a scoped read, run this exercise.
+
+<!-- example: browserDesk -->
+```sh
+python3 -I -S -B run.py browser-demo --desk
+```
+
+Open the local URL and choose “Browser activity”. The first section comes from a fixed HTML text replay. Choose “Stop this run” within 10 minutes and check for `operator_stop`. On macOS, `--webkit` can also render the synthetic page. There is no automatic online collection. [Full exercise and interfaces](docs/browser.en.md) · [11 platforms and host checks](docs/browser-access.en.md)
+
+## Prerequisites and installation
+
+Keep `app/`, `browser/`, `examples/`, `profiles.json`, `LICENSE` and `NOTICE` in place. No installer or `pip` step is needed. From the project root, confirm your runtime, version and offline status.
+
+<!-- example: preflight -->
+```sh
+python3 -I -S -B -c 'import sqlite3, ssl, sys, xml.etree.ElementTree; print(sys.version.split()[0], sqlite3.sqlite_version)'
+python3 -I -S -B run.py --help
+python3 -I -S -B run.py --version
+python3 -I -S -B run.py sources
+```
+
+- Tested on macOS with Python 3.9.6 and SQLite 3.51.0. Use an updated Python 3 with `sqlite3`, `ssl` and XML support. Other interpreter versions and operating systems are unverified. Persistent storage relies on POSIX ownership and directory permission checks.
+- The examples use zsh or Bash, `mktemp` and a UTF-8 terminal. Browser mode needs access to a local loopback port. CLI queries work without a browser.
+- The first command prints the Python and SQLite versions. Look for `demo` and `mcp` in the help output. `sources` should report `network: false` and `connected: []`. Under `access`, check for `project_fee: 0` and `platform_paywall: false`. See [troubleshooting](docs/guide.en.md#troubleshooting) if a check fails.
+
+## CLI walkthrough
+
+Create a persistent task separate from the demo. Run all steps **in the same terminal**, in order. `REVIEW_DIR` points to a fresh private directory under the project. Keep the printed path to resume in another session. `${REVIEW_DIR:?}` stops the command if the variable is unset or empty.
+
+<!-- example: fresh -->
+```sh
+REVIEW_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
+printf '%s\n' "$REVIEW_DIR"
+```
+
+### 1. Import the fixture
+
+The second command uses `--dry-run` to preview each row. Expect `would_add` to be 5 and the task to stay empty. The last command stores the fixture. See [guarded import](docs/guide.en.md#plan) to check for changes between steps.
+
+<!-- example: sales -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import sales examples/demo.json --basis synthetic --dry-run
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import sales examples/demo.json --basis synthetic
+```
+
+The first import should return this complete receipt.
+
+<!-- example: firstReceipt -->
+```json
+{"added": 5, "duplicates": 1, "filtered": {"excluded": 2, "off_topic": 4}, "received": 12, "task": "sales"}
+```
+
+### 2. Inspect the evidence
+
+<!-- example: checkSales -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" list sales --region CA --minimum 80
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" show sales 4
+```
+
+Confirm the only match has `source_id=g4`, `id=4` and `score=80`. `show` includes the original text, context, timestamps, source, score breakdown and review history. IDs can differ in other databases. Check `list` before using one.
+
+### 3. Review and replay the import
+
+<!-- example: approve -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" review sales approved 4 --expected pending --note "context checked"
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import sales examples/demo.json --basis synthetic
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info sales
+```
+
+The second import should return this receipt.
+
+<!-- example: secondReceipt -->
+```json
+{"added": 0, "duplicates": 6, "filtered": {"excluded": 2, "off_topic": 4}, "received": 12, "task": "sales"}
+```
+
+All 6 inputs that passed the filters had already appeared. `info` should report 5 total, 1 approved, 4 pending and 0 rejected. Replaying an import preserves the original evidence and review state.
+
+### 4. Export approved summaries
+
+<!-- example: approvedFiles -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" export sales --region CA
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" export sales --output "${REVIEW_DIR:?}/approved.json"
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" export sales --format csv --output "${REVIEW_DIR:?}/approved.csv"
+```
+
+The first command prints JSON with only item 4, scoring 80. The next two save that approved record in the practice directory. Receipts include size and SHA-256. Existing files are never replaced. Practice with synthetic data. Excerpts and sources remain in the summaries. [Fields, limits and revocation](docs/guide.en.md#export)
+
+### 5. Open the same task in a browser
+
+This command enables export across pages while keeping SQLite read-only. Open **Approved** and select **Export approved**.
+
+<!-- example: desk -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-export
+```
+
+`desk` defaults to read-only. After `Ctrl+C`, `local.sqlite` stays in `REVIEW_DIR`. For persistent tasks without `--state` the default is `.state/local.sqlite`. The database is unencrypted and intended for a single trusted user.
+
+The [operator guide](docs/guide.en.md) covers custom profiles, CSV and JSON, selections, local RSS and Atom, pagination, batch review, conflict recovery and [full backups with `snapshot`](docs/guide.en.md#storage).
+
+## Agent integration
+
+<!-- example: preview -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
+```
+
+`preview` prints a configuration example containing local absolute paths. It neither changes host settings nor checks connectivity. Keep the output private.
+
+| Interface | Available | Verification boundary |
+| --- | --- | --- |
+| CLI and browser desk | Imports, filters, evidence, review history, page summaries and approved exports | Tested local processes, HTTP and WebKit form submissions and layouts. HTTP checks validate downloads. Other browser engines remain unverified |
+| MCP stdio | One task per process, read-only by default with separate selection, review and export permissions | [Three CLIs tested](docs/host-tests.en.md). Cursor Agent discovered four read-only tools. Host tool execution and billing remain unverified |
+| [Skill](skills/local-review/SKILL.md) and plugins | Workflow instructions and host configuration previews | Skill not installed. No published plugin. [Tencent coding CLI, IDE and office desktop](docs/agents.en.md#tencent) are documented references only. No Tencent integration tested |
+| Sources | Local files and permitted excerpts explicitly selected by the user | No platform connections, online fetching, live monitoring, account sign-in, automated engagement or messaging |
+
+See the [offline MCP check](docs/guide.en.md#mcp) and [host configuration matrix](docs/agents.en.md). A host may pass tool results to a model. Use the CLI or browser desk for local-only review.
+
+## Verification and troubleshooting
+
+**Start with a quick check.** From the source root run the command below. It covers 21 tests across seven suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+
+<!-- example: quickCheck -->
+```sh
+python3 -I -S -B verify.py
+```
+
+Add `--json` for an agent-readable summary or `--full` for the full run. You can combine them. Check both `ok` and `skipped`. Skipped cases have no test result. The runner stops at the first failing suite. Run that suite below for details. Verification uses loopback and synthetic inputs without launching a coding host.
+
+<!-- example: verify -->
+```sh
+python3 -I -S -B tests/check.py
+python3 -I -S -B tests/offline.py
+python3 -I -S -B tests/contracts.py
+python3 -I -S -B tests/browser.py
+python3 -I -S -B tests/sources.py
+python3 -I -S -B tests/exports.py
+python3 -I -S -B tests/guides.py
+```
+
+Seven suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](docs/acceptance.md#en).
+
+| Symptom | Action |
+| --- | --- |
+| `task_exists` or `unknown_task` | Check the state directory and run `tasks`. Start with a new practice directory to repeat the entire walkthrough |
+| `missing_or_stale` | Read the current state again. One missing ID or unexpected state rolls back the entire batch |
+| Page unavailable | Keep the process running and copy its full current address. Restarting invalidates old addresses |
+| `offline_build` or `adapter_not_connected` | Network and platform integrations are disabled. Use a local file or a permitted selection |
+
+[More troubleshooting](docs/guide.en.md#troubleshooting) · [Security](SECURITY.md#en) · [Platform roadmap (中文)](docs/roadmap.md) · [Features and image coverage](docs/coverage.en.md) · [Product research (中文)](docs/reference-analysis.md)
+
+## Contributing and license
+
+Read the [contributor guide](CONTRIBUTING.md#en) first. Use synthetic fixtures and reproducible tests. Keep real material, account settings, databases, secrets and exports out of commits.
+
+The project’s original software, documentation and synthetic examples use the [GNU GPL version 3](LICENSE) only (`GPL-3.0-only`). Personal and commercial use are allowed. When distributing a covered modification, license the whole covered work under GPLv3, mark changes and dates, and meet the source requirements for that distribution method. Preserve the [copyright and warranty notices](NOTICE) and license. GPL permits selling copies. This project distributes for free. Third-party data, marks and services have their own terms.
+
+Choose **License** in the desk footer or run `python3 -I -S -B run.py license` to read the English text. See [redistribution notes](docs/costs.en.md#license).
+
+[Changelog](CHANGELOG.md#en) · [Support](SUPPORT.md#en) · [Code of conduct](CODE_OF_CONDUCT.md#en) · [Open an issue](https://github.com/Eric-s-dev/RUNE/issues/new/choose) · [Report a vulnerability privately](SECURITY.md#en)

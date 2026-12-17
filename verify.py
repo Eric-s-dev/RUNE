@@ -1,0 +1,108 @@
+"""Run the local demo acceptance tests with no IDE, login or third-party package."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+# Fixed test selectors. Never execute commands taken from docs or input files.
+QUICK = {
+    'check': ('Review.test_profiles_and_evidence', 'Review.test_versions_and_review',
+              'Protocol.test_modern', 'Cli.test_real_stdio', 'Feeds.test_feed'),
+    'offline': ('Acceptance.test_geo', 'Acceptance.test_logistics'),
+    'contracts': ('Contracts.test_registry_is_offline_and_all_samples_are_executable',
+                  'ProcessBoundary.test_stdio_contract_discovery_no_import'),
+    'browser': ('Selections.test_manual_permission_and_local_json_form',
+                'Handoff.test_all_guard_signals_terminate_and_do_not_store'),
+    'sources': ('Procurement.test_projection_replay_and_review',
+                'LocalHTTP.test_loopback_for_every_page_of_all_http_contracts'),
+    'exports': ('Workflow.test_cli_mcp_desk_roundtrip', 'Workflow.test_desk_selection_and_bulk_review',
+                'Workflow.test_guided_from_empty', 'Workflow.test_native_form_submissions',
+                'Workflow.test_preconnect_cannot_stall_the_desk'),
+    'guides': ('Documentation.test_local_links', 'Documentation.test_language_parity',
+               'Walkthrough.test_quick_start'),
+}
+
+
+def run_suite(name, selected, env):
+    result = dict(suite=name, ok=False, tests=0, skipped=0)
+    path = ROOT/'tests'/(name+'.py')
+    if path.resolve() != path or not path.is_file():
+        return dict(result, reason='missing_or_symlinked_suite')
+    cmd = [sys.executable, '-I', '-S', '-B', str(path), *selected]
+    try:
+        p = subprocess.run(cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
+                           capture_output=True, timeout=180)
+    except (OSError, subprocess.TimeoutExpired):
+        return dict(result, reason='launch_or_timeout')
+    # Do not publish raw stderr, stack traces, loopback URLs or local paths.
+    log = p.stderr.decode('utf-8', 'replace')
+    count = re.search(r'^Ran (\d+) tests? in ', log, re.M)
+    last = log.rstrip().split('\n')[-1]
+    outcome = re.fullmatch(r'OK(?: \(skipped=(\d+)\))?', last)
+    if count:
+        result['tests'] = int(count[1])
+    if outcome:
+        result['skipped'] = int(outcome[1] or 0)
+    if (p.returncode or not outcome or not count or not result['tests']
+            or (selected and len(selected) != result['tests'])):
+        failed = re.findall(r'^(?:ERROR|FAIL): (test_[a-z0-9_]+) ', log, re.M)
+        return dict(result, reason='suite_failed', failed=sorted(set(failed)))
+    return dict(result, ok=True)
+
+
+def verify(full=False, progress=None):
+    result = dict(mode='full' if full else 'quick', suites=[], tests=0, skipped=0,
+                  ok=False, synthetic=True, live_connections=0, external_hosts_tested=False)
+    if (not sys.flags.isolated or not sys.flags.no_site or not sys.dont_write_bytecode):
+        return dict(result, reason='use_python_isolation_flags')
+    if sys.version_info < (3, 9) or os.name != 'posix':
+        return dict(result, reason='posix_python_3_9_or_newer_required')
+    state = ROOT/'.state'
+    if (state.is_symlink() or (state.exists() and (not state.is_dir()
+            or state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077))):
+        return dict(result, reason='untrusted_state_directory')
+    with tempfile.TemporaryDirectory(dir=ROOT, prefix='.review.') as folder:
+        env = dict(HOME=folder, TMPDIR=folder, LANG='en_US.UTF-8', PATH='/usr/bin:/bin')
+        for name, cases in QUICK.items():
+            row = run_suite(name, [] if full else cases, env)
+            result['suites'].append(row)
+            if progress:
+                progress(row)
+            result['tests'] += row['tests']
+            result['skipped'] += row['skipped']
+            if not row['ok']:
+                return result
+    return dict(result, ok=True)
+
+
+def main():
+    flags = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    flags.add_argument('--full', action='store_true', help='Run all seven suites, including native checks where available')
+    flags.add_argument('--json', action='store_true', help='Emit a single machine-readable summary')
+    args = flags.parse_args()
+
+    def progress(row):
+        label = 'OK' if row['ok'] else 'STOP'
+        print(f"{label:4}  tests/{row['suite']}.py   {row['tests']} tests   {row['skipped']} skipped",
+              flush=True)
+
+    os.umask(0o077)
+    try:
+        report = verify(args.full, None if args.json else progress)
+    except OSError:
+        report = dict(ok=False, reason='workspace_unavailable')
+    if args.json or not report['ok']:
+        print(json.dumps(report, sort_keys=True))
+    else:
+        print(f"OK  {report['tests']} tests, {report['skipped']} skipped. "
+              "Synthetic inputs only. No coding host or live platform tested.")
+    return 0 if report['ok'] else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

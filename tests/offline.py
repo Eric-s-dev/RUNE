@@ -1,0 +1,255 @@
+"""Black-box exercise of both demo processes. Only the loopback socket is used."""
+import http.client
+import json
+import os
+import re
+import select
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from urllib.parse import urlencode, urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+CMD = [sys.executable, '-I', '-S', '-B', str(ROOT/'run.py')]
+
+
+class Acceptance(unittest.TestCase):
+    def exercise(self,business,expected,*options):
+        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
+            state = Path(temp)/'unused'
+            p = subprocess.Popen(CMD+['--state',str(state),'demo',business,*options],stderr=subprocess.PIPE,
+                                 stdout=subprocess.DEVNULL,stdin=subprocess.DEVNULL)
+            try:
+                self.assertTrue(select.select([p.stderr],[],[],5)[0])
+                url = urlsplit(p.stderr.readline().decode().strip())
+                self.assertEqual(url.hostname,'127.0.0.1')
+                def request(target='',data=None):
+                    c = http.client.HTTPConnection('127.0.0.1',url.port,timeout=3)
+                    try:
+                        c.request('GET' if data is None else 'POST',url.path+target,
+                                  None if data is None else urlencode(data,doseq=True),
+                                  headers={'Origin':'http://'+url.netloc,'Content-Type':'application/x-www-form-urlencoded'})
+                        with c.getresponse() as r:
+                            self.assertEqual(r.status,200,target)
+                            return r.read().decode()
+                    finally:
+                        c.close()
+                page = request()
+                self.assertIn('离线演示',page)
+                self.assertIn('入选 '+str(expected)+' 条',page)
+                self.assertIn('action="./review"',page)
+                if options:
+                    self.assertIn("panel=channels", page)
+                    for lang, label in (("zh", "0 个线上连接"), ("en", "0 live connections"), ("ko", "실제 연결 0개")):
+                        drawer = request("?ui="+lang+"&panel=channels")
+                        self.assertIn(label, drawer)
+                        self.assertEqual(drawer.count("<li><strong>"), 15)
+                        self.assertIn("mapped_form_sheet", drawer)
+                        self.assertIn("platform=tiktok", drawer)
+                        self.assertNotIn("platform=youtube", drawer)
+                        self.assertNotIn("platform=reddit", drawer)
+                        self.assertNotIn("platform=x&", drawer)
+                        self.assertNotIn("https://graph.", drawer)
+                    result = json.loads(request("export?ui=en&platform=tiktok"))
+                    self.assertEqual(result["total"], 1)
+                else:
+                    self.assertNotIn("panel=channels", page)
+                token = re.search('name="csrf" value="([^"]+)"',page)[1]
+                rows = json.loads(request('export?order=time&limit=2'))
+                self.assertEqual(rows['total'],expected)
+                ids = [i['id'] for i in rows['items']]
+                self.assertEqual(len(ids),2)
+                self.assertIn('审核记录',request('?id='+str(ids[0])))
+                request('review',dict(ids=ids,expected='pending',status='approved',csrf=token))
+                self.assertEqual(json.loads(request('export?status=approved'))['total'],2)
+                sample=dict(platform='sample',text='GEO quote / freight quote',url='https://example.invalid/demo',
+                            allowed='yes',csrf=token)
+                request('select',sample)
+                self.assertIn('duplicates&quot;: 1',request('select',sample))
+                self.assertEqual(json.loads(request('export'))['total'],expected+1)
+            finally:
+                p.terminate()
+                p.wait(timeout=4)
+                p.stderr.close()
+            self.assertFalse(state.exists())
+
+    def test_host_probe_boundaries(self):
+        # No host or host profile is involved in the regular suite.
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('probe', ROOT/'tests/probe_macos.py')
+        probe = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(probe)
+        for name in ['codex', 'claude', 'cursor', 'other']:
+            with self.subTest(name=name), self.assertRaises(probe.Blocked):
+                probe.host_binary(name, Path(sys.executable))
+            with self.subTest(name=name), self.assertRaisesRegex(probe.Blocked, 'absolute'):
+                probe.host_binary(name, Path('codex'))
+        self.assertEqual(probe.READ_ONLY, ['item','list_items','sources','task_info'])
+        for wording, expected in [
+                ('No MCP servers configured (expected in .cursor/mcp.json or ~/.cursor/mcp.json)', True),
+                ('No MCP servers configured\nLogin required', False),
+                ('Pending approval', False), ('local_review: ready', False)]:
+            self.assertEqual(probe.no_project_servers(wording), expected)
+
+    def test_host_probe_rejects_unsolicited_requests(self):
+        import importlib.util
+        import io
+        from types import SimpleNamespace
+        spec = importlib.util.spec_from_file_location('probe', ROOT/'tests/probe_macos.py')
+        probe = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(probe)
+        process = SimpleNamespace(stdin=io.BytesIO())
+        rpc = probe.AppServer(process)
+        rpc.buffer = b'{"method":"log"}\n{"id":1,"result":{"ok":true}}\n'
+        self.assertTrue(rpc.request('initialize', {}, 1)['result']['ok'])
+        rpc.buffer = b'{"id":2,"method":"approve","params":{}}\n'
+        with self.assertRaisesRegex(probe.Blocked, 'host_request_stop'):
+            rpc.request('mcpServerStatus/list', {}, 2)
+        sent = [json.loads(line) for line in process.stdin.getvalue().splitlines()]
+        self.assertEqual([m['method'] for m in sent], ['initialize', 'mcpServerStatus/list'])
+        self.assertTrue(all('result' not in m for m in sent))
+
+    def test_launcher(self):
+        # Archive tools may strip the executable bit. The shell fallback needs no chmod.
+        launcher=ROOT/'Demo.command'
+        if os.name!='posix' or not Path('/usr/bin/python3').is_file():
+            self.skipTest('The optional launcher requires /bin/sh and /usr/bin/python3')
+        cmd=[str(launcher)] if os.access(launcher,os.X_OK) else ['/bin/sh',str(launcher)]
+        p=subprocess.Popen(cmd,stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,cwd=ROOT/'tests')
+        try:
+            self.assertTrue(select.select([p.stderr],[],[],6)[0])
+            url=urlsplit(p.stderr.readline().decode().strip())
+            self.assertEqual(url.hostname,'127.0.0.1')
+            c=http.client.HTTPConnection('127.0.0.1',url.port,timeout=3)
+            try:
+                c.request('GET',url.path+'export?author_ref=channel_a&order=arrival')
+                with c.getresponse() as r:
+                    self.assertEqual(json.loads(r.read())['total'],2)
+            finally:
+                c.close()
+        finally:
+            p.terminate()
+            p.wait(timeout=4)
+            p.stderr.close()
+
+    def test_geo(self):
+        self.exercise('geo',5)
+
+    def test_logistics(self):
+        self.exercise('logistics',3)
+
+    def test_synthetic_channels(self):
+        for business in ('geo','logistics'):
+            with self.subTest(business=business):
+                self.exercise(business,8,'--channel','all')
+
+    def test_offline_storage_and_errors(self):
+        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
+            def cli(*args, code=0):
+                p = subprocess.run(CMD+['--state',temp,*args],timeout=5,capture_output=True)
+                self.assertEqual(p.returncode,code,p.stderr)
+                return json.loads(p.stderr if code else p.stdout)
+            self.assertEqual(cli('feed','one','x','--policy','missing',code=2)['error'],'offline_build')
+            self.assertEqual(cli('sources')['connected'],[])
+            cli('create','one','geo')
+            args = ('feed-file','one','local',str(ROOT/'examples/synthetic.xml'),'--basis','synthetic')
+            self.assertEqual(cli(*args)['added'],1)
+            self.assertEqual(cli(*args)['duplicates'],1)
+            self.assertEqual(cli('list','one')['total'],1)
+            self.assertEqual(cli('import','one',str(ROOT/'examples/demo.json'),'--basis','fixture')['added'],5)
+            self.assertEqual(cli('info','one')['total'],6)
+
+
+class Snapshot(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        self.addCleanup(temp.cleanup)
+        self.base = Path(temp.name)
+        self.source = self.base/'原始 DB #1?'
+        self.copy = self.base/'备份 DB'
+        self.copy.mkdir(mode=0o700)
+
+    def cli(self, state, *args, error=None):
+        p = subprocess.run(CMD+['--state',str(state),*map(str,args)],timeout=10,capture_output=True)
+        self.assertEqual(p.returncode, 2 if error else 0, (args,p.stderr))
+        self.assertEqual(p.stdout if error else p.stderr,b'')
+        response = json.loads(p.stderr if error else p.stdout)
+        if error:
+            self.assertEqual(response,dict(error=error))
+        return response
+
+    def test_independent_copy(self):
+        self.cli(self.source,'create','one','geo')
+        self.cli(self.source,'create','two','logistics')
+        self.cli(self.source,'import','one',ROOT/'examples/demo.json','--basis','synthetic')
+        self.cli(self.source,'review','one','approved',4,'--note','sample')
+        before = self.cli(self.source,'show','one',4)
+        (self.source/'ignore.txt').write_text('not in the database')
+        receipt = self.cli(self.source,'snapshot',self.copy)
+        self.assertEqual(receipt,dict(tasks=2,items=5,reviews=1))
+        self.assertEqual([f.name for f in self.copy.iterdir()],['local.sqlite'])
+        saved = self.copy/'local.sqlite'
+        self.assertFalse(saved.samefile(self.source/'local.sqlite'))
+        self.assertFalse(saved.stat().st_mode & 0o077)
+        self.assertEqual(self.cli(self.copy,'tasks'),['one','two'])
+        self.assertEqual(self.cli(self.copy,'show','one',4),before)
+        self.cli(self.copy,'review','one','pending',4,'--expected','approved')
+        self.assertEqual(self.cli(self.source,'show','one',4),before)
+        self.cli(self.source,'snapshot',self.copy,error='snapshot_not_empty')
+        self.assertEqual(self.cli(self.copy,'show','one',4)['status'],'pending')
+
+    def test_snapshot_boundaries(self):
+        self.cli(self.source,'snapshot',self.copy,error='missing_database')
+        self.assertFalse(self.source.exists())
+        self.cli(self.source,'create','one','geo')
+        self.cli(self.source,'snapshot',self.source,error='snapshot_not_empty')
+        self.copy.chmod(0o755)
+        self.cli(self.source,'snapshot',self.copy,error='private_state_required')
+        self.copy.chmod(0o700)
+        alias = self.base/'alias'
+        alias.symlink_to(self.copy,target_is_directory=True)
+        self.cli(self.source,'snapshot',alias,error='private_state_required')
+        self.assertEqual(list(self.copy.iterdir()),[])
+        reserved = self.copy/'keep'
+        reserved.write_text('untouched')
+        self.cli(self.source,'snapshot',self.copy,error='snapshot_not_empty')
+        self.assertEqual(reserved.read_text(),'untouched')
+        self.assertEqual(list(self.copy.iterdir()),[reserved])
+
+    def test_only_creation_can_bootstrap_a_task_store(self):
+        for args in [('tasks',), ('list','one'), ('selection-log','one'), ('info','one'),
+                     ('show','one','1'), ('mcp','one'), ('mcp','one','--allow-review'),
+                     ('desk','one'), ('desk','one','--allow-browser-stop'),
+                     ('import','one','-','--basis','synthetic'),
+                     ('review','one','approved','1'), ('browser-runs','one')]:
+            with self.subTest(action=args):
+                self.cli(self.source,*args,error='missing_database')
+                self.assertFalse(self.source.exists())
+        self.source.mkdir(mode=0o700)
+        self.cli(self.source,'info','unknown',error='missing_database')
+        self.assertEqual(list(self.source.iterdir()),[])
+
+    def test_invalid_source_and_links(self):
+        self.source.mkdir(mode=0o700)
+        db = self.source/'local.sqlite'
+        db.write_bytes(b'invalid')
+        db.chmod(0o600)
+        self.cli(self.source,'snapshot',self.copy,error='invalid_input_or_storage')
+        self.assertEqual(list(self.copy.iterdir()),[])
+        self.assertEqual(db.read_bytes(),b'invalid')
+        linked = self.base/'linked'
+        os.link(db,linked)
+        self.cli(self.source,'snapshot',self.copy,error='unsafe_database')
+        self.cli(self.source,'tasks',error='unsafe_database')
+        db.unlink()
+        db.symlink_to(linked)
+        self.cli(self.source,'snapshot',self.copy,error='unsafe_database')
+        self.assertEqual(list(self.copy.iterdir()),[])
+        self.assertEqual(linked.read_bytes(),b'invalid')
+
+
+if __name__=='__main__':
+    unittest.main(verbosity=2)

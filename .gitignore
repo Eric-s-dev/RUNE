@@ -1,0 +1,33 @@
+# Local data, exports and temporary verification runs
+.state/
+/private/
+/exports/
+/.review.????????/
+*.sqlite*
+*.db*
+*.log
+*.jsonl
+*.csv
+!examples/*.csv
+
+# Credentials, host settings and developer machine files
+.env
+.env.*
+*.pem
+*.key
+*.p12
+.mcp.json
+.mcp/
+.claude/
+.cursor/
+.codex/
+.vscode/
+.idea/
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.coverage
+.pytest_cache/

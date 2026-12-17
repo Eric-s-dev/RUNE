@@ -1,0 +1,425 @@
+"""Local, evidence-first review. All input, including feed entries, is data."""
+import csv
+import hashlib
+import io
+import json
+import re
+import sqlite3
+import unicodedata
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
+
+
+class Problem(ValueError):
+    pass
+
+
+def require(condition, error="invalid_input"):
+    if not condition:
+        raise Problem(error)
+
+
+def dumps(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False)
+
+
+def decode(raw):
+    def pairs(items):
+        require(len(dict(items)) == len(items), "duplicate_key")
+        return dict(items)
+    try:
+        def finite(s):
+            n = float(s)
+            require(abs(n) < float('inf'))
+            return n
+        return json.loads(raw, object_pairs_hook=pairs, parse_float=finite, parse_constant=lambda _: require(False))
+    except (ValueError, RecursionError):
+        raise Problem("invalid_json") from None
+
+
+def clean(s, size=120, empty=False):
+    require(isinstance(s, str) and len(s) <= size)
+    require(not re.search(r'[\x00-\x08\x0b-\x1f\x7f-\x9f\ud800-\udfff\u202a-\u202e\u2066-\u2069]', s))
+    require(empty or s.strip())
+    return s
+
+
+def tag(s):
+    require(re.fullmatch(r'[a-z][a-z0-9_-]{0,39}', clean(s)), "invalid_name")
+    return s
+
+
+def norm(s):
+    return ' '.join(unicodedata.normalize('NFKC', s).casefold().split())
+
+
+def digest(x):
+    return hashlib.sha256(dumps(x).encode()).hexdigest()
+
+
+def link(s):
+    clean(s, 1024)
+    require(not re.search(r'[\s\\?#]', s), "unsafe_url")
+    try:
+        u = urlsplit(s)
+        require(u.scheme == "https" and u.hostname and u.netloc == u.hostname
+                and re.fullmatch(r'[a-z0-9.-]+', u.hostname), "unsafe_url")
+    except ValueError:
+        raise Problem("unsafe_url") from None
+    return s
+
+
+def stamp():
+    return datetime.now(timezone.utc).isoformat(timespec='microseconds')
+
+
+def instant(s):
+    require(re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)',
+                         clean(s), re.ASCII), "invalid_time")
+    require(s[11:13] < '24' and s[14:16] < '60' and s[17:19] < '60'
+            and (s.endswith('Z') or (s[-5:-3] < '24' and s[-2:] < '60')), 'invalid_time')
+    try:
+        # Older Python interpreters accept only three or six fractional digits.
+        padded = re.sub(r'\.(\d{1,6})', lambda m: '.' + m[1].ljust(6, '0'), s)
+        return datetime.fromisoformat(padded.replace('Z', '+00:00')).astimezone(timezone.utc).isoformat()
+    except (ValueError, OverflowError):
+        raise Problem("invalid_time") from None
+
+
+FIELDS = {"platform", "source_id", "url", "text", "context", "region", "language",
+          "published", "heat", "alias", "bio", "author_ref"}
+STATES = ("pending", "approved", "rejected")
+
+
+def input_lines(obj):
+    """Browsers submit CRLF in textareas. Canonicalize paired newlines only."""
+    result = dict(obj)
+    for name in ('text','context','bio'):
+        if isinstance(result.get(name), str):
+            result[name] = result[name].replace('\r\n','\n')
+            require('\r' not in result[name])
+    return result
+
+
+def record(obj):
+    require(isinstance(obj, dict) and set(obj) <= FIELDS, "unknown_field")
+    r = {k: clean(v, 4000 if k == 'text' else 1024 if k in ('context', 'url') else 200)
+         for k, v in input_lines(obj).items() if v != '' and k != "heat"}
+    tag(r.get("platform"))
+    clean(r.get("text"), 4000)
+    require(r.get("url") or r.get("source_id"), "missing_source")
+    if "author_ref" in r:
+        tag(r["author_ref"])
+    if "url" in r:
+        link(r["url"])
+    if "published" in r:
+        instant(r["published"])
+    heat = obj.get("heat", "")
+    if heat != "":
+        require(isinstance(heat, (int, str)) and re.fullmatch('[0-9]{1,9}', str(heat)), "invalid_heat")
+        r['heat'] = int(heat)
+    return r
+
+
+def parse(raw, fmt):
+    if fmt == 'csv':
+        reader = csv.DictReader(io.StringIO(raw, newline=''), strict=True)
+        keys = reader.fieldnames or []
+        require(len(set(keys)) == len(keys) and set(keys) <= FIELDS, "invalid_header")
+        rows = []
+        for row in reader:
+            require(len(rows) < 500 and None not in row.values(), "invalid_csv")
+            rows.append(row)
+    else:
+        rows = decode(raw)
+        if isinstance(rows, dict):
+            rows = [rows]
+    require(isinstance(rows, list) and 1 <= len(rows) <= 500, "expected_1_to_500")
+    return rows
+
+
+def task_config(profiles, business, regions=(), triggers=(), block=(), alias_block=()):
+    tag(business)
+    require(isinstance(profiles, dict) and business in profiles, "unknown_business")
+    p = profiles[business]
+    require(isinstance(p, dict) and set(p) == {"topics", "intent", "exclude"}, "invalid_profile")
+    cfg = dict(p, regions=list(regions), triggers=list(triggers), block=list(block),
+               alias_block=list(alias_block))
+    for key, words in cfg.items():
+        require(isinstance(words, list) and len(words) <= 100, "invalid_terms")
+        cfg[key] = sorted(set(norm(clean(w, 64)) for w in words))
+    require(cfg['topics'] and cfg['intent'], "empty_profile")
+    return dict(cfg, business=business)
+
+
+def score(r, cfg):
+    body, alias = norm(r['text']), norm(r.get('alias', ''))
+    context = norm(r.get('context', ''))
+
+    def hits(key, text):
+        def present(term):
+            # Never match "geo" inside e.g. "geography".
+            if term.isascii() and term[0].isalnum() and term[-1].isalnum():
+                return re.search(r'(?<![a-z0-9])' + re.escape(term) + r'(?![a-z0-9])', text)
+            return term in text
+        return [w for w in cfg[key] if present(w)]
+
+    if cfg['regions'] and norm(r.get('region', '')) not in cfg['regions']:
+        return "region"
+    if hits("block", body) or hits("block", alias) or hits("alias_block", alias):
+        return "blocked"
+    why = {"topics": hits("topics", body), "context": hits("topics", context),
+           "intent": hits("intent", body), "triggers": hits("triggers", body),
+           "exclude": hits("exclude", body)}
+    if cfg['triggers'] and not why['triggers']:
+        return "trigger"
+    points = {"topics": 50 if why['topics'] else 0,
+              "context": 30 if why['context'] and not why['topics'] else 0,
+              "intent": 50 if why['intent'] else 0}
+    if why["exclude"]:
+        return "excluded"
+    if not points["topics"] and not points["context"]:
+        return "off_topic"
+    return sum(points.values()), dict(why, points=points)
+
+
+def database(path):
+    db = sqlite3.connect(str(path), timeout=3)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS tasks(
+      name TEXT PRIMARY KEY, config TEXT NOT NULL, created TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS leads(
+      id INTEGER PRIMARY KEY, task TEXT REFERENCES tasks(name), fingerprint TEXT,
+      origin TEXT, basis TEXT, observed TEXT, published_utc TEXT,
+      evidence TEXT, score INTEGER, reasons TEXT, status TEXT DEFAULT 'pending',
+      UNIQUE(task,fingerprint));
+    CREATE INDEX IF NOT EXISTS queue ON leads(task,score DESC,id DESC);
+    CREATE TABLE IF NOT EXISTS history(
+      lead INTEGER REFERENCES leads(id), previous TEXT, current TEXT, at TEXT, note TEXT);
+    CREATE INDEX IF NOT EXISTS history_by_lead ON history(lead);
+    CREATE TABLE IF NOT EXISTS selections(
+      id INTEGER PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks(name),
+      received TEXT NOT NULL, input_hash TEXT NOT NULL, basis_hash TEXT NOT NULL,
+      outcome TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS browser_runs(
+      run TEXT PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks(name),
+      host TEXT NOT NULL, policy TEXT NOT NULL, started INTEGER NOT NULL,
+      expires INTEGER NOT NULL, state TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '',
+      position INTEGER NOT NULL DEFAULT 0, ticket_hash TEXT, deadline INTEGER);
+    CREATE UNIQUE INDEX IF NOT EXISTS one_active_read ON browser_runs(host)
+      WHERE state IN ('ready','reserved','reading');
+    CREATE TABLE IF NOT EXISTS browser_events(
+      id INTEGER PRIMARY KEY, run TEXT NOT NULL REFERENCES browser_runs(run),
+      at_ms INTEGER NOT NULL, event TEXT NOT NULL, slot INTEGER NOT NULL,
+      summary TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS timeline ON browser_events(run,id);
+    CREATE TABLE IF NOT EXISTS browser_rate(
+      host TEXT PRIMARY KEY, next_ms INTEGER NOT NULL, last_ms INTEGER NOT NULL);
+    """)
+    return db
+
+
+def config(db, task):
+    row = db.execute("SELECT config FROM tasks WHERE name=?", (tag(task),)).fetchone()
+    require(row, "unknown_task")
+    return decode(row[0])
+
+
+def create(db, task, cfg):
+    with db:
+        require(db.execute("INSERT OR IGNORE INTO tasks VALUES(?,?,?)",
+                           (tag(task), dumps(cfg), stamp())).rowcount, "task_exists")
+    return details(db, task)
+
+
+def details(db, task):
+    cfg = config(db, task)
+    counts = dict.fromkeys(STATES, 0)
+    counts.update(dict(db.execute("SELECT status,count(*) FROM leads WHERE task=? GROUP BY status", (task,))))
+    return dict(task=task, config=cfg, counts=counts, total=sum(counts.values()))
+
+
+def ingest(db, task, items, origin, basis):
+    with db:
+        return ingest_transaction(db, task, items, origin, basis)
+
+
+def _assess(cfg, items, origin, basis):
+    """Use exactly the same validation, filters and identity for previews and writes."""
+    clean(basis, 240)
+    require(isinstance(items, list) and 1 <= len(items) <= 500, "expected_1_to_500")
+    assessed = []
+    for i, obj in enumerate(items, 1):
+        try:
+            r = record(obj)
+            if origin == 'browser':
+                require(r.get('url'), 'missing_url')
+        except Problem as err:
+            raise Problem(f"row_{i}:{err}") from None
+        scored = score(r, cfg)
+        key = None
+        if not isinstance(scored, str):
+            key = digest([r['platform'], r.get('source_id') or r['url'],
+                          norm(r['text']), norm(r.get('context', ''))])
+        assessed.append((r, scored, key))
+    return assessed
+
+
+def _insert(db, task, assessed, origin, basis):
+    result = dict(task=task, received=len(assessed), added=0, duplicates=0, filtered={})
+    for r, scored, key in assessed:
+        if isinstance(scored, str):
+            result["filtered"][scored] = result["filtered"].get(scored, 0) + 1
+            continue
+        points, why = scored
+        count = db.execute("""INSERT INTO leads(task,fingerprint,origin,basis,observed,
+            published_utc,evidence,score,reasons) VALUES(?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(task,fingerprint) DO NOTHING""",
+            (task, key, origin, basis, stamp(), instant(r['published']) if 'published' in r else None,
+             dumps(r), points, dumps(why))).rowcount
+        result['added' if count else 'duplicates'] += 1
+    return result
+
+
+def ingest_transaction(db, task, items, origin, basis):
+    """The caller owns commit and rollback, including its audit writes."""
+    assessed = _assess(config(db, task), items, origin, basis)
+    return _insert(db, task, assessed, origin, basis)
+
+
+def checked_import(db, task, items, origin, basis, expected=None):
+    """Preview on a read-only connection or compare and apply under one write lock."""
+    require(origin in ('csv', 'json') and not db.in_transaction)
+    require(expected is None or (isinstance(expected, str) and
+            re.fullmatch(r'[a-f0-9]{64}', expected)), 'invalid_plan_id')
+    with db:
+        db.execute('BEGIN' if expected is None else 'BEGIN IMMEDIATE')
+        cfg = config(db, task)
+        created = db.execute("SELECT created FROM tasks WHERE name=?", (task,)).fetchone()[0]
+        assessed = _assess(cfg, items, origin, basis)
+        report = dict(task=task, received=len(items), would_add=0, duplicates=0,
+                      filtered={}, dry_run=True, rows=[])
+        first = {}
+        for i, (_, scored, key) in enumerate(assessed, 1):
+            row = dict(row=i)
+            if isinstance(scored, str):
+                report['filtered'][scored] = report['filtered'].get(scored, 0) + 1
+                row.update(outcome='filtered', reason=scored)
+            elif key in first:
+                report['duplicates'] += 1
+                row.update(outcome='duplicate_in_batch', first_row=first[key])
+            elif db.execute('SELECT 1 FROM leads WHERE task=? AND fingerprint=?', (task, key)).fetchone():
+                report['duplicates'] += 1
+                row.update(outcome='already_stored')
+            else:
+                first[key] = i
+                report['would_add'] += 1
+                row.update(outcome='would_add', score=scored[0], points=scored[1]['points'])
+            report['rows'].append(row)
+        # Binds even filtered input, ordering and approval basis without echoing excerpts.
+        plan = digest(['review-import-v1', created, cfg, origin, basis, items, report])
+        if expected is None:
+            return dict(report, plan_id=plan)
+        require(plan == expected, 'plan_changed')
+        result = _insert(db, task, assessed, origin, basis)
+        require(result['added'] == report['would_add'] and result['duplicates'] == report['duplicates']
+                and result['filtered'] == report['filtered'], 'plan_changed')
+        return dict(result, applied_plan=plan)
+
+
+def get(db, task, id):
+    require(type(id) is int and 0 < id < 2**63, "invalid_id")
+    row = db.execute("SELECT * FROM leads WHERE id=? AND task=?", (id, tag(task))).fetchone()
+    require(row, "not_found")
+    item = dict(row)
+    for k in ('evidence','reasons'):
+        item[k] = decode(item[k])
+    item['history'] = [dict(h) for h in db.execute(
+        "SELECT previous,current,at,note FROM history WHERE lead=? ORDER BY rowid", (id,))]
+    return item
+
+
+def review(db, task, ids, status, note='', expected='pending'):
+    require(status in STATES and expected in STATES and status != expected, "invalid_transition")
+    require(isinstance(ids, list) and 1 <= len(ids) <= 100 and
+            all(type(i) is int and 0 < i < 2**63 for i in ids) and len(set(ids)) == len(ids), "invalid_ids")
+    clean(note, 300, True)
+    with db:
+        for id in ids:
+            require(db.execute("UPDATE leads SET status=? WHERE task=? AND id=? AND status=?",
+                               (status, tag(task), id, expected)).rowcount, "missing_or_stale")
+            db.execute("INSERT INTO history VALUES(?,?,?,?,?)", (id, expected, status, stamp(), note))
+    return dict(updated=len(ids), status=status)
+
+
+def matching(db, task, *, status='', region='', platform='', query='', alias='', bio='',
+             since='', until='', minimum=0, work_url='', author_ref='', after_id=0):
+    """A single definition of task scope and filters for the desk, MCP and exports."""
+    config(db, task)
+    require(type(minimum) is int and 0 <= minimum <= 100, "invalid_range")
+    require(type(after_id) is int and 0 <= after_id < 2**63, 'invalid_cursor')
+    require(status in ('', *STATES), "invalid_filter")
+    conditions = ["task=?", "score>=?"]
+    bind = [task, minimum]
+    conditions.append("id>?")
+    bind.append(after_id)
+    if work_url:
+        link(work_url)
+    if author_ref:
+        tag(author_ref)
+    for field, target in [('url',work_url),('author_ref',author_ref)]:
+        if target:
+            db.create_function('exact_'+field,1,lambda raw,key=field,v=target: decode(raw).get(key)==v)
+            conditions.append('exact_'+field+'(evidence)')
+    if status:
+        conditions.append("status=?")
+        bind.append(status)
+    if since:
+        conditions.append("published_utc>=?")
+        bind.append(instant(since))
+    if until:
+        end = instant(until)
+        require(not since or instant(since) < end, 'invalid_window')
+        conditions.append("published_utc<?")
+        bind.append(end)
+    for key, val in [('region',region), ('platform',platform), ('text',query), ('alias',alias), ('bio',bio)]:
+        clean(val, 200, True)
+        if val:
+            require(norm(val), 'invalid_filter')
+            # Match normalized strings in evidence only. No SQL from callers.
+            def match(raw, key=key, needle=norm(val)):
+                field = norm(decode(raw).get(key,''))
+                return field == needle if key in ('platform','region') else needle in field
+            db.create_function("match_" + key, 1, match)
+            conditions.append("match_" + key + "(evidence)")
+    return " FROM leads WHERE " + " AND ".join(conditions), bind
+
+
+def search(db, task, status='', region='', platform='', query='', alias='', bio='',
+           since='', until='', order='score', limit=20, offset=0, minimum=0,
+           work_url='', author_ref='', after_id=0):
+    require(type(limit) is int and 1 <= limit <= 100 and type(offset) is int
+            and 0 <= offset < 2**31, "invalid_range")
+    require(order in ('score', 'time', 'oldest', 'arrival'), "invalid_filter")
+    where, bind = matching(db,task,status=status,region=region,platform=platform,query=query,
+                           alias=alias,bio=bio,since=since,until=until,minimum=minimum,
+                           work_url=work_url,author_ref=author_ref,after_id=after_id)
+    sort = {"arrival":"id ASC", "score":"score DESC,id DESC", "time":"published_utc DESC,id DESC",
+            "oldest":"published_utc IS NULL,published_utc,id"}[order]
+    total = db.execute("SELECT count(*)" + where, bind).fetchone()[0]
+    rows = db.execute("SELECT id,status,score,evidence,reasons,observed" + where +
+                      " ORDER BY " + sort + " LIMIT ? OFFSET ?", bind + [limit, offset])
+    page = []
+    for row in rows:
+        item = dict(row)
+        r = decode(item.pop('evidence'))
+        item.update({k: v for k,v in r.items() if k not in ('text','bio','context')})
+        item["excerpt"] = r['text'][:240]
+        item["matches"] = {k:v for k,v in decode(item.pop('reasons')).items() if k != "points" and v}
+        page.append(item)
+    result = dict(task=task, total=total, offset=offset, items=page)
+    if order == 'arrival' and not offset:
+        result['next_after_id'] = page[-1]['id'] if page else after_id
+    return result

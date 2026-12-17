@@ -1,0 +1,72 @@
+"""Describe executable offline contracts separately from live access."""
+import adapters
+from notice import SPDX
+from core import Problem, require
+
+# Documentary candidates without enough detail for a response decoder.
+PENDING = {
+    "xiaohongshu": ["inbound_form"],
+    "douyin": ["inbound_form"],
+    "kuaishou": ["inbound_form"],
+    "tiktok": ["business_lead_export"],
+}
+
+# Browser access evidence is independent of the API or event contract.
+CHANNELS = {
+    'xiaohongshu': ('miniapp_terms_only', 'merchant_miniapp_inbox'),
+    'douyin': ('prior_permission_required', 'authorized_miniapp_video'),
+    'wechat': ('no_personal_account_automation', 'tccc_admin_authorized_inbox'),
+    'kuaishou': ('developer_terms_only', 'merchant_submit_or_video_catalog'),
+    'tiktok': ('us_terms_other_regions_unverified', 'mapped_sheet_or_video_catalog'),
+    'facebook': ('prior_permission_required', 'page_lead_form'),
+    'instagram': ('enforcement_notice_only', 'professional_account_media'),
+    'threads': ('browser_terms_unverified', 'owned_post_direct_replies'),
+    'youtube': ('prior_permission_required', 'top_level_thread_shape_only'),
+    'x': ('prior_permission_required', 'own_mention_shape_only'),
+    'reddit': ('written_permission_required', 'approved_community_event_shape_only'),
+}
+
+
+def channel_paths(platform):
+    restriction, scope = CHANNELS[platform]
+    return dict(order=['check_rights', 'user_selection', 'review_contract'],
+                user_selection='only_cleared_nonpersonal_excerpts',
+                browser_automation=False, browser_evidence=restriction,
+                browser_reference='docs/browser-access.md',
+                fallback_scope=scope, reference='docs/roadmap.md#' + platform,
+                live_authorization=False, online_transport=False,
+                live_region='unverified', live_quota='unverified',
+                account_access=False, outreach=False, on_access_barrier='stop')
+
+
+PLATFORMS = {}
+for name in adapters.NAMES:
+    matches = [a for a in adapters.CONTRACTS if a.platform == name]
+    PLATFORMS[name] = dict(candidates=[a.capability for a in matches] + PENDING.get(name, []),
+                           evidence="docs/roadmap.md", pending=PENDING.get(name, []),
+                           paths=channel_paths(name),
+                           offline_contracts={a.capability: a.kind for a in matches})
+
+
+def sources(platform=None, capability=None):
+    data = dict(connected=[], network=False, inputs=["csv", "json", "selection", "rss_file", "atom_file", "ted_eforms_file"])
+    # One policy for the entire distribution, independent of vendor entitlements.
+    data['access'] = dict(license=SPDX, project_fee=0, platform_paywall=False,
+                          project_registration_required=False, offline_api_key_required=False,
+                          offline_model_required=False, hosting_required=False,
+                          third_party_costs='provider_dependent',
+                          guides={'zh': 'docs/costs.md', 'en': 'docs/costs.en.md', 'ko': 'docs/costs.ko.md'})
+    data['browser'] = dict(manual='selection', handoff='local_attestation_only',
+                           automatic_collection=False, social_sites='excluded_from_handoff',
+                           guide='docs/browser.md')
+    if platform is None:
+        require(capability is None, "missing_platform")
+        return dict(data, unavailable=PLATFORMS)
+    contract = adapters.report(platform, capability)
+    return dict(data, contract=contract, paths=channel_paths(platform))
+
+
+def platform_status(platform, capability):
+    require(isinstance(platform, str) and platform in PLATFORMS, "unknown_platform")
+    require(capability in PLATFORMS[platform]["candidates"], "unsupported_scope")
+    raise Problem("adapter_not_connected")

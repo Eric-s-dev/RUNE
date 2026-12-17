@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Synthetic inquiries</title>
+<item><title>AI search</title><description>Looking for a quote.</description><link>https://example.invalid/feed/1</link><guid>synthetic-1</guid><pubDate>Fri, 15 May 2026 10:20:00 GMT</pubDate></item>
+<item><title>Freight</title><description>Request for a quote</description><guid>synthetic-2</guid></item>
+</channel></rss>

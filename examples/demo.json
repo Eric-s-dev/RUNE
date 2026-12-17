@@ -1,0 +1,14 @@
+[
+  {"platform":"sample_forum","author_ref":"channel_a","source_id":"g1","url":"https://example.invalid/g1","region":"SG","language":"zh","alias":"样例 A","text":"我们做企业软件，想提高 AI 搜索里的品牌可见度，求报价。","published":"2026-05-15T10:20:00+08:00","heat":12},
+  {"platform":"sample_board","source_id":"g2","url":"https://example.invalid/g2","region":"GB","language":"en","alias":"Sample B","text":"Looking for an AI visibility audit for a furniture store.","published":"2026-05-14T09:30:00+01:00","heat":4},
+  {"platform":"sample_forum","source_id":"g3","url":"https://example.invalid/g3","region":"KR","language":"ko","text":"AI 검색 노출 개선 견적을 받고 싶습니다.","published":"2026-05-14T08:00:00+09:00"},
+  {"platform":"sample_form","source_id":"g4","url":"https://example.invalid/g4","region":"CA","language":"en","text":"Could we get a quote?","context":"AI search visibility for an online school","published":"2026-05-10T09:10:00-04:00"},
+  {"platform":"sample_forum","author_ref":"channel_a","source_id":"g5","url":"https://example.invalid/g5","region":"CN","language":"zh","text":"在比较不同的 GEO 服务，先了解一下。","published":"2026-05-09T12:00:00+08:00","heat":0},
+  {"platform":"sample_board","source_id":"g6","url":"https://example.invalid/g6","region":"GB","language":"en","text":"Hiring a GEO specialist."},
+  {"platform":"sample_board","author_ref":"channel_b","source_id":"l1","url":"https://example.invalid/l1","region":"GB","language":"en","text":"Looking for a freight quote for furniture samples.","published":"2026-05-13T11:30:00+01:00"},
+  {"platform":"sample_form","source_id":"l2","url":"https://example.invalid/l2","region":"NZ","language":"zh","text":"海运到奥克兰怎么收费？","published":"2026-05-14T11:00:00+12:00"},
+  {"platform":"sample_forum","source_id":"l3","url":"https://example.invalid/l3","region":"KR","language":"ko","text":"국제 배송 견적 문의합니다.","published":"2026-05-13T09:10:00+09:00"},
+  {"platform":"sample_board","source_id":"l4","url":"https://example.invalid/l4","region":"CA","language":"en","text":"We offer freight services."},
+  {"platform":"sample_forum","source_id":"n1","url":"https://example.invalid/n1","region":"SG","language":"zh","text":"求报价"},
+  {"platform":"sample_board","source_id":"g2","url":"https://example.invalid/g2","region":"GB","language":"en","alias":"Sample B","text":"Looking for an AI visibility audit for a furniture store.","published":"2026-05-14T09:30:00+01:00","heat":4}
+]

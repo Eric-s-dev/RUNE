@@ -1,0 +1,477 @@
+"""Server-rendered desk. Only bounded, escaped records enter the page."""
+from html import escape
+import json
+from pathlib import Path
+from urllib.parse import urlencode
+
+import core
+import exports
+import handoff
+import notice
+import selection
+from labels import LANGUAGES, labels
+
+STYLE = Path(__file__).with_name('desk.css').read_text(encoding='utf-8')
+MAIN = ('query', 'platform', 'region')
+MORE = ('alias', 'bio', 'author_ref', 'work_url', 'since', 'until', 'after_id', 'minimum', 'limit')
+NUMERIC = {'after_id': 0, 'minimum': 0, 'limit': 20, 'offset': 0}
+COLUMNS = ('id', 'platform', 'excerpt', 'terms', 'score', 'heat', 'region', 'published', 'status', 'evidence')
+MARK = """<svg class="mark" aria-hidden="true" viewBox="0 0 36 36" fill="none">
+<rect width="36" height="36" rx="10" fill="#2456d0"/>
+<path d="M9.5 27V8.5H20a6.25 6.25 0 0 1 0 12.5h-4l7 6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="m15 14.7 3.8 3.5 6.6-7.1" fill="none" stroke="#2456d0" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="m15 14.7 3.8 3.5 8.6-9.1" fill="none" stroke="#71f0c6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>"""
+
+
+def h(value):
+    return escape(str(value), quote=True)
+
+
+def page(ui, title, content):
+    return f"""<!doctype html><html lang="{h(ui)}"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>RUNE · {h(title)}</title><style>{STYLE}</style></head><body>{content}</body></html>"""
+
+
+def href(params, path='./', **changes):
+    query = {k: v for k, v in dict(params, **changes).items()
+             if v != '' and v != NUMERIC.get(k) and not (k == 'order' and v == 'score')}
+    return path + ('?' + h(urlencode(query)) if query else '')
+
+
+def hidden(name, value):
+    return f'<input type="hidden" name="{name}" value="{h(value)}">'
+
+
+def field(t, key, value='', prompt=None, required=False):
+    attrs = ' required' if required else ''
+    if key in NUMERIC:
+        attrs += ' type="number" min="{}"'.format(1 if key == 'limit' else 0)
+        if key in ('minimum', 'limit'):
+            attrs += ' max="100"'
+    else:
+        attrs += ' maxlength="{}"'.format({'work_url':1024, 'url':1024, 'note':300}.get(key,200))
+    hint = h(prompt or t[key])
+    return f'<input name="{key}" value="{h(value)}" placeholder="{hint}" aria-label="{t[key]}"{attrs}>'
+
+
+def choice(t, key, options, current):
+    entries = ''.join(f'<option value="{v}"{" selected" if v == current else ""}>{t[v]}</option>'
+                      for v in options)
+    return f'<select aria-label="{t[key]}" name="{key}">{entries}</select>'
+
+
+def channel_panel(t, ui, channels):
+    groups = {'active_sample': [], 'inactive_sample': [], 'isolated_sample': []}
+    for row in channels:
+        group = 'isolated_sample' if row['isolated'] else 'active_sample' if row['active'] else 'inactive_sample'
+        name = h(t.get("channel_"+row["platform"], row["platform"]))
+        if row['active']:
+            name = f'<a href="{href({},ui=ui,platform=row["platform"])}">{name} →</a>'
+        stats = t['channel_stats'].format(**row)
+        kind = h(t.get('kind_'+row['kind'], row['kind']))
+        groups[group].append(f'<li><strong>{name}</strong> <span class="tag">{kind}</span>'
+                             f'<code>{h(row["capability"])}</code><small>{stats}</small></li>')
+    summary = t['channel_summary'].format(n=len({r['platform'] for r in channels}), m=len(channels))
+    body = f'<h2>{t["channels"]}</h2><b>{summary}</b><p>{t["channel_help"]}</p>'
+    for group, lines in groups.items():
+        if lines:
+            body += f'<section><h3>{t[group]}</h3><ul class="channels">{"".join(lines)}</ul></section>'
+    return body
+
+
+def sample_label(t, demo, params):
+    batch = t['batch'].format(skipped=sum(demo['filtered'].values()), **demo)
+    button = ''
+    if demo.get('engine'):
+        button = (f'<span>{t[demo["engine"]]}</span>'
+                  f'<a href="{href(params,panel="browser")}">{t["browser"]} →</a>')
+    if demo.get('channels'):
+        button = f'<a href="{href(params,panel="channels")}">{t["channels"]} →</a>'
+    return f'<div class="sample"><b>{t["synthetic"]}</b><span>{batch}</span>{button}<span>{t["reset"]}</span></div>'
+
+
+def guided_banner(t, ui, db, info, guided, csrf):
+    """Offer the next action for the whole temporary task, independent of list filters."""
+    extra = ''
+    approved = info['counts']['approved']
+    if not guided.replayed:
+        step = 2 if info['total'] else 1
+        plan = guided.preview()
+        message = t['plan_summary'].format(skipped=sum(plan['filtered'].values()), **plan)
+        label = t['retry_sample'] if step == 2 else t['apply_sample']
+        action = (f'<form method="post" action="./sample">{csrf}{hidden("expected",plan["plan_id"])}'
+                  f'<button type="submit">{label}</button></form>')
+        lines = []
+        for row, sample in zip(plan['rows'], guided.rows):
+            outcome = row['outcome']
+            outcome_text = t['plan_'+row.get('reason',outcome)].format(**row)
+            lines.append(f'<li data-outcome="{outcome}"><b>{row["row"]} · {h(sample["source_id"])}</b>'
+                         f'<span dir="auto">{h(sample["text"])}</span><em>{outcome_text}</em></li>')
+        extra = f'<details><summary>{t["show_plan"]}</summary><ol>{"".join(lines)}</ol></details>'
+    elif not approved:
+        step = 3
+        records = core.search(db,info['task'])['items']
+        selected = next((r for r in records if r['source_id'] in ('g4','l3')),records[0])
+        ident = selected['id']
+        message = t['inspect_hint']
+        action = (f'<a class="btn accent" data-next href="{href({},ui=ui,id=ident)}">'
+                  f'{t["inspect_sample"].format(id=ident)} →</a>')
+    else:
+        step = 4
+        message = t['save_hint'].format(n=approved)
+        action = (f'<a class="btn accent" data-next href="{export_target(ui)}">'
+                  f'{t["approved_export"]} →</a>')
+    return f"""<section class="guide" data-step="{step}">
+    <div><small>{t['synthetic']} · {t['reset']}</small>
+    <h2><span>{step} / 4</span>{t['guide_'+str(step)]}</h2><p>{message}</p></div>
+    {action}{extra}</section>"""
+
+
+def export_target(ui):
+    return href({}, ui=ui, status='approved', panel='approved_export')
+
+
+def guided_approval(t, item, csrf):
+    if item['status'] == 'approved':
+        return ''
+    ident = item['id']
+    return f"""<form method="post" action="./review" class="approve">{csrf}
+    {hidden('ids',ident)}{hidden('expected',item['status'])}{hidden('status','approved')}
+    <span>{t['status']} · {t[item['status']]}</span>
+    <button type="submit">{t['approve_sample'].format(id=ident)}</button></form>"""
+
+
+def languages(current, params):
+    return '<nav class="langs">' + ''.join(
+        f'<a lang="{code}" aria-current="{"true" if code == current else "false"}" '
+        f'href="{href(params,ui=code)}">{name}</a>' for code,name in LANGUAGES.items()) + '</nav>'
+
+
+def toolbar(t, info, params, basis, browser=False):
+    totals = t['totals'].format(total=info['total'], **info['counts'])
+    result = f'<div class="actions"><nav class="tabs" aria-label="{totals}">'
+    for key, count in dict(all=info['total'], **info['counts']).items():
+        value = '' if key == 'all' else key
+        selected = 'true' if value == params['status'] else 'false'
+        link = href(params, status=value, offset=0)
+        result += f'<a href="{link}" aria-current="{selected}">{t[key]} <b>{count}</b></a>'
+    result += f'</nav><nav><a class="btn" href="{href(params,panel="rules")}">{t["rules"]}</a>'
+    if browser:
+        result += f'<a class="btn" href="{href(params,panel="browser")}">{t["browser"]}</a>'
+    if basis:
+        result += f'<a class="btn accent" href="{href(params,panel="selection")}">＋ {t["import"]}</a>'
+    return result + '</nav></div>'
+
+
+def filters(t, params):
+    ui = params['ui']
+    active = any(params[k] != NUMERIC.get(k, '') for k in MORE)
+    order = choice(t, 'order', ('score','time','oldest','arrival'), params['order'])
+    simple = ''.join(field(t,k,params[k]) for k in MAIN)
+    expanded = ''
+    for k in MORE:
+        hint = {'since':'2026-05-14T00:00:00Z','until':'2026-05-15T00:00:00Z'}.get(k)
+        expanded += f'<label>{t[k]}{field(t,k,params[k],hint)}</label>'
+    return f"""<form class="search" action="./" method="get">
+    {hidden("ui",ui)}{hidden("status",params['status'])}
+    <div class="primary">{simple}{order}<button>{t['search']}</button>
+    <a href="{href({},ui=ui)}">{t['clear']}</a></div>
+    <details{' open' if active else ''}><summary>{t['more']}</summary>
+    <div class="advanced">{expanded}</div></details></form>"""
+
+
+def tags(words, limit=None):
+    display = words[:limit]
+    more = len(words) - len(display)
+    return ''.join(f'<span class="tag" dir="auto">{h(w)}</span>' for w in display) + (
+        f'<small>+{more}</small>' if more else '')
+
+
+def time_cell(value):
+    if not value:
+        return '—'
+    day, _, tm = value.partition('T')
+    return f'<time datetime="{h(value)}">{h(day)}<small>{h(tm)}</small></time>'
+
+
+def table(t, params, result, writable):
+    head = ''.join(f'<th scope="col">{t[k]}</th>' for k in COLUMNS)
+    rows = []
+    for item in result['items']:
+        i = item['id']
+        check = f'<input type="checkbox" name="ids" value="{i}" aria-label="{t["id"]} {i}">' if writable else ''
+        terms = list(dict.fromkeys(w for words in item['matches'].values() for w in words))
+        source = h(item['platform'])
+        if item.get('alias'):
+            source += '<small dir="auto">'+h(item['alias'])+'</small>'
+        state = item['status']
+        score = item['score']
+        values = [
+            f'<label>{check}{i}</label>', source,
+            '<div dir="auto">'+h(item['excerpt'])+'</div>', tags(terms, 2),
+            f'<b class="score{" high" if score >= 80 else ""}">{score}</b>',
+            h(item.get('heat','—')), h(item.get('region','—')), time_cell(item.get('published')),
+            f'<span class="state {state}">{t[state]}</span>',
+            f'<a href="{href(params,id=i)}">{t["view"]}</a>',
+        ]
+        cells = ''.join(f'<td class="c-{k}" data-label="{t[k]}">{v}</td>' for k,v in zip(COLUMNS,values))
+        rows.append('<tr>'+cells+'</tr>')
+    if not rows:
+        rows.append(f'<tr><td colspan="{len(COLUMNS)}" class="empty">{t["no_rows"]}</td></tr>')
+    return f'<article><table><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></article>'
+
+
+def review_controls(t, current):
+    before = choice(t, 'expected', core.STATES, current)
+    after = choice(t, 'status', core.STATES, 'approved' if current == 'pending' else 'pending')
+    return f"""<div class="review">
+    <label>{t["expected"]} {before}</label><label>{t["change"]} {after}</label>
+    {field(t,"note")}<button>{t["review"]}</button></div>"""
+
+
+def pager(t, params, result):
+    offset, limit, total = params['offset'], params['limit'], result['total']
+    rows = len(result['items'])
+    span = f'{offset+1}–{offset+rows} / {total}' if rows else '—'
+    items = [f'<span>{span}</span>']
+    if rows and 'next_after_id' in result:
+        target = href(params, after_id=result['next_after_id'])
+        items.append(f'<a href="{target}">{t["newer"]}</a>')
+    for step, label in [(-1,'previous'),(1,'next')]:
+        pos = max(0,offset + step*limit)
+        if pos != offset and (step < 0 or pos < total):
+            items.append(f'<a href="{href(params,offset=pos)}">{t[label]}</a>')
+    return '<nav class="pager">' + ''.join(items) + '</nav>'
+
+
+def kv(name, content):
+    return f'<div><dt>{name}</dt><dd>{content}</dd></div>'
+
+
+def rules_panel(t, cfg):
+    body = kv(t['business'],h(cfg['business']))
+    body += kv(t['region'],tags(cfg['regions']) or t['all'])
+    for key in ('topics','intent','triggers','exclude','block','alias_block'):
+        body += kv(t[key], tags(cfg[key]) or t['unset'])
+    return f'<h2>{t["rules"]}</h2><dl>{body}</dl>'
+
+
+def selection_panel(t, cfg, csrf, basis, demo):
+    values = {}
+    if demo:
+        values = dict(platform='sample', url='https://example.invalid/demo',
+                      text='AI 搜索服务求报价' if cfg['business']=='geo' else '海运怎么收费')
+    inputs = ''.join(f'<label>{t[k]}{field(t,k,values.get(k,""),required=k in ("url","platform"))}</label>'
+                     for k in ('platform','url','region','language','author_ref'))
+    reason = t['synthetic'] if demo else h(basis)
+    return f"""<h2>{t['permitted']}</h2><p>{reason} · {t['paste']}</p>
+    <form method="post" action="./select" class="selection">{csrf}{inputs}
+    <label>{t['text']}<textarea name="text" required maxlength="4000" rows="5">{h(values.get('text',''))}</textarea></label>
+    <label class="permission"><input required type="checkbox" name="allowed" value="yes">{t['confirm']}</label>
+    <button>{t['save']}</button></form>
+    <details><summary>{t['selection_json']}</summary>
+    <form method="post" action="./selection-json" class="selection">{csrf}
+    <label>{t['json_help']}<textarea name="payload" required maxlength="16000" rows="6"
+      autocomplete="off" spellcheck="false"></textarea></label>
+    <label class="permission"><input required type="checkbox" name="allowed" value="yes">{t['confirm']}</label>
+    <button>{t['save']}</button></form></details>"""
+
+
+def browser_panel(t, db, task, params, csrf, allow_stop, demo):
+    runs = handoff.panel(db, task)
+    manual = selection.log(db, task)[:10]
+    refresh = href(params, panel='browser')
+    body = (f'<h2>{t["browser"]}</h2><p>{t["browser_help"]}</p>'
+            f'<a class="btn" href="{refresh}">{t["search"]}</a>')
+    if demo and demo.get('engine') and any(run['state'] in handoff.ACTIVE for run in runs):
+        body += f'<blockquote>{t[demo["engine"]]} · {t["stop_exercise"]}</blockquote>'
+    body += f'<h3>{t["run_list"]}</h3>'
+    if not runs:
+        body += f'<p>{t["no_reads"]}</p>'
+    for run in runs:
+        state = run['state']
+        progress = t['run_progress'].format(n=run['processed'], m=run['total'])
+        events = ''.join(f'<li><b>{h(e["event"])}</b> · #{h(e["slot"])}<small>{h(e["at"])}</small></li>'
+                         for e in run['events'])
+        until = run['ticket_expires'] or run['expires']
+        body += f"""<section class="grant"><span class="tag">{t['stage_'+state]}</span> {progress}
+        <strong>{h(run['permission_ref'])} · {h(run['basis'])}</strong>
+        <small><code>{h(run['run'])}</code> {h(run['reason'])}</small>
+        <small>{t['valid_time']} {h(until)}</small>"""
+        if allow_stop and state in handoff.ACTIVE:
+            body += (f'<form method="post" action="./browser-stop">{csrf}{hidden("run",run["run"])}'
+                     f'<button>{t["stop_grant"]}</button></form>')
+        body += (f'<details><summary>{t["recent_events"]}</summary>'
+                 f'<ol class="channels">{events}</ol></details></section>')
+    body += f'<h3>{t["selection_list"]}</h3>'
+    if not manual:
+        return body + f'<p>{t["no_reads"]}</p>'
+    lines = ''.join(f'<li><b>{h(m["outcome"])}</b> · #{h(m["id"])}'
+                    f'<small>{h(m["received"])}</small></li>' for m in manual)
+    return body + f'<ul class="channels">{lines}</ul>'
+
+
+def evidence_panel(t, item):
+    record, reasons = item['evidence'], item['reasons']
+    why = reasons['points']
+    body = f'<h2>{t["evidence"]} #{item["id"]}</h2><blockquote dir="auto">{h(record["text"])}</blockquote>'
+    if record.get('context'):
+        body += f'<small>{t["context"]}</small><p dir="auto">{h(record["context"])}</p>'
+    body += '<section class="points"><b>'+t['points'].format(n=item['score'])+'</b>'
+    for field_name, label in [('topics','body'),('context','context'),('intent','demand')]:
+        body += f'<div><span>{t[label]} +{why[field_name]}</span>{tags(reasons[field_name])}</div>'
+    body += '</section><dl>'
+    body += kv(t['origin'], h(item['origin'])+' · '+h(record['platform']))
+    if record.get('source_id'):
+        body += kv(t['id'], h(record['source_id']))
+    for key in ('url','author_ref','published','region','language'):
+        if record.get(key):
+            body += kv(t[key], h(record[key]))
+    body += kv(t['basis'],h(item['basis'])) + kv(t['observed'],h(item['observed'])) + '</dl>'
+    if item['history']:
+        body += f'<h3>{t["history"]}</h3>'
+        for entry in item['history']:
+            body += (f'<p>{t[entry["previous"]]} → {t[entry["current"]]} · {h(entry["note"])}'
+                     f'<small>{h(entry["at"])}</small></p>')
+    raw = h(json.dumps(item,indent=2,ensure_ascii=False,sort_keys=True))
+    return body + f'<details><summary>{t["raw"]}</summary><pre>{raw}</pre></details>'
+
+
+def export_panel(t, db, task, params, csrf):
+    selected = {key:params[key] for key in exports.FILTERS if params[key]}
+    body = f'<h2>{t["approved_export"]}</h2>'
+    try:
+        report = exports.approved(db, task, selected)
+    except core.Problem as err:
+        if str(err) != 'export_too_large':
+            raise
+        return body + f'<p>{t["export_large"]}</p>'
+    if not report['total']:
+        return body + f'<p>{t["no_rows"]}</p>'
+    count = t['export_count'].format(n=report['total'])
+    scope = kv(t['status'], t['approved'])
+    scope += ''.join(kv(t[key], h(value)) for key,value in selected.items())
+    return body + f"""<section class="points"><b>{count}</b><dl>{scope}</dl></section>
+    <p>{t['export_scope']}</p><p>{t['export_privacy']}</p>
+    <form method="post" action="./approved">{csrf}
+    {hidden('filters',core.dumps(selected))}{hidden('expected',report['items_sha256'])}
+    <nav><button class="accent" name="format" value="json">↓ JSON</button>
+    <button name="format" value="csv">↓ CSV</button></nav></form>
+    <small>SHA-256 · {report['items_sha256']}</small>"""
+
+
+def check_query(q, *, page_export=False):
+    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status'}
+    if not page_export:
+        fields.update(('panel', 'id'))
+    core.require(set(q) <= fields)
+    for name in set(NUMERIC) | {'id'}:
+        if name in q:
+            value = q[name]
+            if not value and name in NUMERIC:
+                continue
+            core.require(value.isascii() and value.isdigit() and len(value) <= 19)
+
+
+def render(db, task, q, token, basis, writable, demo=None, allow_stop=False, allow_export=False, *, guided=None):
+    ui = q.get('ui','zh')
+    t = labels(ui)
+    info = core.details(db,task)
+    cfg = info['config']
+    args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status') if k not in NUMERIC}
+    args.update({k:int(q.get(k,v)) for k,v in NUMERIC.items()})
+    args['order'] = q.get('order','score')
+    result = core.search(db,task,**args)
+    params = dict(args,ui=ui)
+    csrf = hidden('csrf',token)+hidden('ui',ui)
+    panel = q.get('panel','')
+    browser = allow_stop or handoff.has_history(db, task)
+    panels = {'':'evidence', 'rules':'rules', 'selection':'permitted', 'channels':'channels',
+              'browser':'browser', 'license':'license'}
+    can_export = allow_export and params['status'] == 'approved'
+    if can_export:
+        panels['approved_export'] = 'approved_export'
+    core.require(panel in panels and not (panel and 'id' in q))
+    content = ''
+    if panel == 'license':
+        content = (f'<h2>{t["license"]} · {notice.SPDX}</h2><p>{t["rights"]}</p>'
+                   f'<pre lang="en">{h(notice.terms())}</pre>')
+    if panel == 'approved_export':
+        content = export_panel(t,db,task,params,csrf)
+    if panel == 'browser':
+        content = browser_panel(t,db,task,params,csrf,allow_stop,demo)
+    if panel == 'channels':
+        core.require(demo and demo.get('channels'))
+        content = channel_panel(t,ui,demo['channels'])
+    if panel == 'rules':
+        content = rules_panel(t,cfg)
+    if panel == 'selection':
+        core.require(basis)
+        content = selection_panel(t,cfg,csrf,basis,demo)
+    if 'id' in q:
+        item = core.get(db,task,int(q['id']))
+        content = evidence_panel(t,item)
+        if guided is not None and writable:
+            content += guided_approval(t,item,csrf)
+
+    approved_link = ''
+    if can_export and result['total']:
+        approved_link = f'<a href="{href(params,panel="approved_export")}">↓ {t["approved_export"]}</a>'
+    banner = sample_label(t,demo,params) if demo else ''
+    if guided is not None:
+        banner = guided_banner(t,ui,db,info,guided,csrf)
+    mode = t['local'] + (' · '+t['read_only'] if not (writable or basis or allow_stop) else '')
+    if allow_stop:
+        mode += ' · '+t['stop_mode']
+    body = f"""<main{' inert' if content else ''}><header>
+    <div class="title">{MARK}<h1 title="{h(notice.PRODUCT)}">RUNE <span>{t["title"]}</span></h1><span class="project">{h(task)}</span>
+    <span class="profile">{h(cfg['business'])}</span></div>
+    <div class="right"><span class="mode">{mode}</span>{languages(ui,params)}</div></header>
+    {banner}<section class="workspace">{toolbar(t,info,params,basis,browser)}{filters(t,params)}
+    <nav class="meta"><b>{t["matches"].format(n=result['total'])}</b>
+    <a href="{href(params,path='./export')}">↓ {t['export']}</a>{approved_link}</nav>"""
+    grid = table(t,params,result,writable)
+    if writable and result['items']:
+        controls = review_controls(t, params['status'] or 'pending')
+        grid = f'<form method="post" action="./review">{csrf}{grid}{controls}</form>'
+    license_link = f'<a href="{href(params,panel="license")}">{t["license"]} · {notice.SPDX}</a>'
+    body += grid + pager(t,params,result) + f'</section><footer>{t["notice"]} {license_link}</footer></main>'
+    if content:
+        close = href(params)
+        body += f"""<a class="shade" href="{close}" aria-hidden="true" tabindex="-1"></a>
+        <aside role="dialog" aria-modal="true" aria-label="{t[panels[panel]]}" data-panel="{panel}">
+        <a href="{close}" autofocus>← {t["back"]}</a>{content}</aside>"""
+    return page(ui,t['title']+' · '+task,body), result
+
+
+def receipt(ui, result=None, error=None, *, guided=False):
+    t = labels(ui)
+    if guided and result and 'applied_plan' in result:
+        skipped = sum(result['filtered'].values())
+        title = t['sample_done']
+        counts = t['sample_counts'].format(skipped=skipped, **result)
+        return page(ui,title,f"""<main class="receipt">{MARK}<h1>{title}</h1>
+        <p class="points" data-added="{result['added']}" data-duplicates="{result['duplicates']}"
+        data-filtered="{skipped}">{counts}</p>
+        <nav><a data-next class="btn accent" autofocus href="{href({},ui=ui)}">{t['sample_next']} →</a></nav>
+        <footer>{t['notice']}</footer></main>""")
+    if error:
+        heading = t[error]
+    elif 'run' in result:
+        heading = t['stop_result']+' · '+t['stage_'+result['state']]
+    elif 'updated' in result:
+        heading = t['changed'].format(n=result['updated'])
+    else:
+        heading = t['receipt']
+    data = '<pre>'+h(core.dumps(result))+'</pre>' if result is not None else ''
+    next_link = ''
+    if result and result.get('status') == 'approved':
+        next_link = (f'<a class="btn" href="{href({},ui=ui,status="approved")}">'
+                     f'{t["export_back"]}</a>')
+        if guided:
+            next_link = f'<a class="btn" data-next href="{export_target(ui)}">{t["approved_export"]} →</a>'
+    return page(ui,heading,f"""<main class="receipt">{MARK}<h1>{heading}</h1>{data}
+        <nav><a class="btn accent" autofocus href="{href({},ui=ui)}">← {t['back']}</a>{next_link}</nav>
+        <footer>{t['notice']}</footer></main>""")

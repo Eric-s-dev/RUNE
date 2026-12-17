@@ -1,0 +1,12 @@
+{
+  "geo": {
+    "topics": ["GEO", "AI 搜索", "AI搜索", "生成式引擎优化", "AI 推荐", "AI visibility", "AI search", "ChatGPT", "AI 검색", "AI 추천"],
+    "intent": ["询价", "报价", "多少钱", "求推荐", "找服务商", "怎么做", "想提高", "不推荐我们", "looking for", "need help", "quote", "pricing", "견적", "업체 추천"],
+    "exclude": ["招聘", "接单", "课程推广", "we offer", "hiring", "채용"]
+  },
+  "logistics": {
+    "topics": ["国际物流", "跨境运输", "海运", "货代", "freight", "shipping", "국제 배송", "해상 운송"],
+    "intent": ["求报价", "找货代", "怎么收费", "询价", "quote", "looking for", "견적", "얼마"],
+    "exclude": ["招聘", "已解决", "we offer", "hiring", "채용"]
+  }
+}

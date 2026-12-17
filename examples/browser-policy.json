@@ -1,0 +1,12 @@
+{
+  "task": "briefs",
+  "basis": "fixture",
+  "permission_ref": "sample-owner",
+  "purpose": "nonpersonal_review",
+  "url": "https://fixture.example.invalid/brief",
+  "sections": ["search"],
+  "ttl_seconds": 600,
+  "min_interval_seconds": 60,
+  "region": "CA",
+  "language": "en"
+}

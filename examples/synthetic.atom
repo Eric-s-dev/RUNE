@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>urn:example:demo-inquiries</id>
+  <title>Synthetic inquiries</title>
+  <updated>2026-05-16T06:00:00Z</updated>
+  <author><name>Sample channel</name></author>
+  <entry>
+    <id>urn:example:atom-1</id>
+    <title>AI 검색</title>
+    <summary>견적 문의</summary>
+    <link rel="alternate" href="https://example.invalid/atom/1"/>
+    <published>2026-05-15T11:10:00+09:00</published>
+    <updated>2026-05-16T06:00:00Z</updated>
+  </entry>
+</feed>

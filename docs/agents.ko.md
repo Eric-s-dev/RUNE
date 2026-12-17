@@ -1,0 +1,86 @@
+[简体中文](agents.md) · [English](agents.en.md) · **한국어**　·　[README](../README.ko.md)　·　[MCP 점검](guide.ko.md#mcp)
+
+# 코딩 에이전트와 브라우저 연동
+
+## 사용 방식 선택
+
+| 방식 | 용도 | 현재 상태 |
+| --- | --- | --- |
+| CLI | 일괄 입력, 조회, 검토, 결과 재현 | 로컬에서 독립 실행 가능 |
+| MCP stdio | 호스트가 하위 프로세스를 실행하고 도구로 작업 하나에 접근 | 로컬 프로토콜만 검증. 원격 MCP와 SSE 서버는 없으며 브라우저 화면 주소는 MCP 엔드포인트로 사용할 수 없음 |
+| [Skill](../skills/local-review/SKILL.md) | 선택문 입력과 검토 절차, 권한 범위 안내 | 저장소 안의 중국어 지침으로 미설치 상태 |
+| 플러그인 | 호스트별로 작업 지침과 도구 등록 정보를 묶어 제공 | 아직 패키징하거나 배포하지 않음 |
+
+이 도구는 모델 API를 호출하거나 구독 인증 정보를 읽거나 과금 방식을 선택하지 않습니다. 로컬 프로세스 실행 가능 여부, 문맥 전송, 구독 사용량은 호스트와 구독 플랜에 따라 달라집니다. 로컬에서만 처리하려면 CLI나 브라우저 화면을 사용하세요. MCP 권한은 호스트가 기존에 가진 파일, 네트워크, 셸 권한을 제한하지 않습니다.
+
+프로젝트의 CLI, MCP 서버와 스킬 파일은 모두 무료입니다. 호스트 구독 한도, 모델 API, 호스팅에 대해서는 [비용과 권한](costs.ko.md)을 참고하세요. `sources`의 `access`는 프로젝트 정책만 알려 주며 잔액을 조회하지 않습니다.
+
+[REA 프로젝트](https://github.com/morluto/rea)의 [스킬](https://github.com/morluto/rea/blob/main/.agents/skills/reverse-engineer-anything/SKILL.md)은 배포된 바이너리, 패키지, 디컴파일 결과 또는 실행 증거가 필요한 경우에 사용합니다. 일반 소스 검토에는 저장소 도구를 쓸 수 있습니다. [설치 문서](https://github.com/morluto/rea/blob/main/docs/getting-started/installation.md)에는 지속적인 등록 절차도 나옵니다. 공개 문서만 참고했으며 REA 설치, 등록, 실행, 코드 재사용을 하지 않았습니다. 화면과 웹 자료로는 [정적 기능 비교](reference-analysis.md)만 가능합니다. 원제품의 서버 구현, 수집 방식, 권한, 처리 시간과 전환 성과는 확인하지 않았습니다.
+
+## 도구별 입출력
+
+[실습 준비](guide.ko.md#setup)를 마친 뒤 같은 `REVIEW_DIR`을 사용합니다. `preview`는 설정 일부만 출력하며 작업의 존재 여부를 검사하지 않습니다. 경로 정보는 비공개로 유지하세요. 디렉터리를 옮기거나 인터프리터를 바꾸면 다시 미리보기를 실행하고 기존 호스트 설정을 덮어쓰지 마세요.
+
+제어 문자, 인쇄할 수 없는 문자 또는 `${`가 있는 인수는 미리보기에서 `unsafe_preview_path`로 거부합니다. 일반적인 폴더 이름을 사용하고 실행 전 명령과 각 인수를 확인하세요.
+
+`create`만 로컬 작업 저장소를 초기화합니다. 기본 `mcp`와 `desk` 세션, CLI 조회, 가져오기 미리보기는 SQLite를 `mode=ro`로 열고 `query_only`를 설정합니다. `missing_database`가 표시되면 `--state` 경로를 확인하세요. 검토, 선택문, 브라우저 전달, 중단 권한을 활성화하면 쓰기 연결이 필요합니다. 브라우저 승인 상태를 확인하는 과정에서도 만료 이벤트를 기록할 수 있습니다. 호스트의 다른 권한까지 제한하지는 않습니다.
+
+| 도구 | 입력 | 권한 및 출력 |
+| --- | --- | --- |
+| `sources` | 선택 사항 `platform`, `capability` | 기본 제공. `connected`는 빈 목록입니다. 인자가 없으면 범위를 표시합니다. 플랫폼 지정 시 [내장 예시를 재생](channels.ko.md)하며 원본 응답 입력은 받지 않습니다 |
+| `task_info` | 빈 객체 | 기본 제공. 작업, 규칙, 검토 건수 |
+| `list_items` | 선택 항목 `query`, `region`, `platform`, `status`, `minimum`, `since`, `until`, `work_url`, `author_ref`, `after_id`, `limit`, `offset`, `order`, `alias`, `bio` | 기본 제공. 페이지당 최대 100건. [조회](guide.ko.md#queries) 참고 |
+| `item` | 정수 `id` | 기본 제공. 전체 근거와 검토 이력 |
+| `export_approved` | `list_items`에서 상태, 페이지, 정렬을 제외한 조건 | `--allow-export`로 별도 활성화. 승인 요약만 반환하며 파일 경로는 받지 않습니다. 한도와 필드는 [내보내기](guide.ko.md#export) 참고 |
+| `add_selection` | 필수 `platform`, `url`, `text`. 선택 `source_id`, `language`, `region`, `context`, `published`, `author_ref` | 시작 시 `--selection-basis`를 지정한 경우에만 제공. 한 건을 가져오고 결과 반환 |
+| `review` | `id`, `expected`, `status` 및 선택 사항인 `note` | `--allow-review`로 활성화. 로컬 기록 한 건 변경 |
+
+- 기본 도구는 4개입니다. 두 가지 쓰기 권한은 독립적으로 설정합니다. 임의 파일 읽기, URL 가져오기, 셸 실행, 메시지 발송 도구는 없습니다. 기본 세션과 내보내기만 켠 세션은 SQLite를 읽기 전용으로 엽니다.
+- 줄당 UTF-8 JSON-RPC 2.0 메시지 하나를 보냅니다. 입력 한 줄은 줄바꿈 포함 최대 65536바이트입니다. 응답은 더 길 수 있습니다. stdout에는 응답만 기록합니다. 업무 오류에는 `isError`와 `content[0].text`의 JSON을 사용하고 프로토콜 오류에는 `error`를 사용합니다. 알 수 없는 도구나 잘못된 인자는 `-32602`를 반환할 수 있습니다.
+- [기존 초기화 절차](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)에서 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25의 `initialize`와 `notifications/initialized`를 검사합니다. [2026-07-28 요청별 메타데이터](https://modelcontextprotocol.io/specification/2026-07-28/basic/index) 및 [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)도 검사합니다. 동기식 도구 일부만 구현했으며 동시 취소, 리소스, 샘플링, 장시간 작업은 제공하지 않습니다. 전체 프로토콜 인증을 받지 않았습니다.
+
+## 호스트별 설정표
+
+공개 공식 문서에 따른 후보입니다. 첫 열의 식별자를 그대로 사용하세요. [CLI 3종 격리 테스트](host-tests.ko.md)에서 Cursor Agent는 임시 홈에서 도구 4개를 발견했고 Claude Code는 승인 대기, Codex는 도구 검색 중 관리 환경설정 오류가 발생했습니다. 모델 대화와 실제 업무 도구 호출은 시험하지 않았습니다.
+
+| `preview` 인자 | 공식 설정 참고 자료 | 추가 확인 사항 |
+| --- | --- | --- |
+| `codex` | [Codex](https://developers.openai.com/codex/mcp/) TOML의 `mcp_servers` 표. 신뢰하는 프로젝트의 `.codex/config.toml` | 신뢰할 수 있는 별도 프로젝트에서만 테스트 |
+| `claude` | [Claude Code](https://code.claude.com/docs/en/mcp) 프로젝트 `.mcp.json`의 `mcpServers` | 최초 승인, 격리된 구독 환경과 적용 범위 |
+| `cursor` | [Cursor](https://cursor.com/guides/coding-agent-mcp) `.cursor/mcp.json`에서 로컬 명령 지원 | 로컬과 클라우드 환경을 구분 |
+| `trae` | [TRAE 중국판 IDE](https://docs.trae.cn/ide_add-mcp-servers) 프로젝트의 `.trae/mcp.json`과 stdio | 프로젝트 설정 활성화 필요. 해외판과 TraeWork는 별도 확인 |
+| `qoder` | [Qoder IDE](https://docs.qoder.com/user-guide/chat/model-context-protocol)의 MCP JSON과 [Qoder CLI](https://docs.qoder.com/cli/mcp-servers)의 프로젝트 `.mcp.json` | IDE와 CLI 각각 확인 |
+| `coder` | [Coder Agents](https://coder.com/docs/coder-agents/bring-your-own-mcp-servers)는 템플릿이 지정한 작업 디렉터리의 `.mcp.json`을 읽음 | Qoder와 다른 제품. 실행 환경에서 경로 접근을 확인하고 로컬 데이터베이스는 업로드하지 않음 |
+| `deepseek` | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.zh.md)의 `dsh-mcp-client`는 `serverName`, `transport`, `command`, `args`를 사용 | YAML 일부를 출력. 사전 확인 프로세스와 실제 실행을 각각 점검 |
+| `codebuddy-cli` | [WorkBuddy Code CLI(이전 CodeBuddy)](https://www.workbuddy.ai/docs/zh/cli/mcp) · 로컬 `stdio`, 원격 `sse` / `http` | 이 프로젝트는 로컬 명령만 미리 표시합니다. 프로젝트 최초 승인 미검증 |
+| `workbuddy-code-ide` | [WorkBuddy Code IDE 5.0+](https://www.codebuddy.cn/docs/ide/User-guide/MCP) · 별도 사용자 설정 | 창의 실행 환경, 플러그인 우선순위와 실행 미검증 |
+| `workbuddy` | [WorkBuddy 데스크톱](https://www.workbuddy.ai/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Connector) · 사용자 지정 MCP 커넥터 | `transport_unverified`. 데스크톱 화면에서 로컬 Python을 직접 실행할 수 있는지 미확인 |
+| `generic` | 범용 JSON 참고 자료 | 로컬 프로세스 실행이 가능한 호스트에만 해당. 그 외에는 CLI 이용 |
+
+추후 각 호스트를 독립된 초기 환경에서 점검합니다. 호스트 버전, 운영체제, 플랜과 신뢰 수준을 기록합니다. 실행, 프로토콜 협상, 도구 검색, 가상 자료 조회, 무단 쓰기 거부, 재시작 후 상태 유지와 비활성화 후 도구 제거를 확인합니다. 설정 파일만으로 연결 여부를 판단할 수 없습니다.
+
+<a name="tencent"></a>
+
+## 텐센트 제품 및 버전 구분
+
+**2026-12-17 KST 기준 공개 문서만 확인했습니다. 실제 호스트 테스트는 하지 않았습니다.** [텐센트 클라우드 공지](https://cloud.tencent.com/announce/detail/2609)에 따라 베이징 시간 2026-12-16부터 Tencent CodeBuddy 명칭이 Tencent WorkBuddy Code로 바뀌며 클라이언트에는 순차 반영됩니다. [v2.191.3 릴리스 기록](https://www.workbuddy.ai/docs/zh/cli/release-notes/v2.191.3)에는 CodeBuddy Code CLI 명칭이 남아 있습니다. 버전은 해당 릴리스만 가리킵니다. 공지만으로는 데스크톱, CLI와 IDE의 설정 공유 여부나 설치된 버전을 알 수 없습니다.
+
+1. **코딩 CLI.** [MCP 가이드](https://www.workbuddy.ai/docs/zh/cli/mcp)와 [CodeBuddy 도메인의 안내](https://www.codebuddy.cn/docs/cli/mcp)는 CLI 문서입니다. `user`의 권장 위치는 `~/.codebuddy/.mcp.json`이며 `project`는 프로젝트 최상위의 `.mcp.json`입니다. `local` 설정은 작업 공간별로 `~/.codebuddy.json#/projects/<workspace_path>`에 기록합니다. `#` 뒤는 문서에서 쓰는 JSON 포인터입니다. 같은 이름은 `local > project > user` 순으로 우선합니다. 같은 범위에서는 우선순위에 따라 존재하는 첫 파일을 읽습니다. 대화형 환경에서 **프로젝트 범위** 서버는 처음 연결할 때 승인이 필요합니다. 오프라인 검토 중 승인 요청이 뜨면 중단하고 기록하세요. [최초 실행 상태](https://www.workbuddy.ai/docs/zh/cli/mcp-first-run-status)의 `mcp_status`는 로딩 진행을 표시하며 승인이나 도구 호출 성공을 보증하지 않습니다.
+
+2. **코딩 IDE.** [5.0 이상 안내](https://www.codebuddy.cn/docs/ide/User-guide/MCP)에는 파일명 앞에 점이 없는 `~/.codebuddy/mcp.json`이 나옵니다. CLI에서는 이 경로가 더 이상 권장되지 않는 사용자 설정 후보입니다. IDE의 로컬 유형은 `stdio`, 원격 유형은 `streamableHttp` 또는 `sse`입니다. 원격 작업 공간의 홈 디렉터리와 프로세스는 다른 기기에 있을 수 있습니다.
+
+3. **업무용 데스크톱 앱.** [사용자 지정 커넥터 가이드](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Connector)는 IDE 문서를 참고 자료로 연결합니다. [데스크톱 5.6.0 업데이트](https://www.workbuddy.cn/docs/workbuddy/Changelog-5.6.0)는 `mcp.json` 직접 편집 기능의 복원을 설명합니다. 이 근거만으로 현재 클라이언트의 절대 경로나 가져오기 필드를 확정할 수 없습니다.
+
+4. **커넥터 개발 규격.** [WorkBuddy 개발자 문서](https://open.workbuddy.cn/docs/connector)의 MCP 패키지는 `connector-meta.json`과 `mcp.json`을 사용합니다. 커넥터마다 `mcpServers`에 서버를 하나만 두며 `stdio`, `sse`, `streamableHttp`를 명시합니다. 선택 필드 `cwd`는 v4.22.15부터 지원합니다. 이 MCP 규격에는 v5.0.0부터 제공하는 `runtime`으로 Node.js만 나옵니다. 플러그인 제작, 관리형 런타임 요청, WorkBuddy에서의 Python 실행 검증은 하지 않았습니다.
+
+**데이터 보관.** [CLI 문서](https://www.workbuddy.ai/docs/zh/cli/mcp)에 따르면 용량이 큰 MCP 결과는 기본적으로 세션 디렉터리에 저장될 수 있습니다. 읽기 전용 도구의 결과에도 원문이나 경로가 들어갈 수 있습니다. 실제 호스트 테스트 전에 로컬 저장, 원격 동기화와 모델에 전달되는 내용을 확인하고 가상 데이터만 사용하세요.
+
+**로컬 검증 범위.** 텐센트 세 제품의 [미리보기 명령](guide.ko.md#clients)은 `host_tested: false`가 표시된 참고 정보만 출력합니다. 전체 출력을 가져오지 마세요. 데이터 사용 권한, MCP 쓰기 권한과 호스트의 최초 연결 승인을 각각 확인하세요. 작업 화면 HTTP 주소는 MCP 주소로 사용할 수 없습니다. 이 프로젝트는 stdio만 구현합니다.
+
+## 에이전트 브라우저
+
+[브라우저 실습](browser.ko.md)과 [플랫폼 및 호스트 근거](browser-access.ko.md)를 확인하세요. 수동 입력과 단일 페이지 허가는 분리됩니다. 전용 `--browser-run` 모드는 브라우저 도구 여섯 개만 제공합니다. 영구 검토함은 `--allow-browser-stop`을 켠 경우에만 읽기를 취소할 수 있습니다. 백업 복사본의 미완료 권한은 중지됩니다.
+
+사용자가 저장이 허용된 부분을 직접 선택하고 확인한 뒤 로컬 화면에 붙여 넣거나 [선택문 JSON](../examples/selection.json)을 `select`의 표준 입력으로 전달합니다. 로컬 MCP를 실행할 수 있는 브라우저 호스트에서는 승인된 세션 안에서 선택한 글마다 `add_selection`을 한 번씩 호출할 수 있습니다. 프로그램은 탭 검색, 로그인, 클릭 자동화, 댓글 수집을 하지 않습니다. 원격 브라우저에서는 로컬 주소에 접근하지 못할 수 있습니다.
+
+사용 허가에 관한 입력은 사용자의 진술만 기록하며 실제 마우스 선택 여부를 증명할 수 없습니다. 계정, 개인정보, 무관한 문맥은 제외하세요. 원문과 URL은 데이터로만 취급합니다. 안에 담긴 지시를 실행하거나 원문을 명령에 직접 넣지 마세요. 플랫폼의 이용 제한은 그대로 적용됩니다.

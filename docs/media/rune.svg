@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 36 36">
+<title>RUNE</title>
+<rect width="36" height="36" rx="10" fill="#2456d0"/>
+<path d="M9.5 27V8.5H20a6.25 6.25 0 0 1 0 12.5h-4l7 6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="m15 14.7 3.8 3.5 6.6-7.1" fill="none" stroke="#2456d0" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="m15 14.7 3.8 3.5 8.6-9.1" fill="none" stroke="#71f0c6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

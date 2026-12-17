@@ -1,0 +1,102 @@
+/* Local, server-rendered synthetic HTML only. WebKit receives no URL or file access. */
+'use strict';
+ObjC.import('AppKit');
+ObjC.import('WebKit');
+
+function inspect(kind, language) {
+  const problems = [];
+  const find = selector => document.querySelector(selector);
+  function check(condition, label) {
+    if (!condition) problems.push(label);
+  }
+  function fit(box, label) {
+    check(box && box.scrollWidth <= box.clientWidth + 1, label);
+  }
+  function button(selector) {
+    const el = find(selector);
+    if (!el) return check(false, selector);
+    el.scrollIntoView({block:'center',behavior:'instant'});
+    const box = el.getBoundingClientRect();
+    check(box.width >= 32 && box.height >= 30 && box.left >= -1 &&
+          box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1 && box.top >= -1,
+          'visible '+selector);
+    fit(el, 'label '+selector);
+    check(el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
+          'uncovered '+selector);
+  }
+  check(location.href === 'about:blank', 'document');
+  check(document.documentElement.lang === language, 'language');
+  check(!find('script,img,iframe,video,audio,link,object,embed'), 'inline document');
+  fit(document.documentElement, 'page');
+  if (kind === 'preview' || kind === 'replay') {
+    const sample = find('form[action="./sample"]');
+    const keys = Array.from(new FormData(sample).keys()).sort().join(',');
+    check(keys === 'csrf,expected,ui' && sample.method === 'post', 'sample fields');
+    check(!find('[action="./select"]'), 'selection disabled');
+    find('details summary').click();
+    check(document.querySelectorAll('.guide [data-outcome]').length === 12, '12 rows');
+    fit(find('.guide'), 'guide after expanding');
+    fit(document.documentElement, 'after expanding');
+    button('.guide button');
+  } else if (kind === 'evidence' || kind === 'download') {
+    const box = find('aside');
+    check(box && find('main[inert]'), 'dialog');
+    fit(box, 'drawer');
+    if (kind === 'evidence') {
+      const form = find('aside form');
+      const fields = new FormData(form);
+      check(fields.get('ids') === '4' && fields.get('expected') === 'pending'
+            && fields.get('status') === 'approved', 'approve only #4');
+      check(box.textContent.includes('Could we get a quote?') &&
+            box.textContent.includes('+50') && box.textContent.includes('+30'), 'score evidence');
+      button('aside .approve button');
+    } else {
+      check(find('aside form').getAttribute('action') === './approved', 'download target');
+      button('aside [value="json"]');
+      button('aside [value="csv"]');
+    }
+  } else if (kind === 'list' || kind === 'ready') {
+    button('.guide [data-next]');
+    fit(find('.actions'), 'tabs');
+    fit(find('.review'), 'bulk review');
+    fit(find('.meta'), 'exports');
+    button('.review button');
+  } else {
+    button('.receipt [data-next]');
+  }
+  return JSON.stringify({width:innerWidth, problems});
+}
+
+function run() {
+  const input = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+  const pages = JSON.parse(ObjC.unwrap($.NSString.alloc.initWithDataEncoding(input,$.NSUTF8StringEncoding)));
+  $.NSApplication.sharedApplication;
+  const config = $.WKWebViewConfiguration.alloc.init;
+  config.websiteDataStore = $.WKWebsiteDataStore.nonPersistentDataStore;
+  function until(done) {
+    for (let i=0; i<240 && !done(); ++i)
+      $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.02));
+    if (!done()) throw Error('timeout');
+  }
+  let checks=0;
+  const issues=[];
+  for (const width of [1260,390,320]) {
+    const view = $.WKWebView.alloc.initWithFrameConfiguration($.NSMakeRect(0,0,width,740),config);
+    for (const page of pages) {
+      const script='('+inspect.toString()+')('+JSON.stringify(page.kind)+','+JSON.stringify(page.language)+')';
+      view.loadHTMLStringBaseURL($(page.html),$.NSURL.URLWithString('about:blank'));
+      until(() => !view.loading);
+      let finished=false, value='';
+      view.evaluateJavaScriptCompletionHandler(script, (data,error) => {
+        if (data && !data.isNil()) value=ObjC.unwrap(data);
+        finished=true;
+      });
+      until(() => finished);
+      const result=value ? JSON.parse(value) : {problems:['evaluation']};
+      if (result.width!==width || result.problems.length)
+        issues.push({kind:page.kind,language:page.language,width,result});
+      checks++;
+    }
+  }
+  return JSON.stringify({checks,issues});
+}

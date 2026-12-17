@@ -1,0 +1,6 @@
+platform,source_id,url,text,region,language,published,context,heat
+example,s1,https://example.invalid/a,我们做出口，想提高 AI 搜索曝光，求报价,SG,zh,2026-05-13T07:00:00+08:00,,0
+example,s2,https://example.invalid/b,We offer GEO services,GB,en,2026-05-12T10:00:01Z,,
+example,s3,https://example.invalid/c,How much is the quote?,CA,en,,AI visibility for a store,2
+example,s4,https://example.invalid/d,Need a freight quote,GB,en,,,
+example,s5,https://example.invalid/e,국제 배송 견적 문의,KR,ko,,,

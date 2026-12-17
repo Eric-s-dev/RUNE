@@ -1,0 +1,667 @@
+import http.client
+import json
+from pathlib import Path
+import re
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from unittest.mock import patch
+from urllib.parse import urlencode
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "app"))
+import core
+import desk
+import feeds
+import mcp
+import ports
+import storage
+
+PROFILES = core.decode((ROOT/'profiles.json').read_text())
+SAMPLE = core.decode((ROOT/'examples/selection.json').read_text())
+ROWS = core.parse((ROOT/'examples/items.csv').read_text(),'csv')
+RSS = b'<rss version="2.0"><channel><item><title>GEO quote</title><guid>1</guid><pubDate>Tue, 01 Sep 2026 12:00:01 GMT</pubDate></item></channel></rss>'
+ATOM = b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>AI search</title><summary>Looking for help</summary><id>a</id><link href="https://example.invalid/1"/><published>2026-08-11T00:00:00Z</published></entry></feed>'
+
+
+class Db(unittest.TestCase):
+    def setUp(self):
+        self.db = core.database(':memory:')
+        self.addCleanup(self.db.close)
+        core.create(self.db,'one',core.task_config(PROFILES,'geo'))
+        core.create(self.db,'two',core.task_config(PROFILES,'logistics'))
+
+    def add(self, rows, task='one'):
+        return core.ingest(self.db,task,rows,'json','synthetic')
+
+
+class Review(Db):
+    def test_profiles_and_evidence(self):
+        self.assertEqual(self.add(ROWS)['added'],2)
+        self.assertEqual(self.add(ROWS,'two')['added'],2)
+        self.assertEqual(core.get(self.db,'one',1)['evidence']['heat'],0)
+        self.assertEqual(core.get(self.db,'one',1)['published_utc'],'2026-05-12T23:00:00+00:00')
+        self.assertEqual(core.get(self.db,'one',2)['reasons']['points'],dict(topics=0,context=30,intent=50))
+        self.assertEqual(core.search(self.db,'one',minimum=90)['total'],1)
+        self.assertEqual(core.search(self.db,'two',region='kr')['total'],1)
+        self.assertEqual(core.search(self.db,'one',since='2026-05-13T00:00:00Z')['total'],0)
+        self.assertEqual(core.search(self.db,'one',limit=1,offset=1)['items'][0]['score'],80)
+        with self.assertRaises(core.Problem):
+            core.get(self.db,'two',1)
+
+    def test_fractional_precision_and_time_ranges(self):
+        rows=[]
+        for i in range(1,7):
+            value='2026-05-13T00:00:00.'+'123456'[:i]+'+01:30'
+            expected='2026-05-12T22:30:00.'+'123456'[:i].ljust(6,'0')+'+00:00'
+            self.assertEqual(core.instant(value),expected)
+            rows.append(dict(SAMPLE, published=value,source_id=str(i)))
+        self.assertEqual(self.add(rows)['added'],6)
+        filtered=core.search(self.db,'one',since='2026-05-12T22:30:00.12Z',
+                             until='2026-05-12T22:30:00.12345Z',order='time')
+        self.assertEqual([row['source_id'] for row in filtered['items']],['4','3','2'])
+        self.assertEqual(filtered['items'][0]['published'],rows[3]['published'])
+        for suffix in ('Z ','.1','.１２Z','.1234567Z','.Z','.12+24:00','.12+01:60'):
+            with self.assertRaises(core.Problem):
+                core.instant('2026-05-13T12:30:00'+suffix)
+
+    def test_multiline_deduplication_and_control_boundaries(self):
+        rows=core.parse('platform,source_id,text,context\r\n'
+                        'fixture,multi,"GEO quote\r\nmore","line1\r\nline2"\r\n','csv')
+        self.assertEqual(self.add(rows)['added'],1)
+        item=core.get(self.db,'one',1)['evidence']
+        self.assertEqual((item['text'],item['context']),('GEO quote\nmore','line1\nline2'))
+        self.assertEqual(self.add([item])['duplicates'],1)
+        for bad in [dict(text='GEO\rtest'),dict(text='GEO\r\r\nbad'),
+                    dict(url='https://example.invalid/a\r\nb'),dict(context='GEO\r')]:
+            with self.assertRaises(core.Problem):
+                self.add([dict(SAMPLE,**bad)])
+
+    def test_screening(self):
+        cfg = core.task_config(PROFILES,'geo',['nz'],['looking for'],['abc'],['xyz'])
+        core.create(self.db,'strict',cfg)
+        rows = [SAMPLE,dict(SAMPLE,region="CA"),dict(SAMPLE,alias="abc"),dict(SAMPLE,alias="xyz"),
+                dict(SAMPLE,text="GEO"),dict(SAMPLE,text="looking for geography books")]
+        self.assertEqual(self.add(rows,'strict')['filtered'],dict(region=1,blocked=2,trigger=1,off_topic=1))
+        with self.assertRaises(core.Problem):
+            core.create(self.db,'strict',cfg)
+
+    def test_author_work_and_arrival(self):
+        url = 'https://example.invalid/Post'
+        first = dict(SAMPLE,author_ref='channel_a',url=url,source_id='c1',published='2026-05-01T02:00:00Z')
+        second = dict(first,source_id='c2',published='2026-05-01T03:00:00Z')
+        third = dict(second,source_id='c3',url=url.lower())
+        self.add([first,second,third])
+        self.assertEqual(core.search(self.db,'one',work_url=url)['total'],2)
+        self.assertEqual(core.search(self.db,'one',author_ref='channel_a')['total'],3)
+        self.assertEqual(core.search(self.db,'one',author_ref='other')['total'],0)
+        params=dict(work_url=url,author_ref='channel_a',limit=1,order='arrival')
+        page=core.search(self.db,'one',**params)
+        self.assertEqual(page['next_after_id'],1)
+        self.assertEqual(core.search(self.db,'one',after_id=page['next_after_id'],**params)['next_after_id'],2)
+        self.assertEqual(core.search(self.db,'one',after_id=2,**params)['total'],0)
+        self.assertEqual(core.search(self.db,'one',since=first['published'],until=second['published'])['total'],1)
+        with self.assertRaisesRegex(core.Problem,'invalid_window'):
+            core.search(self.db,'one',since=second['published'],until=first['published'])
+
+    def test_search_fields(self):
+        self.add([dict(SAMPLE,alias="Synthetic",bio="export")])
+        self.assertEqual(core.search(self.db,'one',query="ai",alias="the",bio='EXP',platform='EXAMPLE')['total'],1)
+        self.assertEqual(core.search(self.db,'one',query="' OR 1=1 --")['total'],0)
+        with self.assertRaises(core.Problem):
+            core.search(self.db,'one',limit=-1)
+
+    def test_versions_and_review(self):
+        self.add([SAMPLE])
+        core.review(self.db,'one',[1],'approved','ok')
+        self.assertEqual(self.add([dict(SAMPLE,text='  '+SAMPLE['text'].upper())])['duplicates'],1)
+        self.assertEqual(self.add([dict(SAMPLE,text=SAMPLE['text']+' updated')])['added'],1)
+        self.assertEqual(core.get(self.db,'one',1)['status'],'approved')
+        with self.assertRaises(core.Problem):
+            core.review(self.db,'one',[2,1],'rejected')
+        self.assertEqual(core.get(self.db,'one',2)['history'],[])
+        core.review(self.db,'one',[1],'pending','undo','approved')
+        self.assertEqual(core.get(self.db,'one',1)['history'][1]['previous'],'approved')
+
+    def test_invalid_rollback(self):
+        for change in [dict(url="http://host/path"),dict(url='https://name:pwd@localhost/'),
+                       dict(url='https://example.invalid/?token=TEST'),dict(text='\x00'),dict(extra='x'),
+                       dict(published='2026-06-01'),dict(published='2026-06-01T04:00:00+04:75'),dict(heat=True),dict(text='x'*4001),dict(text='\ud800')]:
+            with self.assertRaises(core.Problem):
+                self.add([SAMPLE,dict(SAMPLE,**change)])
+        self.assertEqual(core.details(self.db,'one')['total'],0)
+        for raw,fmt in [('{"a":1,"a":2}','json'),('id,id\n1,2','csv'),('[]','json')]:
+            with self.assertRaises(core.Problem):
+                core.parse(raw,fmt)
+
+    def test_no_vendor(self):
+        for name,spec in ports.PLATFORMS.items():
+            for cap in spec['candidates']:
+                with self.assertRaisesRegex(core.Problem,"adapter_not_connected"):
+                    ports.platform_status(name,cap)
+            with self.assertRaisesRegex(core.Problem,"unsupported_scope"):
+                ports.platform_status(name,'private_messages_all')
+
+
+class Protocol(Db):
+    def setUp(self):
+        super().setUp()
+        self.server = mcp.Server(self.db,'one')
+        self.meta = {mcp.PREFIX+'protocolVersion':mcp.MODERN,mcp.PREFIX+'clientCapabilities':{}}
+
+    def rpc(self, method, **params):
+        return self.server.handle(json.dumps(dict(jsonrpc="2.0",method=method,id=1,params=params)).encode())
+
+    def test_legacy(self):
+        for version in mcp.LEGACY + ['unknown']:
+            self.server = mcp.Server(self.db,'one')
+            self.assertIn('error',self.rpc('tools/list'))
+            reply = self.rpc('initialize',clientInfo=dict(name='test',version='1'),capabilities={},protocolVersion=version)
+            self.assertEqual(reply['result']['protocolVersion'],version if version!='unknown' else mcp.LEGACY[0])
+            self.assertIn('error',self.rpc('tools/list'))
+            self.assertIsNone(self.server.handle(b'{"jsonrpc":"2.0","method":"notifications/initialized"}'))
+            self.assertEqual(len(self.rpc('tools/list')['result']['tools']),4)
+            self.assertEqual(self.rpc('ping')['result'],{})
+            self.assertEqual(self.rpc('missing')['error']['code'],-32601)
+
+    def test_modern(self):
+        self.assertIn(mcp.MODERN,self.rpc('server/discover',_meta=self.meta)['result']['supportedVersions'])
+        self.assertIn('tools',self.rpc('tools/list',_meta=self.meta)['result'])
+        self.assertIn('error',self.rpc('tools/list'))
+        self.assertEqual(self.rpc('tools/list',_meta={mcp.PREFIX+'protocolVersion':mcp.MODERN})['error']['code'],-32602)
+        self.meta[mcp.PREFIX+'protocolVersion']='unknown'
+        self.assertEqual(self.rpc('tools/list',_meta=self.meta)['error']['code'],-32022)
+
+    def test_disabled_and_invalid(self):
+        for name,a in [('review',dict(id=1)),('add_selection',SAMPLE),('read_file',{}),
+                       ('item',dict(id=True)),('task_info',dict(task='two')),('list_items',dict(limit='bad'))]:
+            self.assertEqual(self.rpc('tools/call',name=name,arguments=a,_meta=self.meta)['error']['code'],-32602)
+        for name in ('review','add_selection','browser_next'):
+            with self.assertRaisesRegex(core.Problem, '^unknown_tool$'):
+                self.server.invoke(name, {})
+        self.assertEqual(self.server.handle(b'[')['error']['code'],-32700)
+        for raw in [b'[]',b'null',b'{"jsonrpc":"2.0","method":"ping","id":true}']:
+            self.assertEqual(self.server.handle(raw)['error']['code'],-32600)
+        self.assertIsNone(self.server.handle(b'{"jsonrpc":"2.0","method":"tools/call"}'))
+
+    def test_writes(self):
+        self.server=mcp.Server(self.db,'one','synthetic',True)
+        def run(name,a):
+            return self.rpc('tools/call',name=name,arguments=a,_meta=self.meta)['result']
+        with patch('socket.getaddrinfo',side_effect=AssertionError):
+            self.assertFalse(run('add_selection',SAMPLE)['isError'])
+            self.assertTrue(run('add_selection',dict(SAMPLE,url='',source_id='x'))['isError'])
+            self.assertFalse(run('review',dict(id=1,expected='pending',status='approved'))['isError'])
+            self.assertTrue(run('review',dict(id=1,expected='pending',status='approved'))['isError'])
+            self.assertTrue(run('item',dict(id=-1))['isError'])
+            self.assertEqual(core.details(self.db,'one')['total'],1)
+
+
+class Cli(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        self.addCleanup(work.cleanup)
+        self.state = work.name
+        self.cmd('create','one','geo')
+
+    def cmd(self,*argv,data=b'',code=0):
+        p = subprocess.run([sys.executable,'-I','-B','-S',str(ROOT/'run.py'),'--state',self.state,*argv],
+                           capture_output=True,input=data,timeout=8)
+        self.assertEqual(p.returncode,code,p.stderr)
+        return p
+
+    def test_import(self):
+        self.cmd('import','one','-','--basis','synthetic',data=json.dumps([SAMPLE]).encode())
+        self.assertEqual(json.loads(self.cmd('select','one','--basis','synthetic',data=json.dumps(SAMPLE).encode()).stdout)['duplicates'],1)
+        self.cmd('import','one','-','--basis','synthetic',data=b'x'*1048577,code=2)
+        self.cmd('import','one','-','--basis','synthetic',data=b'\xff',code=2)
+        self.cmd('review','one','approved','1')
+        self.assertEqual(json.loads(self.cmd('show','one','1').stdout)['status'],'approved')
+
+    def test_dry_run_and_checked_csv(self):
+        import storage
+        args = ('import','one',str(ROOT/'examples/items.csv'),'--basis','synthetic')
+        root = Path(self.state)
+        before = {p.name:p.read_bytes() for p in root.iterdir()}
+        with storage.open_existing(root, readonly=True) as db:
+            with self.assertRaises(sqlite3.OperationalError):
+                db.execute("DELETE FROM tasks")
+        db.close()
+        response = self.cmd(*args,'--dry-run').stdout
+        plan = json.loads(response)
+        self.assertEqual((plan['received'],plan['would_add'],plan['duplicates']), (5,2,0))
+        self.assertEqual(plan['filtered'],dict(off_topic=2,excluded=1))
+        self.assertEqual([row.get('score') for row in plan['rows']], [100,None,80,None,None])
+        self.assertEqual(plan['rows'][2]['points'],dict(context=30,topics=0,intent=50))
+        self.assertTrue(plan['dry_run'])
+        self.assertNotIn('added',plan)
+        self.assertNotIn(b'example.invalid',response)
+        token = plan['plan_id']
+        self.assertRegex(token, r'^[a-f0-9]{64}$')
+        self.assertEqual(response, self.cmd('import','one','-','--format','csv','--basis','synthetic',
+                                             '--dry-run',data=(ROOT/'examples/items.csv').read_bytes()).stdout)
+        for bad, reason in [('z'*64,'invalid_plan_id'), ('','invalid_plan_id'), ('0'*64,'plan_changed')]:
+            result = self.cmd(*args,'--expect-plan',bad,code=2)
+            self.assertEqual(json.loads(result.stderr),dict(error=reason))
+            self.assertEqual(result.stdout,b'')
+        self.assertEqual(before, {p.name:p.read_bytes() for p in root.iterdir()})
+        self.assertEqual(json.loads(self.cmd(*args,'--expect-plan',token).stdout),
+                         dict(task='one',received=5,added=2,duplicates=0,filtered=plan['filtered'],
+                              applied_plan=token))
+        self.cmd('review','one','approved','1','--note','checked')
+        self.assertEqual(json.loads(self.cmd(*args,'--expect-plan',token,code=2).stderr)['error'],'plan_changed')
+        second = json.loads(self.cmd(*args,'--dry-run').stdout)
+        self.assertNotEqual(second['plan_id'],token)
+        self.assertEqual(second['rows'][0]['outcome'],'already_stored')
+        self.assertEqual(second['duplicates'], 2)
+        self.assertEqual(json.loads(self.cmd(*args,'--expect-plan',second['plan_id']).stdout)['added'],0)
+        self.assertEqual(json.loads(self.cmd('show','one','1').stdout)['history'][0]['note'],'checked')
+
+    def test_dry_run_requires_existing_private_task(self):
+        state = Path(self.state)
+        args = ('import','one','-','--basis','synthetic','--dry-run')
+        data = json.dumps(SAMPLE).encode()
+        untouched = state/'new'
+        self.state = str(untouched)
+        self.assertEqual(json.loads(self.cmd(*args,code=2,data=data).stderr)['error'],'missing_database')
+        self.assertFalse(untouched.exists())
+        untouched.symlink_to(state, target_is_directory=True)
+        self.assertEqual(json.loads(self.cmd(*args,code=2,data=data).stderr)['error'],'private_state_required')
+        self.state = str(state)
+        for payload, why in [(b'[{"text":"GEO","unknown":1}]', 'row_1:unknown_field'),
+                             (b'[{"text":"GEO","platform":"example"}]', 'row_1:missing_source'),
+                             (b'[{"text":"GEO","text":"other"}]', 'invalid_json')]:
+            self.assertEqual(json.loads(self.cmd(*args,code=2,data=payload).stderr)['error'],why)
+        self.assertEqual(json.loads(self.cmd('info','one').stdout)['total'],0)
+
+    def test_guarded_import_content_and_concurrent_writers(self):
+        from concurrent.futures import ThreadPoolExecutor
+        items = json.loads((ROOT/'examples/demo.json').read_bytes())
+        data = json.dumps(items).encode()
+        args = ['import','one','-','--basis','synthetic']
+        response = self.cmd(*args,'--dry-run',data=data).stdout
+        plan = json.loads(response)
+        self.assertEqual((plan['received'],plan['would_add'],plan['duplicates']), (12,5,1))
+        self.assertEqual(plan['rows'][-1],dict(row=12,outcome='duplicate_in_batch',first_row=2))
+        self.assertNotIn(b'Could we get',response)
+        self.assertNotIn(b'sample_board',response)
+        self.cmd('create','two','geo')
+        changed = items.copy()
+        changed[5] = dict(changed[5],text='Hiring for another GEO role.')
+        # These modifications can all preserve the original aggregate counts.
+        for command, payload in [
+            (args[:-1]+['other-basis'],data),
+            (['import','two',*args[2:]],data),
+            (args,json.dumps(changed).encode()),
+            (args,json.dumps(items[::-1]).encode()),
+        ]:
+            result = self.cmd(*command,'--expect-plan',plan['plan_id'],data=payload,code=2)
+            self.assertEqual(json.loads(result.stderr)['error'],'plan_changed')
+        self.assertEqual(json.loads(self.cmd('info','one').stdout)['total'],0)
+        self.assertEqual(json.loads(self.cmd('info','two').stdout)['total'],0)
+        go = threading.Barrier(2)
+
+        def apply():
+            go.wait(timeout=5)
+            return subprocess.run([sys.executable,'-I','-S','-B',str(ROOT/'run.py'),'--state',
+                                   self.state,*args,'--expect-plan',plan['plan_id']],
+                                  capture_output=True,input=data,timeout=10)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = sorted([p.result() for p in (pool.submit(apply), pool.submit(apply))],
+                             key=lambda p:p.returncode)
+        self.assertEqual([p.returncode for p in results],[0,2])
+        self.assertEqual(json.loads(results[0].stdout)['added'],5)
+        self.assertEqual(json.loads(results[1].stderr),dict(error='plan_changed'))
+        self.assertEqual(json.loads(self.cmd('info','one').stdout)['total'],5)
+
+    def test_interrupted_snapshot(self):
+        src = Path(self.state)
+        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as empty:
+            destination = Path(empty)
+            with patch('storage.time.monotonic',side_effect=[0,11]):
+                with self.assertRaisesRegex(core.Problem,'snapshot_timeout'):
+                    storage.snapshot(src,destination)
+            self.assertEqual(list(destination.iterdir()),[])
+
+            def late_creation(temp,target):
+                target.write_bytes(b'existing')
+                raise FileExistsError
+
+            with patch('storage.os.link',side_effect=late_creation):
+                with self.assertRaisesRegex(core.Problem,'snapshot_not_empty'):
+                    storage.snapshot(src,destination)
+            self.assertEqual((destination/'local.sqlite').read_bytes(),b'existing')
+            self.assertEqual(json.loads(self.cmd('tasks').stdout),['one'])
+
+    def test_inconsistent_snapshot(self):
+        src = Path(self.state)
+        db = core.database(src/'local.sqlite')
+        try:
+            db.execute('PRAGMA foreign_keys=OFF')
+            with db:
+                db.execute("INSERT INTO history(lead,current) VALUES(42,'approved')")
+        finally:
+            db.close()
+        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as empty:
+            with self.assertRaisesRegex(core.Problem,'snapshot_check_failed'):
+                storage.snapshot(src,Path(empty))
+            self.assertEqual(list(Path(empty).iterdir()),[])
+
+    def test_previews(self):
+        import hosts
+        for name in hosts.HOSTS:
+            for path in ('placeholder-${EXAMPLE}', 'control\nname', 'bidi\u202ename'):
+                with self.assertRaisesRegex(core.Problem, '^unsafe_preview_path$'):
+                    hosts.preview(name, 'one', Path(self.state)/path)
+            output=hosts.preview(name,'one',Path(self.state))
+            self.assertIn(str(ROOT/'run.py'),output)
+            self.assertNotIn('--allow-review',output)
+            self.assertNotIn('--selection-basis',output)
+            if name=='codex':
+                self.assertTrue(output.startswith('[mcp_servers.local_review]'))
+            elif name=='deepseek':
+                self.assertIn('transport: stdio',output)
+            elif name == 'workbuddy' or name in hosts.TENCENT_CODE:
+                info = json.loads(output)
+                self.assertEqual(info['host'], name)
+                self.assertIs(info['host_tested'], False)
+                self.assertNotIn('mcpServers', info)
+                self.assertEqual(info['status'], 'transport_unverified' if name == 'workbuddy'
+                                 else 'reference_only')
+            else:
+                config=json.loads(output)['mcpServers']['local_review']
+                self.assertEqual(config['args'][-2:],['mcp','one'])
+        self.assertEqual(self.cmd('preview','one','cursor').stdout.decode().strip(),
+                         hosts.preview('cursor','one',Path(self.state)))
+
+    def test_tencent_references_have_no_host_or_configuration_side_effects(self):
+        import hosts
+        home = Path(self.state) / "empty home"
+        home.mkdir()
+        working = home / "project 空格"
+        working.mkdir()
+        target = working / "missing state"
+        safe_args = ["-I", "-S", "-B", str(ROOT / "run.py"), "--state", str(target),
+                     "mcp", "sales"]
+        entry = dict(command=sys.executable, args=safe_args)
+        for host in ("workbuddy", "codebuddy-cli", "workbuddy-code-ide"):
+            with self.subTest(host=host):
+                proc = subprocess.run(
+                    [sys.executable, "-I", "-S", "-B", str(ROOT/"run.py"),
+                     "--state", str(target), "preview", "sales", host],
+                    env=dict(PATH="/usr/bin:/bin", LANG="en_US.UTF-8", HOME=str(home),
+                             TMPDIR=str(home)), cwd=working, capture_output=True,
+                    input=b"", text=False, check=True, timeout=10)
+                self.assertEqual(proc.stderr, b"")
+                data = json.loads(proc.stdout)
+                self.assertIs(data["host_tested"], False)
+                self.assertEqual(data["host"], host)
+                self.assertNotIn("mcpServers", data)
+                candidate = data["manual_reference_only"]
+                if host == "workbuddy":
+                    self.assertEqual(candidate, entry)
+                else:
+                    self.assertEqual(candidate, {"mcpServers": {"local_review": dict(type="stdio", **entry)}})
+                self.assertEqual(list(home.rglob("*")), [working])
+                with patch("subprocess.Popen", side_effect=AssertionError("no host launch")), \
+                        patch("socket.socket", side_effect=AssertionError("no network")), \
+                        patch("builtins.open", side_effect=AssertionError("no config I/O")), \
+                        patch("io.open", side_effect=AssertionError("no path I/O")):
+                    self.assertEqual(json.loads(hosts.preview(host, "sales", target)), data)
+                    for path in ("folder-${EXAMPLE}", "dir\nname", "dir\u202ename"):
+                        with self.assertRaisesRegex(core.Problem, "^unsafe_preview_path$"):
+                            hosts.preview(host, "sales", working / path)
+        with self.assertRaisesRegex(core.Problem, "^unknown_host$"):
+            hosts.preview("workbuddy-cloud", "sales", target)
+
+    def test_real_stdio(self):
+        lines = [b'x'*70000,b'{"jsonrpc":"2.0","id":"a","method":"initialize","params":{"clientInfo":{"name":"fixture","version":"1"},"protocolVersion":"2025-06-18","capabilities":{}}}',
+                 b'{"jsonrpc":"2.0","method":"notifications/initialized"}',
+                 b'{"jsonrpc":"2.0","id":2,"method":"tools/list"}',
+                 b'{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"task_info"}}']
+        proc = self.cmd('mcp','one',data=b'\n'.join(lines)+b'\n')
+        out = [json.loads(line) for line in proc.stdout.splitlines()]
+        self.assertEqual([o['id'] for o in out],[None,'a',2,3])
+        self.assertEqual(len(out[2]['result']['tools']),4)
+        self.assertEqual(proc.stderr,b'')
+
+
+class Feeds(Db):
+    def test_feed(self):
+        for body in [RSS,ATOM]:
+            rows = feeds.parse_feed(body,'feed1')
+            self.assertEqual(self.add(rows)['added'],1)
+            self.assertEqual(self.add(rows)['duplicates'],1)
+        for body in [b'<!DOCTYPE x><rss/>',b'<!ENTITY e "abc">',b'<html/>',b'<rss>',b'<x>'*50+b'</x>'*50,RSS.replace(b'GEO',b'\0'),
+                     RSS.replace(b'<guid>1</guid>',b''),RSS.replace(b'GMT',b''),
+                     b'<rss><channel>'+b'<item/>'*101+b'</channel></rss>']:
+            with self.assertRaises(ValueError):
+                feeds.parse_feed(body,'feed1')
+
+    def test_scope(self):
+        policy={'sample':dict(allow=True,url='https://example.org/news.xml',task='one',basis='fixture only')}
+        self.assertTrue(feeds.authorize(policy,'sample','one'))
+        with self.assertRaises(core.Problem):
+            feeds.authorize(policy,'sample','two')
+        with self.assertRaises(core.Problem):
+            feeds.authorize(policy,'other','one')
+        policy['sample']['allow']=False
+        with self.assertRaises(core.Problem):
+            feeds.authorize(policy,'sample','one')
+        for host in ['localhost/a','127.0.0.1/a','[::1]/a','site.local/a','example.org:443/a',
+                     'example.org/../a','example.org//x','example.org/%23','example.org/a?key=b',
+                     'user@example.org/x','example.org/a\r\n','0x7f000001/a']:
+            with self.assertRaises(core.Problem):
+                feeds.endpoint('https://'+host)
+
+    @patch.object(feeds,'NETWORK_ENABLED',True)
+    def test_policy_to_queue(self):
+        import importlib.util
+        import argparse
+        spec = importlib.util.spec_from_file_location('local_cli',ROOT/'run.py')
+        cli = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cli)
+        args = argparse.Namespace(action='feed',task='one',name='entry',policy='test_only')
+        policy = dict(entry=dict(allow=True,task='one',basis='synthetic',url='https://example.org/a'))
+        result = subprocess.CompletedProcess([],0,RSS,b'')
+        with patch.object(cli,'read',return_value=json.dumps(policy)), patch('subprocess.run',return_value=result) as launch:
+            with patch('time.time',return_value=2000):
+                self.assertEqual(cli.execute(self.db,args)['added'],1)
+                self.assertEqual(core.get(self.db,'one',1)['origin'],'feed:https://example.org/a')
+                with self.assertRaisesRegex(core.Problem,'feed_cooldown'):
+                    cli.execute(self.db,args)
+                self.assertEqual(launch.call_count,1)
+            with patch('time.time',return_value=3000):
+                self.assertEqual(cli.execute(self.db,args)['duplicates'],1)
+            args.task='two'
+            with self.assertRaisesRegex(core.Problem,'permission_required'):
+                cli.execute(self.db,args)
+            self.assertEqual(launch.call_count,2)
+
+    def test_cooldown_and_platforms(self):
+        with patch('time.time',return_value=1000):
+            feeds.reserve(self.db,{'url':'https://example.org/a'})
+            with self.assertRaisesRegex(core.Problem,'feed_cooldown'):
+                feeds.reserve(self.db,{'url':'https://example.org/b'})
+        with patch('time.time',return_value=1900):
+            feeds.reserve(self.db,{'url':'https://example.org/b'})
+        for host in ('www.douyin.com','mp.weixin.qq.com','xiaohongshu.com','xhslink.com'):
+            with self.assertRaisesRegex(core.Problem,'platform_not_feed'):
+                feeds.endpoint('https://'+host+'/feed.xml')
+
+    def test_resolver(self):
+        def answer(ip):
+            return (socket.AF_INET,socket.SOCK_STREAM,6,'',(ip,443))
+        for ip in ['127.0.0.1','0.0.0.0','169.254.169.254','192.168.1.1','100.64.0.1',
+                   '224.0.0.1','10.0.0.1','172.20.2.1','168.63.129.16','192.0.0.9','198.18.0.1']:
+            with patch('socket.getaddrinfo',return_value=[answer('8.8.8.8'),answer(ip)]):
+                with self.assertRaises(core.Problem):
+                    feeds.public_address('example.org')
+
+    @patch.object(feeds,'NETWORK_ENABLED',True)
+    def test_pinned_and_minimal_request(self):
+        # Exercise the real HTTP encoder and parser, without an external socket.
+        import io
+        answer = (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('8.8.8.8',443))
+        with patch('socket.getaddrinfo',return_value=[answer]) as resolver, patch('socket.socket') as sock, patch('ssl.SSLContext') as context:
+            tcp = sock.return_value.__enter__.return_value
+            tls = context.return_value.wrap_socket.return_value.__enter__.return_value
+            tls.getpeername.return_value = ('8.8.8.8',443)
+            tls.makefile.return_value = io.BytesIO(b'HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\n\r\n'+RSS)
+            self.assertEqual(feeds.fetch('https://example.org/exact/feed.xml'),RSS)
+            resolver.assert_called_once_with('example.org.',443,socket.AF_INET,socket.SOCK_STREAM)
+            tcp.connect.assert_called_once_with(('8.8.8.8',443))
+            context.return_value.wrap_socket.assert_called_once_with(tcp,server_hostname='example.org')
+            headers = tls.sendall.call_args.args[0]
+            self.assertTrue(headers.startswith(b'GET /exact/feed.xml HTTP/1.1\r\nHost: example.org\r\n'))
+            self.assertNotIn(b'Cookie',headers)
+            self.assertNotIn(b'Authorization',headers)
+            tls.getpeername.return_value = ('127.0.0.1',443)
+            with self.assertRaisesRegex(core.Problem,'peer_mismatch'):
+                feeds.fetch('https://example.org/exact/feed.xml')
+
+    def test_worker_timeout_and_boundary(self):
+        spec=dict(url='https://example.org/a')
+        with patch.object(feeds,'NETWORK_ENABLED',True), patch('subprocess.run',side_effect=subprocess.TimeoutExpired('test',15)):
+            with self.assertRaisesRegex(core.Problem,'feed_timeout'):
+                feeds.download(spec,'test')
+        blocked=subprocess.run([sys.executable,'-I','-B','-S',str(ROOT/'app/feeds.py')],
+                               capture_output=True,input=b'{"allow":true,"url":"http://127.0.0.1/","task":"one","basis":"synthetic"}',timeout=3)
+        self.assertNotEqual(blocked.returncode,0)
+        self.assertEqual(blocked.stderr,b'offline_build')
+
+    def test_http_limits_loopback(self):
+        class Fixture(BaseHTTPRequestHandler):
+            def log_message(self,*args):
+                pass
+
+            def do_GET(self):
+                self.send_response(302 if self.path=='/redirect' else 200)
+                self.send_header('Content-Type','text/html' if self.path=='/html' else 'application/rss+xml')
+                if self.path=='/redirect':
+                    self.send_header('Location','http://127.0.0.1/')
+                if self.path=='/gzip':
+                    self.send_header('Content-Encoding','gzip')
+                if self.path=='/big':
+                    self.send_header('Content-Length',str(feeds.CAP+1))
+                self.end_headers()
+                self.wfile.write(RSS)
+        with HTTPServer(('127.0.0.1',0),Fixture) as httpd:
+            for path in ['/ok','/redirect','/html','/gzip','/big']:
+                t=threading.Thread(target=httpd.handle_request,daemon=True)
+                t.start()
+                conn=http.client.HTTPConnection('127.0.0.1',httpd.server_port,timeout=2)
+                conn.request('GET',path)
+                with conn.getresponse() as resp:
+                    if path=='/ok':
+                        self.assertEqual(feeds.read_response(resp),RSS)
+                    else:
+                        with self.assertRaises(core.Problem):
+                            feeds.read_response(resp)
+                conn.close()
+                t.join(3)
+
+
+class Browser(Db):
+    def test_request_boundaries(self):
+        with desk.server(self.db, 'one', 'fixture', True) as s:
+            body = urlencode(dict(SAMPLE, allowed='yes', csrf=s.token)).encode('ascii')
+
+            def send(payload=body, length=None, more=()):
+                conn = http.client.HTTPConnection('127.0.0.1', s.server_port, timeout=3)
+                try:
+                    conn.putrequest('POST', s.prefix+'/select')
+                    conn.putheader('Origin', 'http://'+s.host)
+                    conn.putheader('Content-Type', 'application/x-www-form-urlencoded')
+                    conn.putheader('Content-Length', str(len(payload)) if length is None else length)
+                    for name, value in more:
+                        conn.putheader(name, value)
+                    conn.endheaders(payload)
+                    conn.sock.shutdown(socket.SHUT_WR)
+                    s.handle_request()
+                    with conn.getresponse() as response:
+                        response.read()
+                        return response.status
+                finally:
+                    conn.close()
+
+            for length in (str(len(body)+1), '+'+str(len(body)), '1_0', '65537'):
+                self.assertEqual(send(length=length), 400)
+            self.assertEqual(send(more=[('Content-Type', 'text/plain')]), 403)
+            self.assertEqual(send(more=[('Content-Length', str(len(body)))]), 400)
+            self.assertEqual(send(more=[('Origin', 'http://'+s.host)]), 403)
+            self.assertEqual(send(more=[('Transfer-Encoding','chunked')]), 403)
+            for value in ('cross-site', 'none', 'same-site'):
+                self.assertEqual(send(more=[('Sec-Fetch-Site', value)]), 403)
+            self.assertEqual(send(more=[('Sec-Fetch-Site','same-origin')]*2), 403)
+            self.assertEqual(send(payload=body+b'&csrf='), 403)
+            self.assertEqual(send(payload=body+b'&allowed='), 400)
+            self.assertEqual(send(payload=body+b'&region=%z'), 400)
+            self.assertEqual(core.details(self.db,'one')['total'], 0)
+            self.assertEqual(self.db.execute('SELECT count(*) FROM selections').fetchone()[0], 0)
+            self.assertEqual(send(more=[('Sec-Fetch-Site','same-origin')]), 200)
+            self.assertEqual(core.details(self.db,'one')['total'], 1)
+
+    def test_loopback(self):
+        self.add([dict(SAMPLE,text='<script>alert(1)</script> GEO quote')])
+        with desk.server(self.db,'one','fixture',True) as s:
+            def request(path='/',data=None,host=s.host,origin='http://'+s.host,authorized=True):
+                path = (s.prefix if authorized else '')+path
+                conn = http.client.HTTPConnection('127.0.0.1',s.server_port,timeout=3)
+                conn.request('GET' if data is None else 'POST',path,None if data is None else urlencode(data),
+                             headers={'Host':host,'Origin':origin,'Content-Type':'application/x-www-form-urlencoded'})
+                s.handle_request()
+                with conn.getresponse() as r:
+                    self.assertIn("frame-ancestors 'none'",r.getheader('Content-Security-Policy'))
+                    res=r.status,r.read().decode()
+                conn.close()
+                return res
+            self.assertEqual(request(authorized=False)[0],404)
+            self.assertEqual(request()[0],200)
+            self.assertEqual(request('/export')[0],200)
+            status,page=request('/?id=1')
+            self.assertIn('panel=selection',page)
+            self.assertIn('action="./select"',request('/?panel=selection')[1])
+            self.assertEqual(request('/?ui=fr')[0],400)
+            self.assertEqual(request('/?ui=en&ui=ko')[0],400)
+            self.assertEqual(request('/?ui=&ui=en')[0],400)
+            self.assertEqual(request('/?id=1&panel=rules')[0],400)
+            self.assertEqual(status,200)
+            self.assertNotIn('<script>',page)
+            self.assertIn('&lt;script&gt;',page)
+            token=re.search('name="csrf" value="([^"]+)"',page)[1]
+            self.assertEqual(request(host="evil.invalid")[0],403)
+            form=dict(SAMPLE,allowed='yes',csrf=token)
+            self.assertEqual(request('/select',form,origin='https://evil.invalid')[0],403)
+            self.assertEqual(request('/select',dict(form,csrf='wrong'))[0],403)
+            self.assertEqual(request('/select',dict(form,ui='unexpected'))[0],400)
+            self.assertEqual(request('/select',dict(form,ui=['en','ko']))[0],400)
+            self.assertEqual(request('/select',dict(form,ids=1))[0],400)
+            self.assertEqual(core.details(self.db,'one')['total'],1)
+            self.assertEqual(request('/select',form)[0],200)
+            self.assertEqual(request('/review',dict(ids=2,status='approved',expected='pending',csrf=token))[0],200)
+            self.assertEqual(json.loads(request('/export?status=approved')[1])['total'],1)
+            self.assertEqual(request('/?limit=9999')[0],400)
+            for path in ('/export?stats=approved','/export?id=1','/export?panel=rules','/export?typo=',
+                         '/?limit=1_0','/?id=+1','/?query=%ff','/?query=%z'):
+                self.assertEqual(request(path)[0],400,path)
+            for state, target in [('pending','approved'),('approved','pending'),('rejected','pending')]:
+                if state=='rejected':
+                    core.review(self.db,'one',[1],'rejected')
+                page=request('/?status='+state)[1].split('class="review">')[1]
+                self.assertIn(f'value="{state}" selected',page.split('name="expected">')[1].split('</select>')[0])
+                self.assertIn(f'value="{target}" selected',page.split('name="status">')[1].split('</select>')[0])
+            self.assertEqual(request('/select',dict(form,text='GEO quote\r\nnext'))[0],200)
+            self.assertEqual(core.get(self.db,'one',3)['evidence']['text'],'GEO quote\nnext')
+            s.writable=False
+            self.assertEqual(request('/review',dict(ids=1,status='approved',expected='pending',csrf=token))[0],403)
+
+
+if __name__=='__main__':
+    unittest.main(verbosity=2)

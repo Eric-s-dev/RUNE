@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "RUNE · Offline excerpt preview",
+  "description": "Preview an explicitly selected excerpt locally before transferring it by hand.",
+  "version": "0.1.0",
+  "permissions": ["contextMenus"],
+  "incognito": "not_allowed",
+  "background": {"service_worker": "worker.js"},
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'"
+  }
+}

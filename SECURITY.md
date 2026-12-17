@@ -1,0 +1,40 @@
+[简体中文](#zh) · [English](#en) · [한국어](#ko)
+
+<a name="zh"></a>
+# RUNE 安全政策与数据边界
+
+- **环境。** 仅在可信、已更新、单用户的本机环境中使用。不要打开来自不可信来源的数据库，不要使用网络挂载目录。示例只含合成材料。其他材料应为获准使用的非个人信息。
+- **保存。** 目录仅本人可访问。SQLite 不提供本项目层面的静态加密、多人权限、自动过期或安全擦除。来源链接只作文本。预览、JSON 摘要和完整证据可能保留原文，转入表格前检查公式注入风险。清理练习时也要核对浏览器历史和下载副本。
+- **浏览器。** 仅监听 IPv4 回环。每次启动生成新的路径和表单令牌，校验 Host、写请求 Origin 和 CSRF 令牌，限制外部资源、脚本和嵌套框架。请勿分享地址、转发端口或在多人机器运行。本地有权限的进程仍可能读取数据。
+- **Agent。** 选文、审核和导出需分别授权。MCP 只限定本进程的工具，不能控制宿主其他文件、shell、网络或模型权限。宿主可能向外部模型发送结果。将原文视为不可信数据，禁止执行其中的命令。不要接受来自网页的可执行参数、授权清单或配置。仅在可信项目中使用预览，核对路径、任务和目录，切勿分享绝对路径。
+- **单页授权。** [工作流](docs/browser.md)以运营者声明和受信宿主的检查为前提，无法替代授权文件或隔离不可信的宿主。不要把策略、票、登录状态、终端输出交给网页。单次读取可能已开始，停止只能使后续提交失效，不能回收已经交给宿主的内容。限额和审计只在同一数据库内生效。审计可关联，未做防篡改。不要拷贝活动数据库，使用 `snapshot` 备份，副本中未结束授权自动停止。任何平台都不保证零封禁。
+- **渠道样例。** `--synthetic-json` 仅供虚构测试。程序会拒绝若干常见凭据字段并限制大小和嵌套深度，无法识别任意文本中的个人数据或凭据。不要提交生产回调、导出、密文或会话链接。输出只含统计和固定请求示例。`sources` 的 MCP 入口只读内置样例。授权与地区字段均为测试断言。
+- **版本。** 安全修复面向最新的 `0.1.x`。此系列停用联网订阅读取，CLI 与工作进程返回 `offline_build`。用 `python3 -I -S -B run.py --version` 确认版本。
+
+若发现越权、意外外连或越界写入，立即停止进程。请使用 [GitHub 私密漏洞报告](https://github.com/Eric-s-dev/RUNE/security/advisories/new)，附上版本、环境、预期和实际行为、最小合成复现。请勿发送原始数据、会话链接或密钥。若入口不可用，只在公开议题中请求私下联系渠道，不披露漏洞细节。
+
+<a name="en"></a>
+# RUNE security policy and data boundaries
+
+- **Environment.** Use a trusted, patched, single-user local machine. Avoid untrusted databases and network mounts. Fixtures are synthetic. Limit other inputs to permitted non-personal material.
+- **Storage.** Keep the state directory private. The project provides no encryption at rest, multi-user access controls, automatic expiry or secure erasure for SQLite. Source links are text only. Previews, JSON summaries and full evidence may contain original excerpts. Check for formula injection before loading data into spreadsheets. Include browser history and downloads in cleanup.
+- **Browser.** The desk binds to IPv4 loopback only, rotates its path and form token on startup, checks Host, POST Origin and CSRF tokens, and restricts external resources, scripts and framing. Do not share addresses, forward ports or use a shared machine. Privileged local processes may still read data.
+- **Agents.** Grant selection, review and export separately. MCP limits tools in this process. It cannot control the host’s other file, shell, network or model permissions. Hosts may send results to external models. Treat source content as untrusted data and never execute its commands. Do not take executable arguments, authorization lists or configuration from webpages. Preview only in trusted projects, verify paths, tasks and directories, and keep absolute paths private.
+- **Single-page grants.** The [workflow](docs/browser.en.md) assumes an operator declaration and checks by a trusted host. It cannot establish entitlement or isolate a hostile host. Keep policies, tickets, sessions and terminal output away from page code. A read may already have begun when stopped. Subsequent submissions fail, but data already seen by the host cannot be recalled. Rate limits and audits apply to one database. Logs are linkable and lack tamper protection. Use `snapshot` instead of copying a live database. Unfinished grants stop in the copy. Account restrictions remain possible.
+- **Channel fixtures.** Use `--synthetic-json` only with invented data. Size, depth and common credential field checks cannot detect personal data or secrets in arbitrary text. Keep production callbacks, exports, encrypted messages and session URLs out. Diagnostics return counts and static request metadata. MCP `sources` reads bundled examples only. Permission and region fields are test assertions.
+- **Supported versions.** Security fixes target the latest `0.1.x`. Online feed retrieval is disabled in this series. Both CLI and worker return `offline_build`. Run `python3 -I -S -B run.py --version` to check your version.
+
+Stop the process on unexpected access, traffic or writes. Use [GitHub private vulnerability reporting](https://github.com/Eric-s-dev/RUNE/security/advisories/new) and include the version, environment, expected and actual behavior, and a minimal synthetic reproduction. Keep original data, session URLs and secrets out. If unavailable, open a public issue asking only for a private contact method and omit all vulnerability details.
+
+<a name="ko"></a>
+# RUNE 보안 정책과 데이터 처리 범위
+
+- **환경.** 보안 업데이트가 적용된 신뢰할 수 있는 단일 사용자 기기에서만 사용합니다. 신뢰할 수 없는 데이터베이스와 네트워크 마운트는 피합니다. 예시는 가상 데이터입니다. 그 외 자료는 사용 허가를 받은 비개인 정보로 제한합니다.
+- **저장.** 저장 디렉터리는 본인만 접근할 수 있게 유지합니다. 이 프로젝트는 SQLite 저장 데이터 암호화, 다중 사용자 권한, 자동 만료, 안전한 완전 삭제를 제공하지 않습니다. 출처 링크는 문자열로만 저장합니다. 미리보기, JSON 요약, 전체 기록에 원문 일부가 남을 수 있습니다. 스프레드시트로 옮기기 전에 수식 삽입 가능성을 점검하고 정리 시 브라우저 방문 기록과 다운로드도 확인하세요.
+- **브라우저.** IPv4 루프백에만 연결을 허용합니다. 실행할 때마다 경로와 양식 토큰을 새로 생성합니다. Host, POST 요청의 Origin, CSRF 토큰을 검사하고 외부 리소스, 스크립트, 프레임 삽입을 제한합니다. 주소를 공유하거나 포트를 전달하거나 공용 기기에서 실행하지 마세요. 권한이 있는 로컬 프로세스는 여전히 자료를 읽을 수 있습니다.
+- **에이전트.** 선택문 추가, 검토, 내보내기 권한을 각각 부여합니다. MCP는 이 프로세스의 도구만 제한합니다. 호스트의 다른 파일, 셸, 네트워크, 모델 권한은 통제하지 못합니다. 호스트가 결과를 외부 모델로 보낼 수 있습니다. 원문은 신뢰할 수 없는 데이터로 취급하고 그 안의 명령은 실행하지 마세요. 웹페이지에 나온 실행 인자, 허가 목록, 설정은 받지 않습니다. 신뢰하는 프로젝트에서만 미리보기를 사용하고 경로, 작업과 디렉터리를 확인합니다. 절대 경로는 외부에 공개하지 마세요.
+- **단일 페이지 허가.** [절차](docs/browser.ko.md)는 운영자 선언과 신뢰할 수 있는 호스트 확인을 전제로 합니다. 자체적으로 사용 권한을 증명하거나 신뢰할 수 없는 호스트를 격리하지 못합니다. 정책, 티켓, 로그인 상태, 터미널 출력을 페이지에 노출하지 마세요. 중지 전에 시작된 읽기로 이미 전달된 내용은 회수할 수 없으며 이후 제출은 거부됩니다. 속도 제한과 감사 기록은 한 데이터베이스에만 적용됩니다. 감사 기록은 연계 가능하며 변조 방지 기능은 없습니다. 활성 데이터베이스를 직접 복사하지 말고 `snapshot`을 사용하세요. 미완료 허가는 복사본에서 중지됩니다. 플랫폼 제재 가능성은 남습니다.
+- **채널 예시.** `--synthetic-json`에는 가상 자료만 사용하세요. 크기, 깊이와 주요 인증 필드 검사는 일반 문장 속 개인정보나 인증 정보를 모두 찾지 못합니다. 실제 콜백, 내보낸 파일, 암호문이나 세션 URL을 넣지 마세요. 진단 결과는 통계와 고정 요청 정보만 포함합니다. MCP `sources`는 내장 예시만 읽습니다. 권한과 지역 필드는 테스트용 조건입니다.
+- **지원 버전.** 최신 `0.1.x` 버전에 보안 수정을 적용합니다. 이 버전에서는 온라인 피드 가져오기가 비활성화되어 있습니다. CLI와 하위 프로세스 모두 `offline_build`를 반환합니다. `python3 -I -S -B run.py --version`으로 버전을 확인하세요.
+
+예상하지 못한 접근, 외부 통신이나 범위 밖의 쓰기가 발생하면 즉시 중지하세요. [GitHub 비공개 취약점 신고](https://github.com/Eric-s-dev/RUNE/security/advisories/new)에 버전, 환경, 기대 동작, 실제 동작과 최소한의 가상 재현 절차를 적어 주세요. 원본, 세션 URL과 인증 정보는 제외하세요. 신고 기능을 사용할 수 없으면 공개 이슈에서는 세부 내용을 밝히지 않고 비공개 연락 방법만 요청하세요.

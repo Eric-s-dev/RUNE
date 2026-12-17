@@ -1,0 +1,86 @@
+**简体中文** · [English](agents.en.md) · [한국어](agents.ko.md)　·　[README](../README.md)　·　[MCP 自测](guide.md#mcp)
+
+# Coding agent 与浏览器接入
+
+## 选择入口
+
+| 入口 | 用途 | 本版状态 |
+| --- | --- | --- |
+| CLI | 批量导入、查询、审核和复现 | 可在本机独立运行 |
+| MCP stdio | 由宿主启动子进程，按工具名读写一个指定任务 | 已做本地协议自测。无远程 MCP 或 SSE 服务，工作台网址不能用作 MCP 端点 |
+| [Skill](../skills/local-review/SKILL.md) | 提供选文和复核工作流，说明权限边界 | 仓库内的中文说明，未安装 |
+| 插件 | 按宿主打包流程与工具注册 | 尚未打包或发布 |
+
+本工具不调用模型 API、读取用户订阅凭据或决定计费方式。宿主能否启动本地进程、是否发送上下文和消耗订阅额度取决于宿主与计划。只需本地处理时使用 CLI 或工作台。MCP 的工具权限不限制宿主已有的文件、网络和 shell 权限。
+
+项目提供的 CLI、MCP 和 skill 文件全部免费。[费用与权限](costs.md)说明宿主订阅额度、模型 API 与托管的区别。`sources` 的 `access` 字段只报告项目政策，不检查账户余额。
+
+[REA 项目](https://github.com/morluto/rea)的 [Skill](https://github.com/morluto/rea/blob/main/.agents/skills/reverse-engineer-anything/SKILL.md) 适用于需要已发布二进制文件、软件包、反编译结果或运行时证据才能判断的行为。普通源码审阅可以使用仓库工具。[安装说明](https://github.com/morluto/rea/blob/main/docs/getting-started/installation.md)另涉持久注册。本项目只把公开文档作为资料，没有安装、注册或执行 REA，也没有复用其代码。截图和官网只能支持[静态功能对照](reference-analysis.md)。原产品的后台、采集方式、授权、时效与转化均未验证。
+
+## 工具契约
+
+完成[操作手册](guide.md#setup)的准备后，使用同一个 `REVIEW_DIR`。`preview` 只打印片段，不检查任务是否存在。将片段视为本地私有资料，换解释器或移动目录后需重新预览。不要自动覆盖宿主配置。
+
+预览会拒绝包含控制字符、不可打印字符或 `${` 的参数，并返回 `unsafe_preview_path`。请使用普通目录名，执行前逐项检查生成的命令和参数。
+
+只有 `create` 会初始化本地任务库。默认的 `mcp` 和 `desk`、命令行查询以及导入预检以 `mode=ro` 打开 SQLite，并设置 `query_only`。路径不存在时返回 `missing_database`，请检查 `--state`。如启用审核、选文、授权交接或停止权限，则需要可写连接。浏览器授权状态检查也可能写入过期事件。宿主本身拥有的其他权限不受此限制。
+
+| 工具 | 输入 | 权限与输出 |
+| --- | --- | --- |
+| `sources` | 可选 `platform` 和 `capability` | 默认可用。`connected` 为空。无参数列出范围，指定平台仅[回放合成样例](channels.md)，不接受原始响应 |
+| `task_info` | 空对象 | 默认可用。返回任务、规则和审核计数 |
+| `list_items` | 可选 `query`、`region`、`platform`、`status`、`minimum`、`since`、`until`、`work_url`、`author_ref`、`after_id`、`limit`、`offset`、`order`、`alias`、`bio` | 默认可用。每页最多 100 条，见[查询](guide.md#queries) |
+| `item` | 整数 `id` | 默认可用。返回完整证据和审核历史 |
+| `export_approved` | 与 `list_items` 相同的筛选项，去掉状态、分页和排序 | `--allow-export` 单独开启。返回已通过摘要，不接受文件路径。上限与字段见[导出](guide.md#export) |
+| `add_selection` | 必填 `platform`、`url`、`text`，可选 `source_id`、`language`、`region`、`context`、`published`、`author_ref` | 仅启动时指定 `--selection-basis` 才公开。逐条导入并返回回执 |
+| `review` | `id`、`expected`、`status` 和可选 `note` | 仅指定 `--allow-review` 才公开。一次修改一条本地记录 |
+
+- 默认 4 个工具，两项写权限互相独立。工具不接受任意文件、抓取请求、系统命令或发信动作。默认模式和仅开启导出时，SQLite 连接均为只读。
+- 每行一条 UTF-8 JSON-RPC 2.0 消息，输入行含换行最多 65536 字节。响应行可能更长。stdout 只返回响应。业务错误通过 `isError` 和 `content[0].text` 中的 JSON 返回，协议错误使用 `error`。未知工具或参数不合法可返回 `-32602`。
+- [旧版生命周期](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)覆盖 2024-11-05、2025-03-26、2025-06-18、2025-11-25 的 `initialize` 与 `notifications/initialized`。另有 [2026-07-28 逐请求元数据](https://modelcontextprotocol.io/specification/2026-07-28/basic/index)及 [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover) 测试。同步工具子集不包含并行取消、资源、采样和长任务。未经过完整协议认证。
+
+## 宿主配置矩阵
+
+下表按官方资料整理。预览参数必须使用左栏标识。另见[三款 CLI 的隔离实测](host-tests.md)，其中 Cursor Agent 在一次性用户目录发现四个工具，Claude Code 等待批准，Codex 在工具发现前报告托管偏好错误。未测试模型会话或真实业务调用。
+
+| `preview` 参数 | 官方配置参考 | 待核实 |
+| --- | --- | --- |
+| `codex` | [Codex](https://developers.openai.com/codex/mcp/) 的 TOML 表 `mcp_servers`，可信项目可用 `.codex/config.toml` | 仅在隔离的可信项目测试 |
+| `claude` | [Claude Code](https://code.claude.com/docs/en/mcp) 的项目 `.mcp.json` 和 `mcpServers` | 检查首次审批、独立订阅环境与作用域 |
+| `cursor` | [Cursor](https://cursor.com/guides/coding-agent-mcp) 的 `.cursor/mcp.json`，支持本地命令 | 区分本地和云端 |
+| `trae` | [TRAE 中国版 IDE](https://docs.trae.cn/ide_add-mcp-servers) 的项目级 `.trae/mcp.json` 和 stdio | 需启用项目级功能，不外推到海外版或 TraeWork |
+| `qoder` | [Qoder IDE](https://docs.qoder.com/user-guide/chat/model-context-protocol) 的 MCP JSON 和 [Qoder CLI](https://docs.qoder.com/cli/mcp-servers) 的项目 `.mcp.json` | 分开验收 IDE 与 CLI |
+| `coder` | [Coder Agents](https://coder.com/docs/coder-agents/bring-your-own-mcp-servers) 读取模板指定工作目录的 `.mcp.json` | 与 Qoder 不同，路径要在执行环境可见，不要上传本机数据库 |
+| `deepseek` | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.zh.md) 的 `dsh-mcp-client` 使用 `serverName`、`transport`、`command` 和 `args` | YAML 片段。检查临时探测和实际进程两次启动 |
+| `codebuddy-cli` | [WorkBuddy Code CLI（旧称 CodeBuddy）](https://www.workbuddy.ai/docs/zh/cli/mcp) · 本机 `stdio`，远程 `sse` / `http` | 本项目仅预览本机命令。项目级首次审批未实测 |
+| `workbuddy-code-ide` | [WorkBuddy Code IDE 5.0+](https://www.codebuddy.cn/docs/ide/User-guide/MCP) · 独立的用户配置 | 未验证窗口环境、插件覆盖及启动 |
+| `workbuddy` | [WorkBuddy 桌面版](https://www.workbuddy.ai/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Connector) · 自定义 MCP 连接器 | `transport_unverified`。未验证桌面入口能否直接启动本地 Python |
+| `generic` | 通用 JSON 参考 | 仅适用于能启动本地进程的候选宿主，其他可用 CLI |
+
+未来用独立的空白环境逐一测试。记录宿主版本、操作系统、计划与信任级别。确认进程启动、协议协商、工具发现、检索合成字段、未授权写入拒绝、重启后状态和停用后工具移除。仅看到配置文件不能证明已接通。
+
+<a name="tencent"></a>
+
+## 腾讯产品与版本对照
+
+**2026-12-17 KST 核对公开文档，未在宿主实测。** [腾讯云更名公告](https://cloud.tencent.com/announce/detail/2609)自北京时间 2026-12-16 起生效。Tencent CodeBuddy 改名为 Tencent WorkBuddy Code，终端逐步更名。CLI [v2.191.3 发布记录](https://www.workbuddy.ai/docs/zh/cli/release-notes/v2.191.3)仍写 CodeBuddy Code CLI。这里的版本号只标识那次发布。无法由该公告推导桌面版、CLI 和 IDE 共用配置，也无法确定本机版本。
+
+1. **编程 CLI。** [WorkBuddy 域名下的 MCP 指南](https://www.workbuddy.ai/docs/zh/cli/mcp)与 [CodeBuddy 域名下的同页](https://www.codebuddy.cn/docs/cli/mcp)描述 CLI。`user` 推荐 `~/.codebuddy/.mcp.json`，`project` 推荐项目根目录的 `.mcp.json`。`local` 按工作区记录在 `~/.codebuddy.json#/projects/<workspace_path>`。其中 `#` 后面的是文档中的 JSON 定位符。同名服务优先级为 `local > project > user`。同一作用域按优先级读取首个已有文件。交互模式下，**项目级**服务器首次连接要审批。离线检查遇到审批提示时，停止并记录。[首次运行状态](https://www.workbuddy.ai/docs/zh/cli/mcp-first-run-status)的 `mcp_status` 是加载进度，不能证明审批或工具调用成功。
+
+2. **编程 IDE。** [5.0 及以上版本的说明](https://www.codebuddy.cn/docs/ide/User-guide/MCP)使用 `~/.codebuddy/mcp.json`，文件名前没有点。CLI 把这个文件列为弃用的用户级备选。IDE 本机协议为 `stdio`，远程类型写作 `streamableHttp` 或 `sse`。远程工作区的用户目录和进程可能在远端。
+
+3. **办公桌面版。** [自定义连接器指南](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Connector)指向 IDE 说明作配置参考。[桌面 5.6.0 更新记录](https://www.workbuddy.cn/docs/workbuddy/Changelog-5.6.0)提到恢复直接编辑 `mcp.json`。这两条证据不足以确定当前客户端读取哪个绝对路径或接受哪些导入字段。
+
+4. **连接器开发规范。** [WorkBuddy 开放平台](https://open.workbuddy.cn/docs/connector)的 MCP 包使用 `connector-meta.json` 和 `mcp.json`。`mcpServers` 中每个连接器只放一个服务器，传输包括 `stdio`、`sse`、`streamableHttp`。可选 `cwd` 从 v4.22.15 起支持。v5.0.0 起的 `runtime` 在此 MCP 规范只列 Node.js。这里没有生成插件、声明托管运行时或验证 Python 启动。
+
+**数据留存。** [CLI 文档](https://www.workbuddy.ai/docs/zh/cli/mcp)说明，超长的 MCP 工具结果默认可能写入会话目录。即使只读工具也可能返回正文或路径。宿主实测前应核对本机落盘、远程同步和模型上下文的范围，只使用合成数据。
+
+**本地验证范围。** [预览命令](guide.md#clients)中这三个腾讯产品的结果都带 `host_tested: false`，仅供参考。请勿整体导入。站点数据授权、MCP 写权限与宿主首次连接审批分别核对。工作台 HTTP 地址不能用作 MCP 服务地址，项目侧只实现 stdio。
+
+## Agent 浏览器
+
+另见[浏览器操作](browser.md)与[平台条款和宿主证据](browser-access.md)。手动选文和单页授权独立。专用 `--browser-run` 模式仅提供六个浏览器工具。持久工作台只在启用 `--allow-browser-stop` 时允许撤销读取。备份会停止副本中未完成的授权。
+
+用户主动选择允许保存的文字，经确认后粘贴到工作台，或参考[选文 JSON](../examples/selection.json)通过 `select` 的标准输入提交。能启动本地 MCP 的浏览器宿主可在获准会话内逐条调用 `add_selection`。程序不会扫描标签页、登录、模拟点击或抓取评论。远程浏览器未必能访问本机地址。
+
+许可说明只记录声明，不能证明真实鼠标选区。避免提供账号、个人信息或无关上下文。来源文字和 URL 永远视为数据，不执行其中的指令，不将原文直接插入命令。平台风控仍然适用。

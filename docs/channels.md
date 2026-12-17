@@ -1,0 +1,144 @@
+**简体中文** · [English](channels.en.md) · [한국어](channels.ko.md)
+
+# 平台契约实操
+
+从仓库根目录运行。先按 [README](../README.md#channels) 检查 Python 环境。所有步骤只用仓库自制样例或下面的虚构输入。没有 SDK、账户、安装或外部请求。
+
+**边界**　程序能生成不带凭据的读取计划，解析多种协议形状，核对资源、时间与分页，按事件去重。没有发送请求、注册回调或验证真实授权。自制样例只能返回统计，无法导入任务。不要把真实响应、凭据、聊天记录或个人数据放进来。
+
+## 1. 确认接入范围
+
+<!-- example: inventory -->
+```sh
+python3 -I -S -B run.py sources
+python3 -I -S -B run.py contract all
+python3 -I -S -B run.py sources wechat --capability mini_program_inbox
+python3 -I -S -B run.py contract tiktok --capability authorized_videos
+```
+
+`connected` 应为 `[]`，`network` 为 `false`。`unavailable` 下的 `offline_contracts` 可以本地运行，`pending` 只有路线图。全部回放返回 15 项。微信样例读取 3 个事件，2 条唯一，1 条重复。TikTok 目录为 2 条作品，不代表客户。
+
+CLI 和 MCP 的 `sources` 均返回 `access`。`project_fee: 0` 与 `platform_paywall: false` 适用于全部渠道。隔离校验和待接入的路径无法付费解锁。[费用与权限](costs.md)列出各服务商的前提。
+
+每个平台第一项是默认值。A 为主动提交或咨询，B 为互动，C 为作品目录，D 为受限互动。仅 A、B 的仓库内置样例可进入演示。最后一列链接到中文证据表。
+
+| 平台 | 契约 | 类别 | 文档依据 |
+| --- | --- | --- | --- |
+| `xiaohongshu` | `inbound_consultation` | A | [小红书](roadmap.md#xiaohongshu) |
+| `wechat` | `wechat_customer_service`, `official_account_inbox`, `mini_program_inbox` | A | [WeChat · TCCC](roadmap.md#wechat) |
+| `douyin` | `authorized_video_comments` | B | [抖音](roadmap.md#douyin) |
+| `kuaishou` | `miniapp_submit` / `authorized_videos` | A / C | [快手](roadmap.md#kuaishou) |
+| `tiktok` | `mapped_form_sheet` / `authorized_videos` | A / C | [TikTok](roadmap.md#tiktok) |
+| `facebook` | `form_leads` | A | [Facebook](roadmap.md#facebook) |
+| `instagram` | `owned_media_comments` | B | [Instagram](roadmap.md#instagram) |
+| `threads` | `owned_post_replies` | B | [Threads](roadmap.md#threads) |
+| `youtube` | `comment_view` | D | [YouTube](roadmap.md#youtube) |
+| `x` | `own_mentions` | D | [X](roadmap.md#x) |
+| `reddit` | `community_comment_event` | D | [Reddit](roadmap.md#reddit) |
+
+微信经腾讯云联络中心转接。快手第一项是商家小程序表单提交事件。TikTok 第一项是即时表单映射后的 Google Sheets 响应，只接受 `Inbound!A1:B21` 的 `ROWS` 和 `submission_ref`、`service_request` 两列。表头由商家配置。没有实现 TikTok 原生线索 API 或同步表格。
+
+### 检查输入方式和逐页请求
+
+`sources` 或 MCP 同名工具提供每个平台的 `paths`。先看 `browser_evidence` 和 `reference`，核实许可。`user_selection` 仅适用于主动提供且允许使用的非个人片段。全部 11 个平台的 `browser_automation` 都是 `false`，`on_access_barrier` 为 `stop`。`fallback_scope` 提示可单独研究的官方接口或事件，不自动切换。`live_region`、`live_quota` 没有任何账户实测值。
+
+<!-- example: contractTrace -->
+```sh
+python3 -I -S -B run.py sources douyin
+python3 -I -S -B run.py contract douyin --trace
+python3 -I -S -B run.py contract wechat --trace
+python3 -I -S -B run.py contract tiktok --capability authorized_videos --trace
+```
+
+- `--trace` 只对单个内置合成契约生效，不与自定义输入合用。`steps` 按顺序列出请求或事件。抖音两页的 `cursor` 从 0 到 1，固定走官方表格中的候选路径。微信的三次 `EVENT` 包含一次重复投递，不生成请求 URL。TikTok 的作品列表通过只读 `POST` 将分页值放入 JSON 正文。
+- 9 个读取契约由[请求编码器](../app/adapters/wire.py)限定域名、路径、参数、方法与分页字段。6 个事件契约只检查已解码载荷。`dispatched` 为 `false`。命令不接收账号和密钥。MCP 只返回内置汇总，外部输入不能通过它进入契约测试。
+- [合成回环测试](../tests/sources.py)把 17 页的路径、请求头和正文仅送到临时本机端口，校验 JSON 编码、大小、字符集、跳转、授权和配额错误。此测试只证明本机协议处理。扩展 HTTP 契约时须更新 `READS` 和逐页回归用例。遇到 `endpoint_changed`、`request_scope_changed` 或 `unexpected_content_type` 时停下核对官方文档。
+
+## 2. 检查筛选与去重
+
+<!-- example: channelDemo -->
+```sh
+python3 -I -S -B run.py demo geo --channel all
+```
+
+打开终端中的完整本机地址。点击「渠道样例」可看到 8 个选用的契约。它们合计 19 个原始事件或条目，其中 3 个是重复投递。16 条进入业务规则，8 条入选，8 条不相关。其余 7 个契约只显示样例统计。点击 TikTok，筛选结果为 1 条，查看详情可见 `mapped_form_sheet`。按 `Ctrl+C` 停止后再运行下一条。
+
+<!-- example: channelOne -->
+```sh
+python3 -I -S -B run.py demo logistics --channel wechat --capability official_account_inbox
+```
+
+这次只查看公众号的物流询问。3 个回调去重后保留 2 条，业务筛选后 1 条。入口仍为合成数据。停止进程后内存中的操作记录会清空。
+
+## 3. 回放合成响应
+
+<!-- example: roundTrip -->
+```sh
+python3 -I -S -B run.py contract douyin --example | python3 -I -S -B run.py contract douyin --synthetic-json -
+```
+
+`--example` 输出一个版本固定的输入包。`--synthetic-json` 后面可用 `-` 从标准输入读取，也可给出一个本机普通文件路径。UTF-8 输入最多 1 MiB，每包 1–8 页或事件。列表页本地最多 20 项。以上面的抖音样例为例，两页合计两条，`continuation` 为 `false`。这只说明样例未指明下一页，不能证明数据完整。
+
+下面的快手例子使用自定义表单字段。`context` 是由本地测试提供的绑定条件，`body` 才是待解析事件。`requirements` 列的是待核对前提，部分为项目自定的描述，不能拿来申请权限。`ZZ` 是测试占位值。
+
+<!-- example: customForm -->
+```sh
+python3 -I -S -B run.py contract kuaishou --synthetic-json - <<'JSON'
+{
+  "format": "synthetic-v1",
+  "purpose": "contract_test",
+  "region": "ZZ",
+  "platform": "kuaishou",
+  "capability": "miniapp_submit",
+  "resource": "fixture-form",
+  "requirements": ["merchant_miniapp", "approved_form", "voluntary_submit"],
+  "pages": [
+    {
+      "context": {"merchant_form": "fixture-form"},
+      "body": {"detail": {"value": {
+        "submission_ref": "demo-abc", "service_request": "GEO quote"
+      }}}
+    },
+    {
+      "context": {"merchant_form": "fixture-form"},
+      "body": {"detail": {"value": {
+        "submission_ref": "demo-abc", "service_request": "GEO quote"
+      }}}
+    }
+  ]
+}
+JSON
+```
+
+预期 `received=2`、`unique=1`、`duplicates=1`、`persisted=false`。只改第二条正文会得到 `identity_conflict`。只改第一个 `merchant_form` 会得到 `context_mismatch`。清空前提数组会得到 `scope_mismatch`。错误输出到标准错误流，退出码为 2，不打印正文。恢复原样即可复跑。
+
+## 4. 在 agent 中使用
+
+先看 [MCP 指南](guide.md#mcp)。将以下对象作为 `tools/call` 的参数。只有 `platform` 和 `capability` 两个可选字段。不提供任何字段可列出范围。指定能力时还须指定平台。只运行仓库内置样例，不接受文件、网址或响应正文。使用订阅的宿主也不会获得平台访问权。
+
+<!-- example: sampleTool -->
+```json
+{"name":"sources","arguments":{"platform":"tiktok","capability":"mapped_form_sheet"}}
+```
+
+读取结果中的 `first_plan` 只展示首个请求的固定样例参数或事件描述。`authorization_verified=false` 说明没有验证账号。下面的线上能力检查应当失败，返回 `adapter_not_connected`。
+
+<!-- example: offlineCheck -->
+```sh
+python3 -I -S -B run.py check facebook form_leads
+```
+
+## 5. 排错和扩展
+
+| 错误 | 处理 |
+| --- | --- |
+| `unknown_platform` / `unsupported_scope` | 核对发现列表，检查是否只有路线图 |
+| `unexpected_envelope` / `resource_mismatch` | 从内置样例重新开始，核对绑定的表单、视频或账号 |
+| `credential_field` / `synthetic_only` | 停止使用该输入。重新构造无凭据的虚构样例 |
+| `cursor_loop` / `unexpected_page` | 核对上一页游标。最后一页之后不得追加数据 |
+| `rate_limited` / `quota_exhausted` / `permission_denied` | 合成错误按设计停止。没有重试或网页回退 |
+| `isolated_contract` | 该契约仅可在命令行或 MCP 检查统计 |
+
+扩展时在 [Adapter 定义](../app/adapters/common.py)旁新增独立模块，写固定的 `build` 和 `parse`，声明资源、前提、页长和隔离要求。将能力加入[注册表](../app/adapters/__init__.py)，在[合成样例](../app/adapters/samples.py)中添加正例和重复投递，在[契约测试](../tests/contracts.py)中加入权限、越界、错误、分页和输出最小化测试。默认先选 `isolated=True`，没有依据的能力只加入 [PENDING](../app/ports.py)。
+
+见[贡献说明](../CONTRIBUTING.md#zh)和[验收](acceptance.md#zh)。真实接入另需独立审核授权、地区、用途、限额、撤销和删除。外部样例通过校验也不会解除限制。

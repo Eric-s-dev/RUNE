@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "Security report · 私密漏洞报告 · 비공개 취약점 신고"
+    url: https://github.com/Eric-s-dev/RUNE/security/advisories/new
+    about: "Report vulnerabilities privately. 请勿在公开议题披露漏洞。취약점은 비공개로 신고하세요."
+  - name: "Help · 使用帮助 · 도움말"
+    url: https://github.com/Eric-s-dev/RUNE/blob/main/SUPPORT.md
+    about: "Check setup and common errors first. 查看排错步骤。문제 해결 절차를 확인하세요."

@@ -1,0 +1,377 @@
+[简体中文](guide.md) · [English](guide.en.md) · **한국어**　·　[README로 돌아가기](../README.ko.md)
+
+# 사용 설명서
+
+빈 디렉터리에서 시작하는 실습입니다. README 실습을 미리 실행할 필요는 없습니다. 이 저장소의 가상 데이터만 사용합니다. 명령줄, 로컬 브라우저 화면, MCP 서버가 하나의 SQLite 파일을 공유하며 외부 플랫폼에 연결할 필요가 없습니다.
+
+[준비](#setup) · [업종별 설정](#profiles) · [입력](#inputs) · [점수와 중복](#scoring) · [조회](#queries) · [검토](#review) · [브라우저](#browser) · [MCP](#mcp) · [저장과 복원](#storage) · [문제 해결](#troubleshooting)
+
+채널별 형식은 [연동 규격 실습](channels.ko.md)을 참고하세요. `contract`와 `sources`에는 영구 작업이 필요하지 않습니다. 채널 데모에는 내장 예시만 사용합니다.
+
+모든 로컬 기능을 무료로 사용할 수 있습니다. 작업을 만들기 전에도 `python3 -I -S -B run.py license`로 라이선스를 읽고 `sources`로 이용 범위를 확인할 수 있습니다. [비용과 권한](costs.ko.md)을 참고하세요.
+
+<a name="setup"></a>
+<a name="guided"></a>
+## 메모리에서 진행하는 실습
+
+`demo --guided`로 [README의 네 단계](../README.ko.md#guided)를 따라 해 보세요. 이 모드는 메모리에서만 동작하며 영구 저장 경로 `--state`를 무시합니다. 가져오기 양식은 미리보기 해시와 양식 메타데이터만 보냅니다. 파일, 선택문이나 URL을 입력할 수 없습니다. 언어를 바꿔도 진행 상태는 유지됩니다. 목록에서 규칙과 점수, 상태를 확인할 수 있습니다. 승인해도 연락 권한은 생기지 않습니다.
+
+- `--guided`는 `--channel` 또는 `--capability`와 함께 쓸 수 없습니다. `guided_sample_only`가 나오면 원본 `examples/demo.json`으로 안내 모드만 실행하세요. 규칙 변경 후 `guided_profile_mismatch`가 나오면 아래의 독립 작업으로 진행하세요.
+- 두 탭에서 첫 미리보기를 연 뒤 둘 다 저장하면 두 번째 요청에 HTTP 409가 반환됩니다. 목록에서 새 건수를 확인하고 다시 제출하세요. 변동 없는 재입력은 처리 결과에 중복 건수만 표시하고 기존 검토 상태를 유지합니다.
+- macOS에서 압축을 풀 때 실행 권한이 없어졌더라도 `/bin/sh Demo.command --guided`를 사용하면 됩니다. 권한 변경은 필요 없습니다. `/usr/bin/python3`가 없으면 조건에 맞는 기존 인터프리터로 README 명령을 실행하세요. 설치가 필요하다면 중단하세요.
+
+## 1. 실습용 디렉터리 준비
+
+신뢰할 수 있는 로컬 사본의 최상위 디렉터리에서 시작합니다. `run.py`, `profiles.json`, `app/`, `examples/`가 있는지 확인하고 [사전 점검](../README.ko.md#사전-조건과-설치)을 먼저 진행합니다. macOS의 zsh 또는 Bash를 사용할 수 있습니다. `-I`는 사용자 환경 설정의 영향을 줄이고 `-S`는 site 초기화를 건너뛰며 `-B`는 바이트코드 파일 생성을 막습니다.
+
+<!-- example: fresh -->
+```sh
+REVIEW_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
+printf '%s\n' "$REVIEW_DIR"
+```
+
+출력된 경로를 보관하세요. `mktemp -d`는 실행할 때마다 Git이 무시하는 새 개인용 디렉터리를 만듭니다. 이후 명령은 모두 같은 터미널에서 실행합니다. 전역 옵션 `--state`는 하위 명령 앞에 둡니다. 기존 디렉터리를 사용할 경우 본인 소유여야 하며 그룹과 다른 사용자에게 권한이 없어야 합니다. 심볼릭 링크는 사용할 수 없습니다.
+
+로컬 작업 저장소는 `create`로만 초기화됩니다. 없는 경로에서 조회하거나 작업 화면을 열면 빈 데이터베이스를 만들지 않고 `missing_database`를 반환합니다. 기본 작업 화면과 MCP는 SQLite를 읽기 전용으로 엽니다.
+
+<!-- example: seed -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import sales examples/demo.json --basis synthetic
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" tasks
+```
+
+`sales`는 작업 이름이고 `geo`는 업무 프로필입니다. `tasks` 결과는 `["sales"]`입니다. 처음에는 1번부터 5번까지 5건이 추가됩니다. `--basis synthetic`은 저장소에서 제공한 가상 자료라는 표시입니다. 허가받은 자료를 사용할 때는 목적이나 사용 근거를 240자 이내로 기록합니다. 프로그램이 실제 허가 여부를 검증할 수는 없습니다. 필터에서 제외된 원문은 검토 목록에 저장되지 않습니다.
+
+<a name="profiles"></a>
+## 2. 업종과 지역 설정
+
+### 지역과 필수 키워드로 물류 문의 선별
+
+<!-- example: lane -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create lane logistics --region GB --region KR --trigger quote --trigger 견적 --block spam --alias-block vendor
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import lane examples/items.csv --basis synthetic
+```
+
+입력 5건 중 2건은 지역이 다르고 1건은 필수 키워드가 없어 제외됩니다. 2건이 검토 목록에 추가됩니다. 지역과 언어는 별개입니다. 입력된 지역만 사용하고 IP로 추정하지 않습니다. `--region`을 여러 번 지정하면 그중 한 지역과 일치하는 자료를 받습니다. 지역 필터가 있으면 지역이 비어 있는 자료도 제외됩니다.
+
+### 새 프로필 만들기
+
+다음은 [examples/audit.json](../examples/audit.json)의 전체 내용입니다. 별도의 개인용 파일에 세 필드를 유지한 채 단어를 바꾸고 `--profiles`로 경로를 지정할 수 있습니다.
+
+<!-- example: profile -->
+```json
+{
+  "audit": {
+    "topics": ["AI visibility", "AI search"],
+    "intent": ["audit", "quote"],
+    "exclude": ["hiring"]
+  }
+}
+```
+
+<!-- example: custom -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create focused audit --profiles examples/audit.json --region GB --region CA --trigger audit --trigger quote --block "we offer" --alias-block vendor
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import focused examples/demo.json --basis synthetic
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
+```
+
+가져오기 결과는 다음과 같습니다.
+
+<!-- example: customReceipt -->
+```json
+{"added": 2, "duplicates": 1, "filtered": {"blocked": 1, "off_topic": 1, "region": 6, "trigger": 1}, "received": 12, "task": "focused"}
+```
+
+- `topics`는 본문과 관련 글에서 찾습니다. `intent`와 `exclude`는 본문에서만 찾습니다. 세 필드를 모두 포함하고 앞의 두 목록에는 각각 한 단어 이상 넣어야 합니다.
+- `--trigger`는 지정한 단어 중 하나 이상이 본문에 있어야 한다는 조건입니다. `--block`은 본문과 닉네임을 검사하고 `--alias-block`은 닉네임만 검사합니다. 각 옵션은 반복할 수 있습니다.
+- 목록당 최대 100개, 항목당 최대 64자입니다. 업종, 작업, 플랫폼, 피드, 작성자 식별자는 `[a-z][a-z0-9_-]{0,39}` 규칙을 따릅니다. 일반 텍스트는 UTF-8을 지원합니다.
+- 작업 생성 시 정규화한 규칙을 저장합니다. 원본 파일을 변경해도 기존 작업에는 반영되지 않습니다. 규칙을 비교하려면 새 작업에 같은 자료를 가져오세요.
+
+<a name="inputs"></a>
+## 3. 파일과 선택한 텍스트 가져오기
+
+아래 명령은 별도 작업 `inbox`를 사용합니다. `sales`의 검토 상태에는 영향이 없습니다.
+
+<a name="plan"></a>
+### 가져오기 확인
+
+기존 작업에서 읽기 전용 연결로 CSV나 JSON을 미리 검사할 수 있습니다. 아래에서는 먼저 작업을 별도로 만듭니다. 데이터베이스나 작업이 없으면 검사를 중단합니다.
+
+<!-- example: importPlan -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create inbox geo
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import inbox examples/items.csv --basis synthetic --dry-run
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info inbox
+```
+
+`rows`의 번호는 CSV 헤더를 제외하고 1부터 시작합니다. 1행과 3행은 각각 100점과 80점으로 추가될 예정입니다. 2행은 제외어가 있고 4행과 5행은 주제와 관련이 없습니다. `would_add`는 2이고 `total`은 0입니다. `duplicate_in_batch`는 같은 입력에서 앞서 나온 행, `already_stored`는 작업에 있는 기록을 뜻합니다. 결과에는 원문이나 허가 설명이 포함되지 않습니다.
+
+저장 전 같은 트랜잭션에서 작업 식별자와 규칙, 형식, 순서대로 파싱된 입력, 허가 설명, 각 행의 결과를 다시 확인합니다. `plan_changed`는 불일치로 인해 저장하지 않았다는 뜻입니다. 다시 검사하고 검토하세요. `invalid_plan_id`는 형식 오류입니다. 식별자는 일치 여부만 확인하며 허가를 입증하거나 검토를 대신하지 않습니다. 특정 입력과 관련되므로 로컬에 보관하세요.
+
+미리 본 내용만 반영하려면 결과를 확인한 뒤 같은 터미널에서 `read -r PLAN_ID`를 따로 실행합니다. `plan_id`의 소문자 16진수 64자만 붙여 넣고 Enter를 누릅니다. 아래 **첫 명령 끝에만** `--expect-plan "${PLAN_ID:?}"`를 추가합니다. 옵션이 없는 일반 명령은 즉시 저장합니다.
+
+<!-- example: inputs -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import inbox examples/items.csv --basis synthetic
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import inbox - --format csv --basis synthetic < examples/items.csv
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" select inbox --basis synthetic < examples/selection.json
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" feed-file inbox bulletin examples/synthetic.xml --basis synthetic
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" feed-file inbox reports examples/synthetic.atom --basis synthetic
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info inbox
+```
+
+| 입력 | 예상 결과 |
+| --- | --- |
+| [CSV 파일](../examples/items.csv) | 입력 5건 중 신규 2건, 제외 3건 |
+| 같은 CSV를 표준 입력으로 다시 가져오기 | 신규 0건, 중복 2건, 제외 3건 |
+| [브라우저에서 선택한 글](../examples/selection.json) | 신규 1건 |
+| [RSS 파일](../examples/synthetic.xml) | 입력 2건 중 신규 1건, 제외 1건 |
+| [Atom 파일](../examples/synthetic.atom) | 신규 1건, published 시각 적용 |
+| `info inbox` | 총 5건, 모두 대기 중 |
+
+### 선택한 텍스트와 입력 필드
+
+`select`는 표준 입력에서 JSON 객체 하나를 읽습니다. 사용자가 직접 선택하고 저장 허가를 받은 범위에서 출처 링크와 함께 입력합니다. 웹 문구를 셸 명령에 직접 끼워 넣지 마세요. 예시 파일에는 다음 객체가 들어 있습니다.
+
+<!-- example: sample -->
+```json
+{"platform":"example","url":"https://example.invalid/post","text":"Looking for an AI search consultant","region":"NZ","language":"en"}
+```
+
+| 필드 | 입력 규칙 |
+| --- | --- |
+| `platform`, `text` | 필수입니다. 플랫폼 표기는 식별자 규칙을 따르고 본문은 1~4000자입니다. 플랫폼명은 출처를 표시하는 용도입니다 |
+| `source_id`, `url` | 둘 중 하나 이상이 필요합니다. 고정 출처 번호는 200자 이내입니다. 선택한 글에는 URL이 필수입니다. URL은 1024자 이내의 HTTPS 주소로, 호스트명은 ASCII 소문자로 씁니다. 인증 정보, 포트, 공백, 쿼리, 프래그먼트는 제외합니다. 주소는 문자열로만 저장합니다 |
+| `context` | 선택 항목으로 최대 1024자입니다. 현재 문의를 이해하는 데 필요한 내용만 포함합니다 |
+| `region`, `language`, `alias`, `bio` | 각각 최대 200자의 선택 항목입니다. 가상 값이나 허가된 비개인 정보만 사용합니다. 소개 문구는 점수에 영향을 주지 않습니다 |
+| `author_ref` | 개인을 식별하지 않는 채널 코드입니다. 여러 게시물에 같은 코드를 사용할 수 있습니다 |
+| `heat` | 1~9자리 음이 아닌 십진 정수 또는 숫자 문자열입니다. 0도 유효하며 점수와 무관합니다 |
+| `published` | 예를 들어 `2026-05-13T07:00:00+08:00`처럼 초와 시간대를 포함합니다. `Z`와 최대 소수점 6자리의 초도 허용합니다. 모르면 비워 둡니다 |
+
+CSV 첫 행에는 필드 이름을 씁니다. JSON은 단일 객체나 배열을 받습니다. 선택 항목은 생략하거나 빈 문자열을 사용하고 `null`은 피합니다. 알 수 없는 필드, 중복 열 이름, 중복 JSON 키는 허용하지 않습니다. UTF-8 파일 앞의 BOM은 허용됩니다. CSV 또는 JSON은 한 번에 1~500건, 최대 1 MiB까지 입력합니다. 한 건이라도 잘못되면 일괄 입력 전체가 취소됩니다. 심볼릭 링크 대신 일반 파일을 사용하세요. 표준 입력에는 `-`를 쓰고 CSV에는 `--format csv`를 지정합니다.
+
+`feed-file`은 로컬 RSS 2.0의 title, description, pubDate와 Atom 1.0의 title, summary, published를 읽습니다. Atom의 updated를 발행 시각으로 대신 사용하지 않습니다. 텍스트만 읽고 링크나 첨부 파일을 열지 않습니다. XML 파일당 최대 512 KiB, 항목 100개, 깊이 32단계, 요소 5000개, 요소당 속성 40개로 제한합니다. DTD와 엔터티 선언은 거부합니다. 각 항목에 guid, id 또는 유효한 링크가 필요하며 식별자 값은 159자 이내여야 합니다. 피드별로 고유한 이름을 유지하세요. 이름을 바꾸면 중복 판정 기준이 달라집니다. 현재 버전은 온라인 `feed` 명령을 항상 거부합니다.
+
+<a name="scoring"></a>
+## 4. 점수와 중복 판정
+
+필터는 `region` → `blocked` → `trigger` → `excluded` → `off_topic` 순으로 적용하고 처음 걸린 사유만 집계합니다. 필터를 통과한 자료에 한해 중복을 확인합니다.
+
+| 조건 | 점수 |
+| --- | ---: |
+| 본문에 업종 키워드 포함 | 50 |
+| 관련 글에만 업종 키워드 포함 | 30 |
+| 본문에 문의 의도를 나타내는 단어 포함 | +50 |
+
+두 업종 점수 중 하나만 적용하며 각 항목은 한 번만 가산합니다. 문의 의도만 있고 관련 업종을 확인할 수 없으면 제외합니다. Unicode NFKC 정규화, 대소문자 통일, 공백 정리를 거쳐 검색합니다. 영문자나 숫자로 시작하고 끝나는 ASCII 표현은 앞뒤의 ASCII 영숫자 경계를 확인합니다. 따라서 `geo`는 `geography`에 일치하지 않습니다. 나머지는 부분 문자열로 찾습니다. 풍자, 부정 표현, 등록되지 않은 유의어는 인식하지 못합니다.
+
+한 작업 안에서 플랫폼, 출처 번호(없으면 URL), 정규화한 본문과 관련 글로 SHA-256 지문을 만듭니다. 같은 내용을 다시 입력하면 최초 근거와 검토 상태가 유지됩니다. 인기도, 지역, 시간만 달라진 경우 원래 기록을 덮어쓰지 않습니다. 정규화된 본문이나 관련 글이 바뀌면 새 대기 항목이 생성됩니다. 같은 URL의 서로 다른 댓글에는 개별 번호를 부여해야 같은 짧은 문구가 합쳐지는 일을 막을 수 있습니다. 플랫폼 간에 동일인을 식별하지 않습니다.
+
+<a name="queries"></a>
+## 5. 게시물, 기간, 신규 항목 조회
+
+<!-- example: window -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" list sales --author-ref channel_a --order arrival --limit 1
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" list sales --author-ref channel_a --order arrival --limit 1 --after-id 1
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" list sales --work-url https://example.invalid/g1
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" list sales --since 2026-05-14T00:00:00Z --until 2026-05-15T00:00:00Z --order time
+```
+
+첫 명령은 2건을 찾아 1건만 표시합니다. `next_after_id`는 1입니다. 같은 조건에 `--after-id 1`을 추가하면 5번이 나옵니다. 세 번째 명령의 결과는 g1입니다. 마지막 명령은 UTC 기준 5월 14일을 검색해 g2만 반환합니다. g3의 현지 날짜는 5월 14일이지만 UTC로는 5월 13일입니다.
+
+| 옵션 | 동작 |
+| --- | --- |
+| `--query`, `--alias`, `--bio` | 각각 정규화된 본문, 닉네임, 소개 문구에서 부분 문자열 검색 |
+| `--region`, `--platform`, `--author-ref`, `--work-url` | 앞의 두 값은 정규화 후 비교합니다. 채널 코드와 전체 URL은 경로의 대소문자까지 정확히 비교합니다 |
+| `--since`, `--until` | 발행 시각 기준으로 시작점은 포함하고 종료점은 제외합니다. 하나라도 지정하면 발행 시각이 없는 항목은 제외됩니다. `observed`는 로컬에 저장한 시각입니다 |
+| `--minimum`, `--status` | 최저 점수는 0~100이며 상태는 pending, approved, rejected 중에서 고릅니다 |
+| `--order` | score는 높은 점수순, time은 최신순, oldest는 오래된 순, arrival은 데이터베이스 번호가 작은 순입니다 |
+| `--limit`, `--offset`, `--after-id` | 페이지당 1~100건, 기본 20건입니다. 기본 오프셋은 0이며 arrival과 오프셋 0을 함께 쓸 때만 다음 조회용 커서를 반환합니다 |
+
+번호는 데이터베이스 전체에서 부여하므로 개별 작업의 번호는 연속되지 않을 수 있습니다. 커서는 새로 저장한 항목만 추적합니다. 기존 항목의 상태 변경은 감지하지 않습니다. `list`는 현재 페이지와 전체 일치 건수를 반환합니다. 본문 요약은 최대 240자입니다. 전체 근거는 `show`로 확인합니다.
+
+<a name="review"></a>
+## 6. 일괄 검토와 충돌 처리
+
+실습용 가상 자료에만 적용하세요. 먼저 `sales`의 1번과 4번이 모두 대기 상태인지 확인합니다.
+
+<!-- example: bulk -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" review sales approved 1 4 --expected pending --note "sample checked"
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" list sales --status approved --order arrival
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" review sales pending 4 --expected approved --note "second look"
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" review sales rejected 4 --expected pending --note "practice"
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" show sales 4
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info sales
+```
+
+4번의 이력에 승인, 대기 상태 복원, 반려가 차례로 표시됩니다. 최종 결과는 전체 5건, 승인 1건, 반려 1건, 대기 3건입니다. 일괄 처리에는 서로 다른 번호 1~100개를 지정할 수 있고 메모는 최대 300자입니다. `--expected`의 기본값은 pending입니다. 새 상태는 기대한 기존 상태와 달라야 합니다.
+
+**의도한 오류 실습.** 4번이 이미 반려되어 아래 첫 명령은 종료 코드 2와 `missing_or_stale`을 반환합니다. 대화형 터미널에서 한 줄씩 실행하고 첫 명령이 실패해도 두 번째 명령까지 실행하세요.
+
+<!-- example: stale -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" review sales approved 2 4 --expected pending
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" show sales 2
+```
+
+2번은 대기 상태가 유지되고 이력은 비어 있어야 합니다. 충돌이 발생하면 먼저 상태를 다시 확인합니다. 재시도를 위해 기대 상태를 임의로 바꾸지 마세요. 승인은 로컬 검토 결과이며 연락에 대한 동의를 의미하지 않습니다. 메시지도 보내지 않습니다.
+
+<a name="export"></a>
+### 승인 내역 내보내기
+
+이 안내의 `sales` 작업을 사용합니다. 4번을 다시 대기 상태로 바꿨다가 반려했으므로 1번만 승인 상태입니다. 아래 명령은 JSON을 화면에 표시하고 CSV를 실습 폴더에 저장합니다.
+
+<!-- example: exportGuide -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" export sales
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" export sales --format csv --output "${REVIEW_DIR:?}/approved.csv"
+```
+
+**범위.** 현재 작업의 승인 기록만 페이지 전체에서 번호순으로 가져옵니다. 작업 화면의 페이지 번호와 정렬은 적용되지 않습니다. 텍스트, 출처, 시간, 최저 점수, 번호 하한 [조건](#queries)을 지원합니다. `status`, `order`, `limit`, `offset`은 내보내기 인수로 사용할 수 없습니다. 2,000건이나 4 MiB를 넘겨 `export_too_large`가 표시되면 지역이나 기간을 좁히세요. 결과가 없으면 JSON 목록이 비고 CSV에는 헤더만 남습니다.
+
+**파일.** `--output`을 생략하면 표준 출력에 씁니다. 본인 소유의 비공개 폴더에서 확장자가 일치하는 새 파일명을 사용하고 심볼릭 링크는 피하세요. `export_exists`는 같은 이름의 파일, `export_extension`은 확장자 불일치를 뜻합니다. `sha256`은 파일 바이트, `items_sha256`은 JSON 기록의 해시입니다. CSV는 누락값을 빈칸으로, 논리값을 소문자로 기록합니다. 수식처럼 해석될 수 있는 값 앞에는 작은따옴표를 붙입니다. 원래 값은 JSON으로 확인하세요.
+
+**검토.** 출처, 링크, 지역, 시간, 반응, 점수와 구성 항목, 승인 시각, 본문 앞 240자, 근거 해시 `evidence_sha256`가 포함됩니다. `excerpt_truncated`는 생략 여부입니다. 별명, 작성자 코드, 소개, 문맥, 메모와 허가 설명은 제외합니다. 발췌문, 출처 번호와 URL에 민감한 정보가 남을 수 있습니다. 로컬 `show`로 근거 전문을 확인하세요. 승인 철회는 이후 내보내기에 적용되며 이미 저장한 사본은 따로 관리해야 합니다.
+
+**작업 화면.** 아래 `desk` 명령에 `--allow-export`를 추가하고 **승인 → 승인 내역 내보내기**에서 건수와 조건을 확인한 후 내려받습니다. 미리보기 이후 승인 결과가 바뀌면 `409`가 반환되므로 다시 열어야 합니다. 별도의 **현재 페이지 JSON 저장**은 현재 페이지만 내려받으며 대기나 반려 항목이 포함될 수 있습니다.
+
+**MCP.** 시작 시 `--allow-export`를 지정해야 `export_approved`가 제공됩니다. 현재 작업의 JSON만 반환하며 최대 100건, JSON 내용 64 KiB가 한도입니다. 파일이나 경로 인수는 없습니다. 검토 및 선택문 권한과 독립적으로 설정합니다. [도구 규격](agents.ko.md)을 확인하세요.
+
+<a name="browser"></a>
+## 7. 브라우저에서 검토하고 선택한 글 입력하기
+
+[브라우저 실습](browser.ko.md)과 [플랫폼 및 호스트 근거](browser-access.ko.md)를 확인하세요. 수동 입력과 단일 페이지 허가는 분리됩니다. 전용 `--browser-run` 모드는 브라우저 도구 여섯 개만 제공합니다. 영구 검토함은 `--allow-browser-stop`을 켠 경우에만 읽기를 취소할 수 있습니다. 백업 복사본의 미완료 권한은 중지됩니다.
+
+<!-- example: writeDesk -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-review --selection-basis synthetic
+```
+
+`desk`의 기본값은 읽기 전용입니다. 위 예시는 실습용으로 검토와 선택문 추가 권한을 각각 켭니다. 표시된 주소를 열고 **한국어**를 선택합니다. **작업 규칙**에서 키워드를 확인한 뒤 목록으로 돌아가 **선택문 추가**를 누릅니다. 앞의 예시에 나온 플랫폼, URL, 본문을 직접 입력하거나 붙여 넣으세요. 사용 범위를 확인하고 동의란에 체크한 뒤 제출합니다. 클립보드, 현재 탭, 계정 내용을 자동으로 읽지 않습니다. 같은 선택문을 다시 제출하면 중복으로 집계됩니다. `Ctrl+C`로 종료합니다.
+
+상태 탭에는 작업 전체의 건수가 표시됩니다. **반려**를 선택해 4번 항목을 확인하고 **필터 초기화**를 누르세요. **상세 필터**에서 별명, 소개글, 작성자 코드, 게시물 URL, 시간대가 포함된 시작 및 종료 시각, 최소 점수, 페이지당 건수, 등록 번호를 설정합니다. **조회 / 새로고침**을 누르면 적용됩니다. 언어를 바꾸면 제출하지 않은 체크 항목과 입력값이 초기화됩니다.
+
+**현재 페이지 JSON 저장**은 필터가 적용된 현재 페이지만 저장합니다. 이 파일로 전체 데이터베이스를 복원할 수 없습니다. 미리보기와 내려받은 자료에 원문 일부가 포함될 수 있습니다. 세션 링크, 브라우저 기록과 내려받은 파일은 공유하지 마세요.
+
+<a name="mcp"></a>
+## 8. 호스트 설치 없이 MCP 확인
+
+아래 명령은 마지막 `RPC` 줄에서 표준 입력을 닫습니다. JSON 객체 하나를 한 줄로 유지하세요. `mcp`만 실행하고 입력하지 않으면 프로세스는 클라이언트를 기다립니다.
+
+<!-- example: mcp -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" mcp sales <<'RPC'
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"offline-check","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_items","arguments":{"region":"CA","limit":1}}}
+RPC
+```
+
+응답 번호 1, 2, 3이 각각 한 줄씩 총 3줄로 출력됩니다. 초기화 알림에는 응답하지 않습니다. 두 번째 줄에는 읽기 전용 도구 4개가 표시됩니다. 세 번째 줄에서 `result.isError`는 false입니다. `result.content[0].text`를 다시 JSON으로 읽으면 CA 지역의 g4가 보입니다. 앞의 검토 실습을 마쳤다면 상태는 rejected입니다.
+
+다음 명령으로 별도 프로세스에서 요청별 메타데이터 처리를 확인할 수 있습니다.
+
+<!-- example: modern -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" mcp sales <<'RPC'
+{"jsonrpc":"2.0","id":4,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}
+RPC
+```
+
+4번 응답의 `supportedVersions`에 `2026-07-28`이 포함됩니다. 이 결과만으로 실제 호스트 호환성을 확인할 수는 없습니다. 호스트별 설정은 아래 명령으로 미리 볼 수 있습니다.
+
+<a name="clients"></a>
+
+<!-- example: clients -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales cursor
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales deepseek
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales workbuddy
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codebuddy-cli
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales workbuddy-code-ide
+```
+
+앞 세 항목은 차례로 JSON, TOML, YAML을 출력합니다. 뒤 세 항목에는 `host_tested: false`가 표시됩니다. 오프라인 참고용으로만 사용하고 전체 출력을 가져오지 마세요. 업무용 데스크톱 `workbuddy`는 `transport_unverified`와 수동 실행 인자를 표시합니다. `codebuddy-cli`와 `workbuddy-code-ide`는 `reference_only`로 표시하며 `manual_reference_only` 안에 `mcpServers`의 `stdio` 후보 하나를 보여 줍니다. 미리보기는 버전 탐지, 호스트 설정 조회, 호스트 실행, 작업 생성을 하지 않습니다. 로컬 경로를 공개하지 마세요. [텐센트 버전 구분](agents.ko.md#tencent)과 [호스트 및 도구 목록](agents.ko.md)을 참고하세요.
+
+<a name="storage"></a>
+## 9. 저장, 복원 및 정리
+
+`REVIEW_DIR`의 절대 경로를 보관합니다. 새 터미널에서는 변수에 저장한 경로를 다시 지정한 뒤 `tasks`로 확인하세요. `mktemp`를 다시 실행하면 다른 디렉터리가 만들어집니다.
+
+### 데이터베이스 전체 백업
+
+원본 데이터베이스를 사용하는 브라우저 서버와 MCP 프로세스를 종료하고 진행 중인 가져오기와 검토를 마칩니다. 이 작업은 이용 허가 근거, 원문, 규칙, 검토 이력을 포함해 **해당 데이터베이스의 모든 작업**을 복사합니다. 신뢰할 수 있는 로컬 파일 시스템에 본인만 접근할 수 있는 빈 디렉터리를 만들고 경로를 기록합니다.
+
+<!-- example: backupDir -->
+```sh
+BACKUP_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
+printf '%s\n' "$BACKUP_DIR"
+```
+
+<!-- example: snapshot -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" snapshot "${BACKUP_DIR:?}"
+```
+
+`snapshot`은 원본을 읽기 전용으로 열고 SQLite 백업 API로 복사합니다. 복사본의 구조와 외래 키 일관성을 검사한 뒤 `local.sqlite`로 저장합니다. 대상 디렉터리는 비어 있고 본인만 접근할 수 있어야 합니다. 원본과 같은 디렉터리에 있는 다른 파일은 복사하지 않습니다. 두 데이터베이스 모두 암호화되지 않으므로 공유하거나 버전 관리에 포함하지 마세요.
+
+앞에서 명령만 실행하고 브라우저로 선택한 글을 직접 저장하지 않았다면 다음 결과가 나옵니다.
+
+<!-- example: snapshotReceipt -->
+```json
+{"items": 14, "reviews": 4, "tasks": 4}
+```
+
+`items`는 전체 작업에 저장된 건수의 합이고 `reviews`는 상태 변경 횟수입니다. 7절에서 가상 예문도 저장했다면 `items`는 15이고 나머지 수는 같습니다. 백업이 성공한 후에만 아래 복원 확인 명령을 실행하세요. 빈 디렉터리에 새 데이터베이스가 생길 수 있습니다.
+
+### 복사본을 열어 확인하기
+
+<!-- example: restore -->
+```sh
+python3 -I -S -B run.py --state "${BACKUP_DIR:?}" tasks
+python3 -I -S -B run.py --state "${BACKUP_DIR:?}" info sales
+python3 -I -S -B run.py --state "${BACKUP_DIR:?}" show sales 4
+```
+
+`tasks`의 결과는 `["focused", "inbox", "lane", "sales"]`여야 합니다. `sales`에는 5건이 있고 선택한 글을 추가했다면 6건입니다. 4번 항목의 상태는 rejected이며 세 번의 변경 이력이 남아 있습니다. `--state`에 `BACKUP_DIR`를 지정하면 독립된 복사본에서 작업을 이어 갈 수 있습니다. 백업을 그대로 보관하려면 백업에서 작업용 복사본을 하나 더 만드세요.
+
+이번 실습에 사용한 것으로 확인된 디렉터리와 다운로드 파일만 정리합니다. 자동 만료나 다중 사용자 권한 관리는 제공하지 않습니다. 파일을 삭제해도 완전한 데이터 소거를 보장할 수 없습니다. 제거해야 할 시스템 서비스, 예약 작업, 별도 의존성은 없습니다.
+
+<a name="troubleshooting"></a>
+## 10. 문제 해결과 종료 코드
+
+일반 업무 명령은 성공 시 JSON을 출력하고 0으로 종료합니다. 처리된 입력 오류는 stderr에 출력하고 2로 종료합니다. 인자 해석 오류도 2로 종료하며 사용법을 표시합니다. `Ctrl+C`의 종료 코드는 130입니다. 브라우저 서버는 주소를 stderr에, MCP는 프로토콜 응답을 stdout에 출력합니다.
+
+| 증상 | 확인 및 조치 |
+| --- | --- |
+| Python, 모듈 또는 스크립트를 찾지 못함 | run.py가 있는 디렉터리에서 기존 인터프리터로 필수 모듈을 확인합니다. 더블 클릭 실행기는 /usr/bin/python3를 사용합니다. 설치 요청이 나오면 중단하고 누락 항목을 기록합니다 |
+| `REVIEW_DIR` 미설정 | 기존에 저장한 경로를 다시 지정하거나 1단계부터 시작하세요. 다른 데이터베이스가 열리지 않도록 --state를 유지합니다 |
+| `private_state_required`, `unsafe_database` | 디렉터리와 데이터베이스의 소유자, 권한, 링크를 확인합니다. 권장 권한은 각각 700과 600입니다. 데이터베이스는 본인 소유의 일반 파일이며 하드 링크 수가 하나여야 합니다. 다른 사용자의 파일은 건드리지 말고 본인의 새 개인 디렉터리를 사용합니다 |
+| `missing_database`, `snapshot_not_empty` | 원본 경로를 확인하고 본인만 접근할 수 있는 새 빈 디렉터리를 대상으로 지정합니다. 기존 파일은 그대로 보관하세요 |
+| `snapshot_timeout`, `snapshot_check_failed` | 시간 초과라면 동시에 진행하는 작업을 중지한 후 다시 시도합니다. 일관성 검사에 실패했다면 원본을 보관하고 쓰기를 멈춘 뒤 원인을 확인합니다 |
+| `unknown_business`, `task_exists`, `unknown_task` | 프로필과 작업 이름을 구분하고 --profiles, --state, tasks 결과를 확인합니다 |
+| `invalid_header`, `invalid_json`, `row_2:unsafe_url` | 예시와 필드, UTF-8, 중복 키를 대조합니다. 행 번호는 입력 레코드 순서입니다. 서명이나 세션 정보가 들어간 링크는 제외합니다 |
+| `invalid_time`, `invalid_window`, 빈 결과 | 초, 시간대, 기간 순서를 확인합니다. 필터를 하나씩 해제하고 가져오기 결과의 filtered를 확인합니다 |
+| `missing_or_stale`, `invalid_transition` | show로 현재 상태를 확인합니다. 번호 중복과 같은 상태로의 변경을 피합니다 |
+| HTTP 403, 404 또는 연결 실패 | 같은 기기에서 현재 프로세스가 출력한 전체 주소를 이용합니다. 만료된 양식을 새로 고치고 쓰기 권한을 확인합니다. 페이지 삽입이나 포트 전달 없이 일반 로컬 브라우저 창을 사용하세요. 브라우저가 `Origin`을 생략하거나 `null`을 보내면 쓰기가 거부됩니다. 검증을 유지하고 필요하면 CLI를 사용하세요 |
+| MCP 무응답, `-32602`, `isError` | 줄바꿈, 초기화, 메타데이터, 권한을 확인합니다. 입력 한 줄은 줄바꿈 포함 최대 65536바이트입니다. 레코드 번호는 정수로 입력하고 반환된 오류를 확인합니다 |
+| `invalid_input_or_storage` | 신뢰할 수 있는 UTF-8 일반 파일인지 확인하고 저장 공간과 쓰기 권한을 점검합니다. 같은 데이터베이스를 점유하는 프로세스를 중지하고 다시 확인합니다 |
+| `offline_build`, `adapter_not_connected`, `unsupported_scope` | 플랫폼과 연결되지 않았습니다. 허가 범위 안에서 로컬 자료만 사용하세요 |
+| `unsafe_preview_path` | 경로에 변수 확장 시작 기호나 제어 문자가 있습니다. 텐센트 호스트 미리보기에는 신뢰할 수 있는 일반 경로를 사용하고 웹페이지 내용을 명령에 넣지 마세요 |
+| `notice_unavailable` | 같은 버전의 신뢰할 수 있는 사본에서 최상위 디렉터리의 `NOTICE`와 `LICENSE`를 복원하세요. 각각 64 KiB 이하이며 비어 있지 않고 읽을 수 있는 UTF-8 일반 파일이어야 합니다. 심볼릭 링크, 구매나 활성화는 필요하지 않습니다 |
+
+다음 명령은 `adapter_not_connected`와 종료 코드 2를 반환해야 합니다. 플랫폼에는 요청을 보내지 않습니다.
+
+<!-- example: closed -->
+```sh
+python3 -I -S -B run.py check douyin authorized_video_comments
+```
+
+[README로 돌아가기](../README.ko.md) · [기여](../CONTRIBUTING.md#ko) · [보안](../SECURITY.md#ko)

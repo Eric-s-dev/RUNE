@@ -1,0 +1,7 @@
+{
+  "audit": {
+    "topics": ["AI visibility", "AI search"],
+    "intent": ["audit", "quote"],
+    "exclude": ["hiring"]
+  }
+}

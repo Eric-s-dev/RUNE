@@ -1,0 +1,144 @@
+[简体中文](channels.md) · [English](channels.en.md) · **한국어**
+
+# 플랫폼 연동 규격 실습
+
+저장소 최상위 디렉터리에서 [README](../README.ko.md#channels)의 Python 환경을 확인한 뒤 실행하세요. 모든 단계는 내장 예시 또는 아래의 가상 입력만 사용합니다. SDK, 계정, 설치나 외부 요청은 필요하지 않습니다.
+
+**범위** · 인증 정보 없이 읽기 계획을 만들고 여러 응답 형식을 해석합니다. 리소스, 시각, 페이지 순서를 확인하고 중복 이벤트를 제거합니다. 실제 요청, 콜백 등록, 권한 확인은 하지 않습니다. 직접 만든 예시는 진단 결과만 반환하며 작업에 저장할 수 없습니다. 실제 응답, 인증 정보, 대화와 개인정보를 입력하지 마세요.
+
+## 1. 지원 범위 확인
+
+<!-- example: inventory -->
+```sh
+python3 -I -S -B run.py sources
+python3 -I -S -B run.py contract all
+python3 -I -S -B run.py sources wechat --capability mini_program_inbox
+python3 -I -S -B run.py contract tiktok --capability authorized_videos
+```
+
+`connected`는 `[]`, `network`는 `false`입니다. `unavailable` 아래 `offline_contracts`는 로컬에서 실행되고 `pending`은 검토 중인 후보입니다. 전체 재생 결과는 15개입니다. 위챗 예시는 이벤트 3건 중 고유 2건, 중복 1건입니다. TikTok 목록의 동영상 2건으로 고객 수를 계산할 수 없습니다.
+
+CLI와 MCP의 `sources`는 모두 `access`를 반환합니다. `project_fee: 0`과 `platform_paywall: false`는 모든 채널에 적용됩니다. 격리 검증이나 미연동 기능은 결제로 활성화할 수 없습니다. 서비스별 요건은 [비용과 권한](costs.ko.md)을 참고하세요.
+
+플랫폼별 첫 항목이 기본값입니다. A는 자발적 제출 또는 문의, B는 상호작용, C는 동영상 목록, D는 제한된 상호작용입니다. A와 B의 내장 예시만 데모에서 검토할 수 있습니다. 마지막 열은 중국어 근거 문서로 연결됩니다.
+
+| 플랫폼 | 연동 규격 | 분류 | 근거 |
+| --- | --- | --- | --- |
+| `xiaohongshu` | `inbound_consultation` | A | [小红书](roadmap.md#xiaohongshu) |
+| `wechat` | `wechat_customer_service`, `official_account_inbox`, `mini_program_inbox` | A | [WeChat · TCCC](roadmap.md#wechat) |
+| `douyin` | `authorized_video_comments` | B | [抖音](roadmap.md#douyin) |
+| `kuaishou` | `miniapp_submit` / `authorized_videos` | A / C | [快手](roadmap.md#kuaishou) |
+| `tiktok` | `mapped_form_sheet` / `authorized_videos` | A / C | [TikTok](roadmap.md#tiktok) |
+| `facebook` | `form_leads` | A | [Facebook](roadmap.md#facebook) |
+| `instagram` | `owned_media_comments` | B | [Instagram](roadmap.md#instagram) |
+| `threads` | `owned_post_replies` | B | [Threads](roadmap.md#threads) |
+| `youtube` | `comment_view` | D | [YouTube](roadmap.md#youtube) |
+| `x` | `own_mentions` | D | [X](roadmap.md#x) |
+| `reddit` | `community_comment_event` | D | [Reddit](roadmap.md#reddit) |
+
+위챗은 텐센트 클라우드 컨택센터를 경유합니다. 콰이쇼우의 첫 항목은 판매자 미니앱 양식 제출 이벤트입니다. TikTok의 첫 항목은 인스턴트 양식을 매핑한 Google Sheets 응답입니다. `Inbound!A1:B21` 범위의 `ROWS`와 판매자가 지정한 `submission_ref`, `service_request` 두 열만 허용합니다. TikTok의 네이티브 리드 API와 시트 동기화는 구현하지 않았습니다.
+
+### 입력 방식과 페이지별 요청 확인
+
+`sources` 또는 같은 이름의 MCP 도구로 플랫폼별 `paths` 를 확인합니다. 먼저 `browser_evidence` 와 `reference` 를 보고 사용 권한을 확인하세요. `user_selection` 은 직접 제공한 허가된 비개인 발췌문에만 해당합니다. 11개 플랫폼의 `browser_automation` 은 모두 `false` 이며 `on_access_barrier` 는 `stop` 입니다. `fallback_scope` 는 별도로 검토할 수 있는 공식 API나 이벤트를 나타내며 자동 전환 기능은 없습니다. `live_region` 과 `live_quota` 는 실제 계정으로 확인하지 않았습니다.
+
+<!-- example: contractTrace -->
+```sh
+python3 -I -S -B run.py sources douyin
+python3 -I -S -B run.py contract douyin --trace
+python3 -I -S -B run.py contract wechat --trace
+python3 -I -S -B run.py contract tiktok --capability authorized_videos --trace
+```
+
+- `--trace` 는 내장 가상 연동 규격 하나만 처리하며 외부 입력과 함께 사용할 수 없습니다. `steps` 에 요청 또는 이벤트가 순서대로 표시됩니다. 더우인의 두 페이지는 공식 표의 후보 경로에서 `cursor` 가 0에서 1로 바뀝니다. 위챗의 `EVENT` 세 건 중 한 건은 중복이며 요청 URL은 없습니다. TikTok 동영상 목록은 조회용 `POST` 이고 페이지 정보는 JSON 본문에 들어갑니다.
+- [요청 인코더](../app/adapters/wire.py)는 조회 규격 9개의 호스트, 경로, 인자, 메서드, 페이지 필드를 제한합니다. 이벤트 6개는 디코딩된 데이터만 검사합니다. `dispatched` 는 `false` 입니다. 명령은 계정이나 비밀값을 받지 않습니다. MCP는 내장 요약만 반환하며 연동 검사에 외부 데이터를 받지 않습니다.
+- [가상 루프백 테스트](../tests/sources.py)는 17페이지의 경로, 헤더, 본문을 로컬 임시 포트에만 보냅니다. 인코딩, 크기, 문자 집합, 리디렉션, 권한, 한도 오류를 검사합니다. 로컬 프로토콜 처리만 검증합니다. HTTP 규격을 추가할 때 `READS` 와 페이지별 테스트를 갱신하세요. `endpoint_changed`, `request_scope_changed` 또는 `unexpected_content_type` 이면 중지하고 공식 문서를 다시 확인하세요.
+
+## 2. 필터와 중복 제거 확인
+
+<!-- example: channelDemo -->
+```sh
+python3 -I -S -B run.py demo geo --channel all
+```
+
+터미널에 출력된 로컬 주소 전체를 여세요. **채널 예시**에서 이번에 사용한 연동 규격 8개를 볼 수 있습니다. 총 19건 중 재전송 3건을 제거한 16건이 업종 규칙 평가 대상입니다. 8건이 선택되고 8건이 제외됩니다. 나머지 규격 7개는 통계만 표시합니다. TikTok을 누르면 1건이 표시되며 상세 화면에 `mapped_form_sheet`가 보입니다. 다음 명령을 실행하기 전에 `Ctrl+C`로 종료하세요.
+
+<!-- example: channelOne -->
+```sh
+python3 -I -S -B run.py demo logistics --channel wechat --capability official_account_inbox
+```
+
+이번에는 위챗 공식 계정의 가상 물류 문의만 확인합니다. 콜백 3건에서 중복을 제거하면 2건이며 업종에 맞는 문의는 1건입니다. 프로세스를 종료하면 메모리의 검토 기록도 사라집니다.
+
+## 3. 가상 응답 재생
+
+<!-- example: roundTrip -->
+```sh
+python3 -I -S -B run.py contract douyin --example | python3 -I -S -B run.py contract douyin --synthetic-json -
+```
+
+`--example`은 버전이 지정된 예시를 출력합니다. `--synthetic-json` 뒤에 `-`를 쓰면 표준 입력을 읽습니다. 로컬 일반 파일의 경로도 사용할 수 있습니다. UTF-8 입력은 1 MiB 이하이며 페이지 또는 이벤트가 1~8개 들어갑니다. 목록은 로컬에서 페이지당 최대 20건입니다. 더우인 예시는 두 페이지에 두 건이며 다음 페이지가 표시되지 않아 `continuation`이 `false`입니다. 전체 데이터를 받았다는 보장은 없습니다.
+
+아래 콰이쇼우 예시는 판매자 지정 필드를 사용합니다. `context`는 로컬 테스트의 연결 조건이고 `body`는 해석할 이벤트입니다. `requirements`는 확인할 조건으로 프로젝트에서 정한 이름도 포함합니다. 권한을 부여하지 않습니다. `ZZ`는 테스트용 기호입니다.
+
+<!-- example: customForm -->
+```sh
+python3 -I -S -B run.py contract kuaishou --synthetic-json - <<'JSON'
+{
+  "format": "synthetic-v1",
+  "purpose": "contract_test",
+  "region": "ZZ",
+  "platform": "kuaishou",
+  "capability": "miniapp_submit",
+  "resource": "fixture-form",
+  "requirements": ["merchant_miniapp", "approved_form", "voluntary_submit"],
+  "pages": [
+    {
+      "context": {"merchant_form": "fixture-form"},
+      "body": {"detail": {"value": {
+        "submission_ref": "demo-abc", "service_request": "GEO quote"
+      }}}
+    },
+    {
+      "context": {"merchant_form": "fixture-form"},
+      "body": {"detail": {"value": {
+        "submission_ref": "demo-abc", "service_request": "GEO quote"
+      }}}
+    }
+  ]
+}
+JSON
+```
+
+`received=2`, `unique=1`, `duplicates=1`, `persisted=false`가 예상 결과입니다. 두 번째 본문만 바꾸면 `identity_conflict`, 첫 번째 `merchant_form`만 바꾸면 `context_mismatch`, 조건 배열을 비우면 `scope_mismatch`가 발생합니다. 본문을 출력하지 않고 표준 오류로 알리며 종료 코드는 2입니다. 예시를 원래대로 복구한 후 다시 시험할 수 있습니다.
+
+## 4. 에이전트에서 사용
+
+[MCP 안내](guide.ko.md#mcp)를 참고하세요. 다음 객체를 `tools/call`의 매개변수로 사용합니다. `platform`과 `capability`만 허용합니다. 둘 다 생략하면 목록이 표시되며 연동 규격을 선택할 때는 플랫폼도 필요합니다. 내장 예시만 실행합니다. 파일, 주소, 응답 본문은 거부합니다. 호스트 구독만으로 플랫폼에 접근할 수 없습니다.
+
+<!-- example: sampleTool -->
+```json
+{"name":"sources","arguments":{"platform":"tiktok","capability":"mapped_form_sheet"}}
+```
+
+결과의 `first_plan`은 인증 정보가 없는 첫 예시 요청 또는 이벤트 설명입니다. `authorization_verified=false`는 계정을 검증하지 않았다는 뜻입니다. 아래의 실제 연결 확인은 `adapter_not_connected`로 실패해야 합니다.
+
+<!-- example: offlineCheck -->
+```sh
+python3 -I -S -B run.py check facebook form_leads
+```
+
+## 5. 문제 해결과 확장
+
+| 오류 | 조치 |
+| --- | --- |
+| `unknown_platform` / `unsupported_scope` | 목록에서 미구현 후보인지, 이름이 맞는지 확인 |
+| `unexpected_envelope` / `resource_mismatch` | 내장 예시부터 다시 시작하고 양식·동영상·계정 연결 확인 |
+| `credential_field` / `synthetic_only` | 해당 입력 사용을 중단하고 인증 정보가 없는 가상 예시를 새로 작성 |
+| `cursor_loop` / `unexpected_page` | 이전 커서를 확인하고 마지막 페이지 뒤에 추가된 페이지 제거 |
+| `rate_limited` / `quota_exhausted` / `permission_denied` | 가상 오류에서 중단하며 재시도나 브라우저 우회는 없음 |
+| `isolated_contract` | 이 규격은 CLI 또는 MCP 진단만 가능 |
+
+확장하려면 [Adapter 정의](../app/adapters/common.py) 옆에 모듈을 추가하고 정해진 `build`와 `parse` 함수를 구현합니다. 리소스, 조건, 페이지 크기와 격리 정책을 지정합니다. [등록부](../app/adapters/__init__.py)에 등록하고 [가상 예시](../app/adapters/samples.py)에 성공과 재전송 사례를 넣으세요. [규격 테스트](../tests/contracts.py)에 권한, 범위, 오류, 페이지 처리와 데이터 최소화 검사를 추가합니다. 우선 `isolated=True`로 시작하세요. 근거가 부족한 기능은 [PENDING](../app/ports.py)에만 둡니다.
+
+[기여 안내](../CONTRIBUTING.md#ko)와 [검증 결과](acceptance.md#ko)를 참고하세요. 실제 연결 전에는 권한, 지역, 목적, 할당량, 철회와 삭제를 별도로 검토해야 합니다. 직접 만든 예시가 통과해도 제한은 해제되지 않습니다.

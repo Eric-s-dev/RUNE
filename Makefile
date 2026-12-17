@@ -1,0 +1,23 @@
+# Optional shortcuts. The Python entry points work without Make.
+PYTHON ?= python3
+RUNTIME = $(PYTHON) -I -S -B
+
+.PHONY: help demo quick test version
+help:
+	@printf '%s\n' 'RUNE — Reach Users, No Exceptions' \
+	  'make demo     Run the local guided demo with synthetic data' \
+	  'make quick    Run the focused offline checks' \
+	  'make test     Run all seven test suites (JSON)' \
+	  'make version  Show the application version and license'
+
+demo:
+	$(RUNTIME) run.py demo --guided
+
+quick:
+	$(RUNTIME) verify.py
+
+test:
+	@$(RUNTIME) verify.py --full --json
+
+version:
+	@$(RUNTIME) run.py --version
