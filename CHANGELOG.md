@@ -3,6 +3,10 @@
 <a name="zh"></a>
 # RUNE 版本记录
 
+## 0.2.0 · 未发布
+
+- 新增本机 `doctor`，对照 CLI 与两种 MCP 协议并检查默认只读权限。新协议回应补齐 `resultType`。
+
 ## 0.1.0 · 2026-12-17
 
 首个公开源码版本，采用 [GPL-3.0-only](LICENSE)。在本机运行，不要求账户、API key 或外部服务。
@@ -17,6 +21,10 @@
 <a name="en"></a>
 # RUNE changelog
 
+## 0.2.0 · Unreleased
+
+- Added a local `doctor` check comparing CLI and two MCP paths, including read-only enforcement. Modern responses now include `resultType`.
+
 ## 0.1.0 · 2026-12-17
 
 First public source release under [GPL-3.0-only](LICENSE). Run locally without accounts, API keys or external services.
@@ -30,6 +38,10 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 
 <a name="ko"></a>
 # RUNE 변경 기록
+
+## 0.2.0 · 미배포
+
+- 로컬 `doctor`에서 CLI와 MCP 두 버전, 기본 읽기 전용 권한을 대조합니다. 새 규약 응답에 `resultType`을 추가했습니다.
 
 ## 0.1.0 · 2026-12-17
 

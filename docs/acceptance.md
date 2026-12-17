@@ -17,14 +17,14 @@ python3 -I -S -B tests/guides.py
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
-| [check.py](../tests/check.py) | 32 | OK |
-| [offline.py](../tests/offline.py) | 11 | OK |
+| [check.py](../tests/check.py) | 33 | OK |
+| [offline.py](../tests/offline.py) | 15 | OK |
 | [contracts.py](../tests/contracts.py) | 27 | OK |
 | [browser.py](../tests/browser.py) | 38 | OK |
 | [sources.py](../tests/sources.py) | 16 | OK |
 | [exports.py](../tests/exports.py) | 20 | OK |
 | [guides.py](../tests/guides.py) | 24 | OK |
-| **Total** | **168** | **OK** |
+| **Total** | **173** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录

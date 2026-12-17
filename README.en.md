@@ -2,6 +2,8 @@
 
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
 
+**Unreleased 0.2.0 development version.** New features below need this source tree. The public `v0.1.0` tag predates these changes.
+
 **An offline lead review desk for browsers, the CLI and MCP.** Import permitted inquiries once. RUNE flags duplicates, explains each match and keeps the evidence with every human decision. Export only the records you approve.
 
 **Python standard library · Local SQLite · No account or API key required**　Try the GEO and logistics profiles or define your own industry, regions and keywords. Fixtures are synthetic. Live platform and browser-agent integrations remain on the roadmap. RUNE never contacts people.
@@ -193,6 +195,13 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-export
 The [operator guide](docs/guide.en.md) covers custom profiles, CSV and JSON, selections, local RSS and Atom, pagination, batch review, conflict recovery and [full backups with `snapshot`](docs/guide.en.md#storage).
 
 ## Agent integration
+
+Start with a [local self-check](docs/host-tests.en.md#doctor). A temporary synthetic task compares the CLI with two MCP protocol versions and verifies that review writes are refused. Expect `ok` and `unchanged` to be true and `external_hosts_tested` to be false.
+
+<!-- example: doctor -->
+```sh
+python3 -I -S -B run.py doctor
+```
 
 <!-- example: preview -->
 ```sh

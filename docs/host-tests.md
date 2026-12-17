@@ -2,6 +2,23 @@
 
 # 宿主离线实测
 
+<a name="doctor"></a>
+
+## 先在本机检查 RUNE
+
+使用项目的 `doctor` 启动 RUNE 自己的子进程。它在源码根目录创建一次性私有目录，固定导入 12 条合成数据，忽略外部 `--state`。只执行当前解释器与项目入口，读写范围是该合成任务。临时目录退出后清理。
+
+<!-- example: doctor -->
+```sh
+python3 -I -S -B run.py doctor
+```
+
+成功时 `ok` 为真，`records` 为 5，`ca_score` 为 80。分别走[逐请求元数据](https://modelcontextprotocol.io/specification/2026-07-28/basic)和[旧版初始化](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)两套流程。新协议的每个结果都包含 `resultType` 为 `complete`。两路都核对 `task_info`、`list_items`、四项只读工具、审核调用被拒绝和数据库字节不变。
+
+`--host workbuddy` 可只检查一个配置片段。`previews_only` 是静态配置检查，`external_hosts_tested` 始终为假。无宿主调用、注册、网络或模型调用。若遇 `doctor_write_boundary` 或 `doctor_mismatch`，暂停接入，检查源码版本、权限和测试结果。
+
+## 已安装客户端的早期检查
+
 2026-12-17 KST · macOS arm64 · Python 3.9.6 · [配置矩阵](agents.md) · [本机协议自测](guide.md#mcp) · [检查脚本](../tests/probe_macos.py)
 
 三个本机 CLI 都启动过。仅 Cursor Agent 在临时用户目录里发现全部四个默认只读工具。**三个客户端执行的业务工具调用均为 0**。没有模型对话、账户登录、安装、持久注册或线上访问。关于 IDE、浏览器代理、订阅和其他版本的结论仍待单独验证。

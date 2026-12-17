@@ -2,6 +2,8 @@
 
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
 
+**开发版 0.2.0，尚未发布。** 以下新增功能需要当前源码。公开版 `v0.1.0` 不包含本轮改动。
+
 **一个本地线索审核工作台，提供浏览器界面、CLI 和 MCP。** 把获准使用的询问导入一次，RUNE 会标出重复项和匹配原因。审核人可以回看原文，决定哪些记录能进入导出文件。
 
 **Python 标准库 · 本机 SQLite · 无需账号或 API Key**　内置 GEO 和跨境物流两个示例，可自定义行业、地区与关键词。示例数据均为合成。真实社交平台接入和外部浏览器代理仍在规划中。程序不会主动联系任何人。
@@ -193,6 +195,13 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-export
 [完整操作手册](docs/guide.md)包含自定义行业、CSV 与 JSON、选文、RSS 与 Atom 文件、分页、批量审核、冲突恢复和[用 `snapshot` 备份整库](docs/guide.md#storage)。
 
 ## Agent 接入
+
+先在不启动外部宿主的情况下自检。程序用临时合成任务对照 CLI 与两种 MCP 协议，检查能否拒绝审核写入。预期 `ok`、`unchanged` 为真，`external_hosts_tested` 为假。详见[自检说明](docs/host-tests.md#doctor)。
+
+<!-- example: doctor -->
+```sh
+python3 -I -S -B run.py doctor
+```
 
 <!-- example: preview -->
 ```sh

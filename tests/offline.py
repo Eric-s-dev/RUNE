@@ -15,6 +15,74 @@ ROOT = Path(__file__).resolve().parents[1]
 CMD = [sys.executable, '-I', '-S', '-B', str(ROOT/'run.py')]
 
 
+class Doctor(unittest.TestCase):
+    def test_real_subprocess_both_protocols_and_clean_state(self):
+        with tempfile.TemporaryDirectory(dir=ROOT, prefix='.review.') as d:
+            target = Path(d)/'not-a-database'
+            target.write_text('unchanged')
+            p = subprocess.run(CMD+['--state', str(target), 'doctor'], capture_output=True,
+                               stdin=subprocess.DEVNULL, check=True, cwd=d, timeout=40)
+            self.assertFalse(p.stderr)
+            r = json.loads(p.stdout)
+            self.assertTrue(r['ok'] and r['cleaned_up'] and r['unchanged'])
+            self.assertFalse(r['external_hosts_tested'] or r['live_connections'])
+            self.assertEqual(r['tools'], ['item','list_items','sources','task_info'])
+            self.assertEqual((r['records'], r['ca_score']), (5, 80))
+            self.assertEqual([s['protocol'] for s in r['sessions']], ['2026-07-28', '2025-11-25'])
+            self.assertTrue(all(s['review_denied'] and s['task_info_matches_cli']
+                                and s['region_query_matches_cli'] for s in r['sessions']))
+            self.assertIn('workbuddy', r['previews_only'])
+            self.assertEqual(target.read_text(), 'unchanged')
+            self.assertEqual(list(Path(d).iterdir()), [target])
+            for sensitive in (str(ROOT), d, 'example.invalid', 'Could we', 'local.sqlite'):
+                self.assertNotIn(sensitive.encode(), p.stdout)
+
+    def test_only_owned_processes_and_redacted_failures(self):
+        from unittest.mock import patch
+        sys.path.insert(0, str(ROOT/'app'))
+        self.addCleanup(sys.path.pop, 0)
+        import doctor
+        import core
+        failure = subprocess.CompletedProcess([], 2, b'fake-input', b'fake-secret')
+        for issue in [failure, subprocess.TimeoutExpired('fake-command', 1)]:
+            with patch('doctor.subprocess.run', side_effect=[issue]) as launch:
+                with self.assertRaisesRegex(core.Problem,'^doctor_(process|timeout)$'):
+                    doctor.check('codex')
+                command = launch.call_args.args[0]
+                self.assertEqual(command[:5], CMD)
+                self.assertEqual(command[-3:], ['create', 'smoke', 'geo'])
+                self.assertFalse(launch.call_args.kwargs.get('shell', False))
+                self.assertEqual(set(launch.call_args.kwargs['env']), {'HOME','TMPDIR','PATH','LANG'})
+                self.assertFalse(Path(launch.call_args.kwargs['cwd']).exists())
+
+    def test_modified_preview_is_never_executed(self):
+        from unittest.mock import patch
+        sys.path.insert(0, str(ROOT/'app'))
+        self.addCleanup(sys.path.pop, 0)
+        import doctor
+        import core
+        with patch('doctor.hosts.preview', return_value='{"command":"untrusted"}'), \
+                patch('doctor.subprocess.run') as launch:
+            with self.assertRaisesRegex(core.Problem, 'doctor_preview'):
+                doctor.check('generic')
+            launch.assert_not_called()
+
+    def test_denied_tool_and_framing_are_verified(self):
+        from unittest.mock import patch
+        sys.path.insert(0, str(ROOT/'app'))
+        self.addCleanup(sys.path.pop, 0)
+        import doctor
+        import core
+        with patch('doctor._run', return_value=b'{}\n'):
+            with self.assertRaisesRegex(core.Problem, 'doctor_framing'):
+                doctor._session(ROOT, '2025-11-25', {}, {})
+        wrong = b''.join(json.dumps(dict(jsonrpc='2.0', id=n, result={})).encode() + b'\n'
+                         for n in range(1,7))
+        with patch('doctor._run', return_value=wrong):
+            with self.assertRaisesRegex(core.Problem, 'doctor_write_boundary'):
+                doctor._session(ROOT, '2025-11-25', {}, {})
+
+
 class Acceptance(unittest.TestCase):
     def exercise(self,business,expected,*options):
         with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:

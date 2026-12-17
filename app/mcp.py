@@ -149,6 +149,10 @@ class Server:
         if modern:
             version = meta[PREFIX+'protocolVersion']
             valid(isinstance(version, str) and isinstance(meta.get(PREFIX+'clientCapabilities'),dict))
+            if PREFIX+'clientInfo' in meta:
+                identity = meta[PREFIX+'clientInfo']
+                valid(isinstance(identity, dict) and
+                      all(isinstance(identity.get(k), str) for k in ('name', 'version')))
             if version != MODERN:
                 raise Fault(-32022, "Unsupported protocol version", dict(supported=[MODERN],requested=version))
         elif method == 'initialize':
@@ -177,6 +181,7 @@ class Server:
         else:
             raise Fault(-32601, "Method not found")
         if modern:
+            result['resultType'] = 'complete'
             result['_meta'] = {PREFIX+'serverInfo': INFO}
         return result
 

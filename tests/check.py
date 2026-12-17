@@ -169,6 +169,23 @@ class Protocol(Db):
             self.assertEqual(self.rpc('ping')['result'],{})
             self.assertEqual(self.rpc('missing')['error']['code'],-32601)
 
+    def test_result_type_and_client_metadata_are_versioned(self):
+        for method, args in [('server/discover', {}), ('ping', {}), ('tools/list', {}),
+                             ('tools/call', dict(name='task_info')),
+                             ('tools/call', dict(name='item', arguments={'id': -1}))]:
+            result = self.rpc(method, _meta=self.meta, **args)['result']
+            self.assertEqual(result.get('resultType'), 'complete', method)
+            self.assertEqual(result['_meta'][mcp.PREFIX+'serverInfo'], mcp.INFO)
+        for bad in (None, {}, [], {'name':'rune'}, {'version':5,'name':'x'}):
+            meta = {**self.meta, mcp.PREFIX+'clientInfo':bad}
+            self.assertEqual(self.rpc('tools/list', _meta=meta)['error']['code'], -32602)
+        legacy = self.rpc('initialize', protocolVersion=mcp.LEGACY[0], capabilities={},
+                          clientInfo={'name':'synthetic', 'version':'1'})
+        self.assertNotIn('resultType', legacy['result'])
+        self.server.handle(b'{"jsonrpc":"2.0","method":"notifications/initialized"}')
+        self.assertEqual(self.rpc('ping')['result'], {})
+        self.assertNotIn('resultType', self.rpc('tools/list')['result'])
+
     def test_modern(self):
         self.assertIn(mcp.MODERN,self.rpc('server/discover',_meta=self.meta)['result']['supportedVersions'])
         self.assertIn('tools',self.rpc('tools/list',_meta=self.meta)['result'])

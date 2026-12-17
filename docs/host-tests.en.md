@@ -2,6 +2,23 @@
 
 # Offline host checks
 
+<a name="doctor"></a>
+
+## Check RUNE locally first
+
+Use `doctor` to start only RUNE subprocesses. It creates a private disposable directory under the source root and imports 12 pinned synthetic rows. The supplied `--state` is ignored. It executes the current interpreter with our entry point, uses the synthetic task only and cleans up on exit.
+
+<!-- example: doctor -->
+```sh
+python3 -I -S -B run.py doctor
+```
+
+On success, `ok` is true, `records` is 5 and `ca_score` is 80. The [per-request metadata](https://modelcontextprotocol.io/specification/2026-07-28/basic) and [legacy handshake](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) flows check `task_info`, `list_items`, four read-only tools, a rejected review call and unchanged database bytes. Modern results carry `complete` in `resultType`.
+
+Use `--host workbuddy` to check just one generated fragment. `previews_only` covers static configuration checks. `external_hosts_tested` stays false. No registration, host, network or model call occurs. On `doctor_write_boundary` or `doctor_mismatch`, pause setup and check versions, permissions and test results.
+
+## Previous checks on installed clients
+
 2026-12-17 KST · macOS arm64 · Python 3.9.6 · [Configuration matrix](agents.en.md) · [Local protocol check](guide.en.md#mcp) · [Probe](../tests/probe_macos.py)
 
 Three installed CLIs started. Only Cursor Agent discovered all four default read-only tools in a disposable home. **Each host made zero business tool calls.** No model turn, sign-in, installation, persistent registration or live access occurred. IDEs, browser agents, subscriptions and other versions need separate checks.

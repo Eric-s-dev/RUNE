@@ -2,6 +2,23 @@
 
 # 호스트 오프라인 검증
 
+<a name="doctor"></a>
+
+## 먼저 로컬에서 RUNE 점검하기
+
+`doctor`는 RUNE 하위 프로세스만 시작합니다. 소스 루트의 임시 전용 디렉터리에 고정된 가상 자료 12건을 가져옵니다. 외부 `--state`는 무시합니다. 현재 인터프리터와 프로젝트 진입점으로 가상 작업만 처리하고 종료 시 정리합니다.
+
+<!-- example: doctor -->
+```sh
+python3 -I -S -B run.py doctor
+```
+
+성공하면 `ok`는 참이고 `records`는 5, `ca_score`는 80입니다. [요청별 메타데이터](https://modelcontextprotocol.io/specification/2026-07-28/basic)와 [기존 초기화](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)에서 `task_info`, `list_items`, 읽기 전용 도구 4개, 검토 거부와 DB 바이트 불변을 확인합니다. 새 규약의 `resultType`은 `complete`입니다.
+
+`--host workbuddy`로 설정 예시 하나를 검사할 수 있습니다. `previews_only`는 정적 설정 검사이며 `external_hosts_tested`는 항상 거짓입니다. 등록, 호스트, 네트워크 또는 모델 호출은 없습니다. `doctor_write_boundary` 또는 `doctor_mismatch`가 나타나면 연동을 멈추고 버전, 권한, 테스트 결과를 확인하세요.
+
+## 기존 클라이언트의 이전 검사
+
 2026-12-17 KST · macOS arm64 · Python 3.9.6 · [설정표](agents.ko.md) · [로컬 프로토콜 테스트](guide.ko.md#mcp) · [검사 스크립트](../tests/probe_macos.py)
 
 설치되어 있던 CLI 세 가지를 실행했습니다. Cursor Agent가 임시 홈에서 기본 읽기 전용 도구 4개를 모두 발견했습니다. **세 호스트 모두 업무 도구 호출은 0회입니다.** 모델 대화, 로그인, 설치, 영구 등록, 온라인 접근은 하지 않았습니다. IDE, 브라우저 에이전트, 구독과 다른 버전은 별도 검증이 필요합니다.

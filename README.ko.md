@@ -2,6 +2,8 @@
 
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
 
+**개발 버전 0.2.0, 아직 미배포.** 아래의 새 기능에는 이 소스가 필요합니다. 공개 `v0.1.0` 태그에는 이번 변경이 없습니다.
+
 **브라우저, CLI, MCP로 사용하는 로컬 문의 검토 도구입니다.** 사용 허가를 받은 문의를 가져오면 RUNE이 중복과 일치 이유를 표시합니다. 원문을 확인하고 검토 후 승인한 항목을 내보낼 수 있습니다.
 
 **Python 표준 라이브러리 · 로컬 SQLite · 계정이나 API 키 불필요**　GEO와 국제 물류 예시를 사용하거나 업종, 지역 및 키워드를 직접 지정하세요. 예시 데이터는 모두 가상입니다. 실제 플랫폼과 브라우저 에이전트 연동은 향후 과제입니다. 외부에 메시지를 보내지 않습니다.
@@ -193,6 +195,13 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-export
 [사용 설명서](docs/guide.ko.md)에서 업종별 설정, CSV와 JSON, 선택한 텍스트, 로컬 RSS와 Atom 파일, 페이지 이동, 일괄 검토, 충돌 처리, [`snapshot`으로 전체 백업하기](docs/guide.ko.md#storage)를 다룹니다.
 
 ## 에이전트 연동
+
+먼저 [로컬 자가 검사](docs/host-tests.ko.md#doctor)를 진행합니다. 임시 가상 작업으로 CLI와 MCP 두 버전의 결과를 대조하고 검토 쓰기가 거부되는지 확인합니다. `ok`와 `unchanged`는 참, `external_hosts_tested`는 거짓이어야 합니다.
+
+<!-- example: doctor -->
+```sh
+python3 -I -S -B run.py doctor
+```
 
 <!-- example: preview -->
 ```sh

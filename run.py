@@ -45,6 +45,8 @@ def parser():
     p.add_argument('--state', type=Path, default=ROOT/'.state',
                    help='Private state directory for persistent tasks (default: .state beside run.py)')
     commands = p.add_subparsers(dest='action', required=True)
+    doctor = commands.add_parser('doctor', help='Test our CLI and read-only MCP locally with synthetic data')
+    doctor.add_argument('--host', choices=hosts.HOSTS, help='Check one generated preview only. No external host starts')
     commands.add_parser('license', help='Print local copyright and GPLv3 terms without creating a database')
 
     def command(name, help):
@@ -258,6 +260,9 @@ def task_connection(args):
 def main():
     os.umask(0o077)
     args = parser().parse_args()
+    if args.action == 'doctor':
+        import doctor
+        return doctor.check(args.host)
     if args.action == 'license':
         sys.stdout.buffer.write(notice.terms().encode("utf-8"))
         return
