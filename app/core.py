@@ -89,6 +89,7 @@ def instant(s):
 FIELDS = {"platform", "source_id", "url", "text", "context", "region", "language",
           "published", "heat", "alias", "bio", "author_ref"}
 STATES = ("pending", "approved", "rejected")
+INTAKE_PREFIX = 'rune_form_'
 
 
 def input_lines(obj):
@@ -254,8 +255,8 @@ def _assess(cfg, items, origin, basis):
     for i, obj in enumerate(items, 1):
         try:
             r = record(obj)
-            if r['platform'].startswith('rune_form_'):
-                require(origin == 'intake:'+r['platform'][10:], 'reserved_intake_source')
+            if r['platform'].startswith(INTAKE_PREFIX):
+                require(origin == 'intake:'+r['platform'][len(INTAKE_PREFIX):], 'reserved_intake_source')
             if origin == 'browser':
                 require(r.get('url'), 'missing_url')
         except Problem as err:

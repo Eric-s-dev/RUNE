@@ -118,6 +118,69 @@ class Intake(unittest.TestCase):
             core.ingest(self.db,'sales',[dict(platform='rune_form_web',source_id='demo_a',
                         text='GEO pricing')],'csv','synthetic')
 
+    def test_full_batch_pagination_approval_and_mass_withdrawal(self):
+        # Verify the documented input ceiling and a partial last page. Only
+        # invented short references persist, never the contents of a real form.
+        db = self.db
+        session = intake_desk.Session(db,'sales','web','synthetic')
+        entries = [dict(submission_ref='k'+str(i),permission='allowed',
+                        service_request='GEO quote '+'가'*520,region='CA' if i<207 else 'SG',
+                        language='ko',published='2026-11-01T00:00:00Z') for i in range(500)]
+
+        def preview(items):
+            raw = core.dumps(items).encode('utf-8')
+            self.assertLessEqual(len(raw),intake.LIMIT)
+            session.preview(dict(allowed='yes',fmt='json',mapping='',upload=raw,pasted=''))
+            page = intake_views.render(session,'en','synthetic')
+            self.assertEqual(page.count('<li data-outcome'),500)
+            return session.pending['plan']
+
+        def apply(hold=False):
+            fields = dict(ticket=session.pending['ticket'])
+            if hold:
+                fields['confirm_holds'] = 'yes'
+            return session.finish('apply',fields)
+
+        self.assertEqual(preview(entries)['would_add'],500)
+        self.assertEqual(apply()['added'],500)
+        self.assertEqual(preview(entries)['duplicates'],500)
+        self.assertEqual(apply()['added'],0)
+        pages = [core.search(db,'sales',region='CA',limit=50,offset=start)['items']
+                 for start in range(0,207,50)]
+        self.assertEqual([len(items) for items in pages],[50,50,50,50,7])
+        self.assertEqual(len({row['id'] for items in pages for row in items}),207)
+        for start in range(0,500,100):
+            core.review(db,'sales',list(range(start+1,start+101)),'approved')
+        self.assertEqual(exports.approved(db,'sales',{})['total'],500)
+        with self.assertRaisesRegex(core.Problem,'export_too_large'):
+            exports.approved(db,'sales',{},agent=True)
+        plan = preview([dict(submission_ref=r['submission_ref'],permission='withdrawn') for r in entries])
+        self.assertEqual((plan['new_holds'],plan['would_hide'],plan['approved_to_hide']),(500,500,500))
+        self.assertEqual(apply(hold=True)['approved_hidden'],500)
+        self.assertFalse(exports.approved(db,'sales',{})['total'])
+        self.assertFalse(core.search(db,'sales')['total'])
+        self.assertEqual(preview(entries)['filtered'],dict(withheld=500))
+
+    def test_old_generic_platform_name_cannot_impersonate_tracked_form(self):
+        # v0.1 accepted this platform on a generic CSV import. Reproduce that
+        # stored shape without importing, checking out or executing older code.
+        legacy = dict(platform='rune_form_web',source_id='demo_a',text='Other GEO quote')
+        cfg = core.config(self.db,'sales')
+        assessed = core._assess(cfg,[legacy],'intake:web','synthetic')
+        with self.db:
+            core._insert(self.db,'sales',assessed,'csv','synthetic')
+        core.review(self.db,'sales',[1],'approved')
+        for initialized in (False,True):
+            self.assertIs(intake._initialized(self.db),initialized)
+            for sample in (STOP,ONE,dict(ONE,submission_ref='other')):
+                with self.assertRaisesRegex(core.Problem,'source_conflict'):
+                    self.plan(sample)
+            self.assertEqual(self.apply(ONE,source='web2')['added'],int(not initialized))
+        self.assertEqual(exports.approved(self.db,'sales',{})['total'],1)
+        self.assertFalse(intake.log(self.db,'sales',source='web'))
+        self.assertEqual(self.plan(ONE,task='other')['would_add'],1)
+        self.assertEqual(self.plan([STOP],source='web2')['would_hide'],1)
+
     def test_stale_approval_and_single_use_plan(self):
         self.apply(ONE)
         original = self.plan(STOP)
@@ -239,6 +302,96 @@ class Cli(unittest.TestCase):
         self.invoke('desk','sales','--intake-source','a'*31,'--intake-basis','synthetic',
                     error='invalid_source')
         self.assertFalse(self.invoke('intake-log','sales'))
+
+    def test_two_live_read_only_sessions_observe_a_later_withdrawal(self):
+        # Two RUNE processes stay open as CLI writes change the same synthetic
+        # store. No real client, model or network. Exercise both stdio paths.
+        import select
+        sessions = []
+        environment = dict(HOME=str(self.root),TMPDIR=str(self.root),PATH='/usr/bin:/bin',LANG='en_US.UTF-8')
+        def stop(child):
+            if child.poll() is None:
+                child.kill()
+                child.wait(timeout=6)
+            for stream in (child.stdin,child.stdout,child.stderr):
+                stream.close()
+
+        def send(child,packet):
+            child.stdin.write((core.dumps(packet)+'\n').encode())
+            child.stdin.flush()
+
+        serial = 0
+        def ask(session, method, **params):
+            nonlocal serial
+            child, modern = session
+            serial += 1
+            if modern:
+                params['_meta'] = {mcp.PREFIX+'protocolVersion':mcp.MODERN,
+                                   mcp.PREFIX+'clientCapabilities':{}}
+            send(child,dict(jsonrpc='2.0',id=serial,method=method,params=params))
+            data = b''
+            while not data.endswith(b'\n'):
+                self.assertLess(len(data),131072)
+                self.assertTrue(select.select([child.stdout],[],[],8)[0])
+                block = os.read(child.stdout.fileno(),16384)
+                self.assertTrue(block)
+                data += block
+            packet = json.loads(data)
+            self.assertEqual((packet.get('jsonrpc'),packet.get('id')),('2.0',serial))
+            self.assertNotIn('error',packet)
+            result = packet['result']
+            self.assertEqual(result.get('resultType'),'complete' if modern else None)
+            if method!='tools/call':
+                return result
+            payload = json.loads(result['content'][0]['text'])
+            self.assertEqual(result['isError'],'error' in payload)
+            return payload
+
+        def tool(session, name, **args):
+            return ask(session,'tools/call',name=name,arguments=args)
+
+        for modern in (False,True):
+            child = subprocess.Popen(self.command+['mcp','sales','--allow-export'],cwd=self.root,
+                                     stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                                     env=environment)
+            self.addCleanup(stop,child)
+            session = child,modern
+            sessions.append(session)
+            if modern:
+                self.assertIn(mcp.MODERN,ask(session,'server/discover')['supportedVersions'])
+            else:
+                ask(session,'initialize',protocolVersion=mcp.LEGACY[0],capabilities={},
+                    clientInfo=dict(name='local',version='1'))
+                send(child,dict(jsonrpc='2.0',method='notifications/initialized'))
+            tools = {item['name'] for item in ask(session,'tools/list')['tools']}
+            self.assertEqual(tools,{'sources','list_items','item','task_info','export_approved'})
+            self.assertEqual(tool(session,'task_info')['total'],0)
+
+        def confirm(file):
+            args = self.base.copy()
+            args[2] = file
+            plan = self.invoke(*args)
+            self.invoke(*args,'--apply',plan['plan_id'],'--confirm-holds')
+        confirm('examples/inquiries.csv')
+        self.invoke('review','sales','approved','2')
+        first = self.invoke('export','sales')
+        for session in sessions:
+            self.assertEqual(tool(session,'task_info')['total'],4)
+            self.assertEqual(tool(session,'list_items',region='CA')['total'],1)
+            self.assertEqual(tool(session,'item',id=2)['score'],80)
+            self.assertEqual(tool(session,'export_approved'),first)
+        confirm('examples/withdrawals.csv')
+        digest = hashlib.sha256((self.state/'local.sqlite').read_bytes()).digest()
+        for session in sessions:
+            self.assertEqual(tool(session,'task_info')['total'],3)
+            self.assertEqual(tool(session,'list_items',region='CA')['total'],0)
+            self.assertEqual(tool(session,'item',id=2),{'error':'not_found'})
+            self.assertEqual(tool(session,'export_approved')['total'],0)
+            child = session[0]
+            child.stdin.close()
+            self.assertEqual(child.wait(timeout=5),0)
+            self.assertEqual(child.stderr.read()+child.stdout.read(),b'')
+        self.assertEqual(hashlib.sha256((self.state/'local.sqlite').read_bytes()).digest(),digest)
 
     def test_cli_preview_apply_and_snapshot(self):
         db = self.state/'local.sqlite'
@@ -504,6 +657,45 @@ class Web(unittest.TestCase):
         self.request('/intake-apply',ticket,status=409)
         self.assertFalse(core.details(self.db,'sales')['total'])
         self.assertNotIn('GEO quote',self.request('/intake-preview',self.form()))
+
+    def test_ticket_rechecked_after_obtaining_sqlite_write_lock(self):
+        peer = core.database(self.path)
+        self.addCleanup(peer.close)
+        ticket = self.preview()
+        writes = []
+
+        def commit_elsewhere(sql):
+            if sql == 'BEGIN IMMEDIATE' and not writes:
+                core.create(peer,'other',core.task_config(PROFILES,'geo'))
+                writes.append(sql)
+        self.db.set_trace_callback(commit_elsewhere)
+        try:
+            self.request('/intake-apply',ticket,status=409)
+        finally:
+            self.db.set_trace_callback(None)
+        self.assertEqual(writes,['BEGIN IMMEDIATE'])
+        self.assertFalse(core.details(self.db,'sales')['total'])
+        self.assertFalse(intake.log(self.db,'sales'))
+        self.assertFalse(self.db.in_transaction)
+
+    def test_ticket_expiration_while_waiting_for_write_lock(self):
+        ticket = self.preview()
+        expiry = self.session.pending['expiry']
+        now = [expiry-1]
+
+        def delay(sql):
+            if sql == 'BEGIN IMMEDIATE':
+                now[0] = expiry
+        self.db.set_trace_callback(delay)
+        try:
+            with patch('intake_desk.time.monotonic',side_effect=lambda:now[0]):
+                with self.assertRaisesRegex(core.Problem,'plan_changed'):
+                    self.session.finish('apply',ticket)
+        finally:
+            self.db.set_trace_callback(None)
+        self.assertFalse(intake.log(self.db,'sales'))
+        self.assertIsNone(self.session.pending)
+        self.assertFalse(self.db.in_transaction)
 
     def test_scope_and_review_changes_invalidate_pending_upload(self):
         self.request('/intake-apply',self.preview())

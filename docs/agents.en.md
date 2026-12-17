@@ -25,6 +25,8 @@ Preview rejects arguments with control characters, non-printable characters or `
 
 Only `create` initializes a local task store. Default `mcp` and `desk` sessions, CLI lookups and import previews open SQLite with `mode=ro` and set `query_only`. For `missing_database` check the `--state` path. Enabling review, selection, a browser grant or a stop control requires a writable connection. Browser grant status checks may also record expiry events. This restriction does not govern other permissions held by the host.
 
+The desk requires both `--intake-source` and `--intake-basis` to confirm [form imports and holds](intake.en.md#file). MCP exposes no form import or withdrawal tool. Subsequent queries in an open session exclude withheld records. Manage chat history and client caches separately.
+
 | Tool | Input | Permission and output |
 | --- | --- | --- |
 | `sources` | Optional `platform` and `capability` | Available by default. `connected` stays empty. No arguments list coverage. Specifying a platform [replays a bundled sample](channels.en.md). No raw response inputs |
@@ -38,6 +40,7 @@ Only `create` initializes a local task store. Default `mcp` and `desk` sessions,
 - The default set contains 4 tools. Each write permission is independent. No arbitrary file, URL fetching, shell or messaging tools are available. Default sessions and sessions with only export enabled use a read-only SQLite connection.
 - Send one UTF-8 JSON-RPC 2.0 message per line, with a limit of 65536 bytes per input line including the newline. Responses can be longer. Only responses go to stdout. Business errors set `isError` and include JSON in `content[0].text`. Protocol errors use `error`. Unknown tools or invalid arguments can return `-32602`.
 - [Legacy lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) tests cover `initialize` and `notifications/initialized` for 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25. Tests also cover [2026-07-28 per-request metadata](https://modelcontextprotocol.io/specification/2026-07-28/basic/index) and [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover). This synchronous tools subset omits concurrent cancellation, resources, sampling and long-running tasks. There is no full protocol certification.
+- The [`doctor` self-check](host-tests.en.md#doctor) compares tool lists, results and write denials locally. Modern successful responses include `resultType` set to `complete`. Legacy responses omit it. Preview checks compare against project templates without starting a host.
 
 ## Host configuration matrix
 

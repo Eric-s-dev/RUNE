@@ -25,6 +25,8 @@
 
 只有 `create` 会初始化本地任务库。默认的 `mcp` 和 `desk`、命令行查询以及导入预检以 `mode=ro` 打开 SQLite，并设置 `query_only`。路径不存在时返回 `missing_database`，请检查 `--state`。如启用审核、选文、授权交接或停止权限，则需要可写连接。浏览器授权状态检查也可能写入过期事件。宿主本身拥有的其他权限不受此限制。
 
+工作台的 `--intake-source` 和 `--intake-basis` 需成对使用，允许确认写入[表单与撤回](intake.md#file)。MCP 没有提交或撤回表单的工具。已打开的会话会在下次查询时排除被撤回记录，历史对话和缓存仍需单独处理。
+
 | 工具 | 输入 | 权限与输出 |
 | --- | --- | --- |
 | `sources` | 可选 `platform` 和 `capability` | 默认可用。`connected` 为空。无参数列出范围，指定平台仅[回放合成样例](channels.md)，不接受原始响应 |
@@ -38,6 +40,7 @@
 - 默认 4 个工具，两项写权限互相独立。工具不接受任意文件、抓取请求、系统命令或发信动作。默认模式和仅开启导出时，SQLite 连接均为只读。
 - 每行一条 UTF-8 JSON-RPC 2.0 消息，输入行含换行最多 65536 字节。响应行可能更长。stdout 只返回响应。业务错误通过 `isError` 和 `content[0].text` 中的 JSON 返回，协议错误使用 `error`。未知工具或参数不合法可返回 `-32602`。
 - [旧版生命周期](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)覆盖 2024-11-05、2025-03-26、2025-06-18、2025-11-25 的 `initialize` 与 `notifications/initialized`。另有 [2026-07-28 逐请求元数据](https://modelcontextprotocol.io/specification/2026-07-28/basic/index)及 [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover) 测试。同步工具子集不包含并行取消、资源、采样和长任务。未经过完整协议认证。
+- [`doctor` 自检](host-tests.md#doctor)在本机核对两条路径的工具清单、查询结果与拒写行为。新协议成功响应包含 `resultType` 为 `complete`，旧协议不添加这个字段。配置检查只按本项目预期模板比对，不会启动宿主。
 
 ## 宿主配置矩阵
 

@@ -67,6 +67,28 @@ class Doctor(unittest.TestCase):
                 doctor.check('generic')
             launch.assert_not_called()
 
+    def test_full_static_host_templates_are_checked(self):
+        from unittest.mock import patch
+        sys.path.insert(0, str(ROOT/'app'))
+        self.addCleanup(sys.path.pop, 0)
+        import doctor
+        import core
+        for host, old, new in [
+                ('deepseek','dsh-mcp-client','other-client'),
+                ('deepseek','serverName: local_review','serverName: different'),
+                ('deepseek','- id:','- id: unexpected\n- id:'),
+                ('codebuddy-cli','"reference_only"','"confirmed"'),
+                ('workbuddy','transport_unverified','confirmed'),
+                ('workbuddy-code-ide','"host_tested": false','"host_tested": 0')]:
+            with self.subTest(host=host,field=old):
+                original = doctor.hosts.preview(host,doctor.TASK,ROOT)
+                self.assertIn(old,original)
+                with patch('doctor.hosts.preview',return_value=original.replace(old,new)), \
+                        patch('doctor.subprocess.run') as child:
+                    with self.assertRaisesRegex(core.Problem,'doctor_preview'):
+                        doctor._bundle(ROOT,host)
+                    child.assert_not_called()
+
     def test_denied_tool_and_framing_are_verified(self):
         from unittest.mock import patch
         sys.path.insert(0, str(ROOT/'app'))

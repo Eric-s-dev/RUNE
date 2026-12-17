@@ -122,3 +122,5 @@ python3 -I -S -B run.py --state "${FORM_DIR:?}" intake sales examples/inquiries-
 After confirmation, all form versions under the same database, task, source name and reference disappear from current lists, detail views, review, MCP and future exports. There is no restore action. SQLite retains evidence and history. Other tasks, sources, old backups, prior downloads and responses already returned are unaffected. Never open upgraded databases in `0.1.0`, which does not enforce these holds. The app cannot link different channels automatically.
 
 Extra tables are created only on confirmation. Generic `import` does not interpret permission columns. The `rune_form_` prefix is reserved for this flow. Stop on sensitive data, unclear purpose, live permission or deletion requirements. Read the [security policy](../SECURITY.md#en).
+
+**Upgrade conflicts**　An untracked legacy record using the same platform name in this task causes `source_conflict` at preview or apply. Stop and review the old records and exports. Those records have not been withdrawn. RUNE does not infer permissions or modify legacy review states. Use a fresh private store for practice.

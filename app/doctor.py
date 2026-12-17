@@ -26,14 +26,18 @@ def _bundle(state, host):
         good = data == ('[mcp_servers.local_review]\ncommand = ' + core.dumps(sys.executable)
                         + '\nargs = ' + core.dumps(argv))
     elif host == 'deepseek':
-        good = data.splitlines()[-3:] == ['    transport: stdio',
-                                         '    command: ' + core.dumps(sys.executable),
-                                         '    args: ' + core.dumps(argv)]
+        expected_lines = ['- id: mcp-local-review', "  name: '@deepseek-ai/dsh-mcp-client'",
+                          '  config:', '    serverName: local_review', '    transport: stdio',
+                          '    command: ' + core.dumps(sys.executable), '    args: ' + core.dumps(argv)]
+        good = data == '\n'.join(expected_lines)
     else:
         parsed = core.decode(data)
         if host in ('workbuddy', *hosts.TENCENT_CODE):
-            core.require(parsed['host_tested'] is False and parsed['host'] == host,
-                         'doctor_preview')
+            status = 'transport_unverified' if host=='workbuddy' else 'reference_only'
+            core.require(isinstance(parsed,dict)
+                         and set(parsed)=={'host','host_tested','status','manual_reference_only'}
+                         and parsed['host_tested'] is False and parsed['host'] == host
+                         and parsed['status']==status, 'doctor_preview')
             parsed = parsed['manual_reference_only']
         if host in hosts.TENCENT_CODE:
             entry['type'] = 'stdio'

@@ -25,6 +25,8 @@
 
 `create`만 로컬 작업 저장소를 초기화합니다. 기본 `mcp`와 `desk` 세션, CLI 조회, 가져오기 미리보기는 SQLite를 `mode=ro`로 열고 `query_only`를 설정합니다. `missing_database`가 표시되면 `--state` 경로를 확인하세요. 검토, 선택문, 브라우저 전달, 중단 권한을 활성화하면 쓰기 연결이 필요합니다. 브라우저 승인 상태를 확인하는 과정에서도 만료 이벤트를 기록할 수 있습니다. 호스트의 다른 권한까지 제한하지는 않습니다.
 
+작업 화면에서 `--intake-source`와 `--intake-basis`를 함께 지정해야 [양식 입력과 철회](intake.ko.md#file)를 확인하고 적용할 수 있습니다. MCP에는 양식 제출 또는 철회 도구가 없습니다. 열린 세션도 다음 조회부터 차단 항목을 제외합니다. 기존 대화와 캐시는 별도로 관리하세요.
+
 | 도구 | 입력 | 권한 및 출력 |
 | --- | --- | --- |
 | `sources` | 선택 사항 `platform`, `capability` | 기본 제공. `connected`는 빈 목록입니다. 인자가 없으면 범위를 표시합니다. 플랫폼 지정 시 [내장 예시를 재생](channels.ko.md)하며 원본 응답 입력은 받지 않습니다 |
@@ -38,6 +40,7 @@
 - 기본 도구는 4개입니다. 두 가지 쓰기 권한은 독립적으로 설정합니다. 임의 파일 읽기, URL 가져오기, 셸 실행, 메시지 발송 도구는 없습니다. 기본 세션과 내보내기만 켠 세션은 SQLite를 읽기 전용으로 엽니다.
 - 줄당 UTF-8 JSON-RPC 2.0 메시지 하나를 보냅니다. 입력 한 줄은 줄바꿈 포함 최대 65536바이트입니다. 응답은 더 길 수 있습니다. stdout에는 응답만 기록합니다. 업무 오류에는 `isError`와 `content[0].text`의 JSON을 사용하고 프로토콜 오류에는 `error`를 사용합니다. 알 수 없는 도구나 잘못된 인자는 `-32602`를 반환할 수 있습니다.
 - [기존 초기화 절차](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)에서 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25의 `initialize`와 `notifications/initialized`를 검사합니다. [2026-07-28 요청별 메타데이터](https://modelcontextprotocol.io/specification/2026-07-28/basic/index) 및 [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)도 검사합니다. 동기식 도구 일부만 구현했으며 동시 취소, 리소스, 샘플링, 장시간 작업은 제공하지 않습니다. 전체 프로토콜 인증을 받지 않았습니다.
+- [`doctor` 자체 검사](host-tests.ko.md#doctor)에서 두 방식의 도구 목록, 조회 결과, 쓰기 거절을 로컬로 확인합니다. 새 규약의 성공 응답은 `resultType` 값이 `complete`이고 기존 규약에서는 이 필드를 생략합니다. 호스트를 시작하지 않고 프로젝트 템플릿과 비교합니다.
 
 ## 호스트별 설정표
 

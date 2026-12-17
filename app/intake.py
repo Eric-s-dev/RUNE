@@ -33,7 +33,7 @@ def sample(name):
 def source_name(source):
     require(len(core.tag(source)) <= 30, 'invalid_source')
     selection.excerpt(source, 30)
-    return 'rune_form_' + source
+    return core.INTAKE_PREFIX + source
 
 
 def _header(value):
@@ -168,6 +168,18 @@ def log(db, task, *, source=None):
             for row in db.execute(sql+' ORDER BY id DESC LIMIT 100', params)]
 
 
+def _check_namespace(db, task, platform, initialized):
+    # Older generic imports could name an arbitrary platform, including the
+    # now reserved prefix. A hold cannot cover those untracked records. Fail
+    # before either preview or apply, without trying to guess their permission.
+    sql = 'SELECT l.evidence FROM leads l WHERE l.task=? AND instr(l.evidence,?)>0'
+    if initialized:
+        sql += ' AND NOT EXISTS (SELECT 1 FROM intake_keys k WHERE k.lead=l.id AND k.task=l.task)'
+    for row in db.execute(sql,(task,core.dumps(platform))):
+        stored = core.decode(row[0])
+        require(isinstance(stored,dict) and stored.get('platform') != platform, 'source_conflict')
+
+
 def _scope(db, task, source, rows, refusals, initialized):
     keys = {r['source_id']:core.digest([task,source,r['source_id']]) for _,r in rows}
     prior, affected, impact = set(), [], {}
@@ -232,11 +244,12 @@ class Batch:
         self.content_id = core.digest([raw, fmt, mapping])
         self.fmt = fmt
 
-    def run(self, db, task, source, basis, *, expected=None, confirm_holds=False, preview_rows=None):
-        return _process(db, task, source, basis, self, expected, confirm_holds, preview_rows)
+    def run(self, db, task, source, basis, *, expected=None, confirm_holds=False, preview_rows=None,
+            before_write=None):
+        return _process(db, task, source, basis, self, expected, confirm_holds, preview_rows, before_write)
 
 
-def _process(db, task, source, basis, batch, expected, confirm_holds, preview_rows):
+def _process(db, task, source, basis, batch, expected, confirm_holds, preview_rows, before_write):
     require(not db.in_transaction, 'transaction_in_progress')
     require(expected is None or (isinstance(expected, str) and
             re.fullmatch('[0-9a-f]{64}', expected)), 'invalid_plan_id')
@@ -250,6 +263,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         cfg = core.config(db, task)
         created = db.execute("SELECT created FROM tasks WHERE name=?", (task,)).fetchone()[0]
         initialized = _initialized(db)
+        _check_namespace(db,task,platform,initialized)
         keys, prior, affected, pending, changes = _scope(db,task,source,rows,refusals,initialized)
         revision = db.execute("SELECT max(id) FROM intake_log WHERE task=? AND source=?",
                               (task,source)).fetchone()[0] if initialized else None
@@ -317,6 +331,10 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         counts['hidden'] = counts.pop('would_hide')
         counts['approved_hidden'] = counts.pop('approved_to_hide')
         summary = dict(counts, format=batch.fmt, applied_plan=plan, basis_sha256=core.digest(basis))
+        # The lock may have taken time. Recheck the desk ticket on this connection
+        # after BEGIN IMMEDIATE and plan evaluation, before any DDL or mutation.
+        if before_write is not None:
+            before_write()
         if not initialized:
             _create_tables(db)
         _apply(db, task, source, basis, prepared, affected, pending, summary)

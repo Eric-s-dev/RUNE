@@ -152,7 +152,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(blocks['quickCheck'], 'python3 -I -S -B verify.py')
         names = [Path(shlex.split(line)[-1]).stem for line in blocks['verify'].splitlines()]
         self.assertEqual(names, list(verify.QUICK))
-        self.assertEqual(sum(map(len, verify.QUICK.values())), 25)
+        self.assertEqual(sum(map(len, verify.QUICK.values())), 29)
         for name, cases in verify.QUICK.items():
             tree = ast.parse((ROOT/'tests'/(name+'.py')).read_text('utf-8'))
             methods = {f'{cls.name}.{m.name}' for cls in tree.body if isinstance(cls, ast.ClassDef)
@@ -783,6 +783,12 @@ class Walkthrough(unittest.TestCase):
     def test_form_guide_recipes(self):
         # Compare recipes literally. Only known arguments and bundled synthetic inputs run here.
         guide = recipes('docs/intake')
+        for lang in LANGS:
+            agents = source('docs/agents',lang)
+            for marker in ('`--intake-source`','`--intake-basis`','`doctor`','`resultType`'):
+                self.assertIn(marker,agents)
+            self.assertIn('](intake'+lang+'.md#desk)',source('docs/channels',lang))
+            self.assertIn('`source_conflict`',source('docs/intake',lang))
         self.assertEqual(guide['intakeDemo'], recipes('README')['intakeDemo'])
         self.assertEqual(guide['intakeDemo'], 'python3 -I -S -B run.py intake-demo')
         template = 'python3 -I -S -B run.py --state "${FORM_DIR:?}" '

@@ -19,17 +19,19 @@ python3 -I -S -B tests/guides.py
 | Suite | Tests | Result |
 | --- | ---: | --- |
 | [check.py](../tests/check.py) | 33 | OK |
-| [offline.py](../tests/offline.py) | 15 | OK |
+| [offline.py](../tests/offline.py) | 16 | OK |
 | [contracts.py](../tests/contracts.py) | 27 | OK |
 | [browser.py](../tests/browser.py) | 38 | OK |
 | [sources.py](../tests/sources.py) | 16 | OK |
 | [exports.py](../tests/exports.py) | 20 | OK |
-| [intake.py](../tests/intake.py) | 21 | OK |
+| [intake.py](../tests/intake.py) | 26 | OK |
 | [guides.py](../tests/guides.py) | 25 | OK |
-| **Total** | **195** | **OK** |
+| **Total** | **201** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
+
+- **容量和并发**　独立构造 500 条合成记录完成导入、重放、审核、撤回和再次重放。地区筛选的 207 条分页为 50、50、50、50、7。确认写入前在事务内再查预览版本和期限。两条持续连接的本机 MCP 会话在撤回后均无法再次读取该条目。旧版同名未关联来源报 `source_conflict`。
 
 - **[表单导入与撤回](intake.md#desk)**　使用独立的 13 行合成表单。GEO 新增 4、重复 1、过滤 8，物流新增 3、重复 1、过滤 9。通过后按编号撤回，列表、证据、MCP 和后续下载不再返回原记录。验证两个进程争用、旧页面、重复提交、整批回滚和回环上传校验。系统 WebKit 在内存中构造测试文件，实际上传 CSV、粘贴 TSV 并提交表单。另检查 6 个状态 × 3 种语言 × 3 个宽度，共 54 个组合。未调用系统文件选择器。
 - **[本机自检](host-tests.md#doctor)**　仅启动 RUNE 自己的 CLI 和 MCP 子进程。比较 5 条记录和 80 分样本，确认拒绝审核写入并复核数据库字节。11 份宿主预览为静态检查，本轮没有启动外部客户端。
@@ -61,6 +63,8 @@ python3 -I -S -B tests/guides.py
 <a name="en"></a>
 ## English record
 
+- **Capacity and concurrency**　A separate synthetic batch of 500 is imported, replayed, approved, withdrawn and replayed again. Region filtering returns 207 items across pages of 50, 50, 50, 50 and 7. The desk checks database version and expiry again inside the write transaction. Two persistent local MCP sessions lose access to a withdrawn item. An untracked legacy source name collision returns `source_conflict`.
+
 - **[Form intake and withdrawals](intake.en.md#desk)**　Separate 13-row fixture. GEO adds 4, with 1 duplicate and 8 filtered. Logistics adds 3, with 1 duplicate and 9 filtered. Withdrawing an approved reference excludes it from lists, evidence, MCP and future downloads. Tests cover concurrent writers, stale forms, replay, atomic rollback and loopback validation. System WebKit constructs a file in memory, uploads CSV, pastes TSV and submits the forms. Another 54 checks cover 6 states, 3 languages and 3 widths. The OS file picker was not exercised.
 - **[Local diagnostics](host-tests.en.md#doctor)**　Only RUNE CLI and MCP processes run. Checks compare the five records and 80-point example, require review writes to fail and compare database bytes. Eleven host fragments are static previews. No external client started in this run.
 
@@ -90,6 +94,8 @@ Run the commands above from the project root. The suites use synthetic inputs, t
 
 <a name="ko"></a>
 ## 한국어 검증 기록
+
+- **용량과 동시성**　별도 가상 자료 500건을 가져와 재입력, 승인, 철회, 재입력했습니다. 지역 필터의 207건은 50, 50, 50, 50, 7건으로 나뉩니다. 쓰기 트랜잭션 안에서 DB 버전과 만료 시간을 다시 확인합니다. 열린 로컬 MCP 세션 두 개 모두 철회 후 해당 항목을 다시 읽을 수 없었습니다. 예전 미연결 출처와 이름이 같으면 `source_conflict`가 발생합니다.
 
 - **[양식과 철회](intake.ko.md#desk)**　별도 가상 양식 13행을 사용했습니다. GEO는 추가 4건, 중복 1건, 제외 8건이고 물류는 추가 3건, 중복 1건, 제외 9건입니다. 승인 후 번호를 철회하면 목록, 근거, MCP와 이후 다운로드에서 제외됩니다. 동시 쓰기, 만료된 양식, 재전송, 전체 롤백과 루프백 입력 검사를 확인했습니다. 시스템 WebKit에서 메모리 파일로 CSV 업로드, TSV 붙여넣기와 제출을 수행했습니다. 상태 6개, 언어 3개, 너비 3개로 54개 조합도 검사했습니다. 운영체제 파일 선택 창은 사용하지 않았습니다.
 - **[로컬 진단](host-tests.ko.md#doctor)**　RUNE의 CLI와 MCP 프로세스만 시작해 5건의 자료와 80점 예시, 검토 쓰기 거절과 DB 바이트 일치를 확인했습니다. 호스트 11개의 설정 예시는 정적으로 검사했습니다. 이번 검사에서 외부 클라이언트를 실행하지 않았습니다.

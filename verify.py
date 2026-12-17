@@ -25,7 +25,11 @@ QUICK = {
                 'Workflow.test_guided_from_empty', 'Workflow.test_native_form_submissions',
                 'Workflow.test_preconnect_cannot_stall_the_desk'),
     'intake': ('Intake.test_profile_replay_and_summary', 'Intake.test_hold_scope_versions_and_all_readers',
-               'Intake.test_stale_approval_and_single_use_plan'),
+               'Intake.test_stale_approval_and_single_use_plan',
+               'Intake.test_old_generic_platform_name_cannot_impersonate_tracked_form',
+               'Web.test_ticket_rechecked_after_obtaining_sqlite_write_lock',
+               'Web.test_withdrawal_covers_queue_evidence_approval_and_download',
+               'Cli.test_two_live_read_only_sessions_observe_a_later_withdrawal'),
     'guides': ('Documentation.test_local_links', 'Documentation.test_language_parity',
                'Walkthrough.test_quick_start'),
 }

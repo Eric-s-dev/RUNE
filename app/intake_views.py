@@ -76,6 +76,9 @@ TEXT = {
     'changes': ('新增 {added} · 重复 {duplicates} · 隐藏 {hidden}','Added {added} · Duplicates {duplicates} · Hidden {hidden}','신규 {added} · 중복 {duplicates} · 숨김 {hidden}'),
     'no_changes': ('尚无已确认批次','No confirmed batches yet','아직 확인된 묶음이 없습니다'),
     'check_input': ('未保存。请检查表头、许可、内容和格式。','Nothing saved. Check columns, permission, values and format.','저장하지 않았습니다. 열, 허가, 내용과 형식을 확인하세요.'),
+    'old_source': ('同名来源有未关联记录，无法保证撤回范围。请先核对旧数据。',
+                   'Untracked records use this source. Check legacy data before applying holds.',
+                   '같은 출처에 연결되지 않은 기록이 있습니다. 차단 전에 기존 자료를 확인하세요.'),
     'bad_encoding': ('请将文件另存为 UTF-8。','Save the file as UTF-8.','UTF-8로 다시 저장하세요.'),
     'one_input': ('选择一个文件或粘贴表格，不能同时使用。','Choose one file or paste data, not both.','파일과 붙여넣기 중 하나만 사용하세요.'),
     'requires_hold': ('请核对并确认限制范围，再重新预览。','Check the scope of holds and preview again before confirming.','차단 범위를 확인하고 다시 미리보기하세요.'),
@@ -191,7 +194,7 @@ def _summary(t, result, queue, back):
 
 
 def _error(t, code, back):
-    key = {'plan_changed':'stale_plan','confirm_holds_required':'requires_hold',
+    key = {'source_conflict':'old_source','plan_changed':'stale_plan','confirm_holds_required':'requires_hold',
            'invalid_encoding':'bad_encoding','choose_one_input':'one_input'}.get(code, 'check_input')
     public = code if re.fullmatch(r'(?:row_\d+:)?[a-z_0-9]{1,48}',code) else 'invalid_form'
     return (f'<section class="panel" role="alert"><h2>{t[key]}</h2><p><code>{h(public)}</code></p>'

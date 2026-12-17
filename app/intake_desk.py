@@ -117,6 +117,10 @@ class Session:
         self.pending = None
         if action == 'cancel':
             return None
+        def check_ticket():
+            require(pending['version'] == self._version() and time.monotonic() < pending['expiry'],
+                    'plan_changed')
+
         return pending['batch'].run(self.db,self.task,self.source,self.basis,
-                                    expected=pending['plan']['plan_id'],
+                                    expected=pending['plan']['plan_id'], before_write=check_ticket,
                                     confirm_holds=fields.get('confirm_holds')=='yes')

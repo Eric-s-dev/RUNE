@@ -6,6 +6,8 @@ Run from the repository root after checking Python in the [README](../README.en.
 
 **Scope** · The program builds unsigned read plans, parses several response shapes, checks resources, timestamps and pagination, and deduplicates events. It never dispatches requests, registers callbacks or verifies a live grant. Custom samples produce diagnostics only and cannot enter a task. Keep real responses, credentials, conversations and personal data out.
 
+**First-party forms**　[`intake` and withdrawals](intake.en.md#desk) handle manually provided, permitted non-personal tables. `contract` only checks synthetic platform responses. Keep these paths separate. `rune_form_web` identifies a local source chosen by the operator. It adds no connected platform. For offline checks see the channel instructions below and [`doctor`](host-tests.en.md#doctor).
+
 ## 1. Inspect coverage
 
 <!-- example: inventory -->
