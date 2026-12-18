@@ -40,6 +40,29 @@ def require_writable(path):
                 for p in (path, path.parent)), 'writable_database_required')
 
 
+def _recover(db):
+    # Only a failed read on a mode=ro connection can get here. SQLite decides
+    # whether the journal is hot and obtains its own exclusive recovery lock.
+    path = Path(db.path)
+    journal = path.with_name(path.name+'-journal')
+    if not journal.exists():
+        return  # Another reader may already have completed recovery.
+    try:
+        require(database_path(path.parent,existing=True)==path)
+        db.check_store()
+        require_writable(path)
+        info = journal.lstat()
+        require(not journal.is_symlink() and journal.is_file() and info.st_nlink==1
+                and info.st_uid==os.getuid() and not info.st_mode & 0o077)
+        with closing(sqlite3.connect(path.as_uri()+'?mode=rw',uri=True,timeout=3)) as repair:
+            repair.execute('PRAGMA query_only=ON')
+            db.check_store()
+            repair.execute('SELECT count(*) FROM sqlite_master').fetchone()
+    except (OSError,Problem,sqlite3.Error):
+        db.check_store()
+        raise Problem('database_recovery_required') from None
+
+
 def open_existing(folder, *, readonly):
     """Open an existing task store without creating a schema or an empty file."""
     path = database_path(folder, existing=True).resolve(strict=True)
@@ -51,6 +74,7 @@ def open_existing(folder, *, readonly):
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA foreign_keys=ON')
         if readonly:
+            db.recover = _recover
             db.execute('PRAGMA query_only=ON')
         return db
     except Exception:
@@ -61,9 +85,10 @@ def open_existing(folder, *, readonly):
 def save_export(path, fmt, data):
     """Publish a complete private file on the same volume. No existing path is replaced."""
     require(path.suffix == '.'+fmt, 'export_extension')
-    folder = path.parent
+    require(not path.parent.is_symlink(), 'private_state_required')
+    folder = path.parent.resolve(strict=True)
     private_directory(folder)
-    require(folder.absolute() == folder.resolve(strict=True), 'unsafe_export_directory')
+    path = folder / path.name
     require(not path.is_symlink() and not path.exists(), 'export_exists')
     with tempfile.TemporaryDirectory(dir=folder, prefix='.export-') as temp:
         source = Path(temp) / 'result'
@@ -80,7 +105,7 @@ def save_export(path, fmt, data):
 
 def snapshot(source, destination):
     """Keep the original intact. Publish the checked copy without replacing a file."""
-    src = database_path(source, existing=True)
+    database_path(source, existing=True)
     private_directory(destination)
     require(not any(destination.iterdir()), 'snapshot_not_empty')
     deadline = time.monotonic() + 10
@@ -92,9 +117,9 @@ def snapshot(source, destination):
     # creates the destination. TemporaryDirectory also cleans up failed copies.
     with tempfile.TemporaryDirectory(dir=destination, prefix='.snapshot-') as tmp:
         copy = Path(tmp) / 'local.sqlite'
-        uri = src.resolve(strict=True).as_uri() + '?mode=ro'
-        with closing(sqlite3.connect(uri, uri=True, timeout=2)) as original, \
+        with closing(open_existing(source,readonly=True)) as original, \
                 closing(sqlite3.connect(copy.resolve().as_uri()+'?mode=rwc', uri=True)) as saved:
+            original.execute("SELECT count(*) FROM sqlite_master").fetchone()
             original.backup(saved, pages=128, progress=progress, sleep=0.05)
             freeze_copy(saved)
             require(saved.execute('PRAGMA quick_check').fetchall() == [('ok',)]

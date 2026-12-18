@@ -135,6 +135,7 @@ class Server:
     def invoke(self, name, a):
         db, task = self.db, self.task
         require(name in self.tools, 'unknown_tool')
+        db.check_store()
         if name not in READ_ONLY:
             path = db.execute('PRAGMA database_list').fetchone()[2]
             if path:
@@ -194,7 +195,7 @@ class Server:
                 code = 'writable_database_required'
             else:
                 raise
-        return dict(content=[dict(type="text", text=dumps(dict(error=code)))], isError=True)
+        return dict(content=[dict(type="text", text=dumps(core.error_detail(code)))], isError=True)
 
     def request(self, method, params):
         meta = params.get('_meta', {})

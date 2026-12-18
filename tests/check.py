@@ -320,6 +320,60 @@ class Cli(unittest.TestCase):
         self.assertEqual(p.returncode,code,p.stderr)
         return p
 
+    def test_crash_recovery_and_reconnect(self):
+        folder = Path(self.state)
+        path = folder/'local.sqlite'
+        def crash():
+            p = subprocess.run([sys.executable,'-ISB','-c',"""
+import sqlite3, os, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute('PRAGMA cache_size=1')
+db.execute('PRAGMA cache_spill=1')
+db.execute('BEGIN IMMEDIATE')
+db.executemany("INSERT INTO history VALUES(1,'a','b','c',?)", [('x'*3000,)]*400)
+os.kill(os.getpid(),9)
+""",str(path)],timeout=10)
+            self.assertEqual(p.returncode,-9)
+            self.assertTrue((folder/'local.sqlite-journal').is_file())
+        with closing(storage.open_existing(folder,readonly=True)) as db:
+            session = mcp.Server(db,'one')
+            crash()
+            path.chmod(0o400)
+            try:
+                self.assertEqual(json.loads(self.cmd('info','one',code=2).stderr)['error'],
+                                 'database_recovery_required')
+            finally:
+                path.chmod(0o600)
+            self.assertEqual(session.invoke('task_info',{})['total'],0)
+            self.assertEqual(db.execute('SELECT count(*) FROM history').fetchone()[0],0)
+            self.assertEqual(db.execute('PRAGMA query_only').fetchone()[0],1)
+            for action in ('export','info','mcp'):
+                crash()
+                self.cmd(action,'one')
+            with closing(storage.open_existing(folder,readonly=False)) as writer:
+                with writer:
+                    writer.execute('BEGIN IMMEDIATE')
+                    writer.execute("UPDATE tasks SET created='later'")
+                    self.assertEqual(session.invoke('task_info',{})['total'],0)
+                    self.assertTrue(writer.in_transaction)
+                other = mcp.Server(writer,'one',writable=True)
+                path.rename(folder/'old')
+                path.write_bytes((folder/'old').read_bytes())
+                for server,name in [(session,'task_info'),(other,'review')]:
+                    with self.assertRaisesRegex(core.Problem,'database_changed_reconnect'):
+                        server.invoke(name,{})
+
+    def test_resolved_export_parent(self):
+        folder = Path(self.state)
+        (folder/'alias').symlink_to(folder,target_is_directory=True)
+        (folder/'child').mkdir(mode=0o700)
+        storage.save_export(folder/'alias'/'child'/'one.json','json',b'{}')
+        self.assertEqual((folder/'child'/'one.json').read_bytes(),b'{}')
+        (folder/'child').chmod(0o755)
+        result = self.cmd('export','one','--output',str(folder/'child'/'two.json'),code=2)
+        self.assertIn(b'chmod 700',result.stderr)
+        self.assertEqual((folder/'child').stat().st_mode & 0o777,0o755)
+
     def test_literal_file_paths(self):
         root = Path(self.state)
         for folder in ('file:store', 'store', 'file:canary?x#y'):

@@ -261,7 +261,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(p.returncode,2 if error else 0,(args,p.stderr))
         if error:
             self.assertFalse(p.stdout)
-            self.assertEqual(json.loads(p.stderr),dict(error=error))
+            self.assertEqual(json.loads(p.stderr)['error'],error)
             return
         self.assertFalse(p.stderr)
         return p.stdout if raw else json.loads(p.stdout)

@@ -104,8 +104,10 @@ class Page(BaseHTTPRequestHandler):
                 return self.reply(200,core.dumps(result),'page.json')
             self.reply(200,body)
         except (ValueError,sqlite3.Error) as exc:
-            if str(exc) == 'task_changed_reconnect':
+            if str(exc) in ('task_changed_reconnect','database_changed_reconnect'):
                 return self.reply(409,receipt(ui,error='reconnect'))
+            if str(exc)=='database_recovery_required':
+                return self.reply(503,core.HINTS[str(exc)])
             self.reply(400,receipt(ui,error='invalid'))
 
     def do_POST(self):
@@ -198,7 +200,7 @@ class Page(BaseHTTPRequestHandler):
                 return self.reply(403,'Disabled')
             self.reply(200,receipt(ui,result,guided=s.guided is not None,queue=queue))
         except (KeyError,ValueError,sqlite3.Error) as exc:
-            if str(exc) == 'task_changed_reconnect':
+            if str(exc) in ('task_changed_reconnect','database_changed_reconnect'):
                 return self.reply(409,receipt(ui,error='reconnect'))
             if authenticated and action and s.intake is not None:
                 code = str(exc) if isinstance(exc,core.Problem) else 'invalid_input_or_storage'

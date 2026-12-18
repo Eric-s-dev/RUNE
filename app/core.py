@@ -20,6 +20,21 @@ class Problem(ValueError):
     pass
 
 
+HINTS = {
+    'private_state_required': 'Use an existing directory you own, not a symlink. Run chmod 700 DIRECTORY.',
+    'database_changed_reconnect': 'State was replaced. Reconnect to the current database.',
+    'database_recovery_required': 'Restore owner write access to the private directory and database, then retry. Keep the journal intact.',
+}
+
+
+def error_detail(error):
+    code = str(error)
+    result = dict(error=code)
+    if code in HINTS:
+        result['hint'] = HINTS[code]
+    return result
+
+
 def require(condition, error="invalid_input"):
     if not condition:
         raise Problem(error)

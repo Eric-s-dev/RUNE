@@ -467,5 +467,5 @@ if __name__ == '__main__':
     except KeyboardInterrupt:
         sys.exit(130)
     except (ValueError,OSError,sqlite3.Error,csv.Error,TypeError,OverflowError) as err:
-        print(core.dumps(dict(error=str(err) if isinstance(err,core.Problem) else 'invalid_input_or_storage')),file=sys.stderr)
+        print(core.dumps(core.error_detail(err if isinstance(err,core.Problem) else 'invalid_input_or_storage')),file=sys.stderr)
         sys.exit(2)

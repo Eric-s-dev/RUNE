@@ -591,7 +591,7 @@ class Snapshot(unittest.TestCase):
         self.assertEqual(p.stdout if error else p.stderr,b'')
         response = json.loads(p.stderr if error else p.stdout)
         if error:
-            self.assertEqual(response,dict(error=error))
+            self.assertEqual(response['error'],error)
         return response
 
     def test_independent_copy(self):

@@ -14,7 +14,8 @@ class Connection(sqlite3.Connection):
         self.session = 'session-' + secrets.token_hex(8)
         # Bind previews to the opened file, including on pre-audit stores.
         # Independent in-memory databases have no persistent file identity.
-        path = self.execute('PRAGMA database_list').fetchone()[2]
+        path = self.path = super().execute('PRAGMA database_list').fetchone()[2]
+        self.recover = None
         if path:
             stat = os.stat(path)
             self.store_id = (stat.st_dev, stat.st_ino)
@@ -22,6 +23,27 @@ class Connection(sqlite3.Connection):
             self.store_id = self.session
         self.operator = None
         self.via = 'library'
+
+    def check_store(self):
+        if not self.path:
+            return
+        try:
+            info = os.stat(self.path, follow_symlinks=False)
+        except OSError:
+            raise core.Problem('database_changed_reconnect') from None
+        core.require((info.st_dev,info.st_ino)==self.store_id,'database_changed_reconnect')
+
+    def execute(self, sql, parameters=(), /):
+        self.check_store()
+        try:
+            return super().execute(sql, parameters)
+        except sqlite3.OperationalError as exc:
+            self.check_store()
+            if not self.recover or 'readonly' not in str(exc).lower():
+                raise
+            self.recover(self)
+            self.check_store()
+            return super().execute(sql, parameters)
 
 
 def operator(value):
