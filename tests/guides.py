@@ -187,6 +187,11 @@ class Documentation(unittest.TestCase):
             self.assertEqual(report['suites'][0]['reason'], 'launch_or_timeout')
             self.assertFalse(report['ok'])
             invoke.assert_called_once()
+            invoke.reset_mock()
+            report = verify.verify(full=True)
+            self.assertFalse(report['ok'])
+            self.assertEqual([row['suite'] for row in report['suites']],list(verify.QUICK))
+            self.assertEqual(invoke.call_count,len(verify.QUICK))
         with tempfile.TemporaryDirectory(dir=ROOT) as d, patch.object(verify, 'ROOT', Path(d)):
             tests = Path(d)/'tests'
             tests.mkdir()

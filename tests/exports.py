@@ -8,6 +8,11 @@ import io
 import json
 from pathlib import Path
 import select
+import socket
+import time
+from html import unescape
+import re
+from urllib.parse import parse_qs
 import subprocess
 import sys
 import tempfile
@@ -475,6 +480,38 @@ class Workflow(unittest.TestCase):
                     selected=json.loads(web('export?platform=sample'))
                     self.assertEqual(selected['total'],1)
                     self.assertEqual(selected['items'][0]['excerpt'],'AI search visibility\nGEO quote')
+
+    def test_review_returns_to_filtered_page(self):
+        for lang in ('zh','en','ko'):
+            with self.desk(demo='geo',guided=False) as web:
+                params=dict(ui=lang,limit='1',offset='1',status='pending',order='arrival',minimum='50')
+                for pos in (1,4):
+                    params['offset']=str(pos if pos==1 else 3)
+                    target='?'+urlencode(params)
+                    form=Download(web(target),'review').hidden
+                    row=json.loads(web('export'+target))['items'][0]
+                    payload=dict(form,ids=row['id'],expected='pending',status='approved')
+                    web('review',dict(payload,queue='{"redirect":"//example.invalid"}'),400)
+                    result=web('review',payload).decode()
+                    link=unescape(re.search(r'autofocus href="(\./\?[^"]+)"',result)[1])
+                    expected=dict(params,offset='1' if pos==1 else '2')
+                    self.assertEqual(parse_qs(urlsplit(link).query),{k:[v] for k,v in expected.items()})
+                    self.assertTrue(json.loads(web('export'+link[2:]))['items'])
+
+    def test_incomplete_request_cannot_block_another_tab(self):
+        with self.desk(demo='geo',include_address=True) as (web,address):
+            url=urlsplit(address)
+            addr=(url.hostname,url.port)
+            with socket.create_connection(addr,timeout=6) as slow, socket.create_connection(addr) as idle:
+                slow.sendall(b'GET /')
+                time.sleep(.2)
+                start=time.monotonic()
+                self.assertTrue(web())
+                self.assertLess(time.monotonic()-start,2)
+                # A second byte before the idle timeout cannot extend the absolute deadline.
+                slow.sendall(b'x')
+                self.assertTrue(select.select([slow],[],[],5)[0])
+                self.assertEqual(slow.recv(1),b'')
 
     def test_preconnect_cannot_stall_the_desk(self):
         with self.desk(demo='geo', include_address=True) as (_,address):

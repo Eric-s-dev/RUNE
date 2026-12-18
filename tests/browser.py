@@ -160,6 +160,30 @@ class Selections(State):
 
 
 class Handoff(State):
+    def test_replacement_invalidates_sessions_even_with_matching_stamp(self):
+        run = self.grant()
+        server = mcp.Server(self.db,TASK,'synthetic',True,allow_export=True)
+        browser = mcp.Server(self.db,TASK,browser_run=run)
+        with desk.server(self.db,TASK,'synthetic',True) as web, closing(core.database(self.dbfile)) as peer:
+            with peer:
+                peer.execute('PRAGMA defer_foreign_keys=1')
+                peer.execute("UPDATE tasks SET name='old' WHERE name=?", (TASK,))
+                peer.execute("UPDATE audit_events SET task='old' WHERE task=?", (TASK,))
+                peer.execute("INSERT INTO tasks SELECT ?,config,created FROM tasks WHERE name='old'",(TASK,))
+            self.assertFalse(peer.execute('PRAGMA foreign_key_check').fetchall())
+            core.ingest(peer,TASK,[BASIC],'json','demo')
+            for name,args in [('task_info',{}),('list_items',{}),('item',dict(id=1)),
+                              ('export_approved',{}),('add_selection',BASIC),
+                              ('review',dict(id=1,status='approved',expected='pending'))]:
+                with self.subTest(name=name), self.assertRaisesRegex(core.Problem,'reconnect'):
+                    server.invoke(name,args)
+            with self.assertRaisesRegex(core.Problem,'reconnect'):
+                browser.invoke('browser_next',{})
+            with self.assertRaisesRegex(core.Problem,'reconnect'):
+                desk.render(web.db,web.task,{},web.token,web.basis,True)
+            self.assertEqual(mcp.Server(self.db,TASK).invoke('item',dict(id=1))['status'],'pending')
+            self.assertFalse(peer.execute('SELECT * FROM selections').fetchall())
+
     def test_explicit_grant_narrow_scope_and_no_network(self):
         for enabled in (None, 1, 'yes', False):
             with self.assertRaisesRegex(core.Problem, 'permission_required'):

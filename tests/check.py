@@ -1,4 +1,6 @@
 import http.client
+import os
+from contextlib import closing
 import json
 from pathlib import Path
 import re
@@ -318,6 +320,83 @@ class Cli(unittest.TestCase):
         self.assertEqual(p.returncode,code,p.stderr)
         return p
 
+    def test_literal_file_paths(self):
+        root = Path(self.state)
+        for folder in ('file:store', 'store', 'file:canary?x#y'):
+            (root/folder).mkdir(mode=0o700)
+        marker = root/'canary'
+        with closing(sqlite3.connect(marker.as_uri()+'?mode=rwc',uri=True)) as db:
+            db.execute('CREATE TABLE marker(x)')
+        before = marker.read_bytes()
+
+        def cli(name,*args,code=0):
+            p = subprocess.run([sys.executable,'-I','-B','-S',str(ROOT/'run.py'),'--state',name,*args],
+                               cwd=root,capture_output=True,timeout=8)
+            self.assertEqual(p.returncode,code,p.stderr)
+            return json.loads(p.stdout or p.stderr)
+
+        cli('file:store','create','other','geo')
+        self.assertEqual(list((root/'store').iterdir()),[])
+        self.assertEqual(cli('file:store','tasks'),['other'])
+        dest = 'file:canary?x#y'
+        cli('file:store','snapshot',dest)
+        self.assertEqual(cli(dest,'tasks'),['other'])
+        self.assertEqual(cli('file:store','snapshot',dest,code=2)['error'],'snapshot_not_empty')
+        self.assertEqual(marker.read_bytes(),before)
+
+    def test_orphan_is_not_evidence(self):
+        self.cmd('select','one','--basis','synthetic',data=json.dumps(SAMPLE).encode())
+        with closing(storage.open_existing(Path(self.state),readonly=True)) as reader:
+            server = mcp.Server(reader,'one')
+            with closing(storage.open_existing(Path(self.state),readonly=False)) as writer, writer:
+                writer.execute('PRAGMA foreign_keys=OFF')
+                writer.execute("DELETE FROM tasks WHERE name='one'")
+            self.assertTrue(server.call(dict(name='item',arguments=dict(id=1)))['isError'])
+            for args in [('show','one','1'), ('list','one')]:
+                result = self.cmd(*args,code=2)
+                self.assertEqual(json.loads(result.stderr),dict(error='unknown_task'))
+                self.assertFalse(result.stdout)
+
+    def test_readonly_store_refuses_review(self):
+        root = Path(self.state)
+        for path, mode in [(root/'local.sqlite',0o400),(root,0o500)]:
+            old = path.stat().st_mode
+            try:
+                path.chmod(mode)
+                self.assertTrue(self.cmd('mcp','one',data=b'{"jsonrpc":"2.0","method":"ping","id":1}\n').stdout)
+                result = self.cmd('mcp','one','--allow-review',code=2)
+                self.assertEqual(json.loads(result.stderr),dict(error='writable_database_required'))
+                self.assertFalse(result.stdout)
+            finally:
+                path.chmod(old)
+        self.cmd('mcp','one','--allow-review')
+
+    def test_stdout_disconnect_and_repeated_plugin_cycles(self):
+        path = Path(self.state)/'local.sqlite'
+        before = path.read_bytes()
+        cmd = [sys.executable,'-I','-S','-B',str(ROOT/'run.py'),'--state',self.state,'mcp','one']
+        with subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE) as p:
+            p.stdout.close()
+            p.stdin.write(b'{"jsonrpc":"2.0","method":"ping","id":1}\n')
+            p.stdin.close()
+            self.assertEqual((p.wait(6),p.stderr.read()),(0,b''))
+        wire = (b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25",'
+                b'"capabilities":{},"clientInfo":{"name":"test","version":"1"}}}\n'
+                b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
+                b'{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n')
+        for _ in range(4):
+            with subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE,start_new_session=True) as p:
+                output,errors = p.communicate(wire,timeout=8)
+                self.assertEqual((p.returncode,errors),(0,b''))
+                first,second = map(json.loads,output.splitlines())
+                self.assertEqual(first['result']['protocolVersion'],'2025-11-25')
+                self.assertEqual({t['name'] for t in second['result']['tools']},
+                                 {'sources','task_info','list_items','item'})
+                with self.assertRaises(ProcessLookupError):
+                    os.killpg(p.pid,0)
+                self.assertEqual(path.read_bytes(),before)
+
     def test_import(self):
         self.cmd('import','one','-','--basis','synthetic',data=json.dumps([SAMPLE]).encode())
         self.assertEqual(json.loads(self.cmd('select','one','--basis','synthetic',data=json.dumps(SAMPLE).encode()).stdout)['duplicates'],1)
@@ -538,6 +617,24 @@ class Cli(unittest.TestCase):
 
 
 class Feeds(Db):
+    def test_xhtml_fields(self):
+        markup = (b'<title type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">G<b>E</b>O</div></title>'
+                  b'<summary type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">start <b>inner</b> tail</div></summary>')
+        body = ATOM.replace(b'<title>AI search</title><summary>Looking for help</summary>',markup)
+        self.assertEqual(feeds.parse_feed(body,'atom')[0]['text'],'GEO\nstart inner tail')
+        self.assertEqual(self.add(feeds.parse_feed(body.replace(b'tail',b'hiring'),'atom'))['filtered'],{'excluded':1})
+
+    def test_rss_offsets_and_batch(self):
+        base = RSS.replace(b'12:00:01',b'01:00:01')
+        for zone in (b'+09',b'+1260',b'+2400',b'-1661',b'0900',b'+0900 junk'):
+            with self.subTest(zone=zone), self.assertRaisesRegex(core.Problem,'invalid_time'):
+                bad = base.split(b'<channel>')[1].split(b'</channel>')[0].replace(b'GMT',zone)
+                self.add(feeds.parse_feed(base.replace(b'</channel>',bad+b'</channel>'),'rss'))
+        self.assertEqual(core.details(self.db,'one')['total'],0)
+        self.assertEqual(feeds.parse_feed(base.replace(b'GMT',b'+0900'),'rss')[0]['published'],
+                         '2026-08-31T16:00:01+00:00')
+        self.assertEqual(feeds.parse_feed(base,'rss')[0]['published'],'2026-09-01T01:00:01+00:00')
+
     def test_feed(self):
         for body in [RSS,ATOM]:
             rows = feeds.parse_feed(body,'feed1')

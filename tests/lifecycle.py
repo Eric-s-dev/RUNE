@@ -37,6 +37,47 @@ class Lifecycle(unittest.TestCase):
     def add(self, *items, task='demo'):
         return core.ingest(self.db,task,list(items) or [ITEM],'json','private-synthetic-basis')
 
+    def test_snapshot_plans_and_review_content(self):
+        import ledger, lifecycle, storage
+        from contextlib import ExitStack, closing
+        self.add()
+        self.form(FORM)
+        with ExitStack() as stack:
+            def copy():
+                folder = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=ROOT)))
+                path = storage.database_path(folder)
+                db = stack.enter_context(closing(core.database(path)))
+                self.db.backup(db)
+                path.chmod(0o600)
+                ledger.bind(db,'owner','cli')
+                return db
+
+            a,b = copy(),copy()
+            for db in (a,b):
+                core.review(db,'demo',[1],'approved','original')
+            tickets = support.Batch(core.dumps([dict(ticket_ref='abc',permission='withdrawn')]),'json')
+            operations = [
+                lambda d: lifecycle.retention(d,'demo',days=7),
+                lambda d: core.checked_import(d,'demo',[ITEM],'json','demo',strip_query=True),
+                lambda d: intake.process(d,'demo','inbox','demo',core.dumps([STOP]),'json'),
+                lambda d: tickets.run(d,'demo','desk','demo')]
+            for operation in operations:
+                with self.subTest(operation=operation):
+                    self.assertNotEqual(operation(a)['plan_id'],operation(b)['plan_id'])
+
+            def purge(db,expected=None):
+                return lifecycle.purge(db,'demo','id',ident=1,expected=expected,confirm=expected is not None)
+            original = purge(b)['plan_id']
+            with b:
+                b.execute("UPDATE history SET note='independent' WHERE lead=1")
+            local = purge(b)['plan_id']
+            self.assertNotEqual(original,local)
+            for token in (original,purge(a)['plan_id']):
+                with self.assertRaisesRegex(core.Problem,'plan_changed'):
+                    purge(b,token)
+                self.assertEqual(core.get(b,'demo',1)['history'][0]['note'],'independent')
+            self.assertEqual(purge(b,local)['erased'],1)
+
     def test_audit_is_transactional_minimal_and_task_bound(self):
         import ledger
         ledger.bind(self.db,'desk-a','desk')
