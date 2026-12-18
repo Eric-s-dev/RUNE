@@ -5,6 +5,8 @@
 
 ## 0.2.0-dev.20261219 · 未发布
 
+- [插件](docs/agents.md#plugins)支持 Claude Code、Codex 和 Antigravity 本地安装。新增独立用户数据目录、终端授权与撤回。补充模式错误提示和首尔座机检查，普通导入仍只警告。
+
 - CLI 和 MCP 改用带日期的开发版本号。工具清单补充行为提示、枚举和数值范围。新增 Linux 和 macOS 全量 CI，日志列出跳过数，首轮 Linux 通过，macOS 工作台测试失败，去除反向解析后待远端复验。
 
 - [MCP](docs/host-tests.md#observe) · 2026-12-18 KST，Codex CLI `0.178.0` 在一次临时模型会话中自行完成了 3 次合成数据只读调用。
@@ -49,6 +51,8 @@
 
 ## 0.2.0-dev.20261219 · Unreleased
 
+- [Plugins](docs/agents.en.md#plugins) support local installation in Claude Code, Codex and Antigravity. Added per-user storage, terminal grants and revocation, mode hints and Seoul landline checks. Ordinary imports still only warn.
+
 - The CLI and MCP now report a dated development version. Tool lists include hints, enums and numeric bounds. Full Linux and macOS CI reports skips. Linux passed initially. The macOS desk tests failed. The reverse DNS change awaits remote verification.
 
 - [MCP](docs/host-tests.en.md#observe) · On 2026-12-18 KST, Codex CLI `0.178.0` made three read-only calls itself in one ephemeral model session using synthetic data only.
@@ -92,6 +96,8 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 # RUNE 변경 기록
 
 ## 0.2.0-dev.20261219 · 미배포
+
+- Claude Code, Codex, Antigravity에서 [플러그인](docs/agents.ko.md#plugins)을 로컬로 설치할 수 있습니다. 사용자 저장소, 터미널 권한 설정과 철회, 모드 오류 안내 및 서울 전화번호 검사를 추가했습니다. 일반 가져오기는 경고만 표시합니다.
 
 - CLI와 MCP에 날짜가 포함된 개발 버전을 표시합니다. 도구 목록에 동작 힌트, 선택값, 숫자 범위를 추가했습니다. Linux와 macOS 전체 CI에서 건너뛴 수를 표시합니다. 첫 실행에서 Linux는 통과했으나 macOS 작업대 테스트는 실패했습니다. 역방향 DNS 제거 후 원격 재검증을 기다립니다.
 

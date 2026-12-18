@@ -13,6 +13,8 @@
 
 **免费与开源**　只提交有权按 [GPL-3.0-only](LICENSE) 分发的内容。现有和新增适配器一律免费。不得增加项目注册、付费解锁、许可证密钥或强制付费服务。新增渠道须在三语[费用与权限](docs/costs.md)中列明外部服务的权限、地区、配额与可能费用，附官方依据，标注未知项。保留无需账户、密钥或外网即可运行的测试和本地路径。
 
+每次合入 `main` 时若插件内容有变化，必须同步更新 `app/notice.py`、两份插件清单和全部版本引用，否则 Claude Code 用户收不到更新。
+
 **维护者发布检查**　核实版权和来源，检查全部源文件、资源与 Git 历史中的敏感信息及第三方权利。独立复核后，从干净副本运行 `python3 -I -S -B verify.py --full --json`，核对[变更记录](CHANGELOG.md#zh)、版本号、归档内容和标签指向。
 
 <a name="en"></a>
@@ -28,6 +30,8 @@ We welcome contributions in Chinese, English or Korean. Read the [code of conduc
 
 **Free and open source**　Contribute only material you can distribute under [GPL-3.0-only](LICENSE). Keep every existing and new adapter free. Do not add project registration, paid unlocks, license keys or mandatory paid services. Document third-party permissions, regions, quotas and potential costs in all three versions of [costs and permissions](docs/costs.en.md). Cite official evidence and mark unknowns. Preserve a local path and tests that need no account, key or public network.
 
+For every merge to `main` that changes plugin contents, bump `app/notice.py`, both plugin manifests and all version references together. Otherwise Claude Code users miss the update.
+
 **Maintainer release checks**　Verify ownership and notices. Check all sources, assets and the full Git history for sensitive material and third-party rights. After independent review, run `python3 -I -S -B verify.py --full --json` from a clean copy. Cross-check the [changelog](CHANGELOG.md#en), version, archive contents and tag target.
 
 <a name="ko"></a>
@@ -42,6 +46,8 @@ We welcome contributions in Chinese, English or Korean. Read the [code of conduc
 5. 포크한 저장소의 별도 브랜치에서 수정하고 `main`으로 풀 리퀘스트를 보냅니다. 문제, 변경, 명령, 환경, 결과와 남은 위험을 기록합니다. 인증 정보, 전송 또는 설치가 필요해 검사하지 못한 항목을 표시합니다. 보안 문제는 [보안 정책](SECURITY.md#ko)에 따라 비공개로 신고하세요.
 
 **무료 오픈 소스**　[GPL-3.0-only](LICENSE)로 배포할 권한이 있는 자료만 기여하세요. 기존 및 새 어댑터는 모두 무료로 유지합니다. 프로젝트 가입, 유료 잠금 해제, 라이선스 키, 필수 유료 서비스를 추가하지 마세요. 새 채널은 세 언어의 [비용과 권한](docs/costs.ko.md)에 외부 서비스의 권한, 지역, 할당량, 예상 비용을 기록하고 공식 근거와 미확인 항목을 표시하세요. 계정, 키, 외부 인터넷 없이 실행할 수 있는 로컬 경로와 테스트를 유지하세요.
+
+플러그인 변경을 `main`에 병합할 때마다 `app/notice.py`, 두 플러그인 매니페스트와 모든 버전 표기를 함께 올리세요. 그렇지 않으면 Claude Code 사용자가 업데이트를 받지 못합니다.
 
 **관리자 배포 전 점검**　권리와 저작권 고지를 확인합니다. 모든 소스, 자료, 전체 Git 이력에서 민감 정보와 제삼자 권리를 확인하세요. 독립 검토 후 깨끗한 사본에서 `python3 -I -S -B verify.py --full --json`을 실행하고 [변경 기록](CHANGELOG.md#ko), 버전, 배포 파일과 태그 대상을 대조합니다.
 

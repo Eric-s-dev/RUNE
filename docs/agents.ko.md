@@ -10,14 +10,84 @@
 | --- | --- | --- |
 | CLI | 일괄 입력, 조회, 검토, 결과 재현 | 로컬에서 독립 실행 가능 |
 | MCP stdio | 호스트가 하위 프로세스를 실행하고 작업 하나 또는 작업 공간에 접근 | 로컬 프로토콜과 Codex CLI 합성 조회 검증. 원격 MCP와 SSE 서버는 없으며 브라우저 화면 주소는 MCP 엔드포인트로 사용할 수 없음 |
-| [Skill](../skills/local-review/SKILL.md) | 선택문 입력과 검토 절차, 권한 범위 안내 | 저장소 안의 중국어 지침으로 미설치 상태 |
-| 플러그인 | 호스트별로 작업 지침과 도구 등록 정보를 묶어 제공 | 아직 패키징하거나 배포하지 않음 |
+| [Skill](../skills/local-review/SKILL.md) | 선택문 입력과 검토 절차, 권한 범위 안내 | 플러그인에 포함되며 사용자 언어로 답변 |
+| 플러그인 | 호스트별로 작업 지침과 도구 등록 정보를 묶어 제공 | 개발 패키지 제공, 미배포 |
 
 이 도구는 모델 API를 호출하거나 구독 인증 정보를 읽거나 과금 방식을 선택하지 않습니다. 로컬 프로세스 실행 가능 여부, 문맥 전송, 구독 사용량은 호스트와 구독 플랜에 따라 달라집니다. 로컬에서만 처리하려면 CLI나 브라우저 화면을 사용하세요. MCP 권한은 호스트가 기존에 가진 파일, 네트워크, 셸 권한을 제한하지 않습니다.
 
 프로젝트의 CLI, MCP 서버와 스킬 파일은 모두 무료입니다. 호스트 구독 한도, 모델 API, 호스팅에 대해서는 [비용과 권한](costs.ko.md)을 참고하세요. `sources`의 `access`는 프로젝트 정책만 알려 주며 잔액을 조회하지 않습니다.
 
 [REA 프로젝트](https://github.com/morluto/rea)의 [스킬](https://github.com/morluto/rea/blob/main/.agents/skills/reverse-engineer-anything/SKILL.md)은 배포된 바이너리, 패키지, 디컴파일 결과 또는 실행 증거가 필요한 경우에 사용합니다. 일반 소스 검토에는 저장소 도구를 쓸 수 있습니다. [설치 문서](https://github.com/morluto/rea/blob/main/docs/getting-started/installation.md)에는 지속적인 등록 절차도 나옵니다. 공개 문서만 참고했으며 REA 설치, 등록, 실행, 코드 재사용을 하지 않았습니다. 화면과 웹 자료로는 [정적 기능 비교](reference-analysis.md)만 가능합니다. 원제품의 서버 구현, 수집 방식, 권한, 처리 시간과 전환 성과는 확인하지 않았습니다.
+
+<a name="plugins"></a>
+
+## 플러그인으로 시작하기
+
+`main` 병합 후 사용할 호스트 하나를 고르세요. 지금 개발판을 쓰려면 아래 브랜치 표기를 따르세요. POSIX, 쓰기 가능한 `HOME`과 호스트 `PATH`에 SQLite 지원 `python3` ≥ 3.9가 필요합니다. 제한된 환경에서는 인터프리터 검색부터 확인하세요. 패키지에 훅, 네트워크 서비스, 백그라운드 작업이 없습니다. 다운로드는 호스트나 터미널에서 합니다.
+
+| 호스트 | 설치 | 등록 확인 | 업그레이드 | 제거 |
+| --- | --- | --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/plugin-marketplaces) | `claude plugin marketplace add Eric-s-dev/RUNE` → `claude plugin install rune@rune-local` | `claude plugin list --json` → `claude mcp list` | `claude plugin marketplace update rune-local` → `claude plugin update rune@rune-local` | `claude plugin uninstall rune@rune-local` → `claude plugin marketplace remove rune-local` |
+| [Codex](https://developers.openai.com/codex/plugins/build) | `codex plugin marketplace add Eric-s-dev/RUNE` → `codex plugin add rune@rune-local` | `codex plugin list --json` → `codex mcp get rune --json` | `codex plugin marketplace upgrade rune-local` → `codex plugin add rune@rune-local` | `codex plugin remove rune@rune-local` → `codex plugin marketplace remove rune-local` |
+| [Antigravity](https://antigravity.google/docs/build-plugins) | 아래 명령 | `agy plugin list --json` | 설치 반복 | `agy plugin uninstall rune` |
+
+개발판에서는 첫 단계만 `claude plugin marketplace add Eric-s-dev/RUNE#work/offline-intake` 또는 `codex plugin marketplace add Eric-s-dev/RUNE --ref work/offline-intake`로 바꾸세요. 확인한 Antigravity CLI는 디렉터리에서 설치하며 사용자 마켓 추가 명령이 없습니다. 아래 명령은 GitHub 압축 파일을 임시 폴더에 풉니다. 개발판은 `ref=main`을 `ref=work/offline-intake`로 바꾸세요.
+
+<!-- example: agyInstall -->
+```sh
+(
+  set -eu
+  ref=main
+  tmp=$(mktemp -d)
+  trap 'rm -rf -- "$tmp"' EXIT
+  mkdir "$tmp/package"
+  curl -fsSL "https://github.com/Eric-s-dev/RUNE/archive/refs/heads/$ref.tar.gz" -o "$tmp/source.tar.gz"
+  tar -xzf "$tmp/source.tar.gz" --strip-components=1 -C "$tmp/package"
+  agy plugin validate "$tmp/package" --strict --json
+  agy plugin install "$tmp/package"
+)
+```
+
+호스트를 재시작하고 신뢰 및 서버 승인을 직접 확인한 뒤 `list_tasks`만 요청하세요. 빈 목록이라도 응답이 오면 연결된 것입니다. 제거 후 등록 여부를 다시 확인하세요. 2026-12-19에 격리 설정, 추적 파일 아카이브와 모의 상위 버전으로 확인했습니다. 로그인, 모델 실행, GitHub 다운로드 검증은 하지 않았습니다. Claude Code 2.1.349는 `plugin:rune:rune`을 등록했고 미신뢰 폴더에서 `Not checked`를 표시했습니다. [호스트 정리 정책](https://code.claude.com/docs/en/plugins/loading)에 따라 `.orphaned_at` 캐시는 최소 14일, 마지막 플러그인 삭제 후에는 더 오래 남을 수 있습니다. Codex 0.178.0은 호환 방식으로 연결해 `mcpServerStatus/list`에서 도구 6개를 찾았습니다. 제거 후 마켓 캐시 폴더만 비어 있었습니다. 둘 다 로컬 Git 테스트 저장소에서 업그레이드했습니다. Antigravity 1.6.0은 엄격한 검증, 설치, 교체, 제거에 성공했습니다. 플러그인 목록에는 스킬과 서버가 하나씩 있었지만 `agy mcp list`에는 없어 연결은 미확인입니다. Cursor 플러그인은 제공하지 않습니다. 문서가 리디렉션되었고 `agent --plugin-dir`과 `mcp list`에서 서버가 보이지 않았습니다.
+
+**작업 폴더를 설치하지 마세요.** 세 호스트 모두 가상 `private/` 파일을 복사했습니다. 개발 시 `pkg=$(mktemp -d) && git archive HEAD | tar -x -C "$pkg"`처럼 깨끗한 아카이브를 사용하세요. 로컬 마켓에서는 저장소 대신 `"$pkg"`를 지정하고 제거할 때까지 유지하세요. Codex 디렉터리 원본을 갱신하면 설치를 다시 실행하세요. Git 기반 Codex 캐시에는 호스트가 생성한 `.git`이 포함될 수 있습니다.
+
+### 본인 터미널에서 권한 설정
+
+기본 도구는 읽기 5개와 `create_task`입니다. 빈 작업은 허가를 뜻하지 않습니다. 신뢰할 수 있는 설치 루트에서 실행하세요. Claude Code는 `installPath`(로컬이면 `readFromFolder` 우선), Codex는 `transport.cwd`, Antigravity는 `path`에서 확인합니다. 셸 권한이 있는 호스트도 실행할 수 있으므로 명령 승인을 유지하세요. 모델에 실행을 맡기거나 허가 근거를 공유하지 마세요.
+
+`python3 -I -S -B run.py grant show`로 혼자 확인하세요. 아래 예는 다음 플러그인 실행부터 전체 저장소 권한을 한 번에 교체합니다. 필요한 옵션만 남기고 터미널에서 개인정보 없는 허가 근거와 작업자 코드를 먼저 설정하세요. 변경 후 기존 연결을 모두 닫고 다시 연결하세요. 일반 `mcp`와 `mcp TASK`는 이 권한을 읽지 않습니다.
+
+<!-- example: grantPlugin -->
+```sh
+python3 -I -S -B run.py grant set --import-basis "${IMPORT_REF:?}" --selection-basis "${SELECTION_REF:?}" --allow-review --allow-export --allow-export-context --operator "${OPERATOR:?}"
+```
+
+`python3 -I -S -B run.py grant revoke`로 모두 철회하고 다시 연결하세요. 권한 파일이 잘못되면 읽기 전용으로 시작합니다. 표준 오류를 확인하세요. 읽기 전용 화면은 `python3 -I -S -B run.py --user-state desk TASK`에서 작업명을 바꾸어 엽니다.
+
+### 저장, 백업 및 이전
+
+`--user-state`는 `$XDG_DATA_HOME/rune`을 사용합니다. 미설정 또는 상대 경로이면 `~/.local/share/rune`을 사용합니다. 호스트와 터미널 환경을 맞추세요. 테스트에서 Codex가 `XDG_DATA_HOME`을 걸러 냈습니다. 기본 폴더를 공유하려면 각 호스트와 명령 실행 전 `unset XDG_DATA_HOME`을 실행하세요. 기존 `--state` 기본값은 소스 옆 `.state`입니다.
+
+먼저 모든 세션을 종료하세요. 이전 저장소 루트에서 한 번만 이전하세요. 대상이 있으면 중단하세요. 병합되지 않습니다. 스냅샷은 원본을 보존하고 복사본에서 브라우저 권한을 동결합니다. 설치 루트의 백업은 기존 비공개 빈 폴더에 `python3 -I -S -B run.py --user-state snapshot "${BACKUP:?}"`으로 만드세요. 권한 파일은 포함되지 않습니다.
+
+<!-- example: migratePlugin -->
+```sh
+(
+  set -eu
+  case "${XDG_DATA_HOME:-}" in
+    /*) base=$XDG_DATA_HOME ;;
+    *) base=${HOME:?}/.local/share ;;
+  esac
+  umask 077
+  mkdir -p "$base"
+  mkdir "$base/rune"
+  python3 -I -S -B run.py --state .state snapshot "$base/rune"
+  python3 -I -S -B run.py --user-state tasks
+)
+```
+
+업그레이드와 제거 후에도 `local.sqlite`와 `plugin-grants.json`이 남아 재설치하면 권한이 복원됩니다. 삭제하려면 모든 세션을 종료하고 실제 위치를 확인한 뒤 파일 관리자에서 본인의 `rune` 데이터 폴더만 삭제하세요. 원본, 백업, 내보낸 파일은 별도로 관리하세요.
 
 <a name="workspace"></a>
 ## 작업 공간 모드

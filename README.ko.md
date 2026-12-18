@@ -277,7 +277,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 | --- | --- | --- |
 | CLI와 브라우저 | 가져오기, 검색, 근거 확인, 검토 이력, 현재 페이지 요약 및 승인 내역 내보내기 | 로컬 프로세스, HTTP, WebKit 양식 제출과 화면 배치를 확인했습니다. 다운로드는 HTTP 응답을 확인했고 다른 브라우저 엔진은 미검증입니다 |
 | MCP stdio | 작업 하나 또는 작업 공간. 기본 읽기 전용이며 선택문 추가, 검토, 내보내기 권한을 별도로 설정 | [CLI 3종 테스트](docs/host-tests.ko.md)에서 Cursor Agent가 읽기 전용 도구 4개를 발견했습니다. Codex CLI 합성 조회 3회 완료, 구독 요금 미검증 |
-| [Skill](skills/local-review/SKILL.md)과 플러그인 | 작업 지침과 호스트별 설정 미리보기 | 스킬 미설치, 배포된 플러그인 없음. [텐센트 코딩 CLI, IDE 및 업무용 데스크톱](docs/agents.ko.md#tencent)은 설정 참고용이며 실제 연동 미검증 |
+| [Skill](skills/local-review/SKILL.md)과 플러그인 | 작업 지침과 호스트별 설정 미리보기 | [개발판 플러그인](docs/agents.ko.md#plugins)에 스킬 포함, 미배포. [텐센트 코딩 CLI, IDE 및 업무용 데스크톱](docs/agents.ko.md#tencent)은 설정 참고용이며 실제 연동 미검증 |
 | 자료 출처 | 로컬 파일과 사용자가 직접 선택한 허가된 발췌문 | 기본 프로그램에 소셜 플랫폼 연결, 온라인 수집, 실시간 모니터링, 계정 로그인, 자동 반응과 메시지 전송 기능 없음 |
 
 [MCP 오프라인 점검](docs/guide.ko.md#mcp)과 [호스트별 설정표](docs/agents.ko.md)를 참고하세요. 호스트가 도구 결과를 모델에 전달할 수 있습니다. 로컬에서만 검토하려면 CLI나 브라우저 화면을 이용하세요.

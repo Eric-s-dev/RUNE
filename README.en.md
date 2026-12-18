@@ -277,7 +277,7 @@ The store and task must exist. The default is read-only. Use `--name sales_ro` f
 | --- | --- | --- |
 | CLI and browser desk | Imports, filters, evidence, review history, page summaries and approved exports | Tested local processes, HTTP and WebKit form submissions and layouts. HTTP checks validate downloads. Other browser engines remain unverified |
 | MCP stdio | One task or a workspace, read-only by default with separate selection, review and export permissions | [Three CLIs tested](docs/host-tests.en.md). Cursor Agent discovered four read-only tools. Codex CLI completed three synthetic reads. Billing unverified |
-| [Skill](skills/local-review/SKILL.md) and plugins | Workflow instructions and host configuration previews | Skill not installed. No published plugin. [Tencent coding CLI, IDE and office desktop](docs/agents.en.md#tencent) are documented references only. No Tencent integration tested |
+| [Skill](skills/local-review/SKILL.md) and plugins | Workflow instructions and host configuration previews | [Development plugins](docs/agents.en.md#plugins) bundle the skill. Unreleased. [Tencent coding CLI, IDE and office desktop](docs/agents.en.md#tencent) are documented references only. No Tencent integration tested |
 | Sources | Local files and permitted excerpts explicitly selected by the user | The main program has no social connections, live fetching, monitoring, sign-in, automated engagement or messaging |
 
 See the [offline MCP check](docs/guide.en.md#mcp) and [host configuration matrix](docs/agents.en.md). A host may pass tool results to a model. Use the CLI or browser desk for local-only review.

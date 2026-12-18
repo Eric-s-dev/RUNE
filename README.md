@@ -277,7 +277,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 | --- | --- | --- |
 | CLI 与工作台 | 导入、筛选、证据、状态历史、本页摘要与跨页导出 | 已测本机进程、HTTP、WebKit 表单提交和样例布局。下载响应由 HTTP 测试核对，未做跨浏览器验收 |
 | MCP stdio | 单任务或工作区，默认只读，选文、审核、导出分别开放 | [三款 CLI 实测](docs/host-tests.md)中，Cursor Agent 发现 4 个只读工具。Codex CLI 完成 3 次合成读取，订阅计费未核验 |
-| [Skill](skills/local-review/SKILL.md) 与插件 | 仓库提供流程说明和宿主配置预览 | Skill 未安装，无已发布插件。[腾讯编程 CLI、IDE 与办公桌面版](docs/agents.md#tencent)均仅作配置参考，未联调 |
+| [Skill](skills/local-review/SKILL.md) 与插件 | 仓库提供流程说明和宿主配置预览 | [开发版插件](docs/agents.md#plugins)随附 Skill，尚未发布。[腾讯编程 CLI、IDE 与办公桌面版](docs/agents.md#tencent)均仅作配置参考，未联调 |
 | 数据来源 | 本地文件与用户主动选择的获准片段 | 主程序无社交平台连接、在线抓取、实时监控、账号登录、自动互动或发送 |
 
 参见 [MCP 离线自测](docs/guide.md#mcp) 和 [宿主配置矩阵](docs/agents.md)。宿主可能将工具结果传给模型。只需离线审核时，直接使用 CLI 或工作台。

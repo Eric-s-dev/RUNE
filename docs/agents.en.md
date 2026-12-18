@@ -10,14 +10,84 @@
 | --- | --- | --- |
 | CLI | Import batches, search, review and reproduce results | Runs locally on its own |
 | MCP stdio | The host starts a subprocess for one task or a workspace | Local protocol tests and synthetic Codex CLI reads. No remote MCP or SSE server. The browser desk URL is not an MCP endpoint |
-| [Skill](../skills/local-review/SKILL.md) | Workflow and permission boundaries for selection and review | Chinese instructions in this tree, not installed |
-| Plugin | Package workflow instructions and tool registration for one host | No package or release yet |
+| [Skill](../skills/local-review/SKILL.md) | Workflow and permission boundaries for selection and review | Bundled with the plugin, replies in the user’s language |
+| Plugin | Package workflow instructions and tool registration for one host | Development package, unreleased |
 
 The tool makes no model API calls, reads no subscription credentials and makes no billing decisions. Local process access, context sharing and plan usage depend on the host and subscription. Use the CLI or desk to keep review local. MCP grants do not constrain the host’s existing filesystem, network or shell access.
 
 The CLI, MCP server and skill files are free. The [cost guide](costs.en.md) explains host plan limits, model APIs and hosting. The `access` field of `sources` reports project policy without checking account balances.
 
 The [REA project](https://github.com/morluto/rea) describes its [skill](https://github.com/morluto/rea/blob/main/.agents/skills/reverse-engineer-anything/SKILL.md) for questions that depend on shipped binaries or packages, decompilation or runtime evidence. Ordinary source review can use repository tools. Its [installation guide](https://github.com/morluto/rea/blob/main/docs/getting-started/installation.md) also covers persistent registration. We used public documents as references only. We did not install, register, execute or reuse REA code. Screenshots and web pages support a [static feature comparison](reference-analysis.md) only. The original service’s backend, collection methods, permissions, speed and conversion remain unverified.
+
+<a name="plugins"></a>
+
+## Start with a plugin
+
+Choose one host after merge to `main`. To try the development branch now, use the refs below. Requires POSIX, a writable `HOME` and `python3` ≥ 3.9 with SQLite on the host’s `PATH`. Check interpreter discovery in restricted environments. The package has no hooks, network services or background jobs. Your host or terminal downloads the package.
+
+| Host | Install | Inspect registration | Upgrade | Remove |
+| --- | --- | --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/plugin-marketplaces) | `claude plugin marketplace add Eric-s-dev/RUNE` → `claude plugin install rune@rune-local` | `claude plugin list --json` → `claude mcp list` | `claude plugin marketplace update rune-local` → `claude plugin update rune@rune-local` | `claude plugin uninstall rune@rune-local` → `claude plugin marketplace remove rune-local` |
+| [Codex](https://developers.openai.com/codex/plugins/build) | `codex plugin marketplace add Eric-s-dev/RUNE` → `codex plugin add rune@rune-local` | `codex plugin list --json` → `codex mcp get rune --json` | `codex plugin marketplace upgrade rune-local` → `codex plugin add rune@rune-local` | `codex plugin remove rune@rune-local` → `codex plugin marketplace remove rune-local` |
+| [Antigravity](https://antigravity.google/docs/build-plugins) | Commands below | `agy plugin list --json` | Repeat install | `agy plugin uninstall rune` |
+
+For development replace only the first step with `claude plugin marketplace add Eric-s-dev/RUNE#work/offline-intake` or `codex plugin marketplace add Eric-s-dev/RUNE --ref work/offline-intake`. The tested Antigravity CLI installs directories and has no custom marketplace add command. This extracts a GitHub archive into a temporary folder. For development replace `ref=main` with `ref=work/offline-intake`.
+
+<!-- example: agyInstall -->
+```sh
+(
+  set -eu
+  ref=main
+  tmp=$(mktemp -d)
+  trap 'rm -rf -- "$tmp"' EXIT
+  mkdir "$tmp/package"
+  curl -fsSL "https://github.com/Eric-s-dev/RUNE/archive/refs/heads/$ref.tar.gz" -o "$tmp/source.tar.gz"
+  tar -xzf "$tmp/source.tar.gz" --strip-components=1 -C "$tmp/package"
+  agy plugin validate "$tmp/package" --strict --json
+  agy plugin install "$tmp/package"
+)
+```
+
+Restart the host, review trust and server approval yourself and request only `list_tasks`. A task list, even empty, confirms the call. After removal repeat the checks to verify deregistration. On 2026-12-19 we used isolated settings, tracked archives and a simulated higher version. No sign-in, model run or GitHub download test. Claude Code 2.1.349 registered `plugin:rune:rune` and showed `Not checked` in an untrusted folder. [Host cleanup](https://code.claude.com/docs/en/plugins/loading) can retain caches marked `.orphaned_at` for at least 14 days, longer after the last uninstall. Codex 0.178.0 actually discovered six tools via `mcpServerStatus/list` with fallback negotiation. Removal left an empty marketplace cache directory. Both upgraded from a local Git fixture. Antigravity 1.6.0 passed strict validation, install, replacement and uninstall. One skill and one server appeared in the plugin inventory. `agy mcp list` omitted it, so connectivity remains unverified. No Cursor package provided. Its docs redirected and `agent --plugin-dir` with `mcp list` found no server.
+
+**Never install a working tree.** All three hosts copied a dummy `private/` file. Use a clean archive for development, e.g. `pkg=$(mktemp -d) && git archive HEAD | tar -x -C "$pkg"`. For a local marketplace substitute `"$pkg"` for the repository and keep it until uninstall. Repeat install directly after updating a Codex directory source. Git-backed Codex caches may include host-generated `.git`.
+
+### Grant access in your terminal
+
+The default is five read tools plus `create_task`. An empty task grants no rights. Run the following from the trusted installed root. Find it under `installPath` (prefer `readFromFolder` for local sources) in Claude Code, `transport.cwd` in Codex or `path` in Antigravity. Hosts with shell access can run these commands. Keep host command approvals enabled. Never delegate grants or share the basis with a model.
+
+Inspect privately with `python3 -I -S -B run.py grant show`. This example replaces all grants for the entire store on subsequent plugin launches. Keep only required options. First set your own nonpersonal references and operator code in the terminal. Close all old connections and reconnect after changes. Ordinary `mcp` and `mcp TASK` ignore grants.
+
+<!-- example: grantPlugin -->
+```sh
+python3 -I -S -B run.py grant set --import-basis "${IMPORT_REF:?}" --selection-basis "${SELECTION_REF:?}" --allow-review --allow-export --allow-export-context --operator "${OPERATOR:?}"
+```
+
+Revoke everything with `python3 -I -S -B run.py grant revoke` and reconnect. Invalid grants force read-only startup. Check stderr. Open a read-only desk with `python3 -I -S -B run.py --user-state desk TASK`, substituting the task name.
+
+### Storage, backup and migration
+
+`--user-state` selects `$XDG_DATA_HOME/rune`, falling back to `~/.local/share/rune` when unset or relative. Match the environment across hosts and terminals. Codex filtered `XDG_DATA_HOME` in testing. To share the default, run `unset XDG_DATA_HOME` before launching each host and running commands. Ordinary `--state` still defaults to `.state` beside the source.
+
+Stop all sessions first. Run the one-time migration from the old repository root. Stop if the destination exists. No merging. A snapshot preserves the original and freezes browser grants in the database copy. To back up from the installed root use `python3 -I -S -B run.py --user-state snapshot "${BACKUP:?}"` with an existing empty private directory. Snapshots omit the grant file.
+
+<!-- example: migratePlugin -->
+```sh
+(
+  set -eu
+  case "${XDG_DATA_HOME:-}" in
+    /*) base=$XDG_DATA_HOME ;;
+    *) base=${HOME:?}/.local/share ;;
+  esac
+  umask 077
+  mkdir -p "$base"
+  mkdir "$base/rune"
+  python3 -I -S -B run.py --state .state snapshot "$base/rune"
+  python3 -I -S -B run.py --user-state tasks
+)
+```
+
+Upgrades and removal preserve `local.sqlite` and `plugin-grants.json`. Reinstallation restores those grants. To erase them, exit all sessions, verify the location above and use your file manager to delete only your own `rune` data directory. Manage originals, backups and exports separately.
 
 <a name="workspace"></a>
 ## Workspace mode

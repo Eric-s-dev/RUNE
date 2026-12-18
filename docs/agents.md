@@ -10,14 +10,84 @@
 | --- | --- | --- |
 | CLI | 批量导入、查询、审核和复现 | 可在本机独立运行 |
 | MCP stdio | 由宿主启动子进程，支持单任务或工作区 | 已做本地协议自测和 Codex CLI 合成读取。无远程 MCP 或 SSE 服务，工作台网址不能用作 MCP 端点 |
-| [Skill](../skills/local-review/SKILL.md) | 提供选文和复核工作流，说明权限边界 | 仓库内的中文说明，未安装 |
-| 插件 | 按宿主打包流程与工具注册 | 尚未打包或发布 |
+| [Skill](../skills/local-review/SKILL.md) | 提供选文和复核工作流，说明权限边界 | 随插件安装，按用户语言回答 |
+| 插件 | 按宿主打包流程与工具注册 | 已有开发包，未发布 |
 
 本工具不调用模型 API、读取用户订阅凭据或决定计费方式。宿主能否启动本地进程、是否发送上下文和消耗订阅额度取决于宿主与计划。只需本地处理时使用 CLI 或工作台。MCP 的工具权限不限制宿主已有的文件、网络和 shell 权限。
 
 项目提供的 CLI、MCP 和 skill 文件全部免费。[费用与权限](costs.md)说明宿主订阅额度、模型 API 与托管的区别。`sources` 的 `access` 字段只报告项目政策，不检查账户余额。
 
 [REA 项目](https://github.com/morluto/rea)的 [Skill](https://github.com/morluto/rea/blob/main/.agents/skills/reverse-engineer-anything/SKILL.md) 适用于需要已发布二进制文件、软件包、反编译结果或运行时证据才能判断的行为。普通源码审阅可以使用仓库工具。[安装说明](https://github.com/morluto/rea/blob/main/docs/getting-started/installation.md)另涉持久注册。本项目只把公开文档作为资料，没有安装、注册或执行 REA，也没有复用其代码。截图和官网只能支持[静态功能对照](reference-analysis.md)。原产品的后台、采集方式、授权、时效与转化均未验证。
+
+<a name="plugins"></a>
+
+## 从插件开始
+
+合入 `main` 后按下表安装，只选一个宿主。现在试开发版时用表后的分支写法。需要 POSIX、可写的 `HOME` 和宿主 `PATH` 中带 SQLite 的 `python3` ≥ 3.9。路径被精简时先检查宿主能否找到解释器。包内没有钩子、联网服务或后台任务。安装下载由宿主或终端完成。
+
+| 宿主 | 安装 | 查看注册 | 升级 | 卸载 |
+| --- | --- | --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/plugin-marketplaces) | `claude plugin marketplace add Eric-s-dev/RUNE` → `claude plugin install rune@rune-local` | `claude plugin list --json` → `claude mcp list` | `claude plugin marketplace update rune-local` → `claude plugin update rune@rune-local` | `claude plugin uninstall rune@rune-local` → `claude plugin marketplace remove rune-local` |
+| [Codex](https://developers.openai.com/codex/plugins/build) | `codex plugin marketplace add Eric-s-dev/RUNE` → `codex plugin add rune@rune-local` | `codex plugin list --json` → `codex mcp get rune --json` | `codex plugin marketplace upgrade rune-local` → `codex plugin add rune@rune-local` | `codex plugin remove rune@rune-local` → `codex plugin marketplace remove rune-local` |
+| [Antigravity](https://antigravity.google/docs/build-plugins) | 下方命令 | `agy plugin list --json` | 重跑安装 | `agy plugin uninstall rune` |
+
+开发分支只替换第一步。Claude Code 用 `claude plugin marketplace add Eric-s-dev/RUNE#work/offline-intake`，Codex 用 `codex plugin marketplace add Eric-s-dev/RUNE --ref work/offline-intake`。Antigravity 本机版从目录安装，没有添加自定义市场的子命令。以下把 GitHub 归档解到临时目录，开发版把 `ref=main` 换成 `ref=work/offline-intake`。
+
+<!-- example: agyInstall -->
+```sh
+(
+  set -eu
+  ref=main
+  tmp=$(mktemp -d)
+  trap 'rm -rf -- "$tmp"' EXIT
+  mkdir "$tmp/package"
+  curl -fsSL "https://github.com/Eric-s-dev/RUNE/archive/refs/heads/$ref.tar.gz" -o "$tmp/source.tar.gz"
+  tar -xzf "$tmp/source.tar.gz" --strip-components=1 -C "$tmp/package"
+  agy plugin validate "$tmp/package" --strict --json
+  agy plugin install "$tmp/package"
+)
+```
+
+重启宿主，自己检查信任与服务审批，再让它只调用 `list_tasks`。返回任务列表（可为空）才确认可用。卸载后重跑查看命令，确认注册消失。2026-12-19 使用隔离配置、跟踪文件归档和模拟高版本，未登录、未运行模型、未验证 GitHub 下载。Claude Code 2.1.349 注册了 `plugin:rune:rune`，未信任目录显示 `Not checked`。[宿主清理规则](https://code.claude.com/docs/en/plugins/loading)允许旧缓存带 `.orphaned_at` 保留至少 14 天，最后一个插件卸载后可能更久。Codex 0.178.0 的 `mcpServerStatus/list` 实际发现六个工具，使用兼容握手。卸载留下空市场缓存目录。两者从本机 Git 测试源升级成功。Antigravity 1.6.0 严格校验、安装、覆盖升级和卸载成功，列表有一个技能和一个服务，`agy mcp list` 未列出它，连接未证实。Cursor 暂未提供插件。文档重定向，`agent --plugin-dir` 配合 `mcp list` 没有发现服务。
+
+**不要安装工作目录。** 三个宿主都复制了测试用的 `private/` 文件。开发者只能用干净归档，如 `pkg=$(mktemp -d) && git archive HEAD | tar -x -C "$pkg"`。本地市场用 `"$pkg"` 替代仓库参数，保留目录到卸载。Codex 目录市场更新后直接重跑安装。Git 来源的 Codex 缓存可能含宿主生成的 `.git`。
+
+### 在自己的终端授权
+
+默认五个只读工具和 `create_task`，空任务不代表授权。进入可信安装根目录再执行下方命令。Claude Code 看 `installPath`（本地源优先 `readFromFolder`），Codex 看 `transport.cwd`，Antigravity 看 `path`。如宿主能运行终端命令，也能运行授权命令，务必保留宿主审批。不要让模型代跑或索取依据。
+
+先用 `python3 -I -S -B run.py grant show` 在本机查看。下例整份替换所有插件会话下次启动时对全库的授权。仅保留需要的选项，先在终端设置自己的无个人信息依据和代号。修改后关闭所有旧连接再重连。普通 `mcp` 和 `mcp TASK` 不读取授权。
+
+<!-- example: grantPlugin -->
+```sh
+python3 -I -S -B run.py grant set --import-basis "${IMPORT_REF:?}" --selection-basis "${SELECTION_REF:?}" --allow-review --allow-export --allow-export-context --operator "${OPERATOR:?}"
+```
+
+全部撤回用 `python3 -I -S -B run.py grant revoke`，再重连。授权文件异常时只读启动，检查标准错误。只读工作台用 `python3 -I -S -B run.py --user-state desk TASK`，替换任务名。
+
+### 数据、备份和迁移
+
+`--user-state` 选用 `$XDG_DATA_HOME/rune`。变量未设或非绝对路径时使用 `~/.local/share/rune`。不同宿主和终端须使用相同环境。实测 Codex 过滤了 `XDG_DATA_HOME`，共用默认目录时先在启动各宿主和运行命令的终端执行 `unset XDG_DATA_HOME`。原有 `--state` 默认仍为源码旁的 `.state`。
+
+先停掉所有会话。从旧仓库根目录迁移一次。目标已存在时停止，不能合并。快照保留原库，复制数据库并冻结浏览器授权。在安装目录备份时改用 `python3 -I -S -B run.py --user-state snapshot "${BACKUP:?}"`，目标必须是已有的私有空目录。快照不含授权文件。
+
+<!-- example: migratePlugin -->
+```sh
+(
+  set -eu
+  case "${XDG_DATA_HOME:-}" in
+    /*) base=$XDG_DATA_HOME ;;
+    *) base=${HOME:?}/.local/share ;;
+  esac
+  umask 077
+  mkdir -p "$base"
+  mkdir "$base/rune"
+  python3 -I -S -B run.py --state .state snapshot "$base/rune"
+  python3 -I -S -B run.py --user-state tasks
+)
+```
+
+升级和卸载保留 `local.sqlite` 与 `plugin-grants.json`，重装会恢复原权限。要清除时先退出所有会话，核对上面的实际位置，在文件管理器中仅删除自己的 `rune` 数据目录。另行管理原库、备份和导出。
 
 <a name="workspace"></a>
 ## 工作区模式
