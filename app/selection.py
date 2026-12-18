@@ -10,7 +10,7 @@ ALLOWED = {'platform', 'url', 'text', 'source_id', 'region', 'language',
 RISK = re.compile(r'(?i)(?:(?:cookie|authorization|api[-_ ]?key|access[_-]?token|'
                   r'set-cookie|password|sessionid|微信号|手机号|联系电话|연락처|비밀번호)\s*[:=]|'
                   r'\bbearer\s+\S+|[\w.+-]{1,80}@[\w.-]{1,254}\.[a-z]{2,24}|'
-                  r'\d(?:[ .()-]{0,3}\d){9}|<\s*/?\s*(?:html|body|iframe|script|form|input)\b)')
+                  r'<\s*/?\s*(?:html|body|iframe|script|form|input)\b)')
 
 # Secondary checks for common access barriers. The host must still check the
 # page independently. A text match neither proves nor clears access rights.
@@ -31,8 +31,10 @@ def barrier(text):
     return next((reason for reason, pattern in BARRIERS if pattern.search(normalized)), None)
 
 
-def excerpt(value, limit):
+def excerpt(value, limit, *, check_digits=True):
     value = core.clean(value, limit)
+    if check_digits:
+        core.check_numbers(value)
     core.require(not RISK.search(core.norm(value)), 'sensitive_or_markup')
     return value
 
@@ -43,7 +45,8 @@ url = core.provenance_url
 def receive(db, task, row, basis):
     core.require(isinstance(row, dict) and set(row) <= ALLOWED, 'unknown_field')
     core.require(row.get('url'), 'missing_url')
-    url(row['url'])
+    with core.validating('url',core.URL_FORMAT):
+        url(row['url'])
     row = core.input_lines(row)
     excerpt(row.get('text'), 4000)
     for field in ('text', 'context'):

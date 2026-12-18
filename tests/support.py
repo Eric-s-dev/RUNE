@@ -291,6 +291,19 @@ class Tickets(unittest.TestCase):
         self.assertEqual(self.db.execute('PRAGMA integrity_check').fetchone()[0],'ok')
         self.assertFalse(self.db.execute('PRAGMA foreign_key_check').fetchall())
 
+    def test_turn_errors_across_groups(self):
+        rows = [dict(BASE,turn='0'),dict(BASE,turn='2',message='13812345678'),
+                dict(BASE,ticket_ref='b',role='SECRET'),dict(BASE,ticket_ref='c',published='bad')]
+        with self.assertRaises(core.Problem) as exc:
+            self.run_batch(rows)
+        errors = exc.exception.details['rows']
+        self.assertEqual([e['row'] for e in errors],[1,2,3,4])
+        self.assertEqual([e['field'] for e in errors],['turn','message','role','published'])
+        self.assertNotIn('SECRET',str(errors))
+        self.assertFalse(intake.log(self.db,'sales'))
+        item = dict(BASE,ticket_ref='123456789012',message='@GEO login required 验证码 HTTP 403')
+        self.assertEqual(self.apply(item)['added'],1)
+
     def test_strict_schema_and_redacted_failures(self):
         for changes,reason in [
                 ({'ticket_ref':'HIDE'},'invalid_reference'),({'permission':'maybe'},'invalid_permission'),
@@ -299,9 +312,7 @@ class Tickets(unittest.TestCase):
                 ({'role':'operator'},'invalid_role'),({'message':''},'missing_text'),
                 ({'message':'GEO ' + 'agent' + '@test.invalid'},'sensitive_or_markup'),
                 ({'message':'GEO <script>'},'sensitive_or_markup'),
-                ({'message':'GEO 验证码'},'challenge'),({'message':'GEO login required'},'login_required'),
-                ({'message':'GEO HTTP 429'},'rate_limited'),({'message':'GEO HTTP 403'},'access_denied'),
-                ({'message':'  ＝GEO'},'unsafe_cell'),({'region':' SG'},'invalid_label'),
+                ({'region':'＝GEO'},'unsafe_cell'),({'region':' SG'},'invalid_label'),
                 ({'url':'https://example.invalid/login'},'unsafe_url'),
                 ({'unexpected':'no'},'unexpected_column')]:
             with self.subTest(reason=reason):
@@ -524,7 +535,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(proc.returncode,2 if error else 0,proc.stderr[:140])
         if error:
             self.assertFalse(proc.stdout)
-            self.assertEqual(json.loads(proc.stderr),dict(error=error))
+            self.assertEqual(json.loads(proc.stderr)['error'],error)
             return
         self.assertFalse(proc.stderr)
         return json.loads(proc.stdout)

@@ -34,19 +34,15 @@ def _group(raw,fmt,mapping):
     groups = {}
     ignored = 0
     rows = intake._raw_rows(raw.removeprefix('\ufeff'),fmt,limit=len(FIELDS))
+    errors = []
     for n,row in enumerate(rows,1):
         require(n <= intake.MAX_ROWS,'expected_1_to_500')
         try:
-            keys = intake._keys(list(row),mapping,ref='ticket_ref',limit=len(FIELDS))
-            require(all(isinstance(v,str) for v in row.values()),'non_text_cell')
-            fields = {keys[k]:v for k,v in row.items()}
+            fields = intake._mapped(row,mapping,'ticket_ref',len(FIELDS))
             ref = fields['ticket_ref']
-            require(re.fullmatch('[a-z0-9][a-z0-9_-]{0,63}',ref),'invalid_reference')
-            selection.excerpt(ref,64)
             group = groups.setdefault(ref,dict(lines=[],hold='',unknown=False,customer=[]))
             group['lines'].append(n)
             permission = fields['permission'] or 'unknown'
-            require(permission in ('allowed','unknown',*intake.HOLD),'invalid_permission')
             role = fields.get('role','')
             # Explicit ticket-level holds win, including rows without any message.
             if permission in intake.HOLD:
@@ -57,10 +53,16 @@ def _group(raw,fmt,mapping):
             elif permission=='unknown' and role in ('customer',''):
                 group['unknown'] = True
             else:
-                require(role=='customer','invalid_role')
+                with core.validating('role','customer, staff or system'):
+                    require(role=='customer','invalid_role')
                 group['customer'].append((n,fields))
         except Problem as err:
-            raise Problem(f'row_{n}:{err}') from None
+            errors.append(core.row_problem(n,err))
+    if errors:
+        for group in groups.values():
+            if group['customer'] and not group['hold'] and not group['unknown']:
+                _snapshot(group,core.SUPPORT_PREFIX+'check',errors,mapping)
+        core.reject_rows(errors)
     require(groups,'expected_1_to_500')
     for group in groups.values():
         if group['hold'] or group['unknown']:
@@ -68,32 +70,48 @@ def _group(raw,fmt,mapping):
     return groups,n,ignored
 
 
-def _snapshot(group,platform):
-    """Validate individual turns first, then use only the newest message for intent."""
-    turns = {}
+def _snapshot(group,platform,errors,mapping):
+    """Validate every eligible turn before deriving a complete customer history."""
+    turns,lines = {},{}
     revision = None
+    before = len(errors)
     for n,fields in group['customer']:
         try:
-            rev = _number(fields.get('revision'),'invalid_revision')
-            require(revision is None or rev==revision,'mixed_revisions')
-            revision = rev
-            turn = _number(fields.get('turn'),'invalid_turn')
+            with core.validating('revision','one common positive integer up to 9 digits'):
+                rev = _number(fields.get('revision'),'invalid_revision')
+                require(revision is None or rev==revision,'mixed_revisions')
+                revision = rev
+            with core.validating('turn','positive integer up to 9 digits'):
+                turn = _number(fields.get('turn'),'invalid_turn')
             data = {k:fields[k] for k in ('region','language','published','url') if fields.get(k)}
             data.update(source_id=fields['ticket_ref'],text=fields.get('message',''))
             record = intake._validate(data,platform)
-            require(turn not in turns or turns[turn]==record,'turn_conflict')
+            with core.validating('turn','unique turn number or identical duplicate'):
+                require(turn not in turns or turns[turn]==record,'turn_conflict')
             turns[turn] = record
+            lines[turn] = n
         except Problem as err:
-            raise Problem(f'row_{n}:{err}') from None
+            if err.details.get('field')=='text':
+                err.details['field']='message'
+            errors.append(intake._issue(n,err,mapping))
     order = sorted(turns)
-    latest = dict(turns[order[-1]])
-    for key in ('region','url'):
-        values = {r[key] for r in turns.values() if key in r}
-        require(len(values)<=1,'mixed_ticket_metadata')
-        if values:
-            latest[key] = values.pop()
-    times = [core.instant(turns[i]['published']) for i in order if 'published' in turns[i]]
-    require(times==sorted(times),'turn_time_conflict')
+    metadata = {}
+    previous = ''
+    for turn in order:
+        row = turns[turn]
+        for key in ('region','url'):
+            if key in row and row[key]!=metadata.setdefault(key,row[key]):
+                errors.append(core.row_problem(lines[turn],Problem('mixed_ticket_metadata'),
+                              key,'one common value per ticket'))
+        if 'published' in row:
+            instant = core.instant(row['published'])
+            if instant < previous:
+                errors.append(core.row_problem(lines[turn],Problem('turn_time_conflict'),
+                              'published','nondecreasing timestamps in turn order'))
+            previous = max(previous,instant)
+    if len(errors)!=before:
+        return None
+    latest = dict(turns[order[-1]],**metadata)
     if len(order)>1:
         context = '\n'.join(turns[i]['text'] for i in order[:-1])
         latest['context'] = context
@@ -143,6 +161,7 @@ class Batch:
         self.groups,self.count,self.ignored = _group(raw,fmt,mapping)
         self.content_id = core.digest([raw,fmt,mapping])
         self.fmt = fmt
+        self.mapping = mapping or {}
         self.rows = []
         self.refusals = {}
         for ref,group in self.groups.items():
@@ -179,6 +198,7 @@ class Batch:
                           approved_to_hide=sum(status=='approved' for _,status,_ in affected),
                           would_replace=0,approved_to_replace=0)
             outcomes, snippets, prepared, replacements, changes = [], [], [], [], []
+            errors = []
             for n,(permission,entry) in enumerate(self.rows,1):
                 ref = entry['source_id']
                 key = keys[ref]
@@ -192,7 +212,10 @@ class Batch:
                 elif permission!='allowed':
                     reason = permission
                 else:
-                    revision,turns,record,identity = _snapshot(group,platform)
+                    snapshot = _snapshot(group,platform,errors,self.mapping)
+                    if snapshot is None:
+                        continue
+                    revision,turns,record,identity = snapshot
                     counts['repeated_turns'] += len(group['customer'])-len(turns)
                     outcome.update(revision=revision,customer_turns=turns)
                     current = _current(db,task,key,registry)
@@ -211,7 +234,11 @@ class Batch:
                         if revision > current['revision']:
                             changes.append((key,revision,identity,turns,current['lead'],None))
                     else:
-                        require(not current or revision>current['revision'],'revision_conflict')
+                        if current and revision<=current['revision']:
+                            errors.extend(core.row_problem(line,Problem('revision_conflict'),
+                                          'revision','higher revision for changed content')
+                                          for line,_ in group['customer'])
+                            continue
                         if current and current['lead'] is not None:
                             approved = current['status']=='approved'
                             counts['would_replace'] += 1
@@ -244,6 +271,7 @@ class Batch:
                 if preview_rows is not None:
                     snippets.append(dict(outcome,ref=ref,excerpt=snippet))
 
+            core.reject_rows(errors)
             plan = core.digest(['support-v2', db.store_id,task,created,cfg,scope,basis,last,self.content_id,
                                 counts,outcomes,affected,pending,replacements,changes])
             if expected is None:

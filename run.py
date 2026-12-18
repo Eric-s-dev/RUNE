@@ -104,6 +104,8 @@ def parser():
     imp.add_argument('file')
     imp.add_argument('--format', choices=['csv','json'])
     imp.add_argument('--basis',required=True)
+    imp.add_argument('--ignore-extra-columns',action='store_true')
+    imp.add_argument('--skip-invalid-rows',action='store_true')
     imp.add_argument('--strip-query',action='store_true',
                      help='Drop reviewed tracking or matching ID parameters. Requires dry run and plan')
     approval = imp.add_mutually_exclusive_group()
@@ -244,11 +246,11 @@ def execute(db, args):
         return core.details(db, t)
     if op == 'import':
         fmt = args.format or ('csv' if args.file.lower().endswith('.csv') else 'json')
-        items = core.parse(read(args.file), fmt)
-        if args.dry_run or args.expect_plan is not None:
-            return core.checked_import(db,t,items,fmt,args.basis,args.expect_plan,strip_query=args.strip_query)
-        core.require(not args.strip_query,'preview_required')
-        return core.ingest(db, t, items, fmt, args.basis)
+        items = core.parse(read(args.file), fmt,ignore_extra_columns=args.ignore_extra_columns)
+        return core.checked_import(db,t,items,fmt,args.basis,args.expect_plan,strip_query=args.strip_query,
+                                   ignore_extra_columns=args.ignore_extra_columns,
+                                   skip_invalid_rows=args.skip_invalid_rows,
+                                   direct=not args.dry_run and args.expect_plan is None)
     if op in ('intake','intake-log'):
         import intake
         if op == 'intake-log':

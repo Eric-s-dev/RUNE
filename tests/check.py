@@ -656,6 +656,28 @@ os.kill(os.getpid(),9)
         self.assertIn(b'create',self.cmd('preview','one','generic',code=2).stderr)
         self.assertFalse(Path(self.state).exists())
 
+    def test_import_options_and_diagnostics(self):
+        args = ['import','one','-','--basis','fixture']
+        rows = [dict(platform='LinkedIn',source_id='001',text='GEO quote',context=None,heat=None,
+                     company='SECRET'),dict(SAMPLE,published='2026-01-01'),dict(SAMPLE,url='https://a.invalid/?v=SECRET')]
+        data = core.dumps(rows).encode()
+        rejected = json.loads(self.cmd(*args,data=data,code=2).stderr)
+        self.assertNotIn('SECRET',str(rejected))
+        self.assertEqual([r['row'] for r in rejected['rows']],[1,2,3])
+        self.assertEqual([r['field'] for r in rejected['rows']],['company','published','url'])
+        self.assertIn('--strip-query',str(rejected))
+        args += ['--ignore-extra-columns','--skip-invalid-rows']
+        plan = json.loads(self.cmd(*args,'--dry-run',data=data).stdout)
+        ack = json.loads(self.cmd(*args,'--expect-plan',plan['plan_id'],data=data).stdout)
+        for report in (plan,ack):
+            self.assertEqual(report['ignored_columns'],['company'])
+            self.assertEqual([r['row'] for r in report['skipped_rows']],[2,3])
+            self.assertNotIn('SECRET',str(report))
+        self.assertEqual(json.loads(self.cmd('show','one','1').stdout)['evidence']['platform'],'linkedin')
+        csv = b'platform,source_id,text,company\nSITE,1,GEO,SECRET\nSITE,2,,SECRET\n'
+        self.assertIn(b'invalid_header',self.cmd(*args[:5],'--format','csv',data=csv,code=2).stderr)
+        self.assertEqual(json.loads(self.cmd(*args,'--format','csv',data=csv).stdout)['added'],1)
+
     def test_previews(self):
         import hosts
         for name in hosts.HOSTS:

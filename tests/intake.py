@@ -247,11 +247,35 @@ class Intake(unittest.TestCase):
             self.assertEqual(data['would_add'],expected)
             self.assertEqual(data['filtered']['unknown'],1)
 
+    def test_permission_text_and_privacy_tripwires(self):
+        for label in ('HS','HTS','HS Code','海关编码','税则号','품목코드'):
+            item = dict(ONE,submission_ref='202612180001',url='https://example.invalid/%E4%B8%AD/1234567890123456789',
+                        service_request='- GEO 扫码登录 验证码 '+label+': 8471300000',context='=x')
+            self.assertEqual(self.plan(item)['would_add'],1)
+        for text in ('13812345678','HS 13812345678','HS 1234567890-1','price 8471300000',
+                     'phones 1234567890','HS 1234567890 call 13812345678'):
+            with self.assertRaisesRegex(core.Problem,'sensitive_or_markup'):
+                self.plan(dict(ONE,service_request=text))
+        for suffix in ('%00','%2f','%5C','%2e%2e','%40name','@name','%ff','%252F','%09'):
+            with self.assertRaisesRegex(core.Problem,'unsafe_url'):
+                self.plan(dict(ONE,url='https://example.invalid/'+suffix))
+
+    def test_mixed_errors_are_atomic(self):
+        rows = [ONE,dict(ONE,permission='SECRET'),dict(ONE,published='yesterday'),
+                dict(ONE,service_request='13812345678')]
+        with self.assertRaises(core.Problem) as exc:
+            self.plan(rows)
+        errors = exc.exception.details['rows']
+        self.assertEqual([e['row'] for e in errors],[2,3,4])
+        self.assertTrue(all(e['expected'] and e['field'] and e['reason'] for e in errors))
+        self.assertNotIn('SECRET',str(errors))
+        self.assertFalse(intake.log(self.db,'sales'))
+
     def test_bad_inputs_do_not_leak_or_write(self):
         for changes in [dict(contact='synthetic-hidden'),dict(permission='yes'),
-                        dict(submission_ref='A B'),dict(submission_ref='12345678900'),
+                        dict(submission_ref='A B'),dict(submission_ref='=12345678900'),
                         dict(service_request='<script>GEO</script>'),dict(service_request='GEO a@example.invalid'),
-                        dict(region='＝cmd'),dict(service_request='  \u200b+SUM(1)'),dict(context='验证码'),
+                        dict(region='＝cmd'),dict(context='13812345678'),
                         dict(region=None),dict(language='GEO\n'),dict(published='yesterday'),
                         dict(url='https://example.invalid/oauth/token'),dict(url='https://name@example.invalid')]:
             with self.subTest(field=list(changes)):
@@ -291,7 +315,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(p.returncode,2 if error else 0,p.stderr[:130])
         if error:
             self.assertFalse(p.stdout)
-            self.assertEqual(json.loads(p.stderr),dict(error=error))
+            self.assertEqual(json.loads(p.stderr)['error'],error)
             return
         self.assertFalse(p.stderr)
         return json.loads(p.stdout)

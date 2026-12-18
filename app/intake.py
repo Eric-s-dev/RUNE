@@ -64,7 +64,6 @@ def _raw_rows(raw, fmt, *, limit=len(FIELDS)):
             items = [items]
         require(isinstance(items, list) and 1 <= len(items) <= MAX_ROWS, 'expected_1_to_500')
         for item in items:
-            require(isinstance(item, dict), 'invalid_form')
             yield item
         return
     require(fmt in ('csv', 'tsv'), 'invalid_format')
@@ -74,10 +73,35 @@ def _raw_rows(raw, fmt, *, limit=len(FIELDS)):
         names = next(reader, [])
         require(names and len(names) <= limit and len(set(names)) == len(names), 'invalid_header')
         for fields in reader:
-            require(len(fields) == len(names), 'invalid_csv')
-            yield dict(zip(names, fields))
+            yield dict(zip(names, fields)) if len(fields)==len(names) else Problem('invalid_csv')
     except csv.Error:
         raise Problem('invalid_csv') from None
+
+
+def _mapped(item,mapping,ref,limit):
+    with core.validating('columns','unique mapped text columns including reference and permission'):
+        if isinstance(item,Problem):
+            raise item
+        require(isinstance(item,dict),'invalid_form')
+        lookup = _keys(list(item),mapping,ref=ref,limit=limit)
+    fields = {}
+    for key,value in item.items():
+        with core.validating(core.column_name(key),'text cell'):
+            require(isinstance(value,str),'non_text_cell')
+        fields[lookup[key]] = value
+    with core.validating(core.column_name(mapping[ref]),'[a-z0-9][a-z0-9_-]{0,63}'):
+        require(re.fullmatch('[a-z0-9][a-z0-9_-]{0,63}',fields[ref]),'invalid_reference')
+    with core.validating(core.column_name(mapping['permission']),'allowed, unknown, declined, withdrawn or blank'):
+        require(fields['permission'] in ('','allowed','unknown',*HOLD),'invalid_permission')
+    return fields
+
+
+def _issue(n,err,mapping):
+    issue = core.row_problem(n,err)
+    key = issue['field']
+    if key in mapping:
+        issue['field'] = core.column_name(mapping[key])
+    return issue
 
 
 def _prepare(raw, fmt, mapping):
@@ -91,17 +115,13 @@ def _prepare(raw, fmt, mapping):
     rows = []
     refusals = {}
     undecided = set()
+    errors, lines = [], []
     for n, item in enumerate(_raw_rows(raw.removeprefix('\ufeff'), fmt), 1):
         require(n <= MAX_ROWS, 'expected_1_to_500')
         try:
-            lookup = _keys(list(item), mapping)
-            require(all(isinstance(v, str) for v in item.values()), 'non_text_cell')
-            r = {lookup[k]:v for k,v in item.items()}
+            r = _mapped(item,mapping,'source_id',len(FIELDS))
             ref = r['source_id']
-            require(re.fullmatch('[a-z0-9][a-z0-9_-]{0,63}', ref), 'invalid_reference')
-            selection.excerpt(ref, 64)
             permission = r.pop('permission') or 'unknown'
-            require(permission in ('allowed', 'unknown', *HOLD), 'invalid_permission')
             if permission in HOLD:
                 # A refusal takes priority over all permitted versions, irrespective of order.
                 if ref not in refusals or permission == 'withdrawn':
@@ -109,8 +129,17 @@ def _prepare(raw, fmt, mapping):
             elif permission == 'unknown':
                 undecided.add(ref)
             rows.append((permission, r if permission == 'allowed' else {'source_id':ref}))
+            lines.append(n)
         except Problem as exc:
-            raise Problem(f'row_{n}:{exc}') from None
+            errors.append(core.row_problem(n,exc))
+    if errors:
+        for n,(permission,row) in zip(lines,rows):
+            if permission=='allowed' and row['source_id'] not in refusals.keys() | undecided:
+                try:
+                    _validate(row,core.INTAKE_PREFIX+'check')
+                except Problem as exc:
+                    errors.append(_issue(n,exc,mapping))
+        core.reject_rows(errors)
     require(rows, 'expected_1_to_500')
     for permission, row in rows:
         ref = row['source_id']
@@ -121,23 +150,27 @@ def _prepare(raw, fmt, mapping):
 
 
 def _validate(row, platform):
-    row = core.input_lines(row)
-    require(row.get('text'), 'missing_text')
+    with core.validating('text','nonblank customer message up to 4000 characters'):
+        require(row.get('text'), 'missing_text')
     for key, value in row.items():
-        if value == '' or key == 'published':
+        if value == '' or key in ('published','source_id'):
             continue
-        if key in ('language','region'):
-            require(value.isprintable() and value.strip() == value and len(value) <= 64, 'invalid_label')
-        if key == 'url':
-            selection.url(value)
-        selection.excerpt(value, 4000 if key == 'text' else 1024 if key in ('url','context') else 200)
         if key in ('text','context'):
-            reason = selection.barrier(value)
-            if reason:
-                raise Problem(reason)
-        first = next((ch for ch in unicodedata.normalize('NFKC', value)
-                      if not ch.isspace() and unicodedata.category(ch) != 'Cf'), '')
-        require(first and first not in '=+-@', 'unsafe_cell')
+            size = 4000 if key=='text' else 1024
+            with core.validating(key,f'plain text up to {size} characters, without contacts, secrets or markup'):
+                selection.excerpt(core.input_lines({key:value})[key],size)
+            continue
+        if key == 'url':
+            with core.validating(key,core.URL_FORMAT):
+                selection.url(value)
+                selection.excerpt(value,1024,check_digits=False)
+            continue
+        with core.validating(key,'printable label up to 64 characters without surrounding spaces or formula prefix'):
+            require(value.isprintable() and value.strip()==value and len(value)<=64, 'invalid_label')
+            selection.excerpt(value,64)
+            first = next((ch for ch in unicodedata.normalize('NFKC', value)
+                          if not ch.isspace() and unicodedata.category(ch) != 'Cf'), '')
+            require(first and first not in '=+-@', 'unsafe_cell')
     return core.record(dict(row, platform=platform))
 
 
@@ -253,6 +286,7 @@ class Batch:
         self.rows, self.refusals, self.undecided = _prepare(raw, fmt, mapping)
         self.content_id = core.digest([raw, fmt, mapping])
         self.fmt = fmt
+        self.mapping = mapping or DEFAULT
 
     def run(self, db, task, source, basis, *, expected=None, confirm_holds=False, preview_rows=None,
             before_write=None):
@@ -285,6 +319,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                       new_holds=len(pending), would_hide=len(affected),
                       approved_to_hide=sum(status=='approved' for _,status,_ in affected))
         outcomes, prepared, first, snippets = [], [], {}, []
+        errors = []
         for n,(permission,input_row) in enumerate(rows,1):
             ref = input_row['source_id']
             outcome = dict(row=n)
@@ -303,7 +338,8 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                 try:
                     record = _validate(input_row,platform)
                 except Problem as err:
-                    raise Problem(f'row_{n}:{err}') from None
+                    errors.append(_issue(n,err,batch.mapping))
+                    continue
                 assessed = core._assess(cfg, [record], 'intake:'+source, basis)[0]
                 _, score, fingerprint = assessed
                 if isinstance(score, str):
@@ -335,6 +371,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
             outcomes.append(outcome)
             if preview_rows is not None:
                 snippets.append(dict(outcome, ref=ref, excerpt=snippet))
+        core.reject_rows(errors)
         plan = core.digest(['rune-intake-v2', db.store_id, task,created,cfg,source,basis,revision,
                             batch.content_id,counts,outcomes,affected,pending])
         if expected is None:

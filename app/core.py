@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, unquote
 
 import ledger
 
@@ -101,11 +101,33 @@ def digest(x):
     return hashlib.sha256(dumps(x).encode()).hexdigest()
 
 
+PHONE = re.compile(r'\d(?:[ .()-]{0,3}\d){9}')
+PRODUCT = re.compile(r'(?:(?<![a-z0-9])ht?s(?:[ -]?code)?|海关编码|税则号|商品编码|품목\s*코드|세번부호)'
+                     r'\s*[:#]?\s*[0-9]{10}(?![ .()-]{0,3}\d)')
+
+
+def check_numbers(text):
+    require(not PHONE.search(PRODUCT.sub(' ',norm(text))), 'sensitive_or_markup')
+
+
+def checked_path(path):
+    require(not re.search(r'%(?![0-9a-fA-F]{2})|%(?:2f|5c)',path,re.I),'unsafe_url')
+    try:
+        decoded = unquote(path,errors='strict')
+    except UnicodeError:
+        raise Problem('unsafe_url') from None
+    normalized = unicodedata.normalize('NFKC',decoded)
+    require(not re.search(r'[\s\\?#%@]|(?:^|/)\.{1,2}(?:$|/)',normalized)
+            and all(ch.isprintable() for ch in normalized),'unsafe_url')
+    return normalized
+
+
 def link(s):
     clean(s, 1024)
     require(not re.search(r'[\s\\?#]', s), "unsafe_url")
     try:
         u = urlsplit(s)
+        checked_path(u.path)
         require(u.scheme == "https" and u.hostname and u.netloc == u.hostname
                 and re.fullmatch(r'[a-z0-9.-]+', u.hostname), "unsafe_url")
     except ValueError:
@@ -116,14 +138,15 @@ def link(s):
 def provenance_url(value):
     """Provenance only. A source link is never resolved or followed."""
     u = urlsplit(link(value))
+    path = checked_path(u.path)
     labels = u.hostname.split('.')
     require(value.startswith('https://') and len(u.hostname) <= 253 and len(labels) >= 2
                  and re.fullmatch(r'[a-z]{2,24}', labels[-1])
                  and all(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', item)
                          and not item.startswith('xn--') for item in labels)
-                 and not re.search(r'[/]{2}|[<>"`%@]|(?:^|/)\.{1,2}(?:$|/)', u.path)
+                 and not re.search(r'[/]{2}|[<>"`%@]|(?:^|/)\.{1,2}(?:$|/)', path)
                  and not re.search(r'(?i)(?:^|/)(?:auth|log-?in|sign-?in|logout|accounts?|token|'
-                                   r'session|oauth2?|private|password|reset|invite)(?:/|$)', u.path)
+                                   r'session|oauth2?|private|password|reset|invite)(?:/|$)', path)
                  and not set(labels) & {'auth','accounts','login','signin','oauth','private'},
                  'unsafe_url')
     return u
@@ -185,35 +208,74 @@ def input_lines(obj):
     return result
 
 
+def column_name(key):
+    # Permit ordinary CRM column labels but never render a path or a control string.
+    return key if isinstance(key,str) and re.fullmatch(r'[\w -]{1,64}',key) else 'columns'
+
+
+def row_problem(n, exc, field='row', expected='object matching the input schema'):
+    return dict(row=n,reason=str(exc),field=exc.details.get('field',field),
+                expected=exc.details.get('expected',expected))
+
+
+def reject_rows(errors):
+    if errors:
+        errors.sort(key=lambda error:error['row'])
+        first = errors[0]
+        raise Problem(f"row_{first['row']}:{first['reason']}",rows=errors)
+
+
 def record(obj):
-    require(isinstance(obj, dict) and set(obj) <= FIELDS, "unknown_field")
-    r = {k: clean(v, 4000 if k == 'text' else 1024 if k in ('context', 'url') else 200)
-         for k, v in input_lines(obj).items() if v != '' and k != "heat"}
-    tag(r.get("platform"))
-    clean(r.get("text"), 4000)
-    require(r.get("url") or r.get("source_id"), "missing_source")
+    require(isinstance(obj,dict),'unknown_field')
+    for key in obj:
+        if key not in FIELDS:
+            raise Problem('unknown_field',field=column_name(key),expected=', '.join(sorted(FIELDS)))
+    r = {}
+    for key,value in obj.items():
+        if value is None or value=='' or key=='heat':
+            continue
+        size = 4000 if key=='text' else 1024 if key in ('context','url') else 200
+        with validating(key,f'nonblank text, at most {size} characters without controls'):
+            value = clean(input_lines({key:value})[key],size)
+            if key in ('text','context'):
+                with validating(key,'remove phone numbers and unlabelled runs of 10+ digits'):
+                    check_numbers(value)
+            if key=='source_id':
+                first = next((c for c in norm(value) if not c.isspace() and unicodedata.category(c)!='Cf'),'')
+                require(first and first not in '=+-@','unsafe_cell')
+            r[key] = value
+    with validating('platform','letter followed by up to 39 ASCII letters, digits, _ or -'):
+        r['platform'] = tag(clean(r.get('platform')).lower())
+    with validating('text','nonblank text up to 4000 characters'):
+        clean(r.get('text'), 4000)
+    with validating('source_id','source_id or clean HTTPS url'):
+        require(r.get("url") or r.get("source_id"), "missing_source")
     if "author_ref" in r:
-        tag(r["author_ref"])
+        with validating('author_ref','[a-z][a-z0-9_-]{0,39}'):
+            tag(r["author_ref"])
     if "url" in r:
-        link(r["url"])
+        with validating('url',URL_FORMAT):
+            link(r["url"])
     if "published" in r:
-        instant(r["published"])
-    heat = obj.get("heat", "")
-    if heat != "":
-        require(isinstance(heat, (int, str)) and re.fullmatch('[0-9]{1,9}', str(heat)), "invalid_heat")
-        r['heat'] = int(heat)
+        with validating('published',TIME_FORMAT):
+            instant(r["published"])
+    heat = obj.get('heat')
+    if heat not in (None,''):
+        with validating('heat','integer 0..999999999'):
+            require(type(heat) in (int,str) and re.fullmatch('[0-9]{1,9}', str(heat)), 'invalid_heat')
+            r['heat'] = int(heat)
     return r
 
 
-def parse(raw, fmt):
+def parse(raw, fmt, *, ignore_extra_columns=False):
     if fmt == 'csv':
         reader = csv.DictReader(io.StringIO(raw, newline=''), strict=True)
         keys = reader.fieldnames or []
-        require(len(set(keys)) == len(keys) and set(keys) <= FIELDS, "invalid_header")
+        require(len(set(keys)) == len(keys) and (ignore_extra_columns or set(keys) <= FIELDS), "invalid_header")
         rows = []
         for row in reader:
-            require(len(rows) < 500 and None not in row.values(), "invalid_csv")
-            rows.append(row)
+            require(len(rows) < 500, "invalid_csv")
+            rows.append(row if None not in row and None not in row.values() else None)
     else:
         rows = decode(raw)
         if isinstance(rows, dict):
@@ -500,13 +562,23 @@ def fingerprint(r):
                    norm(r['text']), norm(r.get('context', ''))])
 
 
-def _assess(cfg, items, origin, basis):
+def _assess(cfg, items, origin, basis, *, skip=False, ignore=False, strip=False, audit=None):
     """Use exactly the same validation, filters and identity for previews and writes."""
     clean(basis, 240)
     require(isinstance(items, list) and 1 <= len(items) <= 500, "expected_1_to_500")
-    assessed = []
+    assessed, errors, ignored, changed = [], [], set(), set()
     for i, obj in enumerate(items, 1):
         try:
+            if origin=='csv' and obj is None:
+                raise Problem('invalid_csv',field='columns',expected='one cell per header')
+            if ignore and isinstance(obj,dict):
+                ignored.update(column_name(k) for k in obj if k not in FIELDS)
+                obj = {k:v for k,v in obj.items() if k in FIELDS}
+            if strip:
+                with validating('url',URL_FORMAT):
+                    obj,modified = _strip_provenance(obj)
+                    if modified:
+                        changed.add(i)
             r = record(obj)
             if r['platform'].startswith(INTAKE_PREFIX):
                 require(origin == 'intake:'+r['platform'][len(INTAKE_PREFIX):], 'reserved_intake_source')
@@ -516,12 +588,23 @@ def _assess(cfg, items, origin, basis):
             if origin == 'browser':
                 require(r.get('url'), 'missing_url')
         except Problem as err:
-            raise Problem(f"row_{i}:{err}") from None
+            errors.append(row_problem(i,err,'platform' if str(err)=='reserved_intake_source' else 'row',
+                                      'use intake for reserved sources' if str(err)=='reserved_intake_source'
+                                      else 'object matching the input schema'))
+            continue
         scored = score(r, cfg)
         key = None
         if not isinstance(scored, str):
             key = fingerprint(r)
         assessed.append((r, scored, key))
+    if not skip:
+        reject_rows(errors)
+    if audit is not None:
+        if ignore or skip:
+            audit.update(ignored_columns=sorted(ignored),skipped_rows=errors)
+        if strip:
+            audit['query_stripped'] = len(changed)
+        audit['_changed'] = changed
     return assessed
 
 
@@ -559,52 +642,54 @@ def ingest_transaction(db, task, items, origin, basis):
     return _insert(db, task, assessed, origin, basis)
 
 
-def _strip_provenance(items):
+def _strip_provenance(item):
     """Allow a reviewed projection of a few known query forms, never an outbound URL."""
-    require(isinstance(items,list) and 1<=len(items)<=500,'expected_1_to_500')
-    cleaned,changed = [],set()
-    for i,item in enumerate(items,1):
-        try:
-            require(isinstance(item,dict),'unknown_field')
-            if isinstance(item.get('url'),str) and '?' in item['url']:
-                base,query = clean(item['url'],1024).split('?',1)
-                provenance_url(base)
-                key = item.get('source_id')
-                require(isinstance(key,str) and re.fullmatch('[A-Za-z0-9_-]{1,64}',key),
-                        'query_source_id_required')
-                names = set()
-                for pair in query.split('&'):
-                    name,_,value = pair.partition('=')
-                    require(name in ('id','v','utm_source','utm_medium','utm_campaign','utm_content','utm_term')
-                            and name not in names and re.fullmatch('[A-Za-z0-9_-]{1,64}',value),'unsafe_url')
-                    if name in ('id','v'):
-                        require(not names.intersection(('id','v')) and value==key,'unsafe_url')
-                    names.add(name)
-                item = dict(item,url=base)
-                changed.add(i)
-            cleaned.append(item)
-        except Problem as exc:
-            raise Problem(f'row_{i}:{exc}') from None
-    return cleaned,changed
+    require(isinstance(item,dict),'unknown_field')
+    if isinstance(item.get('url'),str) and '?' in item['url']:
+        base,query = clean(item['url'],1024).split('?',1)
+        provenance_url(base)
+        key = item.get('source_id')
+        require(isinstance(key,str) and re.fullmatch('[A-Za-z0-9_-]{1,64}',key),
+                'query_source_id_required')
+        names = set()
+        for pair in query.split('&'):
+            name,_,value = pair.partition('=')
+            require(name in ('id','v','utm_source','utm_medium','utm_campaign','utm_content','utm_term')
+                    and name not in names and re.fullmatch('[A-Za-z0-9_-]{1,64}',value),'unsafe_url')
+            if name in ('id','v'):
+                require(not names.intersection(('id','v')) and value==key,'unsafe_url')
+            names.add(name)
+        item = dict(item,url=base)
+        return item,True
+    return item,False
 
 
-def checked_import(db, task, items, origin, basis, expected=None, *, strip_query=False):
+def checked_import(db, task, items, origin, basis, expected=None, *, strip_query=False,
+                   ignore_extra_columns=False, skip_invalid_rows=False, direct=False):
     """Preview on a read-only connection or compare and apply under one write lock."""
     require(origin in ('csv', 'json') and not db.in_transaction and type(strip_query) is bool)
-    records,changed = _strip_provenance(items) if strip_query else (items,set())
+    require(not direct or (expected is None and not strip_query),'preview_required')
     require(expected is None or (isinstance(expected, str) and
             re.fullmatch(r'[a-f0-9]{64}', expected)), 'invalid_plan_id')
     with db:
-        db.execute('BEGIN' if expected is None else 'BEGIN IMMEDIATE')
+        db.execute('BEGIN' if expected is None and not direct else 'BEGIN IMMEDIATE')
         cfg = config(db, task)
         created = db.execute("SELECT created FROM tasks WHERE name=?", (task,)).fetchone()[0]
-        assessed = _assess(cfg, records, origin, basis)
+        audit = {}
+        assessed = _assess(cfg,items,origin,basis,skip=skip_invalid_rows,ignore=ignore_extra_columns,
+                           strip=strip_query,audit=audit)
+        changed = audit.pop('_changed')
+        skipped = {row['row']:row for row in audit.get('skipped_rows',())}
         report = dict(task=task, received=len(items), would_add=0, duplicates=0,
                       filtered={}, dry_run=True, rows=[])
-        if strip_query:
-            report['query_stripped'] = len(changed)
+        report.update(audit)
         first = {}
-        for i, (_, scored, key) in enumerate(assessed, 1):
+        valid = iter(assessed)
+        for i in range(1,len(items)+1):
+            if i in skipped:
+                report['rows'].append(dict(skipped[i],outcome='skipped'))
+                continue
+            _, scored, key = next(valid)
             row = dict(row=i)
             if i in changed:
                 row['query_stripped'] = True
@@ -626,15 +711,15 @@ def checked_import(db, task, items, origin, basis, expected=None, *, strip_query
             report['rows'].append(row)
         # Binds even filtered input, ordering and approval basis without echoing excerpts.
         plan = digest(['review-import-v2', db.store_id, created, cfg, origin, basis, items, report])
-        if expected is None:
-            return dict(report, plan_id=plan)
-        require(plan == expected, 'plan_changed')
+        if not direct:
+            if expected is None:
+                return dict(report, plan_id=plan)
+            require(plan == expected, 'plan_changed')
         result = _insert(db, task, assessed, origin, basis)
         require(result['added'] == report['would_add'] and result['duplicates'] == report['duplicates']
                 and result['filtered'] == report['filtered'], 'plan_changed')
-        if strip_query:
-            result['query_stripped'] = len(changed)
-        return dict(result, applied_plan=plan)
+        result.update(audit,received=len(items))
+        return result if direct else dict(result,applied_plan=plan)
 
 
 @consistent_read
