@@ -569,6 +569,7 @@ def checked_import(db, task, items, origin, basis, expected=None, *, strip_query
 
 @consistent_read
 def get(db, task, id):
+    config(db, task)
     require(in_range('id', id), "invalid_id")
     scope,params = ledger.visible(db,tag(task))
     row = db.execute("SELECT * FROM leads WHERE id=? AND task=? AND status!='withheld'"+scope,
