@@ -36,7 +36,7 @@ class Numbers(unittest.TestCase):
         for report in [plan,core.checked_import(*args,expected=plan['plan_id']),
                        core.checked_import(*args,direct=True)]:
             self.assertEqual(report['possible_contact_rows'],list(range(len(DATES)+1,len(rows)+1)))
-            self.assertNotIn('138',str(report['possible_contact_rows']))
+            self.assertNotIn(PHONES[0],str(report))
             self.assertNotIn('4500123456',str(report))
 
     def test_strict_channels(self):
@@ -51,7 +51,7 @@ class Numbers(unittest.TestCase):
         for s in DATES:
             for call in check(s):
                 call()
-        bad = ['PO 4500123456','2026-02-30 10:00','010-1234-5678 kg']+PHONES
+        bad = ['138 1234 5678-1200 kg','+82 10 1234 5678-2500 kg','010 - 1234 - 5678 kg','PO 4500123456','2026-02-30 10:00','010-1234-5678 kg']+PHONES
         for phone in PHONES:
             for context in DATES:
                 bad.extend([context+' '+phone,phone+' '+context])

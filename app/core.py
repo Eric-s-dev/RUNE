@@ -124,7 +124,15 @@ def _calendar_date(match):
 def possible_number(text):
     value = PRODUCT.sub(' / ',norm(text))
     value = DATE.sub(_calendar_date,value)
-    return bool(PHONE.search(QUANTITY.sub(' / ',value)))
+    def quantity(match):
+        # A range may start on the last group of a spaced phone. Never
+        # erase that group or the tail of a three-part hyphenated number.
+        prefix = value[max(0,match.start()-40):match.start()]
+        endpoint = re.match('[0-9]+',match[0])[0]
+        if re.search(r'\d *- *$',prefix) or PHONE.search(prefix+endpoint):
+            return match[0]
+        return ' / '
+    return bool(PHONE.search(QUANTITY.sub(quantity,value)))
 
 
 def check_numbers(text):
