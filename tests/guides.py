@@ -162,6 +162,38 @@ class Documentation(unittest.TestCase):
             self.assertEqual(len(set(cases)), len(cases))
             self.assertTrue(set(cases) <= methods, name)
 
+    def test_full_verifier_runs_titlehost_before_starting_workers(self):
+        from unittest.mock import patch
+        import verify
+        progress = []
+
+        def fake_suite(name, selected, env):
+            if name == 'titlehost':
+                # No worker can overlap the native build if the pool does not exist yet.
+                pool.assert_not_called()
+            self.assertEqual(selected, [])
+            self.assertEqual(env['HOME'], env['TMPDIR'])
+            return dict(suite=name, ok=name != 'titlehost', tests=1, skipped=0, home=env['HOME'])
+
+        with patch.object(verify, 'ThreadPoolExecutor', wraps=verify.ThreadPoolExecutor) as pool, \
+                patch.object(verify, 'run_suite', fake_suite):
+            report = verify.verify(full=True, progress=progress.append)
+        self.assertFalse(report['ok'])
+        self.assertEqual(len({row['home'] for row in progress}), len(verify.QUICK))
+        self.assertEqual([row['suite'] for row in progress], list(verify.QUICK))
+        self.assertEqual(report['suites'], progress)
+
+    def test_full_verifier_worker_limit(self):
+        from unittest.mock import patch
+        import verify
+        counter = 'process_cpu_count' if hasattr(os, 'process_cpu_count') else 'cpu_count'
+        for cores, workers in [(None, 1), (0, 1), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (16, 5)]:
+            with self.subTest(cores=cores), patch.object(os, counter, return_value=cores), \
+                    patch.object(verify, 'ThreadPoolExecutor', wraps=verify.ThreadPoolExecutor) as pool, \
+                    patch.object(verify, 'run_suite', return_value=dict(ok=True, tests=1, skipped=0)):
+                verify.verify(full=True)
+                pool.assert_called_once_with(max_workers=workers)
+
     def test_verifier_redaction_and_stops(self):
         from unittest.mock import patch
         import verify

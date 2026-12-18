@@ -133,9 +133,14 @@ def verify(full=False, progress=None):
             result['tests'] += row['tests']
             result['skipped'] += row['skipped']
         if full:
-            with ThreadPoolExecutor(max_workers=5) as pool:
-                for row in pool.map(run, QUICK):
-                    record(row)
+            # Run the Swift build alone, then report it in manifest order.
+            title = run('titlehost')
+            cores = getattr(os, 'process_cpu_count', os.cpu_count)()
+            workers = max(1, min(5, cores or 1))
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                rows = pool.map(run, (name for name in QUICK if name != 'titlehost'))
+                for name in QUICK:
+                    record(title if name == 'titlehost' else next(rows))
         else:
             for name in QUICK:
                 row = run(name)
