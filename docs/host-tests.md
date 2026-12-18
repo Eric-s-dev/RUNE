@@ -1,6 +1,6 @@
 **简体中文** · [English](host-tests.en.md) · [한국어](host-tests.ko.md)　·　[README](../README.md)
 
-# 宿主离线实测
+# 宿主实测与离线自检
 
 <a name="doctor"></a>
 
@@ -49,6 +49,12 @@ python3 -I -S -B run.py host-check --preview codex
 3. `host_signature_unverified`、`isolation_failed`、`unexpected_preview` 或 `unexpected_fixture_report` 均须停止。不要删去参数重试。下面的客户端启动流程另需授权。
 
 <a name="observe"></a>
+## Codex CLI 实测
+
+2026-12-18 KST，Codex CLI `0.178.0` 在一次临时模型会话中自行完成了 3 次合成数据只读调用。 模型通过现有登录联网，命令沙箱为只读。仅用进程参数指向内存测试服务。工具发现后按顺序执行 `task_info {}`、`list_items {"region":"CA"}`、`item {"id":4}`，返回待审 5 条、CA 1 条、4 号 `g4` 得 80 分。
+
+协议为 `2025-06-18`。客户端 JSON 事件和正常关闭回执经 `--verify-pair` 核对，`paired=true`、`successful_calls=3`、`errors=0`。退出后配置哈希不变，未留下注册。未验证业务库、其他版本、其他宿主、IDE 或云端集成。线上来源连接仍为 0。以下为此前的禁网检查。
+
 ## 2026-12-18 KST 复核
 
 - 两个原生 CLI 均通过 Apple 签名、开发者团队和程序标识检查。隔离环境拒绝读写外部标记、绑定端口和连接回环，5 条合成样本正常。当前脚本还固定了配置与样例的文件摘要，定制副本不能用于宿主验收。

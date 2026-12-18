@@ -241,7 +241,7 @@ The [operator guide](docs/guide.en.md) covers custom profiles, CSV and JSON, sel
 
 Start with a [local self-check](docs/host-tests.en.md#doctor). A temporary synthetic task compares the CLI with two MCP protocol versions and verifies that review writes are refused. Expect `ok` and `unchanged` to be true and `external_hosts_tested` to be false.
 
-The [client call exercise](docs/host-tests.en.md#observe) separates listing tools from reading synthetic evidence. No external client has completed this exercise yet.
+[MCP](docs/host-tests.en.md#observe) · On 2026-12-18 KST, Codex CLI `0.178.0` made three read-only calls itself in one ephemeral model session using synthetic data only.
 
 Use [paired checks](docs/host-tests.en.md#pair) for 15 read-only calls across five protocol versions. Both processes belong to RUNE. Expect `external_hosts_tested=false`.
 
@@ -265,7 +265,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 | Interface | Available | Verification boundary |
 | --- | --- | --- |
 | CLI and browser desk | Imports, filters, evidence, review history, page summaries and approved exports | Tested local processes, HTTP and WebKit form submissions and layouts. HTTP checks validate downloads. Other browser engines remain unverified |
-| MCP stdio | One task per process, read-only by default with separate selection, review and export permissions | [Three CLIs tested](docs/host-tests.en.md). Cursor Agent discovered four read-only tools. Host tool execution and billing remain unverified |
+| MCP stdio | One task per process, read-only by default with separate selection, review and export permissions | [Three CLIs tested](docs/host-tests.en.md). Cursor Agent discovered four read-only tools. Codex CLI completed three synthetic reads. Billing unverified |
 | [Skill](skills/local-review/SKILL.md) and plugins | Workflow instructions and host configuration previews | Skill not installed. No published plugin. [Tencent coding CLI, IDE and office desktop](docs/agents.en.md#tencent) are documented references only. No Tencent integration tested |
 | Sources | Local files and permitted excerpts explicitly selected by the user | The main program has no social connections, live fetching, monitoring, sign-in, automated engagement or messaging |
 

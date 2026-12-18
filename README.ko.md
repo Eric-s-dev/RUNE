@@ -241,7 +241,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-export
 
 먼저 [로컬 자가 검사](docs/host-tests.ko.md#doctor)를 진행합니다. 임시 가상 작업으로 CLI와 MCP 두 버전의 결과를 대조하고 검토 쓰기가 거부되는지 확인합니다. `ok`와 `unchanged`는 참, `external_hosts_tested`는 거짓이어야 합니다.
 
-[호스트 호출 검사](docs/host-tests.ko.md#observe)로 도구 목록 조회와 가상 근거 조회를 구별할 수 있습니다. 전체 검사를 완료한 외부 호스트는 아직 없습니다.
+[MCP](docs/host-tests.ko.md#observe) · 2026-12-18 KST에 Codex CLI `0.178.0`가 임시 모델 세션 한 번에서 합성 데이터만으로 읽기 전용 도구를 직접 3회 호출했습니다.
 
 [양쪽 결과 대조](docs/host-tests.ko.md#pair)로 프로토콜 5개 버전에서 읽기 전용 호출 15건을 확인합니다. 두 프로세스 모두 RUNE에 포함되어 있어 `external_hosts_tested=false`가 정상입니다.
 
@@ -265,7 +265,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 | 방식 | 구현 범위 | 검증 범위 |
 | --- | --- | --- |
 | CLI와 브라우저 | 가져오기, 검색, 근거 확인, 검토 이력, 현재 페이지 요약 및 승인 내역 내보내기 | 로컬 프로세스, HTTP, WebKit 양식 제출과 화면 배치를 확인했습니다. 다운로드는 HTTP 응답을 확인했고 다른 브라우저 엔진은 미검증입니다 |
-| MCP stdio | 프로세스당 작업 하나. 기본 읽기 전용이며 선택문 추가, 검토, 내보내기 권한을 별도로 설정 | [CLI 3종 테스트](docs/host-tests.ko.md)에서 Cursor Agent가 읽기 전용 도구 4개를 발견했습니다. 호스트 업무 도구 호출과 구독 요금은 미검증 |
+| MCP stdio | 프로세스당 작업 하나. 기본 읽기 전용이며 선택문 추가, 검토, 내보내기 권한을 별도로 설정 | [CLI 3종 테스트](docs/host-tests.ko.md)에서 Cursor Agent가 읽기 전용 도구 4개를 발견했습니다. Codex CLI 합성 조회 3회 완료, 구독 요금 미검증 |
 | [Skill](skills/local-review/SKILL.md)과 플러그인 | 작업 지침과 호스트별 설정 미리보기 | 스킬 미설치, 배포된 플러그인 없음. [텐센트 코딩 CLI, IDE 및 업무용 데스크톱](docs/agents.ko.md#tencent)은 설정 참고용이며 실제 연동 미검증 |
 | 자료 출처 | 로컬 파일과 사용자가 직접 선택한 허가된 발췌문 | 기본 프로그램에 소셜 플랫폼 연결, 온라인 수집, 실시간 모니터링, 계정 로그인, 자동 반응과 메시지 전송 기능 없음 |
 

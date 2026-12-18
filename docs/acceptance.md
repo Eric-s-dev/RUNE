@@ -39,13 +39,15 @@ python3 -I -S -B tests/guides.py
 <a name="zh"></a>
 ## 中文记录
 
-- [macOS 隔离预检](host-tests.md#isolation)用 `--fixture-only` 核对本机 Codex 和 Claude Code 的签名与对应的合成配置片段。两次各通过 15 次项目内调用，均未启动宿主。需要真实宿主授权的步骤仍待验收。
+- [MCP](host-tests.md#observe) · 2026-12-18 KST，Codex CLI `0.178.0` 在一次临时模型会话中自行完成了 3 次合成数据只读调用。
+
+- [macOS 隔离预检](host-tests.md#isolation)用 `--fixture-only` 核对本机 Codex 和 Claude Code 的签名与对应的合成配置片段。两次各通过 15 次项目内调用，均未启动宿主。
 
 - [入站演练](channels.md#rehearse)用 3 条表单路径和 4 条客服路径分别跑 GEO 和物流。14 组内存演练均验证审批、导出、撤回、清除和重放。其余 8 条只检查契约。
 
 - [请求范围与回调检查](channels.md#callbacks)核对 9 条读取和 6 类事件，增加合成地址校验、时间窗口、重放与正文冲突测试。未开通线上回调。
 
-- [调用回执核对](host-tests.md#pair)覆盖 5 个协议版本的 15 次本机读取。`host-check` 检测混用回执、调用乱序、额外工具和超时。外部宿主的业务调用仍为 0。
+- [调用回执核对](host-tests.md#pair)覆盖 5 个协议版本的 15 次本机读取。`host-check` 检测混用回执、调用乱序、额外工具和超时。
 
 - **[标题读取](title-bridge.md)**　限定回环合成页面和临时日志，验证导航限制、限速、重放、错误分类与内存 MCP。单次公网试验单独报告，不计入通过项。
 - [TED 公告分类检索](ted-search.md)提供独立请求预览与合成演示。线上查询未执行。默认主程序不联网，独立工具仅在另行确认后请求一个公开结果。
@@ -69,7 +71,7 @@ python3 -I -S -B tests/guides.py
 - **数据。** 同一批 12 条合成输入，GEO 新增 5 条、重复 1 条、过滤 6 条。物流新增 3 条、重复 0 条、过滤 9 条。先过滤后去重。这些数字不能证明实际获客效果。
 - **[写入前预检](guide.md#plan)。** 核对只读连接、文件和标准输入的一致性、行号、过滤、分值和去重。数据库字节保持不变。两个进程并发确认同一份包含新记录的预检，只有一次成功，另一次返回 `plan_changed`。修改过滤行、顺序、任务或许可说明也会停止。
 - **采购公告。** [合成 eForms](open-data.md)验证标题、发布字段、语言过滤、联系人排除、权限模式、XML 限制、重复提交与审核保留。没有读取线上公告。
-- **宿主实测。** [单独的本机检查](host-tests.md)使用三个已安装的 CLI，不计入默认测试数。Cursor Agent 在临时用户目录发现四个工具。Claude Code 识别项目后等待审批。Codex 读取进程配置并完成 App Server 初始化，工具发现受阻。三者均未调用业务工具。
+- **宿主实测。** [单独的本机检查](host-tests.md)使用三个已安装的 CLI，不计入默认测试数。Cursor Agent 在临时用户目录发现四个工具。Claude Code 识别项目后等待审批。Codex 读取进程配置并完成 App Server 初始化，工具发现受阻。这次禁网检查中三者均未调用业务工具。
 - **腾讯宿主。** [版本对照](agents.md#tencent)依据公开文档。空白用户目录下只运行本项目的三种参数预览，检查本地参数、禁写默认值、变量占位符拒绝和无配置副作用。未启动宿主、验证首次审批、观察加载状态或执行外部工具调用。真实验收需分别记录审批决定、服务启动、工具发现和合成查询结果。
 - **免费范围与许可。** 在空白用户目录及无凭据环境里运行所有渠道的 `sources`，核对 CLI 和 MCP 返回的项目收费、平台限制与外部费用说明。校验 GPLv3 原文摘要，逐字节对照命令行和三语工作台的版权声明与许可全文，检查文件缺失、过大、空白、编码错误和软链接。参见[费用与权限](costs.md)。
 - **逐页请求。** 9 条读取路径、17 页合成响应只在本机回环验证，另有 6 条事件路径。按域名、参数、分页字段、方法、内容类型、体积和权限拒绝越界。所有平台浏览器自动化维持关闭。未验证第三方网络与授权。
@@ -85,13 +87,15 @@ python3 -I -S -B tests/guides.py
 <a name="en"></a>
 ## English record
 
-- The [macOS isolation check](host-tests.en.md#isolation) used `--fixture-only` to check local Codex and Claude Code signatures and the corresponding synthetic launch previews. Each run passed 15 internal calls without launching a host. Checks requiring host approval are pending.
+- [MCP](host-tests.en.md#observe) · On 2026-12-18 KST, Codex CLI `0.178.0` made three read-only calls itself in one ephemeral model session using synthetic data only.
+
+- The [macOS isolation check](host-tests.en.md#isolation) used `--fixture-only` to check local Codex and Claude Code signatures and the corresponding synthetic launch previews. Each run passed 15 internal calls without launching a host.
 
 - [Intake rehearsals](channels.en.md#rehearse) cover three form routes and four support routes for both GEO and logistics. All 14 in-memory runs check approval, export, withdrawal, erasure and replay. Eight other routes stop at contract validation.
 
 - [Request and callback checks](channels.en.md#callbacks) cover nine reads and six event types with synthetic challenge, time-window, replay and payload conflict tests. No live callbacks are enabled.
 
-- [Paired receipts](host-tests.en.md#pair) cover 15 local reads across five protocol versions. `host-check` detects mixed receipts, calls out of order, extra tools and timeouts. External host business calls remain at zero.
+- [Paired receipts](host-tests.en.md#pair) cover 15 local reads across five protocol versions. `host-check` detects mixed receipts, calls out of order, extra tools and timeouts.
 
 - **[Title reader](title-bridge.en.md)**　Synthetic loopback pages and temporary journals cover navigation, rate limits, replay, failure classes and in-memory MCP. The separate public attempt is outside the passing tests.
 - The separate [TED category search](ted-search.en.md) provides a request preview and synthetic demo. No production search was run. The main program stays offline. The utility requires separate confirmation for a single public result.
@@ -115,7 +119,7 @@ Run the commands above from the project root. The suites use synthetic inputs, t
 - **Data.** For the same 12 synthetic inputs, GEO adds 5, finds 1 duplicate and filters 6. Logistics adds 3, finds 0 duplicates and filters 9. Filtering comes first. These numbers cannot establish acquisition performance.
 - **[Guarded import](guide.en.md#plan).** Check a read-only connection, file and stdin equivalence, row numbers, filters, points and duplicates. Database bytes stay unchanged. When two processes confirm a plan with new entries, one succeeds and the other returns `plan_changed`. Changing a filtered row, order, task or permission statement also stops the import.
 - **Procurement.** [Synthetic eForms](open-data.en.md) cover title, publication fields, language selection, contact exclusion, rights modes, XML limits, deduplication and review retention. No live notice was read.
-- **Installed hosts.** [Optional local checks](host-tests.en.md) used three CLIs and are excluded from the suite count. Cursor Agent discovered four tools in a temporary home. Claude Code detected the project and awaited approval. Codex loaded process overrides and initialized App Server, then discovery was blocked. Zero business tool calls.
+- **Installed hosts.** [Optional local checks](host-tests.en.md) used three CLIs and are excluded from the suite count. Cursor Agent discovered four tools in a temporary home. Claude Code detected the project and awaited approval. Codex loaded process overrides and initialized App Server, then discovery was blocked. Zero business tool calls in those isolated probes.
 - **Tencent references.** The [version guide](agents.en.md#tencent) uses public sources. We ran only this project’s three previews with an empty home and checked arguments, read-only defaults, placeholder rejection and no config changes. No host launch, first approval, loading event or external tool call was tested. Future checks must record approval, launch, discovery and synthetic results separately.
 - **Free access and licensing.** Run `sources` for every contract with a clean home and no credentials. Compare CLI and MCP policy, isolation and vendor costs. Verify the GPLv3 digest, compare the complete notices byte for byte in CLI and all three desk languages, and test missing, oversized, empty, invalid and symlinked files. See [costs and permissions](costs.en.md).
 - **Request checks.** Nine reads and 17 synthetic response pages on loopback only, plus six event paths. Checks cover origin, parameters, pagination, method, type, size and permissions. All platform browser automation remains off. No vendor connection or grant was tested.
@@ -131,13 +135,15 @@ Run the commands above from the project root. The suites use synthetic inputs, t
 <a name="ko"></a>
 ## 한국어 검증 기록
 
-- [macOS 격리 사전 검사](host-tests.ko.md#isolation)에서 `--fixture-only`로 로컬 Codex와 Claude Code의 서명과 합성 테스트용 설정 미리보기를 확인했습니다. 두 검사에서 각각 내부 호출 15건이 통과했고 호스트는 실행하지 않았습니다. 호스트 승인이 필요한 검증은 남아 있습니다.
+- [MCP](host-tests.ko.md#observe) · 2026-12-18 KST에 Codex CLI `0.178.0`가 임시 모델 세션 한 번에서 합성 데이터만으로 읽기 전용 도구를 직접 3회 호출했습니다.
+
+- [macOS 격리 사전 검사](host-tests.ko.md#isolation)에서 `--fixture-only`로 로컬 Codex와 Claude Code의 서명과 합성 테스트용 설정 미리보기를 확인했습니다. 두 검사에서 각각 내부 호출 15건이 통과했고 호스트는 실행하지 않았습니다.
 
 - [수신 실습](channels.ko.md#rehearse)에서 양식 3개와 상담 4개 경로에 GEO와 물류를 각각 적용했습니다. 메모리 실습 14건 모두 승인, 내보내기, 철회, 삭제, 재전송을 검사했습니다. 나머지 8개는 계약만 확인합니다.
 
 - [요청 범위와 콜백 검사](channels.ko.md#callbacks)에서 읽기 9개와 이벤트 6개를 확인했습니다. 가상 주소 검증, 시간 범위, 재전송, 본문 충돌 테스트를 추가했습니다. 실제 콜백은 연결하지 않았습니다.
 
-- [호출 기록 대조](host-tests.ko.md#pair)로 프로토콜 5개 버전에서 로컬 읽기 15건을 확인했습니다. `host-check`는 기록 혼합, 순서 오류, 추가 도구, 시간 초과를 감지합니다. 외부 호스트의 업무 도구 호출은 여전히 0건입니다.
+- [호출 기록 대조](host-tests.ko.md#pair)로 프로토콜 5개 버전에서 로컬 읽기 15건을 확인했습니다. `host-check`는 기록 혼합, 순서 오류, 추가 도구, 시간 초과를 감지합니다.
 
 - **[제목 확인](title-bridge.ko.md)**　루프백 가상 페이지와 임시 로그로 탐색 제한, 속도 제한, 재실행, 오류 분류 및 메모리 MCP를 확인합니다. 별도 공개 조회는 통과 수에 포함하지 않습니다.
 - 별도의 [TED 분류 검색](ted-search.ko.md)에서 요청 미리보기와 가상 실습을 제공합니다. 실제 검색은 진행하지 않았습니다. 기본 프로그램은 오프라인이며 별도 확인 후 공개 결과 한 건만 요청할 수 있습니다.
@@ -161,7 +167,7 @@ Run the commands above from the project root. The suites use synthetic inputs, t
 - **[입력부터 내보내기까지](guide.ko.md#export).** CLI에서 같은 작업을 미리 검사하고 가져온 뒤 다시 입력합니다. 로컬 MCP에서 80점의 근거를 확인하고 승인합니다. 작업 화면, CLI, MCP의 승인 JSON이 일치합니다. 작업 화면과 CLI의 CSV는 바이트가 같습니다. 다른 프로세스에서 승인을 철회한 후 이전 양식은 409를 반환했습니다. 별도 시험에서는 205건 중 승인 203건만 내보냈습니다. 작업 격리, 덮어쓰기 방지, 수식 접두어와 한도 초과도 검사했습니다.
 - **데이터.** 가상 입력 12건 중 GEO는 신규 5건, 중복 1건, 제외 6건입니다. 물류는 신규 3건, 중복 0건, 제외 9건입니다. 필터를 먼저 적용합니다. 이 결과만으로 실제 고객 확보 성과를 판단할 수 없습니다.
 - **조달 공고.** [가상 eForms](open-data.ko.md)로 제목, 발행 정보, 언어 선택, 연락처 제외, 허가 모드, XML 제한, 중복 제거 및 검토 상태 유지를 확인했습니다. 실제 공고는 읽지 않았습니다.
-- **설치된 호스트.** [선택적 로컬 검사](host-tests.ko.md)는 기존 CLI 3개를 사용하며 기본 테스트 수에서 제외됩니다. Cursor Agent는 임시 홈에서 도구 4개를 발견했고 Claude Code는 프로젝트 확인 후 승인 대기 단계에서 중지했습니다. Codex는 임시 설정과 App Server 초기화를 확인했으나 도구 검색에 실패했습니다. 업무 도구 호출은 0회입니다.
+- **설치된 호스트.** [선택적 로컬 검사](host-tests.ko.md)는 기존 CLI 3개를 사용하며 기본 테스트 수에서 제외됩니다. Cursor Agent는 임시 홈에서 도구 4개를 발견했고 Claude Code는 프로젝트 확인 후 승인 대기 단계에서 중지했습니다. Codex는 임시 설정과 App Server 초기화를 확인했으나 도구 검색에 실패했습니다. 이 격리 검사에서 업무 도구 호출은 0회였습니다.
 - **텐센트 호스트 참고 자료.** [버전 안내](agents.ko.md#tencent)는 공개 문서를 근거로 합니다. 빈 홈 디렉터리에서 프로젝트의 미리보기 세 가지로 인자, 읽기 전용 기본값, 변수 치환 문자열 거부, 설정 변경 없음을 확인했습니다. 실제 호스트 실행, 최초 승인, 로딩 상태, 외부 도구 호출은 시험하지 않았습니다. 추후 승인 결정, 실행, 도구 검색, 가상 조회 결과를 각각 기록합니다.
 - **무료 이용 및 라이선스.** 빈 홈 디렉터리와 인증 정보가 없는 환경에서 모든 채널의 `sources`를 실행하고 CLI 및 MCP의 요금 정책, 격리, 외부 비용 안내를 대조합니다. GPLv3 원문의 해시와 CLI 및 세 언어 화면의 전체 고지를 바이트 단위로 비교합니다. 파일 누락, 용량 초과, 빈 내용, 인코딩 오류, 심볼릭 링크도 검사합니다. [비용과 권한](costs.ko.md)을 참고하세요.
 - **페이지별 요청.** 조회 9개와 가상 응답 17페이지를 루프백으로만 확인했으며 이벤트 6개도 검사했습니다. 호스트, 인자, 페이지 정보, 메서드, 형식, 크기, 권한을 확인합니다. 모든 플랫폼 브라우저 자동화가 꺼져 있고 실제 연결과 허가는 검증하지 않았습니다.

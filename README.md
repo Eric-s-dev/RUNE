@@ -241,7 +241,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-export
 
 先在不启动外部宿主的情况下自检。程序用临时合成任务对照 CLI 与两种 MCP 协议，检查能否拒绝审核写入。预期 `ok`、`unchanged` 为真，`external_hosts_tested` 为假。详见[自检说明](docs/host-tests.md#doctor)。
 
-[宿主调用验收](docs/host-tests.md#observe)可以区分仅列出工具与成功读取合成证据。尚未在外部宿主中完成整套调用。
+[MCP](docs/host-tests.md#observe) · 2026-12-18 KST，Codex CLI `0.178.0` 在一次临时模型会话中自行完成了 3 次合成数据只读调用。
 
 用[双向核对](docs/host-tests.md#pair)验证 5 个协议版本下的 15 次只读调用。客户端和服务端均来自本项目，`external_hosts_tested=false`。
 
@@ -265,7 +265,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 | 入口 | 已实现 | 验证边界 |
 | --- | --- | --- |
 | CLI 与工作台 | 导入、筛选、证据、状态历史、本页摘要与跨页导出 | 已测本机进程、HTTP、WebKit 表单提交和样例布局。下载响应由 HTTP 测试核对，未做跨浏览器验收 |
-| MCP stdio | 单任务工具，默认只读，选文、审核、导出分别开放 | [三款 CLI 实测](docs/host-tests.md)中，Cursor Agent 发现 4 个只读工具。宿主业务调用与订阅计费均未验证 |
+| MCP stdio | 单任务工具，默认只读，选文、审核、导出分别开放 | [三款 CLI 实测](docs/host-tests.md)中，Cursor Agent 发现 4 个只读工具。Codex CLI 完成 3 次合成读取，订阅计费未核验 |
 | [Skill](skills/local-review/SKILL.md) 与插件 | 仓库提供流程说明和宿主配置预览 | Skill 未安装，无已发布插件。[腾讯编程 CLI、IDE 与办公桌面版](docs/agents.md#tencent)均仅作配置参考，未联调 |
 | 数据来源 | 本地文件与用户主动选择的获准片段 | 主程序无社交平台连接、在线抓取、实时监控、账号登录、自动互动或发送 |
 

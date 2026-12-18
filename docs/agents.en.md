@@ -9,7 +9,7 @@
 | Interface | Purpose | Current state |
 | --- | --- | --- |
 | CLI | Import batches, search, review and reproduce results | Runs locally on its own |
-| MCP stdio | The host starts a subprocess exposing tools for one task | Local protocol tests only. No remote MCP or SSE server. The browser desk URL is not an MCP endpoint |
+| MCP stdio | The host starts a subprocess exposing tools for one task | Local protocol tests and synthetic Codex CLI reads. No remote MCP or SSE server. The browser desk URL is not an MCP endpoint |
 | [Skill](../skills/local-review/SKILL.md) | Workflow and permission boundaries for selection and review | Chinese instructions in this tree, not installed |
 | Plugin | Package workflow instructions and tool registration for one host | No package or release yet |
 
@@ -54,7 +54,7 @@ The optional `config.intent_ignore` in `task_info` lists intent exceptions. `ite
 
 ## Host configuration matrix
 
-The table follows public vendor documentation. Use the exact identifier in the first column. In [isolated tests of three CLIs](host-tests.en.md), Cursor Agent discovered four tools in a disposable home, Claude Code awaited approval and Codex reported a managed preferences error during discovery. No model session or business tool call was tested.
+The table follows public vendor documentation. Use the exact identifier in the first column. In [isolated tests of three CLIs](host-tests.en.md), Cursor Agent discovered four tools in a disposable home, Claude Code awaited approval and Codex reported a managed preferences error during discovery. A separately authorized online test followed. On 2026-12-18 KST, Codex CLI `0.178.0` made three read-only calls itself in one ephemeral model session using synthetic data only.
 
 | `preview` argument | Configuration reference | Still to verify |
 | --- | --- | --- |

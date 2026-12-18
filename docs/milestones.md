@@ -14,9 +14,11 @@
 
 ## 2　宿主兼容性已部分验证
 
-[macOS 隔离预检](host-tests.md#isolation)用 `--fixture-only` 核对本机 Codex 和 Claude Code 的签名与对应的合成配置片段。两次各通过 15 次项目内调用，均未启动宿主。需要真实宿主授权的步骤仍待验收。
+[MCP](host-tests.md#observe) · 2026-12-18 KST，Codex CLI `0.178.0` 在一次临时模型会话中自行完成了 3 次合成数据只读调用。
 
-[调用回执核对](host-tests.md#pair)覆盖 5 个协议版本的 15 次本机读取。`host-check` 检测混用回执、调用乱序、额外工具和超时。外部宿主的业务调用仍为 0。
+[macOS 隔离预检](host-tests.md#isolation)用 `--fixture-only` 核对本机 Codex 和 Claude Code 的签名与对应的合成配置片段。两次各通过 15 次项目内调用，均未启动宿主。
+
+[调用回执核对](host-tests.md#pair)覆盖 5 个协议版本的 15 次本机读取。`host-check` 检测混用回执、调用乱序、额外工具和超时。
 
 [内置自检](host-tests.md#doctor)只比较自有 CLI 和 MCP 子进程。以下是此前单独记录的宿主探测。
 

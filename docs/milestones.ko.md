@@ -14,9 +14,11 @@
 
 ## 2　호스트 호환성 일부 검증
 
-[macOS 격리 사전 검사](host-tests.ko.md#isolation)에서 `--fixture-only`로 로컬 Codex와 Claude Code의 서명과 합성 테스트용 설정 미리보기를 확인했습니다. 두 검사에서 각각 내부 호출 15건이 통과했고 호스트는 실행하지 않았습니다. 호스트 승인이 필요한 검증은 남아 있습니다.
+[MCP](host-tests.ko.md#observe) · 2026-12-18 KST에 Codex CLI `0.178.0`가 임시 모델 세션 한 번에서 합성 데이터만으로 읽기 전용 도구를 직접 3회 호출했습니다.
 
-[호출 기록 대조](host-tests.ko.md#pair)로 프로토콜 5개 버전에서 로컬 읽기 15건을 확인했습니다. `host-check`는 기록 혼합, 순서 오류, 추가 도구, 시간 초과를 감지합니다. 외부 호스트의 업무 도구 호출은 여전히 0건입니다.
+[macOS 격리 사전 검사](host-tests.ko.md#isolation)에서 `--fixture-only`로 로컬 Codex와 Claude Code의 서명과 합성 테스트용 설정 미리보기를 확인했습니다. 두 검사에서 각각 내부 호출 15건이 통과했고 호스트는 실행하지 않았습니다.
+
+[호출 기록 대조](host-tests.ko.md#pair)로 프로토콜 5개 버전에서 로컬 읽기 15건을 확인했습니다. `host-check`는 기록 혼합, 순서 오류, 추가 도구, 시간 초과를 감지합니다.
 
 [내장 검사](host-tests.ko.md#doctor)는 RUNE CLI와 MCP 프로세스만 비교합니다. 아래 결과는 이전에 별도로 기록한 호스트 검사입니다.
 

@@ -1,6 +1,6 @@
 [简体中文](host-tests.md) · [English](host-tests.en.md) · **한국어**　·　[README](../README.ko.md)
 
-# 호스트 오프라인 검증
+# 호스트 실측 및 오프라인 검사
 
 <a name="doctor"></a>
 
@@ -49,6 +49,12 @@ python3 -I -S -B run.py host-check --preview codex
 3. `host_signature_unverified`, `isolation_failed`, `unexpected_preview`, `unexpected_fixture_report` 중 하나라도 나오면 중단하세요. 옵션을 빼고 재시도하지 마세요. 아래 클라이언트 실행 절차는 별도 승인이 필요합니다.
 
 <a name="observe"></a>
+## Codex CLI 실행 검증
+
+2026-12-18 KST에 Codex CLI `0.178.0`가 임시 모델 세션 한 번에서 합성 데이터만으로 읽기 전용 도구를 직접 3회 호출했습니다. 기존 로그인으로 모델에 연결했고 명령 샌드박스는 읽기 전용이었습니다. 프로세스 인자로 메모리 테스트 서버를 지정했습니다. 도구 검색 후 `task_info {}`, `list_items {"region":"CA"}`, `item {"id":4}` 순으로 호출해 대기 5건, CA 1건, 4번 `g4` 80점을 확인했습니다.
+
+프로토콜은 `2025-06-18`입니다. 클라이언트 JSON 이벤트와 종료 기록을 `--verify-pair`로 대조해 `paired=true`, `successful_calls=3`, `errors=0`을 확인했습니다. 설정 해시가 같았고 등록도 남지 않았습니다. 업무 저장소, 다른 버전과 호스트, IDE 및 클라우드 연동은 미검증입니다. 실제 자료원 연결은 0건입니다. 아래는 앞서 진행한 네트워크 차단 검사입니다.
+
 ## 2026-12-18 KST 재검증
 
 - 두 네이티브 CLI의 Apple 서명, 개발자 팀과 프로그램 식별자를 확인했습니다. 격리 환경에서 외부 표식 파일 읽기와 쓰기, 포트 바인딩 및 루프백 연결은 거부됐습니다. 가상 작업에 5건이 들어갔습니다. 현재 도구는 설정과 예시 파일의 해시도 고정해 사용자가 수정한 파일을 제외합니다.

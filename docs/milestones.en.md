@@ -14,9 +14,11 @@ The [ticket exercise](support.en.md#demo) uses 15 synthetic rows with multiple t
 
 ## 2　Host compatibility partly verified
 
-The [macOS isolation check](host-tests.en.md#isolation) used `--fixture-only` to check local Codex and Claude Code signatures and the corresponding synthetic launch previews. Each run passed 15 internal calls without launching a host. Checks requiring host approval are pending.
+[MCP](host-tests.en.md#observe) · On 2026-12-18 KST, Codex CLI `0.178.0` made three read-only calls itself in one ephemeral model session using synthetic data only.
 
-[Paired receipts](host-tests.en.md#pair) cover 15 local reads across five protocol versions. `host-check` detects mixed receipts, calls out of order, extra tools and timeouts. External host business calls remain at zero.
+The [macOS isolation check](host-tests.en.md#isolation) used `--fixture-only` to check local Codex and Claude Code signatures and the corresponding synthetic launch previews. Each run passed 15 internal calls without launching a host.
+
+[Paired receipts](host-tests.en.md#pair) cover 15 local reads across five protocol versions. `host-check` detects mixed receipts, calls out of order, extra tools and timeouts.
 
 The [built-in check](host-tests.en.md#doctor) compares RUNE CLI and MCP processes only. The following host probes were recorded separately in an earlier run.
 
