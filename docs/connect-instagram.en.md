@@ -25,7 +25,7 @@ python3 -I -S -B browser/connect.py instagram delete
 
 The system prompts on save and existing items are never overwritten. Append `--keychain` to a read and choose Allow each time. Avoid Always Allow. Revoke at the provider separately.
 
-Each online `--run` starts with a new preview. Check scope and rights, paste that run’s `scope_digest`, then enter the credential at the hidden prompt. Earlier previews cannot be reused. Separate journals under `~/.rune-reads/` hold operator code, time, digest and outcome only. Wait at least 60 seconds after success. Stop for at least 24 hours after failure and investigate. Each request has 15 seconds and 64 KiB, with no redirects or retries. Never switch logs or proxies to bypass a stop.
+Each online `--run` starts with a new preview. Check scope and rights, paste that run’s `scope_digest`, then enter the credential at the hidden prompt. Earlier previews cannot be reused. Separate journals under `~/.rune-reads/` hold operator code, time, digest and outcome only. Wait at least 60 seconds after success. Stop for at least 24 hours after failure and investigate. Network time is capped at 30 seconds per run. Each request has 15 seconds and 64 KiB, with no redirects or retries. Never switch logs or proxies to bypass a stop.
 
 ## Choose media and import
 

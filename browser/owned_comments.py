@@ -107,6 +107,10 @@ def review(db, task, result, approve):
     batch=intake.Batch(core.dumps(result['rows']),'json')
     preview=[]
     plan=batch.run(db,task,SOURCE,BASIS,preview_rows=preview)
+    # Review every potentially stored character. Never expose a held row.
+    for entry in preview:
+        if entry['outcome']=='would_add':
+            entry['excerpt']=batch.rows[entry['row']-1][1]['text']
     plan.update(blocked=result['blocked'],purpose=BASIS,preview=preview)
     if not approve(plan):
         return dict(cancelled=True,added=0)

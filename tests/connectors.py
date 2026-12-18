@@ -83,7 +83,7 @@ class Live(unittest.TestCase):
         self.addCleanup(p.stop)
         return p.start()
 
-    def loopback(self,host,send):
+    def loopback(self,host,send,*,until):
         self.assertEqual(host,platform_read.HOSTS[self.server.platform])
         self.assertTrue(self.server.responses)
         worker=Thread(target=self.server.handle_request,daemon=True)
@@ -158,6 +158,10 @@ class Live(unittest.TestCase):
             ig.read(get,'0'*64)
         with self.assertRaisesRegex(core.Problem,'request_limit'):
             get('/v27.0/me')
+        with patch.object(platform_read.time,'monotonic',side_effect=[0,31]):
+            expired=platform_read.reader('instagram',self.secret,1)
+            with self.assertRaisesRegex(core.Problem,'timeout'):
+                expired('/v27.0/me')
         self.assertFalse(any('/comments' in c[1] for c in calls))
         self.feed(ME,dict(data=[MEDIA]))
         with self.assertRaisesRegex(core.Problem,'media_not_owned'):
@@ -259,6 +263,18 @@ class Live(unittest.TestCase):
             self.assertFalse(credentials.keychain('instagram','status')['configured'])
             self.assertIn('keychain_failed',self.run_cli('instagram','media','--keychain','--run')[2])
         self.assertFalse(self.server.calls)
+
+    def test_nonpublic_quota_and_redirect_stop_without_extra_calls(self):
+        for status,payload in [(200,dict(items=[dict(status=dict(privacyStatus='unlisted'))])),
+                               (429,dict(error=self.secret)),(302,dict(next=self.secret))]:
+            self.server.platform='youtube'
+            self.server.responses.append((status,payload))
+            with patch.object(connect,'GUARD',self.root/('case'+str(status))):
+                code,rows,_=self.run_cli('youtube','check','--video','fixture0000','--run')
+                self.assertEqual(code,2)
+                self.assertEqual(len(rows),1)
+        self.assertEqual(len(self.server.calls),3)
+        self.assertFalse((self.root/'.state').exists())
 
 
 if __name__=='__main__':

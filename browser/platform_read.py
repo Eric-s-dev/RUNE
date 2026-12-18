@@ -1,10 +1,12 @@
 """GET-only credentialled reads, limited to explicit provider paths."""
 import http.client
 import re
+import time
 from urllib.parse import urlencode
 
 import core
 from core import require
+import re
 import read_https
 
 HOSTS={'instagram':'graph.instagram.com','youtube':'youtube.googleapis.com'}
@@ -38,12 +40,15 @@ def exchange(channel, platform, path, params, secret):
 
 
 def reader(platform, secret, limit):
+    require(platform in HOSTS and 1<=limit<=(5 if platform=='instagram' else 1),'request_limit')
     remaining=limit
+    until=time.monotonic()+30
 
     def get(path, **params):
         nonlocal remaining
         require(remaining>0,'request_limit')
+        require(time.monotonic()<until,'timeout')
         remaining-=1
-        return read_https.fetch(HOSTS[platform],lambda tls: exchange(tls,platform,path,params,secret))
+        return read_https.fetch(HOSTS[platform],lambda tls: exchange(tls,platform,path,params,secret),until=until)
 
     return get

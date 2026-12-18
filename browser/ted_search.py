@@ -154,6 +154,8 @@ def execute(scope,*,confirmed=None,actor=None,guard_dir=None,emit=False):
         except core.Problem as problem:
             if str(problem) in public_guard.STOP_END:
                 report['status']=str(problem)
+            elif str(problem) in ('invalid_json','invalid_framing','encoding_denied','truncated'):
+                report['status']='validation_failed'
             raise
 
 

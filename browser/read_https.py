@@ -6,6 +6,7 @@ import re
 import signal
 import socket
 import ssl
+import time
 
 import core
 from core import require
@@ -41,7 +42,7 @@ def parse_http(reply):
 
 
 @contextmanager
-def deadline():
+def deadline(until):
     # This standalone command runs on the POSIX main thread. Bound DNS, TLS and
     # the entire read, in addition to individual socket operation timeouts.
     def stop(*unused):
@@ -49,20 +50,22 @@ def deadline():
     require(not any(signal.getitimer(signal.ITIMER_REAL)),'existing_timer')
     old=signal.signal(signal.SIGALRM,stop)
     try:
-        signal.setitimer(signal.ITIMER_REAL,15)
+        seconds=15 if until is None else min(15,until-time.monotonic())
+        require(seconds>0,'timeout')
+        signal.setitimer(signal.ITIMER_REAL,seconds)
         yield
     finally:
         signal.setitimer(signal.ITIMER_REAL,0)
         signal.signal(signal.SIGALRM,old)
 
 
-def fetch(host, exchange):
+def fetch(host, exchange, *, until=None):
     require(host in HOSTS,'invalid_host')
     # A raw fixed-peer connection must not silently work around local proxy or trust settings.
     restricted={'http_proxy','https_proxy','all_proxy','ssl_cert_file','ssl_cert_dir','sslkeylogfile'}
     require(not any(k.lower() in restricted and v for k,v in os.environ.items()),'network_policy_required')
     try:
-        with deadline():
+        with deadline(until):
             address=feeds.public_address(host)
             context=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
             context.minimum_version=ssl.TLSVersion.TLSv1_2

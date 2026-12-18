@@ -109,7 +109,9 @@ def execute(args, plan):
             return result
         except core.Problem as error:
             code=str(error)
-            report['status']=code if code in public_guard.STOP_END else 'validation_failed'
+            mapped={'authorization_required':'login_required','permission_denied':'access_denied',
+                    'application_disabled':'access_denied','upstream_error':'http_error'}.get(code,code)
+            report['status']=mapped if mapped in public_guard.STOP_END else 'validation_failed'
             raise
 
 
@@ -121,7 +123,7 @@ def main(argv):
     if args.platform=='youtube':
         print('RUNE uses YouTube API Services. Use binds you to https://www.youtube.com/t/terms\n'
               'Privacy policy: docs/connect-youtube.en.md | https://policies.google.com/privacy\n'
-              'Only the specified video ID and your own project key go to Google. No OAuth, ads, '
+              'Google receives the video ID, project key, headers and IP. No OAuth, ads, '
               'cookies or API responses stored. Local audit stores operator, time, scope digest and '
               'outcome. Optional keychain storage until delete.',file=sys.stderr)
         if args.run or args.action=='save':

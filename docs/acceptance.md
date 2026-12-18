@@ -34,9 +34,9 @@ python3 -I -S -B tests/guides.py
 | [lifecycle.py](../tests/lifecycle.py) | 16 | OK |
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [ted.py](../tests/ted.py) | 11 | OK |
-| [connectors.py](../tests/connectors.py) | 6 | OK |
+| [connectors.py](../tests/connectors.py) | 7 | OK |
 | [guides.py](../tests/guides.py) | 27 | OK |
-| **Total** | **305** | **OK** |
+| **Total** | **306** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
