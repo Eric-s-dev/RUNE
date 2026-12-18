@@ -17,6 +17,7 @@ def keychain(platform, action):
     terminal()
     require(sys.platform=='darwin','macos_required')
     require(platform in ('instagram','youtube'),'invalid_platform')
+    require(platform!='instagram' or action in ('status','delete'),'keychain_disabled')
     verb={'save':'add','delete':'delete','read':'find','status':'find'}[action]
     cmd=['/usr/bin/security',verb+'-generic-password','-s','RUNE.read.'+platform,'-a','local']
     if action=='save':

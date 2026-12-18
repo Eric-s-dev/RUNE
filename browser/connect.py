@@ -50,6 +50,8 @@ def options(argv):
     parser.add_argument('--task')
     parser.add_argument('--video',help='One public video ID')
     args=parser.parse_args(argv)
+    if args.platform=='instagram':
+        require(not args.keychain and args.action!='save','keychain_disabled')
     if args.action in AUTH:
         require(not args.run and not args.keychain,'invalid_arguments')
     elif args.action=='retention':
@@ -169,6 +171,8 @@ def cli(argv):
     except Exception as exc:
         code=str(exc) if isinstance(exc,core.Problem) and str(exc) in SAFE else 'local_error'
         receipt=dict(error=code)
+        if isinstance(exc,ig.ShapeError):
+            receipt['diagnostic']=exc.diagnostic
         if isinstance(exc,provider_errors.Failure):
             receipt.update(exc.details)
         if isinstance(exc,core.Problem) and hasattr(exc,'next_allowed_at'):
