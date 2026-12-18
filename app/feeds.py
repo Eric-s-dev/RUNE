@@ -135,13 +135,64 @@ def xml_root(body):
         raise Problem("invalid_xml") from None
 
 
+_BLOCK_TAGS = frozenset("""
+    address article aside blockquote br caption dd details dialog div dl dt fieldset
+    figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li main menu nav
+    ol p pre section summary table tbody td tfoot th thead tr ul
+""".split())
+
+
 def _field(entry, name):
     element = entry.find(name)
-    return '' if element is None else ''.join(element.itertext())
+    if element is None:
+        return ''
+    parts = []
+
+    def boundary():
+        if parts and not parts[-1][-1].isspace():
+            parts.append('\n')
+
+    def visit(node):
+        if node.text:
+            parts.append(node.text)
+        for child in node:
+            block = child.tag.rsplit('}',1)[-1].lower() in _BLOCK_TAGS
+            if block:
+                boundary()
+            visit(child)
+            if block:
+                boundary()
+            if child.tail:
+                parts.append(child.tail)
+
+    visit(element)
+    return ''.join(parts)
+
+
+def _without_date_comments(raw):
+    # Only balanced trailing comments may follow the zone. Ignore quoted parentheses.
+    start = raw.find('(')
+    if start == -1:
+        return raw
+    depth = 0
+    escaped = False
+    for char in raw[start:]:
+        if escaped:
+            escaped = False
+        elif char == '(':
+            depth += 1
+        elif not depth:
+            require(char.isspace(), 'invalid_time')
+        elif char == ')':
+            depth -= 1
+        elif char == '\\':
+            escaped = True
+    require(depth == 0, 'invalid_time')
+    return raw[:start]
 
 
 def _rss_date(raw):
-    text = raw.strip()
+    text = _without_date_comments(raw).strip()
     require(re.search(r'\s[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?\s+'
                       r'(?:[+-](?:[01][0-9]|2[0-3])[0-5][0-9]|[a-zA-Z]+)$',text), 'invalid_time')
     try:

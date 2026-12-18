@@ -642,6 +642,32 @@ class Feeds(Db):
         self.assertEqual(feeds.parse_feed(body,'atom')[0]['text'],'GEO\nstart inner tail')
         self.assertEqual(self.add(feeds.parse_feed(body.replace(b'tail',b'hiring'),'atom'))['filtered'],{'excluded':1})
 
+    def test_feed_block_boundaries_preserve_exclusions(self):
+        samples = (b'<p>GEO pricing</p><p>hiring</p><p>now</p>',
+                   b'<b>G</b>EO pricing<br/>hiring<br/>now',
+                   b'<div xmlns="http://www.w3.org/1999/xhtml"><b>G</b>EO pricing'
+                   b'<section><span>hir<i>in</i>g</span></section>now</div>')
+        for index, markup in enumerate(samples):
+            with self.subTest(markup=markup):
+                rows = feeds.parse_feed(RSS.replace(b'GEO quote',markup),f'rss{index}')
+                result = self.add(rows)
+                self.assertEqual(result['added'],0)
+                self.assertEqual(result['filtered'],{'excluded':1})
+                self.assertEqual(rows[0]['text'].split(),['GEO','pricing','hiring','now'])
+        self.assertEqual(core.details(self.db,'one')['total'],0)
+
+    def test_rss_trailing_comments(self):
+        for zone, expected in ((b'+0000 (UTC)', '12:00:01'), (b'+0900 (KST)', '03:00:01'),
+                               (b'GMT(local (time)) (extra)', '12:00:01'),
+                               (br'GMT (escaped \) here)', '12:00:01')):
+            with self.subTest(zone=zone):
+                row = feeds.parse_feed(RSS.replace(b'GMT',zone),'rss')[0]
+                self.assertEqual(row['published'],'2026-09-01T'+expected+'+00:00')
+        for zone in (b'+09 (KST)',b'+1260 (UTC)',b'(UTC)',b'XYZ (UTC)',b'+0900 (KST) junk',
+                     b'+0900 (KST'):
+            with self.subTest(zone=zone), self.assertRaisesRegex(core.Problem,'invalid_time'):
+                feeds.parse_feed(RSS.replace(b'GMT',zone),'rss')
+
     def test_rss_offsets_and_batch(self):
         base = RSS.replace(b'12:00:01',b'01:00:01')
         for zone in (b'+09',b'+1260',b'+2400',b'-1661',b'0900',b'+0900 junk'):
