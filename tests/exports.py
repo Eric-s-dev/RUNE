@@ -149,6 +149,32 @@ class Projection(unittest.TestCase):
             exports.approved(self.db,'absent',{})
         self.assertEqual(exports.approved(self.db,'demo',{'query':"' OR 1=1 --"})['total'],0)
 
+    def test_paged_byte_limits_context_and_private_notes(self):
+        items = [dict(SAMPLE,source_id=str(i),context='=A1'+'中'*1000) for i in range(105)]
+        core.ingest(self.db,'demo',items,'json','fixture')
+        for ids in (list(range(1,101)),list(range(101,106))):
+            core.review(self.db,'demo',ids,'approved','+private')
+        server = mcp.Server(self.db,'demo',allow_export=True,allow_export_context=True)
+        after, seen = 0, []
+        while after is not None:
+            page = server.invoke('export_approved',dict(limit=100,after_id=after,include_context=True))
+            self.assertLessEqual(len(exports.json_bytes(page)),exports.AGENT_BYTES)
+            self.assertNotIn('private',core.dumps(page))
+            self.assertEqual(page['items'][0]['context'],items[0]['context'])
+            seen.extend(r['id'] for r in page['items'])
+            self.assertLessEqual(len(seen),105)
+            after = page['next_after_id']
+        self.assertEqual(seen,list(range(1,106)))
+        for key in ('include_note','include_notes'):
+            with self.assertRaises(mcp.Fault):
+                server.call(dict(name='export_approved',arguments={key:True}))
+        with patch.object(exports,'AGENT_BYTES',100), self.assertRaisesRegex(core.Problem,'export_item_too_large'):
+            server.invoke('export_approved',dict(limit=1))
+        local = exports.approved(self.db,'demo',{},limit=10,include_context=True,include_notes=True)
+        row = rows(exports.serialize(local,'csv'))[0]
+        self.assertTrue(row['context'].startswith("'="))
+        self.assertEqual(row['note'],"'+private")
+
     def test_limits_fail_without_partial_results(self):
         self.add(101)
         with self.assertRaisesRegex(core.Problem,'export_too_large'):
@@ -198,7 +224,8 @@ class Projection(unittest.TestCase):
                 server.call(dict(name='export_approved',arguments={bad:'value'}))
         reply=server.call(dict(name='export_approved'))
         self.assertTrue(reply['isError'])
-        self.assertEqual(json.loads(reply['content'][0]['text']),{'error':'export_too_large'})
+        self.assertEqual(json.loads(reply['content'][0]['text'])['error'],'export_too_large')
+        self.assertIn('limit',reply['content'][0]['text'])
 
 
 class Download(HTMLParser):
@@ -340,6 +367,24 @@ class Workflow(unittest.TestCase):
         self.assertEqual((receipt['added'],receipt['duplicates'],sum(receipt['filtered'].values())),(5,1,6))
         replay=self.run_cli(*args)
         self.assertEqual((replay['added'],replay['duplicates']),(0,6))
+
+    def test_optional_fields_and_cli_pages(self):
+        self.seed()
+        self.run_cli('review','sales','approved','1','4','--note','synthetic note')
+        page = self.run_cli('export','sales','--limit','1','--include-context','--include-notes')
+        self.assertEqual(page['next_after_id'],1)
+        self.assertEqual(page['items'][0]['note'],'synthetic note')
+        self.assertIsNone(self.run_cli('export','sales','--limit','1','--after-id','1')['next_after_id'])
+        with self.desk('--allow-export') as web:
+            form=Download(web('?panel=approved_export&status=approved&include_context=yes&include_notes=yes'))
+            result=json.loads(web('approved',dict(form.hidden,format='json')))
+            self.assertEqual(result['items'][1]['note'],'synthetic note')
+            self.assertTrue(result['items'][1]['context'])
+        args = ('export_approved',dict(include_context=True,limit=1,after_id=1))
+        self.assertEqual(self.call(['--allow-export'],[args])[1],[-32602])
+        item = self.call(['--allow-export','--allow-export-context'],[args])[1][0]['items'][0]
+        self.assertTrue(item['context'])
+        self.assertNotIn('note',item)
 
     def test_cli_mcp_desk_roundtrip(self):
         self.seed()

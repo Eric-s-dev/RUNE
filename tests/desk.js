@@ -86,7 +86,11 @@ function inspect(kind, language) {
             box.textContent.includes('+50') && box.textContent.includes('+30'), 'score evidence');
       button('aside .approve button');
     } else {
-      check(find('aside form').getAttribute('action') === './approved', 'download target');
+      check(find('aside form[method=post]').getAttribute('action') === './approved', 'download target');
+      const options = find('aside form[method=get]');
+      check(options && !options.querySelector('[name=csrf]') &&
+            !options.querySelector('[type=checkbox]:checked') &&
+            options.querySelectorAll('[type=checkbox]').length === 2, 'default export fields');
       button('aside [value="json"]');
       button('aside [value="csv"]');
     }

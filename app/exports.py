@@ -44,7 +44,7 @@ def _summary(task, row):
 
 
 @core.consistent_read
-def approved(db, task, filters, *, agent=False):
+def approved(db, task, filters, *, agent=False, limit=None, include_context=False, include_notes=False):
     """One read snapshot. Reject overflow instead of emitting a partial set."""
     core.require(isinstance(filters, dict) and set(filters) <= set(FILTERS)
                  and all(type(v) is (int if k in NUMBER_FILTERS else str) for k,v in filters.items()),
@@ -52,30 +52,57 @@ def approved(db, task, filters, *, agent=False):
     where, values = core.matching(db, task, status='approved', **filters)
     ceiling = AGENT_ROWS if agent else MAX_ROWS
     byte_limit = AGENT_BYTES if agent else MAX_BYTES
+    core.require(not (agent and include_notes) and type(include_notes) is bool
+                 and type(include_context) is bool,'invalid_filter')
+    if limit is not None:
+        with core.validating('limit',f'1..{ceiling}'):
+            core.require(type(limit) is int and 1 <= limit <= ceiling,'invalid_range')
+        ceiling = limit
     sql = """WITH chosen AS (
              SELECT id, status, score, evidence, reasons, observed""" + where + """
              ORDER BY id LIMIT ?)
-             SELECT chosen.*, h.current AS reviewed_state, h.at AS reviewed_at
+             SELECT chosen.*, h.current AS reviewed_state, h.at AS reviewed_at, h.note AS note
              FROM chosen LEFT JOIN history h ON h.rowid=(
              SELECT max(rowid) FROM history WHERE lead=chosen.id)
              ORDER BY chosen.id"""
     records = []
-    used = 0
+    report = dict(schema=SCHEMA, task=task, status='approved', total=0,
+                  items=records, items_sha256='0'*64)
+    if include_context:
+        report['include_context'] = True
+    if include_notes:
+        report['include_notes'] = True
+    if limit is not None:
+        report['next_after_id'] = None
+    # Reserve space for the longest possible cursor and count. Account for
+    # the exact UTF-8 size of each record and the separator in json.dumps.
+    used = len(json_bytes(report)) + len(str(ceiling))-1 + (15 if limit is not None else 0)
     cursor = db.execute(sql, values+[ceiling+1])
     try:
         for row in cursor:
-            core.require(len(records) < ceiling, 'export_too_large')
+            if len(records) == ceiling:
+                core.require(limit is not None, 'export_too_large')
+                report['next_after_id'] = records[-1]['id']
+                break
             item = _summary(task, row)
-            used += len(core.dumps(item).encode('utf-8'))
-            core.require(used < byte_limit, 'export_too_large')
+            if include_context:
+                evidence = core.decode(row['evidence'])
+                item.update(context=evidence.get('context'),context_truncated=evidence.get('context_truncated',False))
+            if include_notes:
+                item['note'] = row['note']
+            used += len(core.dumps(item).encode('utf-8')) + (2 if records else 0)
+            if used > byte_limit:
+                core.require(limit is not None,'export_too_large')
+                core.require(records,'export_item_too_large')
+                report['next_after_id'] = records[-1]['id']
+                break
             records.append(item)
     finally:
         cursor.close()
     # Keep each parameter list well below SQLite's historical parameter limit.
     for start in range(0,len(records),500):
         core.check_intake_links(db,task,[item['id'] for item in records[start:start+500]])
-    report = dict(schema=SCHEMA, task=task, status='approved', total=len(records),
-                  items=records, items_sha256=core.digest(records))
+    report.update(total=len(records),items_sha256=core.digest(records))
     core.require(len(json_bytes(report)) <= byte_limit, 'export_too_large')
     return report
 
@@ -106,15 +133,21 @@ def serialize(report, fmt):
         return json_bytes(report)
     text = io.StringIO(newline='')
     writer = csv.writer(text, quoting=csv.QUOTE_ALL, lineterminator='\r\n')
-    writer.writerow(COLUMNS)
+    columns = COLUMNS
+    if report.get('include_context'):
+        columns += ('context','context_truncated')
+    if report.get('include_notes'):
+        columns += ('note',)
+    writer.writerow(columns)
     for item in report['items']:
-        writer.writerow(_cell(item[key]) for key in COLUMNS)
+        writer.writerow(_cell(item[key]) for key in columns)
     data = text.getvalue().encode('utf-8')
     core.require(len(data) <= MAX_BYTES, 'export_too_large')
     return data
 
 
 def receipt(report, fmt, data):
-    return dict(task=report['task'], status='approved', total=report['total'],
+    cursor = {k:report[k] for k in ('next_after_id',) if k in report}
+    return dict(**cursor, task=report['task'], status='approved', total=report['total'],
                 format=fmt, bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
                 items_sha256=report['items_sha256'])

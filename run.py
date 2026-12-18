@@ -165,6 +165,9 @@ def parser():
         ls.add_argument('--'+k, type=int, default=n)
     ls.add_argument('--order',choices=['score','time','oldest','arrival'],default='score')
     download = command('export', 'Export all approved summaries matching the filters, in arrival order')
+    download.add_argument('--limit',type=int,help='Page size 1..2000. Continue with --after-id')
+    download.add_argument('--include-context',action='store_true')
+    download.add_argument('--include-notes',action='store_true',help='Include the approval note locally')
     download.add_argument('--format', choices=('json','csv'),default='json')
     download.add_argument('--output', type=Path, help='New file in an existing private folder. Default: stdout')
     for field in exports.TEXT_FILTERS:
@@ -183,6 +186,8 @@ def parser():
         s.add_argument('--allow-review',action='store_true')
         s.add_argument('--allow-export',action='store_true',
                        help='Allow filtered approved summaries, without server-side file paths')
+        if mode in ('mcp','preview'):
+            s.add_argument('--allow-export-context',action='store_true',help='Permit include_context with --allow-export')
         if mode == 'mcp':
             s.add_argument('--ephemeral',choices=('geo','logistics'),
                            help='Start one empty in-memory task. Ignore --state. Discard on exit')
@@ -302,10 +307,13 @@ def execute(db, args):
             return dict(received=0,added=0,duplicates=0,filtered={},task=t)
         return core.ingest(db,t,items,'feed:'+spec['url'],spec['basis'])
     if op == 'export':
-        report = exports.approved(db, t, {key:getattr(args,key) for key in exports.FILTERS})
+        report = exports.approved(db, t, {key:getattr(args,key) for key in exports.FILTERS},limit=args.limit,
+                                  include_context=args.include_context,include_notes=args.include_notes)
         data = exports.serialize(report, args.format)
         if args.output is None:
             sys.stdout.buffer.write(data)
+            if args.limit is not None and args.format=='csv':
+                print(core.dumps(exports.receipt(report,args.format,data)),file=sys.stderr)
             return
         storage.save_export(args.output, args.format, data)
         return exports.receipt(report, args.format, data)
@@ -319,7 +327,7 @@ def execute(db, args):
         core.clean(args.selection_basis,240)
     if op == 'mcp':
         return mcp.Server(db,t,args.selection_basis,args.allow_review,args.browser_run,
-                          allow_export=args.allow_export).serve()
+                          allow_export=args.allow_export,allow_export_context=args.allow_export_context).serve()
     if op == 'desk':
         intake_session = None
         if any(x is not None for x in (args.intake_source,args.intake_basis,args.intake_kind)):
@@ -428,6 +436,9 @@ def main():
             options.append('--allow-review')
         if args.allow_export:
             options.append('--allow-export')
+        if args.allow_export_context:
+            core.require(args.allow_export,'allow_export_required')
+            options.append('--allow-export-context')
         if args.selection_basis:
             selection.excerpt(args.selection_basis,240)
             core.require(not args.selection_basis.startswith('-'),'invalid_selection_basis')

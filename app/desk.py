@@ -18,7 +18,7 @@ import intake_desk
 import intake_views
 
 from labels import LANGUAGES
-from views import render, receipt, check_query, review_return
+from views import render, receipt, check_query, review_return, EXPORT_OPTIONS, export_options
 
 
 class GuidedSample:
@@ -87,7 +87,7 @@ class Page(BaseHTTPRequestHandler):
             if u.scheme or u.netloc or (not intake_page and u.path not in (s.prefix+'/', s.prefix+'/export')):
                 return self.reply(404,'Not found')
             core.require(not u.fragment and not re.search(r'%(?![a-fA-F0-9]{2})', u.query))
-            params = (parse_qs(u.query, max_num_fields=18, errors='strict',
+            params = (parse_qs(u.query, max_num_fields=22, errors='strict',
                                strict_parsing=True, keep_blank_values=True) if u.query else {})
             core.require(all(len(values) == 1 for values in params.values()))
             check_query({k:v[0] for k,v in params.items()}, page_export=u.path == s.prefix+'/export')
@@ -174,11 +174,11 @@ class Page(BaseHTTPRequestHandler):
                         return self.reply(409, receipt(ui,error='stale_plan'))
                     raise
             elif self.path == s.prefix+'/approved' and s.allow_export:
-                core.require(not ids and set(data) == {'format','filters','expected'})
+                core.require(not ids and set(data)-EXPORT_OPTIONS.keys() == {'format','filters','expected'})
                 fmt = data['format']
                 core.require(fmt in ('csv','json'))
                 try:
-                    report = exports.approved(s.db, s.task, core.decode(data['filters']))
+                    report = exports.approved(s.db, s.task, core.decode(data['filters']), **export_options(data))
                     if not report['total'] or report['items_sha256'] != data['expected']:
                         return self.reply(409, receipt(ui, error='export_changed'))
                     raw = exports.serialize(report, fmt)

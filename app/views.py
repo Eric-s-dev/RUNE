@@ -358,23 +358,39 @@ def evidence_panel(t, item):
     return body + f'<details><summary>{t["raw"]}</summary><pre>{raw}</pre></details>'
 
 
-def export_panel(t, db, task, params, csrf):
+EXPORT_OPTIONS = {'include_context':'context','include_notes':'note'}
+
+
+def export_options(fields):
+    core.require(all(fields[key]=='yes' for key in EXPORT_OPTIONS if key in fields))
+    return {key:True for key in EXPORT_OPTIONS if key in fields}
+
+
+def export_panel(t, db, task, params, csrf, q):
     selected = {key:params[key] for key in exports.FILTERS if params[key]}
     body = f'<h2>{t["approved_export"]}</h2>'
     try:
-        report = exports.approved(db, task, selected)
+        options = export_options(q)
+        report = exports.approved(db, task, selected, **options)
     except core.Problem as err:
         if str(err) != 'export_too_large':
             raise
         return body + f'<p>{t["export_large"]}</p>'
     if not report['total']:
         return body + f'<p>{t["no_rows"]}</p>'
+    extras = ''.join(hidden(key,'yes') for key in options)
+    controls = ''.join(f'<label><input type="checkbox" name="{key}" value="yes"'
+                       f'{" checked" if key in options else ""}> {t[label]}</label>'
+                       for key,label in EXPORT_OPTIONS.items())
+    scope_fields = ''.join(hidden(k,v) for k,v in params.items() if v!='')
+    body += (f'<form method="get" action="./">{scope_fields}{hidden("panel","approved_export")}'
+             f'{controls}<button>{t["search"]}</button></form>')
     count = t['export_count'].format(n=report['total'])
     scope = kv(t['status'], t['approved'])
     scope += ''.join(kv(t[key], h(value)) for key,value in selected.items())
     return body + f"""<section class="points"><b>{count}</b><dl>{scope}</dl></section>
     <p>{t['export_scope']}</p><p>{t['export_privacy']}</p>
-    <form method="post" action="./approved">{csrf}
+    <form method="post" action="./approved">{csrf}{extras}
     {hidden('filters',core.dumps(selected))}{hidden('expected',report['items_sha256'])}
     <nav><button class="accent" name="format" value="json">↓ JSON</button>
     <button name="format" value="csv">↓ CSV</button></nav></form>
@@ -385,6 +401,8 @@ def check_query(q, *, page_export=False):
     fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status'}
     if not page_export:
         fields.update(('panel', 'id'))
+        if q.get('panel')=='approved_export':
+            fields.update(EXPORT_OPTIONS)
     core.require(set(q) <= fields)
     for name in set(NUMERIC) | {'id'}:
         if name in q:
@@ -442,7 +460,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
         content = (f'<h2>{t["license"]} · {notice.SPDX}</h2><p>{t["rights"]}</p>'
                    f'<pre lang="en">{h(notice.terms())}</pre>')
     if panel == 'approved_export':
-        content = export_panel(t,db,task,params,csrf)
+        content = export_panel(t,db,task,params,csrf,q)
     if panel == 'browser':
         content = browser_panel(t,db,task,params,csrf,allow_stop,demo)
     if panel == 'channels':
