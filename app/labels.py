@@ -5,6 +5,9 @@ LANGUAGES = {'zh': '简体中文', 'en': 'English', 'ko': '한국어'}
 
 # Chinese, English and Korean, in the order above.
 TEXT = {
+    'ig_notice': ('Instagram 评论仅供互动审核，不代表同意营销。',
+                  'Instagram interaction only. No marketing consent.',
+                  'Instagram 댓글은 상호작용 검토 전용이며 마케팅 동의를 의미하지 않습니다.'),
     'title': ('线索审核', 'Lead review', '문의 검토'),
     'support': ('工单导入','Ticket intake','문의 티켓 가져오기'),
     'revision': ('工单版本','Ticket revision','티켓 버전'),

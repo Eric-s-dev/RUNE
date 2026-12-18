@@ -273,7 +273,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 검증 및 문제 해결
 
-**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 12개 묶음에서 66개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
+**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 13개 묶음에서 68개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
 
 <!-- example: quickCheck -->
 ```sh
@@ -295,6 +295,7 @@ python3 -I -S -B tests/support.py
 python3 -I -S -B tests/lifecycle.py
 python3 -I -S -B tests/titlehost.py
 python3 -I -S -B tests/ted.py
+python3 -I -S -B tests/connectors.py
 python3 -I -S -B tests/guides.py
 ```
 

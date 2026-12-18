@@ -123,6 +123,7 @@ def in_range(name, value):
 
 INTAKE_PREFIX = 'rune_form_'
 SUPPORT_PREFIX = 'rune_case_'
+IG_INTERACTION = INTAKE_PREFIX + 'instagram_interaction'
 
 
 PROFILE_FIELDS = frozenset(('alias','bio','author_ref'))

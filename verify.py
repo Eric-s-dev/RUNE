@@ -67,6 +67,8 @@ QUICK = {
     'ted': ('Search.test_preview_is_offline_and_narrow',
             'Search.test_wire_sends_only_the_fixed_public_request',
             'Search.test_projection_unique_review_and_approved_export'),
+    'connectors': ('Live.test_offline_and_interactive_gates',
+                   'Live.test_retention_plan_review_export_withdraw_erase'),
     'guides': ('Documentation.test_local_links', 'Documentation.test_language_parity',
                'Walkthrough.test_quick_start'),
 }

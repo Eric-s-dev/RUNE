@@ -153,7 +153,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(blocks['quickCheck'], 'python3 -I -S -B verify.py')
         names = [Path(shlex.split(line)[-1]).stem for line in blocks['verify'].splitlines()]
         self.assertEqual(names, list(verify.QUICK))
-        self.assertEqual(sum(map(len, verify.QUICK.values())), 66)
+        self.assertEqual(sum(map(len, verify.QUICK.values())), 68)
         for name, cases in verify.QUICK.items():
             tree = ast.parse((ROOT/'tests'/(name+'.py')).read_text('utf-8'))
             methods = {f'{cls.name}.{m.name}' for cls in tree.body if isinstance(cls, ast.ClassDef)
@@ -166,7 +166,7 @@ class Documentation(unittest.TestCase):
         import verify
         success = b'Ran 1 test in 1.1s\n\nOK\n'
         sentinel = 'synthetic-sensitive-output'
-        failure = b'FAIL: test_sample (Example)\n' + sentinel.encode() + b'\n'
+        failure = b'FAIL: test_sample (Example)\nTimeoutError: ' + sentinel.encode() + b'\n'
         for code, log in [(1, failure), (2, success), (0, b''), (0, b'Ran 0 tests in 0s\nOK\n'),
                           (0, success.replace(b'1 test', b'2 tests')), (0, success+b'unexpected\n')]:
             result = subprocess.CompletedProcess([], code, sentinel.encode(), log)
@@ -178,6 +178,7 @@ class Documentation(unittest.TestCase):
                 self.assertEqual(invoke.call_args.args[0][1:4], ['-I', '-S', '-B'])
                 if code == 1:
                     self.assertEqual(row['failed'], ['test_sample'])
+                    self.assertEqual(row['failure_types'], ['TimeoutError'])
         result = subprocess.CompletedProcess([], 0, b'', success.replace(b'OK', b'OK (skipped=1)'))
         with patch.object(subprocess, 'run', return_value=result):
             self.assertEqual(verify.run_suite('check', [], {})['skipped'], 1)

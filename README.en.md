@@ -273,7 +273,7 @@ See the [offline MCP check](docs/guide.en.md#mcp) and [host configuration matrix
 
 ## Verification and troubleshooting
 
-**Start with a quick check.** From the source root run the command below. It covers 66 tests across twelve suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+**Start with a quick check.** From the source root run the command below. It covers 68 tests across thirteen suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
 
 <!-- example: quickCheck -->
 ```sh
@@ -295,6 +295,7 @@ python3 -I -S -B tests/support.py
 python3 -I -S -B tests/lifecycle.py
 python3 -I -S -B tests/titlehost.py
 python3 -I -S -B tests/ted.py
+python3 -I -S -B tests/connectors.py
 python3 -I -S -B tests/guides.py
 ```
 

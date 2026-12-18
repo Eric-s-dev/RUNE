@@ -29,6 +29,9 @@ def _summary(task, row):
     points = core.decode(row['reasons'])['points']
     core.require(sum(points.values()) == row['score'], 'score_mismatch')
     text = evidence['text']
+    if evidence['platform']==core.IG_INTERACTION:
+        # Preserve the existing CSV and JSON schemas and hash the original evidence.
+        text = '[Instagram interaction only. No marketing consent.] '+text
     return dict(task=task, id=row['id'], status='approved',
                 platform=evidence['platform'], source_id=evidence.get('source_id'),
                 url=evidence.get('url'), region=evidence.get('region'),

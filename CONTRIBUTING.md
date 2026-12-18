@@ -60,6 +60,7 @@ python3 -I -S -B tests/support.py
 python3 -I -S -B tests/lifecycle.py
 python3 -I -S -B tests/titlehost.py
 python3 -I -S -B tests/ted.py
+python3 -I -S -B tests/connectors.py
 python3 -I -S -B tests/guides.py
 git diff --check
 git diff --cached --check

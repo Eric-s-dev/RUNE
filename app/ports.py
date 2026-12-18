@@ -83,6 +83,11 @@ def sources(platform=None, capability=None):
                           third_party_costs='provider_dependent',
                           guides={'zh': 'docs/costs.md', 'en': 'docs/costs.en.md', 'ko': 'docs/costs.ko.md'})
     # These separate operator programs are not tools. This server never calls them.
+    data['standalone_reads'] = dict(
+        instagram=dict(guide='docs/connect-instagram.md',scope='owned_media_interaction_review',
+                       live_verified=False,mcp_callable=False),
+        youtube=dict(guide='docs/connect-youtube.md',scope='public_video_check_only',
+                     live_verified=False,mcp_callable=False))
     data['optional_public_readers'] = dict(
         eu_title=dict(guide='docs/title-bridge.md',live_verified=False,
                       last_public_attempt='access_denied',mcp_callable=False),

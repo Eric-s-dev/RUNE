@@ -208,6 +208,8 @@ def table(t, params, result, writable):
         check = f'<input type="checkbox" name="ids" value="{i}" aria-label="{t["id"]} {i}">' if writable else ''
         terms = list(dict.fromkeys(w for words in item['matches'].values() for w in words))
         source = h(item['platform'])
+        if item['platform']==core.IG_INTERACTION:
+            source+='<br>'+h(t['ig_notice'])
         state = item['status']
         score = item['score']
         values = [
@@ -323,6 +325,8 @@ def evidence_panel(t, item):
     record, reasons = item['evidence'], item['reasons']
     why = reasons['points']
     body = f'<h2>{t["evidence"]} #{item["id"]}</h2><blockquote dir="auto">{h(record["text"])}</blockquote>'
+    if record['platform']==core.IG_INTERACTION:
+        body+='<p>'+h(t['ig_notice'])+'</p>'
     if record.get('context'):
         body += f'<small>{t["context"]}</small><p dir="auto">{h(record["context"])}</p>'
     body += '<section class="points"><b>'+t['points'].format(n=item['score'])+'</b>'
