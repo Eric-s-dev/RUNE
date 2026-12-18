@@ -23,7 +23,7 @@
 
 ## 플러그인으로 시작하기
 
-`main` 병합 후 사용할 호스트 하나를 고르세요. 지금 개발판을 쓰려면 아래 브랜치 표기를 따르세요. POSIX, 쓰기 가능한 `HOME`과 호스트 `PATH`에 SQLite 지원 `python3` ≥ 3.9가 필요합니다. 제한된 환경에서는 인터프리터 검색부터 확인하세요. 패키지에 훅, 네트워크 서비스, 백그라운드 작업이 없습니다. 다운로드는 호스트나 터미널에서 합니다.
+기본 소스는 `main`입니다. 사용할 호스트 하나를 고르세요. 지금 개발판을 쓰려면 아래 브랜치 표기를 따르세요. POSIX, 쓰기 가능한 `HOME`과 호스트 `PATH`에 SQLite 지원 `python3` ≥ 3.9가 필요합니다. 제한된 환경에서는 인터프리터 검색부터 확인하세요. 패키지에 훅, 네트워크 서비스, 백그라운드 작업이 없습니다. 다운로드는 호스트나 터미널에서 합니다.
 
 | 호스트 | 설치 | 등록 확인 | 업그레이드 | 제거 |
 | --- | --- | --- | --- | --- |
@@ -48,22 +48,61 @@
 )
 ```
 
-호스트를 재시작하고 신뢰 및 서버 승인을 직접 확인한 뒤 `list_tasks`만 요청하세요. 빈 목록이라도 응답이 오면 연결된 것입니다. 제거 후 등록 여부를 다시 확인하세요. 2026-12-19에 격리 설정, 추적 파일 아카이브와 모의 상위 버전으로 확인했습니다. 로그인, 모델 실행, GitHub 다운로드 검증은 하지 않았습니다. Claude Code 2.1.349는 `plugin:rune:rune`을 등록했고 미신뢰 폴더에서 `Not checked`를 표시했습니다. [호스트 정리 정책](https://code.claude.com/docs/en/plugins/loading)에 따라 `.orphaned_at` 캐시는 최소 14일, 마지막 플러그인 삭제 후에는 더 오래 남을 수 있습니다. Codex 0.178.0은 `mcpServerStatus/list`에서 도구 6개를 찾았습니다. 제거 후 마켓 캐시 폴더만 비어 있었습니다. 둘 다 로컬 Git 테스트 저장소에서 업그레이드했습니다. Antigravity 1.6.0은 엄격한 검증, 설치, 교체, 제거에 성공했습니다. 플러그인 목록에는 스킬과 서버가 하나씩 있었지만 `agy mcp list`에는 없어 연결은 미확인입니다. Cursor 플러그인은 제공하지 않습니다. 문서가 리디렉션되었고 `agent --plugin-dir`과 `mcp list`에서 서버가 보이지 않았습니다.
+호스트를 재시작하고 신뢰 및 서버 승인을 직접 확인한 뒤 `list_tasks`만 요청하세요. 빈 목록이라도 응답이 오면 연결된 것입니다. 제거 후 등록 여부를 다시 확인하세요. 2026-12-19에 격리 설정, 추적 파일 아카이브와 모의 상위 버전으로 확인했습니다. 로그인, 모델 실행, GitHub 다운로드 검증은 하지 않았습니다. Claude Code 2.1.349는 `plugin:rune:rune`을 등록했고 미신뢰 폴더에서 `Not checked`를 표시했습니다. [호스트 정리 정책](https://code.claude.com/docs/en/plugins/loading)에 따라 `.orphaned_at` 캐시는 최소 14일, 마지막 플러그인 삭제 후에는 더 오래 남을 수 있습니다. Codex 0.178.0은 `mcpServerStatus/list`에서 도구 6개를 찾았습니다. 제거 후 마켓 캐시 폴더만 비어 있었습니다. 둘 다 로컬 Git 테스트 저장소에서 업그레이드했습니다. Antigravity 1.6.0은 엄격한 검증, 설치, 교체, 제거에 성공했습니다. 플러그인 목록에는 스킬과 서버가 하나씩 있었지만 `agy mcp list`에는 없어 연결은 미확인입니다. Cursor 플러그인은 제공하지 않습니다. 문서가 리디렉션되었고 `agent --plugin-dir`과 `mcp list`에서 서버가 보이지 않았습니다. 2026-12-19에 총괄 담당자가 별도 격리 환경에서 로컬 압축본으로 설치한 결과 `claude mcp list`에 `plugin:rune:rune … ✔ Connected`가 표시됐습니다.
 
 **작업 폴더를 설치하지 마세요.** 세 호스트 모두 가상 `private/` 파일을 복사했습니다. 개발 시 `pkg=$(mktemp -d) && git archive HEAD | tar -x -C "$pkg"`처럼 깨끗한 아카이브를 사용하세요. 로컬 마켓에서는 저장소 대신 `"$pkg"`를 지정하고 제거할 때까지 유지하세요. Codex 디렉터리 원본을 갱신하면 설치를 다시 실행하세요. Git 기반 Codex 캐시에는 호스트가 생성한 `.git`이 포함될 수 있습니다.
 
 ### 본인 터미널에서 권한 설정
 
-기본 도구는 읽기 5개와 `create_task`입니다. 빈 작업은 허가를 뜻하지 않습니다. 신뢰할 수 있는 설치 루트에서 실행하세요. Claude Code는 `installPath`(로컬이면 `readFromFolder` 우선), Codex는 `transport.cwd`, Antigravity는 `path`에서 확인합니다. 셸 권한이 있는 호스트도 실행할 수 있으므로 명령 승인을 유지하세요. 모델에 실행을 맡기거나 허가 근거를 공유하지 마세요.
+기본으로 전체 목록을 읽고 `create_task`로 빈 작업을 만들 수 있습니다. 위 목록에서 설치 출처를 확인하고 터미널 승인 기능을 켜 두세요. 권한 명령은 **본인이 직접** 실행하세요. 설치 폴더는 자동으로 찾습니다. 별도로 실행하는 `mcp`와 `mcp TASK`에는 적용되지 않습니다.
 
-`python3 -I -S -B run.py grant show`로 혼자 확인하세요. 아래 예는 다음 플러그인 실행부터 전체 저장소 권한을 한 번에 교체합니다. 필요한 옵션만 남기고 터미널에서 개인정보 없는 허가 근거와 작업자 코드를 먼저 설정하세요. 변경 후 기존 연결을 모두 닫고 다시 연결하세요. 일반 `mcp`와 `mcp TASK`는 이 권한을 읽지 않습니다.
+**검토와 내보내기**　아래에서 한 줄만 복사하세요. `grant set`은 저장소 전체의 권한을 매번 통째로 교체합니다. 변경 후 기존 연결을 모두 끊고 다시 연결하세요.
 
-<!-- example: grantPlugin -->
+Claude Code
+
+<!-- example: grantClaudeReview -->
 ```sh
-python3 -I -S -B run.py grant set --import-basis "${IMPORT_REF:?}" --selection-basis "${SELECTION_REF:?}" --allow-review --allow-export --allow-export-context --operator "${OPERATOR:?}"
+root=$(claude plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for x in json.load(sys.stdin) if x["id"]=="rune@rune-local" and x["enabled"]]; print(p.get("readFromFolder") or p["installPath"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
 ```
 
-`python3 -I -S -B run.py grant revoke`로 모두 철회하고 다시 연결하세요. 권한 파일이 잘못되면 읽기 전용으로 시작합니다. 표준 오류를 확인하세요. 읽기 전용 화면은 `python3 -I -S -B run.py --user-state desk TASK`에서 작업명을 바꾸어 엽니다.
+Codex
+
+<!-- example: grantCodexReview -->
+```sh
+root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
+```
+
+Antigravity
+
+<!-- example: grantAntigravityReview -->
+```sh
+root=$(agy plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for x in json.load(sys.stdin) if x["name"]=="rune" and x["enabled"]]; print(p["path"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
+```
+
+**가져오기 추가**　검토와 내보내기도 유지합니다. `synthetic`은 연습용입니다. 실제 자료는 허용 범위를 확인한 뒤 터미널에서 `permit-42` 같은 허가 기록 번호(최대 240자)로 바꾸세요. `desk-a` 대신 `[a-z][a-z0-9_-]{0,39}` 형식의 작업자 코드를 쓰세요. `session-`으로 시작할 수 없습니다. 이름, 연락처, 비밀번호, 토큰, 원문은 쓰지 마세요. 근거는 모델에 보내지 마세요.
+
+Claude Code
+
+<!-- example: grantClaudeImport -->
+```sh
+root=$(claude plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for x in json.load(sys.stdin) if x["id"]=="rune@rune-local" and x["enabled"]]; print(p.get("readFromFolder") or p["installPath"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --import-basis synthetic --operator desk-a
+```
+
+Codex
+
+<!-- example: grantCodexImport -->
+```sh
+root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --import-basis synthetic --operator desk-a
+```
+
+Antigravity
+
+<!-- example: grantAntigravityImport -->
+```sh
+root=$(agy plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for x in json.load(sys.stdin) if x["name"]=="rune" and x["enabled"]]; print(p["path"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --import-basis synthetic --operator desk-a
+```
+
+같은 터미널에서 권한 확인은 `python3 -I -S -B "${root:?}/run.py" grant show`, 전체 철회는 `python3 -I -S -B "${root:?}/run.py" grant revoke`로 합니다. 파일에 문제가 있으면 읽기 전용으로 시작합니다. 작업명에 맞춰 다음 명령으로 조회하세요. `python3 -I -S -B "${root:?}/run.py" --user-state desk TASK`.
 
 ### 저장, 백업 및 이전
 
@@ -156,7 +195,7 @@ python3 -I -S -B run.py grant set --import-basis "${IMPORT_REF:?}" --selection-b
 
 ## 호스트별 설정표
 
-공개 공식 문서에 따른 후보입니다. 첫 열의 식별자를 그대로 사용하세요. [CLI 3종 격리 테스트](host-tests.ko.md)에서 Cursor Agent는 임시 홈에서 도구 4개를 발견했고 Claude Code는 승인 대기, Codex는 도구 검색 중 관리 환경설정 오류가 발생했습니다. 이후 별도 승인으로 온라인 검사를 진행했습니다. 2026-12-18 KST에 Codex CLI `0.178.0`가 임시 모델 세션 한 번에서 합성 데이터만으로 읽기 전용 도구를 직접 3회 호출했습니다.
+공개 공식 문서에 따른 후보입니다. 첫 열의 식별자를 그대로 사용하세요. [CLI 3종 격리 테스트](host-tests.ko.md)에서 Cursor Agent는 임시 홈에서 도구 4개를 발견했고 Claude Code는 승인 대기, Codex는 도구 검색 중 관리 환경설정 오류가 발생했습니다. 이후 별도 승인으로 온라인 검사를 진행했습니다. 2026-12-18 KST에 Codex CLI `0.178.0`가 임시 모델 세션 한 번에서 합성 데이터만으로 읽기 전용 도구를 직접 3회 호출했습니다. 당시 `tests/host_session.py`에서 `initialize` 2025-06-18로 시험했습니다.
 
 | `preview` 인자 | 공식 설정 참고 자료 | 추가 확인 사항 |
 | --- | --- | --- |

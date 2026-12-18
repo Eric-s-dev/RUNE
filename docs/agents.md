@@ -23,7 +23,7 @@
 
 ## 从插件开始
 
-合入 `main` 后按下表安装，只选一个宿主。现在试开发版时用表后的分支写法。需要 POSIX、可写的 `HOME` 和宿主 `PATH` 中带 SQLite 的 `python3` ≥ 3.9。路径被精简时先检查宿主能否找到解释器。包内没有钩子、联网服务或后台任务。安装下载由宿主或终端完成。
+下表使用 `main`，只选一个宿主。现在试开发版时用表后的分支写法。需要 POSIX、可写的 `HOME` 和宿主 `PATH` 中带 SQLite 的 `python3` ≥ 3.9。路径被精简时先检查宿主能否找到解释器。包内没有钩子、联网服务或后台任务。安装下载由宿主或终端完成。
 
 | 宿主 | 安装 | 查看注册 | 升级 | 卸载 |
 | --- | --- | --- | --- | --- |
@@ -48,22 +48,61 @@
 )
 ```
 
-重启宿主，自己检查信任与服务审批，再让它只调用 `list_tasks`。返回任务列表（可为空）才确认可用。卸载后重跑查看命令，确认注册消失。2026-12-19 使用隔离配置、跟踪文件归档和模拟高版本，未登录、未运行模型、未验证 GitHub 下载。Claude Code 2.1.349 注册了 `plugin:rune:rune`，未信任目录显示 `Not checked`。[宿主清理规则](https://code.claude.com/docs/en/plugins/loading)允许旧缓存带 `.orphaned_at` 保留至少 14 天，最后一个插件卸载后可能更久。Codex 0.178.0 的 `mcpServerStatus/list` 实际发现六个工具。卸载留下空市场缓存目录。两者从本机 Git 测试源升级成功。Antigravity 1.6.0 严格校验、安装、覆盖升级和卸载成功，列表有一个技能和一个服务，`agy mcp list` 未列出它，连接未证实。Cursor 暂未提供插件。文档重定向，`agent --plugin-dir` 配合 `mcp list` 没有发现服务。
+重启宿主，自己检查信任与服务审批，再让它只调用 `list_tasks`。返回任务列表（可为空）才确认可用。卸载后重跑查看命令，确认注册消失。2026-12-19 使用隔离配置、跟踪文件归档和模拟高版本，未登录、未运行模型、未验证 GitHub 下载。Claude Code 2.1.349 注册了 `plugin:rune:rune`，未信任目录显示 `Not checked`。[宿主清理规则](https://code.claude.com/docs/en/plugins/loading)允许旧缓存带 `.orphaned_at` 保留至少 14 天，最后一个插件卸载后可能更久。Codex 0.178.0 的 `mcpServerStatus/list` 实际发现六个工具。卸载留下空市场缓存目录。两者从本机 Git 测试源升级成功。Antigravity 1.6.0 严格校验、安装、覆盖升级和卸载成功，列表有一个技能和一个服务，`agy mcp list` 未列出它，连接未证实。Cursor 暂未提供插件。文档重定向，`agent --plugin-dir` 配合 `mcp list` 没有发现服务。 主控于 2026-12-19 在另一套隔离配置中从本地归档安装，`claude mcp list` 显示 `plugin:rune:rune … ✔ Connected`。
 
 **不要安装工作目录。** 三个宿主都复制了测试用的 `private/` 文件。开发者只能用干净归档，如 `pkg=$(mktemp -d) && git archive HEAD | tar -x -C "$pkg"`。本地市场用 `"$pkg"` 替代仓库参数，保留目录到卸载。Codex 目录市场更新后直接重跑安装。Git 来源的 Codex 缓存可能含宿主生成的 `.git`。
 
 ### 在自己的终端授权
 
-默认五个只读工具和 `create_task`，空任务不代表授权。进入可信安装根目录再执行下方命令。Claude Code 看 `installPath`（本地源优先 `readFromFolder`），Codex 看 `transport.cwd`，Antigravity 看 `path`。如宿主能运行终端命令，也能运行授权命令，务必保留宿主审批。不要让模型代跑或索取依据。
+默认可读全库并用 `create_task` 建空任务。**本人操作**，只在可信安装上运行，保留终端审批。下面命令自动找目录，不用切换文件夹。先查上表的注册信息，确认来源。普通 `mcp` 和 `mcp TASK` 不读插件授权。
 
-先用 `python3 -I -S -B run.py grant show` 在本机查看。下例整份替换所有插件会话下次启动时对全库的授权。仅保留需要的选项，先在终端设置自己的无个人信息依据和代号。修改后关闭所有旧连接再重连。普通 `mcp` 和 `mcp TASK` 不读取授权。
+**审核加导出**　选一条复制。每次 `grant set` 都整份替换全库授权。改完关闭所有旧连接，再重连。
 
-<!-- example: grantPlugin -->
+Claude Code
+
+<!-- example: grantClaudeReview -->
 ```sh
-python3 -I -S -B run.py grant set --import-basis "${IMPORT_REF:?}" --selection-basis "${SELECTION_REF:?}" --allow-review --allow-export --allow-export-context --operator "${OPERATOR:?}"
+root=$(claude plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for x in json.load(sys.stdin) if x["id"]=="rune@rune-local" and x["enabled"]]; print(p.get("readFromFolder") or p["installPath"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
 ```
 
-全部撤回用 `python3 -I -S -B run.py grant revoke`，再重连。授权文件异常时只读启动，检查标准错误。只读工作台用 `python3 -I -S -B run.py --user-state desk TASK`，替换任务名。
+Codex
+
+<!-- example: grantCodexReview -->
+```sh
+root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
+```
+
+Antigravity
+
+<!-- example: grantAntigravityReview -->
+```sh
+root=$(agy plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for x in json.load(sys.stdin) if x["name"]=="rune" and x["enabled"]]; print(p["path"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
+```
+
+**再加导入**　保留审核和导出。仅练习时用 `synthetic`。实际导入请在终端改为可核对的许可记录编号，如 `permit-42`（最多 240 字符），并确认范围。把 `desk-a` 换成操作代号，格式 `[a-z][a-z0-9_-]{0,39}`，不能以 `session-` 开头。不要写姓名、联系方式、密码、令牌或原文，不把依据交给模型。
+
+Claude Code
+
+<!-- example: grantClaudeImport -->
+```sh
+root=$(claude plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for x in json.load(sys.stdin) if x["id"]=="rune@rune-local" and x["enabled"]]; print(p.get("readFromFolder") or p["installPath"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --import-basis synthetic --operator desk-a
+```
+
+Codex
+
+<!-- example: grantCodexImport -->
+```sh
+root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --import-basis synthetic --operator desk-a
+```
+
+Antigravity
+
+<!-- example: grantAntigravityImport -->
+```sh
+root=$(agy plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for x in json.load(sys.stdin) if x["name"]=="rune" and x["enabled"]]; print(p["path"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --import-basis synthetic --operator desk-a
+```
+
+同一终端里，查看授权用 `python3 -I -S -B "${root:?}/run.py" grant show`，全部撤回用 `python3 -I -S -B "${root:?}/run.py" grant revoke`。文件异常时只读启动。只读查看任务用 `python3 -I -S -B "${root:?}/run.py" --user-state desk TASK`.
 
 ### 数据、备份和迁移
 
@@ -156,7 +195,7 @@ python3 -I -S -B run.py grant set --import-basis "${IMPORT_REF:?}" --selection-b
 
 ## 宿主配置矩阵
 
-下表按官方资料整理。预览参数必须使用左栏标识。另见[三款 CLI 的隔离实测](host-tests.md)，其中 Cursor Agent 在一次性用户目录发现四个工具，Claude Code 等待批准，Codex 在工具发现前报告托管偏好错误。另一次获准联网的测试中，2026-12-18 KST，Codex CLI `0.178.0` 在一次临时模型会话中自行完成了 3 次合成数据只读调用。
+下表按官方资料整理。预览参数必须使用左栏标识。另见[三款 CLI 的隔离实测](host-tests.md)，其中 Cursor Agent 在一次性用户目录发现四个工具，Claude Code 等待批准，Codex 在工具发现前报告托管偏好错误。另一次获准联网的测试中，2026-12-18 KST，Codex CLI `0.178.0` 在一次临时模型会话中自行完成了 3 次合成数据只读调用。 当时只用 `tests/host_session.py` 和 `initialize` 2025-06-18。
 
 | `preview` 参数 | 官方配置参考 | 待核实 |
 | --- | --- | --- |

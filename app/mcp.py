@@ -554,6 +554,6 @@ class PluginWorkspace(Workspace):
                     option = 'set --allow-export --allow-export-context'
             if option:
                 invalid('name','tool or option unavailable',
-                        'Ask the operator to run python3 -I -S -B run.py grant '+option+
-                        ' in a terminal in the plugin directory, then reconnect. This replaces all grants.')
+                        'Give the operator a command with the quoted installed run.py path: grant '+option+
+                        '. Only the operator may run it. Replace all grants, then reconnect.')
         return super().call(params)

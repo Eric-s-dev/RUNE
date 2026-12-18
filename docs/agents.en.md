@@ -23,7 +23,7 @@ The [REA project](https://github.com/morluto/rea) describes its [skill](https://
 
 ## Start with a plugin
 
-Choose one host after merge to `main`. To try the development branch now, use the refs below. Requires POSIX, a writable `HOME` and `python3` ≥ 3.9 with SQLite on the host’s `PATH`. Check interpreter discovery in restricted environments. The package has no hooks, network services or background jobs. Your host or terminal downloads the package.
+Choose one app. The default source is `main`. To try the development branch now, use the refs below. Requires POSIX, a writable `HOME` and `python3` ≥ 3.9 with SQLite on the host’s `PATH`. Check interpreter discovery in restricted environments. The package has no hooks, network services or background jobs. Your host or terminal downloads the package.
 
 | Host | Install | Inspect registration | Upgrade | Remove |
 | --- | --- | --- | --- | --- |
@@ -48,22 +48,61 @@ For development replace only the first step with `claude plugin marketplace add 
 )
 ```
 
-Restart the host, review trust and server approval yourself and request only `list_tasks`. A task list, even empty, confirms the call. After removal repeat the checks to verify deregistration. On 2026-12-19 we used isolated settings, tracked archives and a simulated higher version. No sign-in, model run or GitHub download test. Claude Code 2.1.349 registered `plugin:rune:rune` and showed `Not checked` in an untrusted folder. [Host cleanup](https://code.claude.com/docs/en/plugins/loading) can retain caches marked `.orphaned_at` for at least 14 days, longer after the last uninstall. Codex 0.178.0 actually discovered six tools via `mcpServerStatus/list`. Removal left an empty marketplace cache directory. Both upgraded from a local Git fixture. Antigravity 1.6.0 passed strict validation, install, replacement and uninstall. One skill and one server appeared in the plugin inventory. `agy mcp list` omitted it, so connectivity remains unverified. No Cursor package provided. Its docs redirected and `agent --plugin-dir` with `mcp list` found no server.
+Restart the host, review trust and server approval yourself and request only `list_tasks`. A task list, even empty, confirms the call. After removal repeat the checks to verify deregistration. On 2026-12-19 we used isolated settings, tracked archives and a simulated higher version. No sign-in, model run or GitHub download test. Claude Code 2.1.349 registered `plugin:rune:rune` and showed `Not checked` in an untrusted folder. [Host cleanup](https://code.claude.com/docs/en/plugins/loading) can retain caches marked `.orphaned_at` for at least 14 days, longer after the last uninstall. Codex 0.178.0 actually discovered six tools via `mcpServerStatus/list`. Removal left an empty marketplace cache directory. Both upgraded from a local Git fixture. Antigravity 1.6.0 passed strict validation, install, replacement and uninstall. One skill and one server appeared in the plugin inventory. `agy mcp list` omitted it, so connectivity remains unverified. No Cursor package provided. Its docs redirected and `agent --plugin-dir` with `mcp list` found no server. In a separate isolated run on 2026-12-19, the coordinator installed a local archive and saw `plugin:rune:rune … ✔ Connected` in `claude mcp list`.
 
 **Never install a working tree.** All three hosts copied a dummy `private/` file. Use a clean archive for development, e.g. `pkg=$(mktemp -d) && git archive HEAD | tar -x -C "$pkg"`. For a local marketplace substitute `"$pkg"` for the repository and keep it until uninstall. Repeat install directly after updating a Codex directory source. Git-backed Codex caches may include host-generated `.git`.
 
 ### Grant access in your terminal
 
-The default is five read tools plus `create_task`. An empty task grants no rights. Run the following from the trusted installed root. Find it under `installPath` (prefer `readFromFolder` for local sources) in Claude Code, `transport.cwd` in Codex or `path` in Antigravity. Hosts with shell access can run these commands. Keep host command approvals enabled. Never delegate grants or share the basis with a model.
+By default you can read the whole store and start an empty task with `create_task`. **Run grants yourself.** Check the installation source in the inventory above and keep terminal approvals on. These commands find the installation automatically. Standalone `mcp` and `mcp TASK` ignore plugin grants.
 
-Inspect privately with `python3 -I -S -B run.py grant show`. This example replaces all grants for the entire store on subsequent plugin launches. Keep only required options. First set your own nonpersonal references and operator code in the terminal. Close all old connections and reconnect after changes. Ordinary `mcp` and `mcp TASK` ignore grants.
+**Review and export**　Copy one command. Every `grant set` replaces all grants for the entire store. Close all existing sessions and reconnect after each change.
 
-<!-- example: grantPlugin -->
+Claude Code
+
+<!-- example: grantClaudeReview -->
 ```sh
-python3 -I -S -B run.py grant set --import-basis "${IMPORT_REF:?}" --selection-basis "${SELECTION_REF:?}" --allow-review --allow-export --allow-export-context --operator "${OPERATOR:?}"
+root=$(claude plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for x in json.load(sys.stdin) if x["id"]=="rune@rune-local" and x["enabled"]]; print(p.get("readFromFolder") or p["installPath"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
 ```
 
-Revoke everything with `python3 -I -S -B run.py grant revoke` and reconnect. Invalid grants force read-only startup. Check stderr. Open a read-only desk with `python3 -I -S -B run.py --user-state desk TASK`, substituting the task name.
+Codex
+
+<!-- example: grantCodexReview -->
+```sh
+root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
+```
+
+Antigravity
+
+<!-- example: grantAntigravityReview -->
+```sh
+root=$(agy plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for x in json.load(sys.stdin) if x["name"]=="rune" and x["enabled"]]; print(p["path"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
+```
+
+**Add imports**　Keep review and export. Use `synthetic` only for practice. For real data, check the scope and enter a permission reference such as `permit-42` (up to 240 characters) privately in your terminal. Replace `desk-a` with an operator code matching `[a-z][a-z0-9_-]{0,39}` without the `session-` prefix. Leave out names, contacts, passwords, tokens and excerpts. Keep the reference out of chat.
+
+Claude Code
+
+<!-- example: grantClaudeImport -->
+```sh
+root=$(claude plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for x in json.load(sys.stdin) if x["id"]=="rune@rune-local" and x["enabled"]]; print(p.get("readFromFolder") or p["installPath"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --import-basis synthetic --operator desk-a
+```
+
+Codex
+
+<!-- example: grantCodexImport -->
+```sh
+root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --import-basis synthetic --operator desk-a
+```
+
+Antigravity
+
+<!-- example: grantAntigravityImport -->
+```sh
+root=$(agy plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for x in json.load(sys.stdin) if x["name"]=="rune" and x["enabled"]]; print(p["path"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --import-basis synthetic --operator desk-a
+```
+
+In the same terminal, inspect grants with `python3 -I -S -B "${root:?}/run.py" grant show` and revoke all with `python3 -I -S -B "${root:?}/run.py" grant revoke`. Invalid grants force read-only startup. For a read-only desk replace TASK in `python3 -I -S -B "${root:?}/run.py" --user-state desk TASK`.
 
 ### Storage, backup and migration
 
@@ -156,7 +195,7 @@ Temporary configurations verified registration, recognition and removal for the 
 
 ## Host configuration matrix
 
-The table follows public vendor documentation. Use the exact identifier in the first column. In [isolated tests of three CLIs](host-tests.en.md), Cursor Agent discovered four tools in a disposable home, Claude Code awaited approval and Codex reported a managed preferences error during discovery. A separately authorized online test followed. On 2026-12-18 KST, Codex CLI `0.178.0` made three read-only calls itself in one ephemeral model session using synthetic data only.
+The table follows public vendor documentation. Use the exact identifier in the first column. In [isolated tests of three CLIs](host-tests.en.md), Cursor Agent discovered four tools in a disposable home, Claude Code awaited approval and Codex reported a managed preferences error during discovery. A separately authorized online test followed. On 2026-12-18 KST, Codex CLI `0.178.0` made three read-only calls itself in one ephemeral model session using synthetic data only. That run used only `tests/host_session.py` with `initialize` 2025-06-18.
 
 | `preview` argument | Configuration reference | Still to verify |
 | --- | --- | --- |
