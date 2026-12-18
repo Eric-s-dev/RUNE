@@ -135,6 +135,23 @@ def xml_root(body):
         raise Problem("invalid_xml") from None
 
 
+def _field(entry, name):
+    element = entry.find(name)
+    return '' if element is None else ''.join(element.itertext())
+
+
+def _rss_date(raw):
+    text = raw.strip()
+    require(re.search(r'\s[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?\s+'
+                      r'(?:[+-](?:[01][0-9]|2[0-3])[0-5][0-9]|[a-zA-Z]+)$',text), 'invalid_time')
+    try:
+        date = email.utils.parsedate_to_datetime(text)
+        require(date.tzinfo, 'invalid_time')
+        return date.astimezone(timezone.utc).isoformat()
+    except (ValueError, TypeError, IndexError, OverflowError):
+        raise Problem('invalid_time') from None
+
+
 def parse_feed(body, name):
     root = xml_root(body)
     ns = '{http://www.w3.org/2005/Atom}'
@@ -145,8 +162,8 @@ def parse_feed(body, name):
     records = []
     for entry in entries:
         prefix = ns if atom else ''
-        title = entry.findtext(prefix+'title') or ''
-        summary = entry.findtext(ns+'summary' if atom else 'description') or ''
+        title = _field(entry,prefix+'title')
+        summary = _field(entry,ns+'summary' if atom else 'description')
         value = '\n'.join(x.strip() for x in [title, summary] if x.strip())
         require(value, 'empty_entry')
         if atom:
@@ -167,12 +184,7 @@ def parse_feed(body, name):
                 instant(date.strip())
                 row['published'] = date.strip()
             else:
-                try:
-                    d = email.utils.parsedate_to_datetime(date.strip())
-                except (ValueError, TypeError, IndexError, OverflowError):
-                    raise Problem('invalid_time') from None
-                require(d.tzinfo, 'invalid_time')
-                row['published'] = d.astimezone(timezone.utc).isoformat()
+                row['published'] = _rss_date(date)
         records.append(row)
     return records
 
