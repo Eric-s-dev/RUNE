@@ -140,9 +140,13 @@ def verify(full=False, progress=None):
             cores = getattr(os, 'process_cpu_count', os.cpu_count)()
             workers = max(1, min(5, cores or 1))
             with ThreadPoolExecutor(max_workers=workers) as pool:
-                rows = pool.map(run, (name for name in QUICK if name != 'titlehost'))
+                # The walkthrough and WebKit suites start many subprocesses. Run
+                # them alongside each other while retaining manifest output order.
+                order = sorted((name for name in QUICK if name != 'titlehost'),
+                               key=lambda name: name not in ('guides', 'browser', 'exports'))
+                rows = {name: pool.submit(run, name) for name in order}
                 for name in QUICK:
-                    record(title if name == 'titlehost' else next(rows))
+                    record(title if name == 'titlehost' else rows[name].result())
         else:
             for name in QUICK:
                 row = run(name)
