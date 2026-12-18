@@ -133,7 +133,7 @@ def export_target(ui):
     return href({}, ui=ui, status='approved', panel='approved_export')
 
 
-def guided_approval(t, item, csrf):
+def evidence_approval(t, item, csrf):
     if item['status'] == 'approved':
         return ''
     ident = item['id']
@@ -161,7 +161,8 @@ def toolbar(t, info, params, basis, browser=False, intake_enabled=False):
     if browser:
         result += f'<a class="btn" href="{href(params,panel="browser")}">{t["browser"]}</a>'
     if intake_enabled:
-        result += f'<a class="btn" data-intake href="{href({},path="./intake",ui=params["ui"])}">{t["intake"]}</a>'
+        title = t['support'] if intake_enabled=='support' else t['intake']
+        result += f'<a class="btn" data-intake href="{href({},path="./intake",ui=params["ui"])}">{title}</a>'
     if basis:
         result += f'<a class="btn accent" href="{href(params,panel="selection")}">＋ {t["import"]}</a>'
     return result + '</nav></div>'
@@ -328,6 +329,9 @@ def evidence_panel(t, item):
     body += kv(t['origin'], h(item['origin'])+' · '+h(record['platform']))
     if record.get('source_id'):
         body += kv(t['id'], h(record['source_id']))
+    if 'support' in item:
+        body += kv(t['revision'], h(item['support']['revision']))
+        body += kv(t['customer_turns'], h(', '.join(map(str,item['support']['customer_turns']))))
     for key in ('url','author_ref','published','region','language'):
         if record.get(key):
             body += kv(t[key], h(record[key]))
@@ -415,8 +419,8 @@ def render(db, task, q, token, basis, writable, demo=None, allow_stop=False, all
     if 'id' in q:
         item = core.get(db,task,int(q['id']))
         content = evidence_panel(t,item)
-        if guided is not None and writable:
-            content += guided_approval(t,item,csrf)
+        if writable and (guided is not None or (intake_enabled and item['status']=='pending')):
+            content += evidence_approval(t,item,csrf)
 
     approved_link = ''
     if can_export and result['total']:

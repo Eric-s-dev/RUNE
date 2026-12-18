@@ -28,19 +28,31 @@ function inspect(kind, language) {
   check(document.documentElement.lang === language, 'language');
   check(!find('script,img,iframe,video,audio,link,object,embed'), 'inline document');
   fit(document.documentElement, 'page');
-  if (kind.startsWith('intake-')) {
+  if (kind.startsWith('support-') || kind.startsWith('intake-')) {
+    const ticket = kind.startsWith('support-');
+    kind = kind.replace(/^support-/,'intake-');
     fit(find('.intake'), 'intake');
     fit(find('.steps'), 'stages');
     if (kind === 'intake-start') {
-      button('[data-sample=inquiries]');
-      button('[data-sample=withdrawals]');
+      if (ticket) {
+        for (const id of ['cases','case-updates','case-withdrawals']) button('[data-sample='+id+']');
+      } else {
+        button('[data-sample=inquiries]');
+        button('[data-sample=withdrawals]');
+      }
     } else if (kind === 'intake-file') {
       const form=find('.file-form');
       check(form && form.enctype==='multipart/form-data' && !form.checkValidity(),'file gate');
       find('details summary').click();
       fit(form, 'form');
       button('.file-form button');
-    } else if (kind === 'intake-review' || kind === 'intake-hold') {
+    } else if (['intake-review','intake-hold','intake-update','intake-mixed'].includes(kind)) {
+      if (ticket) {
+        fit(find('.row-counts'),'ticket counters');
+        const update = ['intake-update','intake-mixed'].includes(kind);
+        check(!!find('[name=confirm_updates]')===update,'replacement gate');
+        check(!!find('[name=confirm_holds]')===(kind!=='intake-update'),'hold gate');
+      }
       fit(find('.results'), 'scope');
       fit(find('.hold'), 'notice');
       check(!find('#commit').checkValidity(), 'confirm gate');

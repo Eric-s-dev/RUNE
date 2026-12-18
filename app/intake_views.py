@@ -1,8 +1,9 @@
-"""Server-rendered form intake in the same three languages as the review desk."""
+"""Server-rendered form and ticket intake in the same three languages as the review desk."""
 import re
 
 import core
 import intake
+import support_labels
 from labels import LANGUAGES, labels
 from views import MARK, h, hidden, href, page
 
@@ -91,16 +92,18 @@ def _scope(t, session):
             f'<div><small>{t["basis_label"]}</small><b>{h(session.basis)}</b></div></div>')
 
 
-def _instructions(t):
+def _instructions(t, session):
+    columns = ('ticket_ref, permission, revision, turn, role, message' if session.kind=='support'
+               else 'submission_ref, permission, service_request')
     rows = ''.join(f'<li><code>{state}</code><span>{t[state]}</span></li>'
                    for state in ('allowed','unknown','declined','withdrawn'))
     return f"""<section class="panel manual"><h3>{t['instructions']}</h3>
-    <p>{t['required_fields']}</p><code>submission_ref, permission, service_request</code>
+    <p>{t['required_fields']}</p><code>{columns}</code>
     <ul>{rows}</ul><p>{t['hold_help']}</p></section>"""
 
 
 def _history(t, session):
-    recent = intake.log(session.db,session.task,source=session.source)[:5]
+    recent = intake.log(session.db,session.task,source=session.source,kind=session.kind)[:5]
     data = ''.join(f'<li><time>{h(entry["at"][:19])} UTC</time>'
                    f'<span>{h(t["changes"].format(**entry))}</span></li>' for entry in recent)
     return (f'<section class="panel recent"><h3>{t["recent"]}</h3>'
@@ -110,16 +113,21 @@ def _history(t, session):
 def _start(t, session, csrf):
     if session.synthetic:
         cards = ''
-        for i,key in enumerate(('inquiries','withdrawals'),1):
+        samples = (('cases','case-updates','case-withdrawals') if session.kind=='support'
+                   else ('inquiries','withdrawals'))
+        for i,key in enumerate(samples,1):
+            description = t[('sample_one','sample_two','sample_three')[i-1]]
             cards += f"""<form class="fixture" method="post" action="./intake-preview">
               {csrf}{hidden('sample',key)}
               <div><small>0{i}　/　{key}.csv</small><h3>{t[key]}</h3>
-              <p>{t['sample_one' if i==1 else 'sample_two']}</p></div>
+              <p>{description}</p></div>
               <button class="{'accent' if i==1 else 'btn'}" type="submit" data-sample="{key}">{t['sample_preview']} →</button>
             </form>"""
         content = f'<h2>{t["demo_heading"]}</h2><p>{t["sample_intro"]}</p>{cards}'
     else:
-        example = h('{"source_id":"ref","permission":"scope","text":"question"}')
+        example = h('{"ticket_ref":"ref","permission":"scope","revision":"version",'
+                    '"turn":"index","role":"author","message":"question"}' if session.kind=='support'
+                    else '{"source_id":"ref","permission":"scope","text":"question"}')
         content = f"""<h2>{t['choose']}</h2><p>{t['intro']}</p>
         <form class="file-form" action="./intake-preview" method="post" enctype="multipart/form-data"
               autocomplete="off">{csrf}
@@ -137,7 +145,7 @@ def _start(t, session, csrf):
         <span>{t['permission_check']}</span></label>
         <button type="submit">{t['sample_preview']} →</button></form>"""
     return (f'<div class="intake-grid"><section class="panel">{content}</section>'
-            f'<div>{_instructions(t)}{_history(t,session)}</div></div>')
+            f'<div>{_instructions(t,session)}{_history(t,session)}</div></div>')
 
 
 def _metrics(t, data, preview):
@@ -146,7 +154,34 @@ def _metrics(t, data, preview):
     nums = [data[k] if k!='filtered' else sum(data[k].values()) for k in slots]
     cells = ''.join(f'<div><small>{t[k]}</small><b>{n}</b></div>' for k,n in zip(slots, nums))
     bar = ''.join(f'<i style="width:{100*n/total:.4f}%"></i>' for n in nums[1:])
-    return f'<div class="metrics">{cells}</div><div class="proportions" aria-hidden="true">{bar}</div>'
+    line = f'<small class="row-counts">{t["row_counts"].format(**data)}</small>' if 'input_rows' in data else ''
+    return f'<div class="metrics">{cells}</div><div class="proportions" aria-hidden="true">{bar}</div>{line}'
+
+
+def _updates(t, plan, rows):
+    if not plan.get('would_replace'):
+        return ''
+    impact = ''
+    for row in rows:
+        if 'replace' not in row:
+            continue
+        previous = row['replace']
+        label = f'v{previous["revision"]} → v{row["revision"]}'
+        if previous['approved']:
+            label += ' · '+t['approved']
+        impact += f'<li><bdi>#{row["row"]} · {h(row["ref"])}</bdi> <span>{h(label)}</span></li>'
+    return f"""<div class="hold update"><b>{t["review_updates"].format(**plan)}</b>
+    <ul class="impact" tabindex="0">{impact}</ul><p>{t['update_warning']}</p>
+    <label class="permission"><input type="checkbox" name="confirm_updates" value="yes" required>
+    <span>{t['confirm_updates']}</span></label></div>"""
+
+
+def _ticket_label(t, row):
+    if 'revision' not in row:
+        return ''
+    turns = ', '.join(map(str,row['customer_turns']))
+    label = h(t['turn_list'].format(turns=turns))
+    return f'<small class="turns">v{row["revision"]} · {label}</small>'
 
 
 def _preview(t, session, csrf):
@@ -158,7 +193,7 @@ def _preview(t, session, csrf):
         key = row.get('reason',row['outcome'])
         text = t[key] if key in ('declined','withdrawn','unknown','withheld') else t['plan_'+key].format(**row)
         rows.append(f'<li data-outcome="{row["outcome"]}" data-reason="{key}">'
-                    f'<b>{row["row"]} · {h(row["ref"])}</b><span dir="auto">{h(row["excerpt"]) or "—"}</span>'
+                    f'<b>{row["row"]} · {h(row["ref"])}{_ticket_label(t,row)}</b><span dir="auto">{h(row["excerpt"]) or "—"}</span>'
                     f'<em>{h(text)}</em></li>')
     hold = ''
     if plan['new_holds']:
@@ -179,7 +214,8 @@ def _preview(t, session, csrf):
     <ol class="results" aria-label="{t['show_plan']}" tabindex="0">{''.join(rows)}</ol>
     <section class="confirm-panel"><h3>{t['review_changes']}</h3>
     <p>{t['will_add'].format(n=plan['would_add'])}</p>
-    <form action="./intake-apply" method="post" id="commit">{csrf}{ticket}{hold}</form>
+    <form action="./intake-apply" method="post" id="commit">{csrf}{ticket}{hold}
+    {_updates(t,plan,current['rows'])}</form>
     <div class="confirm-row"><form action="./intake-cancel" method="post">{csrf}{ticket}
     <button type="submit" class="btn">{t['cancel_intake']}</button></form>
     <button type="submit" form="commit" class="accent">{t['apply_intake']} →</button></div>
@@ -188,13 +224,17 @@ def _preview(t, session, csrf):
 
 def _summary(t, result, queue, back):
     message = t['result_changes'].format(n=result['new_holds'],hide=result['hidden'],approved=result['approved_hidden'])
-    return f"""<section class="panel" data-added="{result['added']}" data-hidden="{result['hidden']}">
+    if 'replaced' in result:
+        message += ' · '+t['result_updates'].format(**result)
+    return f"""<section class="panel" data-added="{result['added']}" data-hidden="{result['hidden']}"
+    data-replaced="{result.get('replaced',0)}">
     <h2>{t['done_intake']}</h2><p>{message}</p>{_metrics(t,result,False)}
     <div class="confirm-row"><a class="btn" href="{back}">{t['again']}</a>{queue}</div></section>"""
 
 
 def _error(t, code, back):
     key = {'source_conflict':'old_source','plan_changed':'stale_plan','confirm_holds_required':'requires_hold',
+           'confirm_updates_required':'requires_update','revision_conflict':'version_issue',
            'invalid_encoding':'bad_encoding','choose_one_input':'one_input'}.get(code, 'check_input')
     public = code if re.fullmatch(r'(?:row_\d+:)?[a-z_0-9]{1,48}',code) else 'invalid_form'
     return (f'<section class="panel" role="alert"><h2>{t[key]}</h2><p><code>{h(public)}</code></p>'
@@ -205,6 +245,9 @@ def render(session, ui, token, *, result=None, error=None, cancelled=False):
     t = labels(ui)
     index = tuple(LANGUAGES).index(ui)
     t.update({k:v[index] for k,v in TEXT.items()})
+    if session.kind=='support':
+        t.update({k:v[index] for k,v in support_labels.TEXT.items()})
+        t['intake'] = t['support']
     csrf = hidden('csrf',token)+hidden('ui',ui)
     task = core.details(session.db,session.task)
     queue = (f'<a class="btn accent" data-queue href="{href({},ui=ui)}">'

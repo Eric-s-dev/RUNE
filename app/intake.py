@@ -22,11 +22,15 @@ SAMPLES = {
 
 
 def sample(name):
-    require(name in SAMPLES, 'invalid_sample')
+    return pinned_csv(name, SAMPLES)
+
+
+def pinned_csv(name, samples):
+    require(name in samples and re.fullmatch('[a-z-]+',name), 'invalid_sample')
     path = Path(__file__).resolve().parents[1]/'examples'/(name+'.csv')
     require(path.resolve() == path and path.is_file() and path.stat().st_size <= 16384, 'sample_changed')
     raw = path.read_bytes().replace(b'\r\n', b'\n')
-    require(hashlib.sha256(raw).hexdigest() == SAMPLES[name], 'sample_changed')
+    require(hashlib.sha256(raw).hexdigest() == samples[name], 'sample_changed')
     return raw.decode('utf-8')
 
 
@@ -42,16 +46,16 @@ def _header(value):
     return clean
 
 
-def _keys(header, mapping):
-    require(0 < len(header) <= len(FIELDS), 'invalid_header')
+def _keys(header, mapping, *, ref='source_id', limit=len(FIELDS)):
+    require(0 < len(header) <= limit, 'invalid_header')
     require(len({core.norm(_header(k)) for k in header}) == len(header), 'invalid_header')
     lookup = {v:k for k,v in mapping.items()}
     require(set(header) <= set(lookup), 'unexpected_column')
-    require({mapping['source_id'], mapping['permission']} <= set(header), 'missing_column')
+    require({mapping[ref], mapping['permission']} <= set(header), 'missing_column')
     return lookup
 
 
-def _raw_rows(raw, fmt):
+def _raw_rows(raw, fmt, *, limit=len(FIELDS)):
     if fmt == 'json':
         items = core.decode(raw)
         if isinstance(items, dict):
@@ -66,7 +70,7 @@ def _raw_rows(raw, fmt):
                         delimiter='\t' if fmt == 'tsv' else ',')
     try:
         names = next(reader, [])
-        require(names and len(names) <= len(FIELDS) and len(set(names)) == len(names), 'invalid_header')
+        require(names and len(names) <= limit and len(set(names)) == len(names), 'invalid_header')
         for fields in reader:
             require(len(fields) == len(names), 'invalid_csv')
             yield dict(zip(names, fields))
@@ -154,7 +158,7 @@ def _create_tables(db):
                   at TEXT NOT NULL, source TEXT NOT NULL, summary TEXT NOT NULL)""")
 
 
-def log(db, task, *, source=None):
+def log(db, task, *, source=None, kind='form'):
     core.config(db, task)
     if not _initialized(db):
         return []
@@ -163,7 +167,8 @@ def log(db, task, *, source=None):
     if source is not None:
         source_name(source)
         sql += ' AND source=?'
-        params.append(source)
+        require(kind in ('form','support'), 'invalid_intake_kind')
+        params.append('support:'+source if kind=='support' else source)
     return [dict(id=row[0], at=row[1], source=row[2], **core.decode(row[3]))
             for row in db.execute(sql+' ORDER BY id DESC LIMIT 100', params)]
 
@@ -192,7 +197,7 @@ def _scope(db, task, source, rows, refusals, initialized):
                 versions = [tuple(row) for row in db.execute(
                     """SELECT l.id,l.status,(SELECT max(rowid) FROM history WHERE lead=l.id)
                        FROM intake_keys k JOIN leads l ON l.id=k.lead AND l.task=k.task
-                       WHERE k.task=? AND k.ref=? ORDER BY l.id""", (task,digest))]
+                       WHERE k.task=? AND k.ref=? AND l.status!='withheld' ORDER BY l.id""", (task,digest))]
                 affected.extend(versions)
                 impact[ref] = versions
     pending = [(keys[ref],reason) for ref,reason in refusals.items() if ref not in prior]
@@ -209,15 +214,19 @@ def _scope(db, task, source, rows, refusals, initialized):
     return keys, prior, affected, pending, {c['row']:c for c in changes.values()}
 
 
-def _apply(db, task, source, basis, prepared, affected, pending, summary):
-    when = core.stamp()
-    for digest,reason in pending:
-        db.execute('INSERT INTO intake_holds VALUES(?,?,?,?)', (task,digest,when,reason))
+def _hide(db, task, affected, when, reason):
     for ident,status,_ in affected:
         require(db.execute("UPDATE leads SET status='withheld' WHERE id=? AND task=? AND status=?",
                           (ident,task,status)).rowcount == 1, 'plan_changed')
         db.execute("INSERT INTO history VALUES(?,?,?,?,?)",
-                   (ident,status,'withheld',when,'intake_hold'))
+                   (ident,status,'withheld',when,reason))
+
+
+def _apply(db, task, source, basis, prepared, affected, pending, summary):
+    when = core.stamp()
+    for digest,reason in pending:
+        db.execute('INSERT INTO intake_holds VALUES(?,?,?,?)', (task,digest,when,reason))
+    _hide(db,task,affected,when,'intake_hold')
     for assessed,ref in prepared:
         outcome = core._insert(db,task,[assessed],'intake:'+source,basis)
         require(outcome['added'] == 1, 'plan_changed')
@@ -249,12 +258,16 @@ class Batch:
         return _process(db, task, source, basis, self, expected, confirm_holds, preview_rows, before_write)
 
 
-def _process(db, task, source, basis, batch, expected, confirm_holds, preview_rows, before_write):
+def _check_plan(db, expected, confirm_holds):
     require(not db.in_transaction, 'transaction_in_progress')
     require(expected is None or (isinstance(expected, str) and
             re.fullmatch('[0-9a-f]{64}', expected)), 'invalid_plan_id')
     require(type(confirm_holds) is bool and (not confirm_holds or expected is not None),
             'preview_required')
+
+
+def _process(db, task, source, basis, batch, expected, confirm_holds, preview_rows, before_write):
+    _check_plan(db,expected,confirm_holds)
     platform = source_name(source)
     selection.excerpt(basis, 240)
     rows, refusals, undecided = batch.rows, batch.refusals, batch.undecided

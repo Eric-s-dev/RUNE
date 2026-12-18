@@ -303,7 +303,7 @@ class Cli(unittest.TestCase):
                     error='invalid_source')
         self.assertFalse(self.invoke('intake-log','sales'))
 
-    def test_two_live_read_only_sessions_observe_a_later_withdrawal(self):
+    def open_readers(self):
         # Two RUNE processes stay open as CLI writes change the same synthetic
         # store. No real client, model or network. Exercise both stdio paths.
         import select
@@ -366,6 +366,39 @@ class Cli(unittest.TestCase):
             tools = {item['name'] for item in ask(session,'tools/list')['tools']}
             self.assertEqual(tools,{'sources','list_items','item','task_info','export_approved'})
             self.assertEqual(tool(session,'task_info')['total'],0)
+
+        return sessions,tool
+
+    def test_two_read_only_sessions_observe_ticket_changes(self):
+        sessions,tool=self.open_readers()
+        def confirm(name):
+            args=self.base+['--kind','support']
+            args[2]='examples/'+name+'.csv'
+            plan=self.invoke(*args)
+            self.invoke(*args,'--apply',plan['plan_id'],'--confirm-holds','--confirm-updates')
+        confirm('cases')
+        self.invoke('review','sales','approved','1')
+        for session in sessions:
+            self.assertEqual(tool(session,'item',id=1)['support'],dict(revision=1,customer_turns=[1,3]))
+            self.assertEqual(tool(session,'export_approved')['total'],1)
+        confirm('case-updates')
+        for session in sessions:
+            self.assertEqual(tool(session,'item',id=1),dict(error='not_found'))
+            self.assertEqual(tool(session,'item',id=4)['support']['revision'],2)
+            self.assertEqual(tool(session,'export_approved')['total'],0)
+        self.invoke('review','sales','approved','4')
+        confirm('case-withdrawals')
+        for session in sessions:
+            self.assertEqual(tool(session,'item',id=4),dict(error='not_found'))
+            self.assertEqual(tool(session,'export_approved')['total'],0)
+            self.assertEqual(tool(session,'task_info')['total'],2)
+            child=session[0]
+            child.stdin.close()
+            self.assertEqual(child.wait(timeout=5),0)
+            self.assertEqual(child.stderr.read()+child.stdout.read(),b'')
+
+    def test_two_live_read_only_sessions_observe_a_later_withdrawal(self):
+        sessions,tool=self.open_readers()
 
         def confirm(file):
             args = self.base.copy()
@@ -592,6 +625,84 @@ class Web(unittest.TestCase):
         self.assertEqual(len(match),2)
         self.assertEqual(match[0],match[1])
         return {'ticket':match[0]}
+
+    def ticket_scope(self):
+        self.session = intake_desk.Session(self.db,'sales','web','synthetic',kind='support')
+        self.s.intake = self.session
+        return dict(ticket_ref='case_1',permission='allowed',role='customer',turn='1',revision='1',
+                    message='GEO quote')
+
+    def test_support_gates_in_one_batch_and_stale_download(self):
+        a=self.ticket_scope()
+        b=dict(a,ticket_ref='case_2')
+        first = self.preview(upload=core.dumps([a,b]))
+        self.request('/intake-apply',first)
+        self.request('/review',dict(ids='1',status='approved',expected='pending'))
+        before = exports.approved(self.db,'sales',{})['items_sha256']
+        download = dict(format='json',filters='{}',expected=before)
+        self.assertEqual(json.loads(self.request('/approved',download))['total'],1)
+        revised=dict(a,revision='2',message='GEO cost <b>ask</b>')
+        hidden=dict(b,permission='declined',message='PRIVATE_HOLD')
+        reply=dict(a,role='staff',message='PRIVATE_STAFF')
+        data=core.dumps([revised,hidden,reply])
+        for confirmation,expected in [('confirm_holds','confirm_updates_required'),
+                                      ('confirm_updates','confirm_holds_required')]:
+            ticket=self.preview(upload=data)
+            body=self.request('/intake?ui=en')
+            self.assertIn('Already approved 1',body)
+            self.assertIn('v1 → v2 · Approved',body)
+            self.assertIn('GEO cost &lt;b&gt;ask&lt;/b&gt;',body)
+            self.assertNotIn('PRIVATE_',body)
+            result=self.request('/intake-apply',dict(ticket,**{confirmation:'yes'}),status=400)
+            self.assertIn(expected,result)
+            self.assertEqual(core.details(self.db,'sales')['total'],2)
+            self.assertEqual(json.loads(self.request('/approved',download))['total'],1)
+            self.request('/intake-apply',ticket,status=409)
+
+        ticket=self.preview(upload=b'',pasted=data)
+        params=dict(ticket,confirm_updates='yes',confirm_holds='yes')
+        self.request('/intake-apply',params,headers={'Origin':'null'},status=403)
+        self.request('/intake-apply',dict(params,csrf='bogus'),status=403)
+        receipt=self.request('/intake-apply',params)
+        self.assertIn('data-replaced="1"',receipt)
+        self.assertIn('data-hidden="1"',receipt)
+        self.assertNotIn('PRIVATE_','\n'.join(self.db.iterdump()))
+        self.assertEqual(core.details(self.db,'sales')['total'],1)
+        self.request('/approved',download,status=409)
+        self.request('/?id=1',status=400)
+        self.request('/?id=2',status=400)
+        page=json.loads(self.request('/export'))
+        self.assertEqual([(r['id'],r['status']) for r in page['items']],[(3,'pending')])
+        approved=exports.approved(self.db,'sales',{})
+        current=dict(download,expected=approved['items_sha256'])
+        self.assertEqual(approved['total'],0)
+        self.request('/approved',current,status=409)  # Empty approvals cannot be downloaded.
+        self.assertIn('Ticket revision',self.request('/?id=3&ui=en'))
+        self.request('/intake-apply',params,status=409)
+        self.assertEqual(len(intake.log(self.db,'sales')),2)
+        self.assertFalse(intake.log(self.db,'sales',source='web'))
+        self.assertEqual(len(intake.log(self.db,'sales',source='web',kind='support')),2)
+
+    def test_support_cannot_elevate_review_or_switch_source(self):
+        self.assertIn('invalid_form',self.request('/intake-apply',
+                      dict(self.preview(),confirm_updates='yes'),status=400))
+        a=self.ticket_scope()
+        self.s.writable=False
+        self.request('/intake-preview',self.form(allowed='',upload=core.dumps(a)),status=400)
+        self.request('/intake-preview',self.form(kind='form',upload=core.dumps(a)),status=400)
+        self.request('/intake-preview',self.form(upload=core.dumps(a)),headers={'Host':'localhost'},status=403)
+        ticket=self.preview(upload=core.dumps(a))
+        self.request('/intake-apply',dict(ticket,source='elsewhere'),status=400)
+        self.request('/intake-apply',ticket)
+        self.assertNotIn('class="approve"',self.request('/?id=1'))
+        self.request('/review',dict(ids=1,status='approved',expected='pending'),status=403)
+        self.assertEqual(core.get(self.db,'sales',1)['status'],'pending')
+        self.s.writable=True
+        self.assertIn('class="approve"',self.request('/?id=1'))
+        self.request('/review',dict(ids=1,status='rejected',expected='pending'))
+        self.assertNotIn('class="approve"',self.request('/?id=1'))
+        with self.assertRaisesRegex(core.Problem,'invalid_intake_kind'):
+            intake_desk.Session(self.db,'sales','web','synthetic',kind='other')
 
     def test_cancel_replace_expire_and_replay(self):
         self.assertIn('enctype="multipart/form-data"',self.request('/intake'))

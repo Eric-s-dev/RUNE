@@ -90,6 +90,7 @@ FIELDS = {"platform", "source_id", "url", "text", "context", "region", "language
           "published", "heat", "alias", "bio", "author_ref"}
 STATES = ("pending", "approved", "rejected")
 INTAKE_PREFIX = 'rune_form_'
+SUPPORT_PREFIX = 'rune_case_'
 
 
 def input_lines(obj):
@@ -167,7 +168,10 @@ def score(r, cfg):
 
     if cfg['regions'] and norm(r.get('region', '')) not in cfg['regions']:
         return "region"
-    if hits("block", body) or hits("block", alias) or hits("alias_block", alias):
+    # For tickets, context comes only from earlier permitted customer turns.
+    customer_context = r.get('platform','').startswith(SUPPORT_PREFIX)
+    if (hits("block", body) or hits("block", alias) or hits("alias_block", alias)
+            or (customer_context and hits("block", context))):
         return "blocked"
     why = {"topics": hits("topics", body), "context": hits("topics", context),
            "intent": hits("intent", body), "triggers": hits("triggers", body),
@@ -177,7 +181,7 @@ def score(r, cfg):
     points = {"topics": 50 if why['topics'] else 0,
               "context": 30 if why['context'] and not why['topics'] else 0,
               "intent": 50 if why['intent'] else 0}
-    if why["exclude"]:
+    if why["exclude"] or (customer_context and hits("exclude", context)):
         return "excluded"
     if not points["topics"] and not points["context"]:
         return "off_topic"
@@ -257,6 +261,9 @@ def _assess(cfg, items, origin, basis):
             r = record(obj)
             if r['platform'].startswith(INTAKE_PREFIX):
                 require(origin == 'intake:'+r['platform'][len(INTAKE_PREFIX):], 'reserved_intake_source')
+            if r['platform'].startswith(SUPPORT_PREFIX):
+                require(origin == 'intake:support:'+r['platform'][len(SUPPORT_PREFIX):],
+                        'reserved_intake_source')
             if origin == 'browser':
                 require(r.get('url'), 'missing_url')
         except Problem as err:
@@ -339,8 +346,14 @@ def get(db, task, id):
     item = dict(row)
     for k in ('evidence','reasons'):
         item[k] = decode(item[k])
+    if (item['origin'] or '').startswith('intake:support:'):
+        current = db.execute("SELECT revision,turns FROM support_cases WHERE task=? AND lead=?",
+                             (task,id)).fetchone()
+        require(current, 'not_found')
+        item['support'] = dict(revision=current[0],customer_turns=decode(current[1]))
     item['history'] = [dict(h) for h in db.execute(
         "SELECT previous,current,at,note FROM history WHERE lead=? ORDER BY rowid", (id,))]
+    require(not item['history'] or item['history'][-1]['current'] != 'withheld', 'not_found')
     return item
 
 

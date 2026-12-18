@@ -293,6 +293,11 @@ aside[data-panel=license] pre{line-height:1.65}
 .results{max-height:clamp(300px,100vh - 480px,570px);overflow:auto;border-block:1px solid #394354;scrollbar-gutter:stable}
 .results li{display:grid;grid-template-columns:minmax(120px,18%) minmax(0,1fr) minmax(150px,25%);gap:15px;padding:11px 4px;align-items:start}
 .results li+li{border-top:1px solid var(--line)}
+.results .turns{display:block;font-size:12px;line-height:1.4;margin-top:4px;color:#9dabbe}
+.intake .row-counts{display:block;margin:-3px 0 15px;font-variant-numeric:tabular-nums}
+.intake .hold.update{background:#182842;border-color:#375886;color:#dfedff}
+.hold.update .impact{border-color:#375886}
+.hold.update .impact bdi{color:#c0daff}
 .results li b,.results em{font-size:13px;color:#adbbd2;font-weight:500;font-style:normal}
 .results li[data-outcome=would_add] em{color:var(--green)}
 .results li[data-reason=withdrawn] em,.results li[data-reason=declined] em{color:#ffce89}

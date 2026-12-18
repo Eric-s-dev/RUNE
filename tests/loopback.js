@@ -6,7 +6,7 @@ ObjC.import('WebKit');
 function run(argv) {
   const data = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
   const url = ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data,$.NSUTF8StringEncoding));
-  const intake=['intake','intake-file'].includes(argv[0]);
+  const intake=['intake','intake-file','support'].includes(argv[0]);
   const path=intake && url.endsWith('/intake') ? url.slice(0,-6) : url;
   if (!/^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/[A-Za-z0-9_-]{32}\/$/.test(path)) throw Error('loopback only');
   $.NSApplication.sharedApplication;
@@ -55,10 +55,47 @@ function run(argv) {
       target.click();
       return 'clicked';
     }.toString()+')('+JSON.stringify(selector)+')';
-    if (evaluate(script)!=='clicked') throw Error('bad link');
+    const state=evaluate(script);
+    if (state!=='clicked') throw Error('bad link '+selector+' '+state);
     waitFor(expected);
   }
   view.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(url+'?ui=en')));
+  if (argv[0]==='support') {
+    waitFor('[data-sample=cases]');
+    click('[data-sample=cases]', '.results li[data-reason=no_customer]');
+    if (evaluate("String(document.querySelectorAll('.results li').length)")!=='10' ||
+        evaluate("String(document.getElementById('commit').checkValidity())")!=='false')
+      throw Error('grouping or hold gate');
+    evaluate("document.querySelector('input[name=confirm_holds]').click()");
+    click('button[form=commit]','[data-added="3"][data-hidden="0"]');
+    click('[data-queue]', 'tbody input[value="1"]');
+    click('.c-evidence a[href*="id=1"]', 'aside blockquote');
+    if (evaluate("String(document.querySelector('aside dl').innerText.includes('1, 3'))")!=='true')
+      throw Error('customer provenance');
+    click('aside .approve button','.receipt nav a + a');
+    click('.receipt nav a + a','.meta a[href*="approved_export"]');
+    click('[data-intake]','[data-sample=case-updates]');
+    click('[data-sample=case-updates]','.hold.update input[name=confirm_updates]');
+    if (evaluate("String(document.getElementById('commit').checkValidity())")!=='false' ||
+        evaluate("String(document.querySelector('.update .impact').innerText.includes('Approved'))")!=='true')
+      throw Error('replacement gate');
+    evaluate("document.querySelector('input[name=confirm_updates]').click()");
+    click('button[form=commit]','[data-added="1"][data-replaced="1"]');
+    click('[data-queue]', 'tbody input[value="4"]');
+    if (evaluate("String(!!document.querySelector('tbody input[value=\"1\"]'))")!=='false')
+      throw Error('old version');
+    click('.c-evidence a[href*="id=4"]', 'aside .approve input[value="4"]');
+    click('aside > a','main:not([inert]) [data-intake]');
+    click('[data-intake]','[data-sample=case-withdrawals]');
+    click('[data-sample=case-withdrawals]','.results li[data-reason=withdrawn]');
+    evaluate("document.querySelector('input[name=confirm_holds]').click()");
+    click('button[form=commit]', '[data-added="0"][data-hidden="1"]');
+    click('[data-queue]', 'tbody input[value="2"]');
+    if (evaluate("String(document.querySelectorAll('tbody tr').length)")!=='2' ||
+        evaluate("String(!!document.querySelector('tbody input[value=\"4\"]'))")!=='false')
+      throw Error('ticket still visible');
+    return 'revised-then-withheld';
+  }
   if (argv[0]==='intake') {
     waitFor('[data-sample=inquiries]');
     click('[data-sample=inquiries]', '.results li[data-reason=declined]');

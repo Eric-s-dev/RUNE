@@ -6,6 +6,9 @@ LANGUAGES = {'zh': '简体中文', 'en': 'English', 'ko': '한국어'}
 # Chinese, English and Korean, in the order above.
 TEXT = {
     'title': ('线索审核', 'Lead review', '문의 검토'),
+    'support': ('工单导入','Ticket intake','문의 티켓 가져오기'),
+    'revision': ('工单版本','Ticket revision','티켓 버전'),
+    'customer_turns': ('客户发言序号','Customer turns','고객 발화 순서'),
     'intake': ('表单导入','Form intake','양식 가져오기'),
     'local': ('本机离线', 'Offline', '오프라인'),
     'read_only': ('只读', 'Read only', '읽기 전용'),

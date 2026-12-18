@@ -7,6 +7,7 @@ import time
 import core
 import intake
 import selection
+import support
 from core import require
 
 MAX_BODY = intake.LIMIT + 16384
@@ -50,7 +51,9 @@ def form(raw, content_type):
 
 class Session:
     """One source and permission basis fixed by the local operator, outside page data."""
-    def __init__(self, db, task, source, basis, *, synthetic=False):
+    def __init__(self, db, task, source, basis, *, synthetic=False, kind='form'):
+        require(kind in ('form','support'),'invalid_intake_kind')
+        self.kind = kind
         intake.source_name(source)
         selection.excerpt(basis,240)
         core.config(db,task)
@@ -80,9 +83,10 @@ class Session:
 
     def preview(self, fields):
         self.pending = None
+        provider = support if self.kind=='support' else intake
         if self.synthetic:
             require(set(fields) == {'sample'}, 'invalid_sample')
-            batch = intake.Batch(intake.sample(fields['sample']), 'csv')
+            batch = provider.Batch(provider.sample(fields['sample']), 'csv')
         else:
             require(set(fields) == FIELDS-{'ui','csrf'}, 'invalid_upload')
             require(fields['allowed']=='yes', 'permission_required')
@@ -97,7 +101,7 @@ class Session:
                     payload = payload.decode('utf-8')
                 except UnicodeDecodeError:
                     raise core.Problem('invalid_encoding') from None
-            batch = intake.Batch(payload, fields['fmt'], mapping)
+            batch = provider.Batch(payload, fields['fmt'], mapping)
         snippets = []
         version = self._version()
         plan = batch.run(self.db,self.task,self.source,self.basis,preview_rows=snippets)
@@ -107,10 +111,13 @@ class Session:
 
     def finish(self, action, fields):
         self.expire(check_changes=True)
-        require(action in ('apply','cancel') and 'ticket' in fields
-                and (set(fields)=={'ticket'} or
-                     (action=='apply' and set(fields)=={'ticket','confirm_holds'}
-                      and fields['confirm_holds']=='yes')), 'invalid_form')
+        permitted = {'ticket'}
+        if action == 'apply':
+            permitted.add('confirm_holds')
+            if self.kind == 'support':
+                permitted.add('confirm_updates')
+        require(action in ('apply','cancel') and 'ticket' in fields and set(fields) <= permitted
+                and all(v=='yes' for k,v in fields.items() if k!='ticket'), 'invalid_form')
         pending = self.pending
         require(pending and secrets.compare_digest(pending['ticket'].encode(),fields['ticket'].encode()),
                 'plan_changed')
@@ -121,6 +128,9 @@ class Session:
             require(pending['version'] == self._version() and time.monotonic() < pending['expiry'],
                     'plan_changed')
 
+        options = {}
+        if self.kind == 'support':
+            options['confirm_updates'] = fields.get('confirm_updates')=='yes'
         return pending['batch'].run(self.db,self.task,self.source,self.basis,
                                     expected=pending['plan']['plan_id'], before_write=check_ticket,
-                                    confirm_holds=fields.get('confirm_holds')=='yes')
+                                    confirm_holds=fields.get('confirm_holds')=='yes', **options)

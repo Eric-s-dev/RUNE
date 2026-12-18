@@ -60,7 +60,8 @@ def parser():
     demo.add_argument('--channel', choices=['all', *adapters.DEMO_NAMES],
                       help='Use bundled, decoded synthetic responses for the review desk')
     demo.add_argument('--capability', help='Select one channel variant')
-    batch = commands.add_parser('intake-demo',allow_abbrev=False,help='Try two fixed synthetic form batches in memory')
+    batch = commands.add_parser('intake-demo',allow_abbrev=False,help='Try fixed synthetic form or support batches in memory')
+    batch.add_argument('--kind',choices=('form','support'),default='form')
     batch.add_argument('business',choices=['geo','logistics'],nargs='?',default='geo')
     c = command('create','Freeze a new task from a business profile')
     c.add_argument('business')
@@ -82,14 +83,17 @@ def parser():
                           help='Preview row outcomes in an existing task without storing inputs')
     approval.add_argument('--expect-plan', metavar='PLAN_ID',
                           help='Write only if the input, basis, task and preview still match')
-    intake = command('intake', 'Preview a permitted local form export. Write only with --apply PLAN_ID')
+    intake = command('intake', 'Preview permitted forms or support tickets. Write only with --apply PLAN_ID')
+    intake.add_argument('--kind',choices=('form','support'),default='form',help='Input schema, default form')
     intake.add_argument('file', help='UTF-8 CSV, TSV or JSON file, or - for stdin')
-    intake.add_argument('--source', required=True, help='Local form name, up to 30 characters')
+    intake.add_argument('--source', required=True, help='Local source name, up to 30 characters')
     intake.add_argument('--basis', required=True, help='Permission reference, no personal information')
     intake.add_argument('--format', choices=('csv','tsv','json'))
     intake.add_argument('--mapping', help='Optional local JSON mapping of field names to headers')
     intake.add_argument('--apply', metavar='PLAN_ID')
     intake.add_argument('--confirm-holds', action='store_true', help='Accept the previewed reference holds')
+    intake.add_argument('--confirm-updates', action='store_true',
+                        help='Accept removal of older ticket versions from review and exports')
     command('intake-log', 'Show the last 100 local intake summaries without excerpts')
     notice_file = command('notice-file', 'Import one cleared, non-personal TED eForms procedure title')
     notice_file.add_argument('file')
@@ -154,8 +158,9 @@ def parser():
         if mode == 'mcp':
             s.add_argument('--browser-run',help='Expose only a single authorized browser handoff')
         else:
-            s.add_argument('--intake-source',help='Enable preview and confirmed holds for one local form name')
-            s.add_argument('--intake-basis',help='Operator permission for that form, no personal information')
+            s.add_argument('--intake-kind',choices=('form','support'),help='Schema for this session, default form')
+            s.add_argument('--intake-source',help='Enable confirmed intake for one local source name')
+            s.add_argument('--intake-basis',help='Operator permission for that source, no personal information')
             s.add_argument('--allow-browser-stop',action='store_true',
                            help='Allow stopping an existing local browser grant, never creating one')
     source = commands.add_parser('sources',help='Show free project access, offline contracts and unavailable live adapters')
@@ -202,6 +207,12 @@ def execute(db, args):
             core.require(args.mapping != '-', 'invalid_mapping')
             mapping = core.decode(read(args.mapping))
             core.require(isinstance(mapping,dict), 'invalid_mapping')
+        if args.kind=='support':
+            import support
+            batch = support.Batch(read(args.file),fmt,mapping)
+            return batch.run(db,t,args.source,args.basis,expected=args.apply,
+                             confirm_holds=args.confirm_holds,confirm_updates=args.confirm_updates)
+        core.require(not args.confirm_updates,'support_only')
         return intake.process(db,t,args.source,args.basis,read(args.file),fmt,mapping,
                               expected=args.apply,confirm_holds=args.confirm_holds)
     if op == 'notice-file':
@@ -264,10 +275,10 @@ def execute(db, args):
                           allow_export=args.allow_export).serve()
     if op == 'desk':
         intake_session = None
-        if args.intake_source is not None or args.intake_basis is not None:
+        if any(x is not None for x in (args.intake_source,args.intake_basis,args.intake_kind)):
             from intake_desk import Session
             core.require(args.intake_source and args.intake_basis,'intake_scope_required')
-            intake_session = Session(db,t,args.intake_source,args.intake_basis)
+            intake_session = Session(db,t,args.intake_source,args.intake_basis,kind=args.intake_kind or 'form')
         return desk.serve(db,t,args.selection_basis,args.allow_review,
                           allow_stop=args.allow_browser_stop,allow_export=args.allow_export,
                           intake=intake_session)
@@ -306,9 +317,9 @@ def main():
         from intake_desk import Session
         db = core.database(':memory:')
         try:
-            task = 'forms-'+args.business
+            task = ('cases-' if args.kind=='support' else 'forms-')+args.business
             core.create(db,task,core.task_config(core.decode(read(ROOT/'profiles.json')),args.business))
-            intake_session = Session(db,task,'web','synthetic',synthetic=True)
+            intake_session = Session(db,task,'web','synthetic',synthetic=True,kind=args.kind)
             return desk.serve(db,task,'',True,allow_export=True,intake=intake_session)
         finally:
             db.close()
