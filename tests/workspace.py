@@ -360,6 +360,151 @@ class Queue(unittest.TestCase):
         self.assertEqual(run('show','new','1')['history'][0]['previous'],'unmatched')
 
 
+class Plugin(unittest.TestCase):
+    BASE = {'list_tasks','task_info','list_items','item','sources'}
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        self.folder = self.home/'.local/share/rune'
+        self.file = self.folder/'plugin-grants.json'
+        self.env = dict(HOME=temp.name,LANG='en_US.UTF-8',PATH=temp.name)
+        (self.home/'python3').symlink_to(sys.executable)
+
+    def cli(self,*args,fail=False):
+        p = subprocess.run(CLI+list(args),cwd=self.home,env=self.env,capture_output=True,timeout=8)
+        self.assertEqual(bool(p.returncode),fail,p.stderr)
+        return p.stderr if fail else json.loads(p.stdout)
+
+    @contextmanager
+    def session(self,cmd=None,warning=False):
+        with subprocess.Popen(cmd or CLI+['plugin'],cwd=self.home,env=self.env,
+                              stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE,bufsize=0) as p:
+            def rpc(method,**params):
+                msg = dict(jsonrpc='2.0',method=method,params=params)
+                if method != 'notifications/initialized':
+                    msg['id']=1
+                p.stdin.write((json.dumps(msg)+'\n').encode())
+                if 'id' in msg:
+                    self.assertTrue(select.select([p.stdout],[],[],8)[0])
+                    raw = p.stdout.readline()
+                    self.assertNotIn(b'synthetic-basis',raw)
+                    self.assertNotIn(str(self.home).encode(),raw)
+                    return json.loads(raw)
+            def call(name,deny='',**args):
+                reply = rpc('tools/call',name=name,arguments=args)
+                if deny:
+                    self.assertIn('grant '+deny,reply['error']['data']['expected'])
+                    self.assertIn('reconnect',str(reply))
+                    return
+                self.assertFalse(reply['result']['isError'],reply)
+                return json.loads(reply['result']['content'][0]['text'])
+            try:
+                rpc('initialize',protocolVersion=mcp.LEGACY[0],capabilities={},
+                    clientInfo=dict(name='fixture',version='1'))['result']
+                rpc('notifications/initialized')
+                tools = {t['name'] for t in rpc('tools/list')['result']['tools']}
+                yield tools,call
+            finally:
+                p.stdin.close()
+                self.assertEqual(p.wait(timeout=8),0)
+                log = p.stderr.read()
+                if warning:
+                    self.assertIn(b'Read-only',log)
+                else:
+                    self.assertEqual(log,b'')
+
+    def test_shared_state(self):
+        self.env['XDG_DATA_HOME']='relative'
+        self.cli('--state','other','--user-state','tasks',fail=True)
+        self.cli('--state','other','grant','show',fail=True)
+        self.assertEqual(self.cli('grant','show'),{})
+        with self.session() as (tools,call):
+            self.assertEqual(tools,self.BASE|{'create_task'})
+            self.assertEqual(call('list_tasks')['tasks'],[])
+            call('review','set --allow-review')
+            self.assertFalse(self.folder.parent.parent.exists())
+            call('create_task',task='one',business='geo')
+        self.assertEqual(self.folder.stat().st_mode & 0o777,0o700)
+        self.assertEqual(self.cli('--user-state','tasks'),['one'])
+        self.env['XDG_DATA_HOME']=str(self.home/'other')
+        dest = self.home/'other/rune'
+        dest.mkdir(mode=0o700,parents=True)
+        self.cli('--state',str(self.folder),'snapshot',str(dest))
+        self.assertEqual(self.cli('--user-state','tasks'),['one'])
+        self.cli('--state',str(self.folder),'snapshot',str(dest),fail=True)
+        self.env['PLUGIN_DATA']=self.env['XDG_DATA_HOME']
+        self.assertIn(b'unsafe_user_state',self.cli('plugin',fail=True))
+        del self.env['PLUGIN_DATA']
+        self.env['XDG_DATA_HOME']=str(ROOT)
+        self.assertIn(b'unsafe_user_state',self.cli('plugin',fail=True))
+
+    def test_home(self):
+        for home in ('','relative',None,str(self.home)):
+            if home is None:
+                del self.env['HOME']
+            else:
+                self.env['HOME']=home
+            self.home.chmod(0o500)
+            try:
+                self.assertIn(b'HOME',self.cli('plugin',fail=True))
+            finally:
+                self.home.chmod(0o700)
+
+    def test_grant(self):
+        for bad in (['--operator','session-bad'],['--allow-export-context'],
+                    ['--selection-basis','02-123-4567'],['--import-basis=-option']):
+            self.cli('grant','set',*bad,fail=True)
+        self.assertFalse(self.folder.exists())
+        self.cli('grant','set','--operator','tester','--allow-review','--allow-export',
+                 '--allow-export-context','--import-basis','synthetic-basis','--selection-basis','fixture')
+        self.assertEqual(self.file.stat().st_mode & 0o777,0o600)
+        self.assertEqual(self.cli('grant','show')['operator'],'tester')
+        with self.session(CLI+['--user-state','mcp']) as (tools,_):
+            self.assertEqual(tools,self.BASE)
+        with self.session() as (tools,call):
+            self.assertEqual(tools,self.BASE|{'create_task','preview_import','confirm_import',
+                                             'review','add_selection','export_approved'})
+            call('create_task',task='one',business='geo')
+            args=dict(task='one',items=[row('sample')])
+            plan=call('preview_import',**args)
+            call('confirm_import',plan_id=plan['plan_id'],**args)
+            call('item',task='one',id=1)
+        self.cli('grant','set','--allow-export')
+        with self.session() as (tools,call):
+            self.assertEqual(tools,self.BASE|{'create_task','export_approved'})
+            call('export_approved','set --allow-export --allow-export-context',task='one',include_context=True)
+        self.cli('grant','revoke')
+        self.assertFalse(self.file.exists())
+        with self.session() as (tools,_):
+            self.assertEqual(tools,self.BASE|{'create_task'})
+
+    def test_invalid_grants(self):
+        self.cli('grant','set','--allow-review')
+        data = self.cli('grant','show')
+        for raw in ['{','[]','{}','{"allow_review":false,'+json.dumps(data)[1:],
+                    json.dumps(data)+' '*4096, *(json.dumps(dict(data,**patch)) for patch in
+                    [dict(extra=True),dict(allow_review=1),dict(operator='session-abc'),
+                     dict(import_basis='-bad'),dict(selection_basis=None),dict(allow_export_context=True)])]:
+            self.file.write_text(raw)
+            with self.session(warning=True) as (tools,call):
+                self.assertEqual(tools,self.BASE)
+                call('create_task','revoke')
+        self.file.write_text(json.dumps(data))
+        self.file.chmod(0o644)
+        with self.session(warning=True) as (tools,_):
+            self.assertEqual(tools,self.BASE)
+        self.file.chmod(0o600)
+        target = self.file.rename(self.folder/'copy')
+        self.file.symlink_to(target)
+        with self.session(warning=True) as (tools,_):
+            self.assertEqual(tools,self.BASE)
+        self.cli('grant','revoke')
+        self.assertTrue(target.is_file())
+
+
 def sample_counts():
     """Count true inquiries on the default list, all misses, and unrelated default hits."""
     with (ROOT/'examples/keyword-review.csv').open(encoding='utf-8',newline='') as stream:

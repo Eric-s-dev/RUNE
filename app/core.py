@@ -35,6 +35,9 @@ def validating(name, expected):
 TIME_FORMAT = 'ISO 8601 with seconds and UTC offset, e.g. 2026-01-01T00:00:00Z'
 URL_FORMAT = 'HTTPS without query, fragment or @ account. Use source_id instead or preview eligible queries with --strip-query.'
 HINTS = {
+    'writable_home_required': 'Set HOME to an absolute, existing, writable home directory.',
+    'unsafe_user_state': 'Choose XDG_DATA_HOME outside plugin and host plugin data directories.',
+    'invalid_grants': 'Run grant revoke in the operator terminal and reconnect.',
     'workspace_only': 'Omit TASK for workspace creation or inline import.',
     'task_required': 'Supply TASK before --ephemeral or --browser-run.',
     'ephemeral_required': 'Use --discard-unmatched only with mcp TASK --ephemeral geo or logistics.',

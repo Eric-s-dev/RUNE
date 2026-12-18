@@ -525,3 +525,26 @@ class Workspace(Server):
     def close(self):
         if self.db is not None:
             self.db.close()
+
+
+class PluginWorkspace(Workspace):
+    """Grants are fixed before connecting. Give instructions only for known options."""
+    def call(self, params):
+        name = params.get('name')
+        if isinstance(name,str):
+            option = None
+            if name not in self.tools:
+                option = dict(create_task='revoke', preview_import='set --import-basis BASIS',
+                              confirm_import='set --import-basis BASIS', review='set --allow-review',
+                              export_approved='set --allow-export',
+                              add_selection='set --selection-basis BASIS').get(name)
+            elif name == 'export_approved':
+                args = params.get('arguments')
+                if (isinstance(args,dict) and 'include_context' in args
+                        and 'include_context' not in self.tools[name]['inputSchema']['properties']):
+                    option = 'set --allow-export --allow-export-context'
+            if option:
+                invalid('name','tool or option unavailable',
+                        'Ask the operator to run python3 -I -S -B run.py grant '+option+
+                        ' in a terminal in the plugin directory, then reconnect. This replaces all grants.')
+        return super().call(params)

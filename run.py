@@ -24,6 +24,7 @@ import desk
 import storage
 import exports
 import notice
+import permissions
 
 
 def read(path):
@@ -44,10 +45,24 @@ def parser():
         epilog=f"{notice.SPDX} · No warranty. Use the license command for terms and redistribution rights.")
     p.add_argument('--version', action='version',
                    version=f'RUNE {notice.VERSION} · {notice.SPDX}')
-    p.add_argument('--state', type=Path, default=ROOT/'.state',
+    state = p.add_mutually_exclusive_group()
+    state.add_argument('--user-state', dest='state', action='store_const', const='user',
+                       help='Use the shared RUNE user data directory')
+    state.add_argument('--state', type=Path,
                    help='Private state directory for persistent tasks (default: .state beside run.py)')
     p.add_argument('--operator',help='Local operator code, never a name, credential or contact detail')
     commands = p.add_subparsers(dest='action', required=True)
+    commands.add_parser('plugin', help='Serve the plugin workspace with per-user grants')
+    access = commands.add_parser('grant', help='Manage plugin permissions in user storage', allow_abbrev=False)
+    operations = access.add_subparsers(dest='operation', required=True)
+    operations.add_parser('show')
+    operations.add_parser('revoke')
+    replace = operations.add_parser('set', help='Replace all optional permissions', allow_abbrev=False)
+    for key in permissions.FLAGS:
+        replace.add_argument('--'+key.replace('_','-'), action='store_true')
+    for key in permissions.BASES:
+        replace.add_argument('--'+key.replace('_','-'), default='')
+    replace.add_argument('--operator', default=argparse.SUPPRESS)
     doctor = commands.add_parser('doctor', help='Test our CLI and read-only MCP locally with synthetic data')
     doctor.add_argument('--host', choices=hosts.HOSTS, help='Check one generated preview only. No external host starts')
     probe = commands.add_parser('host-check', allow_abbrev=False,
@@ -369,6 +384,21 @@ def main():
     os.umask(0o077)
     args = parser().parse_args()
     ledger.operator(args.operator)
+    if args.action in ('grant','plugin'):
+        core.require(args.state in (None,'user'), 'user_state_required')
+        folder = permissions.user_state()
+        if args.action == 'grant':
+            return permissions.configure(folder,args)
+        core.require(args.operator is None, 'use_grant_set')
+        options = permissions.plugin_options(folder)
+        operator = options.pop('operator', None)
+        profiles = core.decode(read(ROOT/'profiles.json')) if options['allow_create'] else None
+        session = mcp.PluginWorkspace(folder,operator,profiles,**options)
+        try:
+            return session.serve()
+        finally:
+            session.close()
+    args.state = permissions.user_state() if args.state == 'user' else args.state or ROOT/'.state'
     if args.action in ('mcp','preview'):
         core.require(args.task is None or not (args.allow_create or args.import_basis),'workspace_only')
         if args.import_basis:
