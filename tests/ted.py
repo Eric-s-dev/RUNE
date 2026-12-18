@@ -1,6 +1,6 @@
 """No public traffic. Exercise the actual HTTP wire format with a loopback responder."""
 from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
 import json
 from pathlib import Path
 import socket
@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'browser'),str(ROOT/'app')]
+import desk
 import ted_search as ted
 import core
 import selection
@@ -46,7 +47,7 @@ def response(status=200,*,extra=None,raw=None,mime='application/json',length=Tru
     headers = [('Content-Type',mime),*(extra or [])]
     if length:
         headers.append(('Content-Length',str(len(data))))
-    with HTTPServer(('127.0.0.1',0),Page) as server:
+    with desk.LoopbackServer(('127.0.0.1',0),Page) as server:
         server.reply = status,headers,data
         server.seen = []
         server.timeout = 4

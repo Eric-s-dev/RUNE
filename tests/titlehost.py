@@ -1,5 +1,5 @@
 """Apple WebKit probe tests. Compiled test mode accepts only a loopback test path."""
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
 import json
 from pathlib import Path
 import sys
@@ -11,6 +11,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'browser'))
 sys.path.insert(0,str(ROOT/'app'))
+
+import desk
 
 TEXT = 'Synthetic freight quote'
 URL = 'https://op.europa.eu/en/web/public-procurement/procurement-details/-/procurement/00000000-0000-0000-0000-000000000000'
@@ -58,7 +60,7 @@ class WebKit(unittest.TestCase):
         cls.session = host.engine(loopback=True)
         cls.program = cls.session.__enter__()
         cls.addClassCleanup(cls.session.__exit__,None,None,None)
-        cls.http = HTTPServer(('127.0.0.1',0),Handler)
+        cls.http = desk.LoopbackServer(('127.0.0.1',0),Handler)
         cls.addClassCleanup(cls.http.server_close)
         thread = threading.Thread(target=cls.http.serve_forever,daemon=True)
         thread.start()

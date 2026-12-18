@@ -196,7 +196,7 @@ class Page(BaseHTTPRequestHandler):
             self.reply(400,receipt(ui,error='invalid' if action else 'conflict'))
 
 
-class Local(HTTPServer):
+class LoopbackServer(HTTPServer):
     def server_bind(self):
         # HTTPServer asks DNS for a display name before printing our ready URL.
         # The numeric loopback endpoint is the only authority we serve.
@@ -204,6 +204,8 @@ class Local(HTTPServer):
         TCPServer.server_bind(self)
         self.server_name,self.server_port=self.server_address
 
+
+class Local(LoopbackServer):
     # Browsers can open spare TCP connections without sending a request.
     # Keep those separate until readable. Serve SQLite on its original thread.
     waiting = None

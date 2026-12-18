@@ -9,7 +9,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
 from unittest.mock import patch
 from urllib.parse import urlencode
 
@@ -657,7 +657,7 @@ class Feeds(Db):
                     self.send_header('Content-Length',str(feeds.CAP+1))
                 self.end_headers()
                 self.wfile.write(RSS)
-        with HTTPServer(('127.0.0.1',0),Fixture) as httpd:
+        with desk.LoopbackServer(('127.0.0.1',0),Fixture) as httpd:
             for path in ['/ok','/redirect','/html','/gzip','/big']:
                 t=threading.Thread(target=httpd.handle_request,daemon=True)
                 t.start()
