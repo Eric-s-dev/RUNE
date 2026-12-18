@@ -236,7 +236,7 @@ class Live(unittest.TestCase):
     def test_echo_and_unexpected_content_fail_closed(self):
         choice=core.digest(['media','101','201','301'])
         for change in [dict(text=self.secret),dict(username='unrequested'),dict(replies=[]),
-                       dict(parent_id='501'),dict(text='login required')]:
+                       dict(parent_id='501'),dict(**{'from':{}})]:
             self.feed(ME,dict(data=[MEDIA]),dict(data=[dict(COMMENT,**change)]))
             with self.assertRaises(core.Problem):
                 ig.read(platform_read.reader('instagram',self.secret,5),choice)
@@ -249,7 +249,7 @@ class Live(unittest.TestCase):
         with patch.object(sys,'platform','darwin'),patch.object(subprocess,'run') as run:
             run.return_value=subprocess.CompletedProcess([],0,(self.secret+'\n').encode())
             for action in ('save','status','delete','read'):
-                result=credentials.keychain('instagram',action)
+                result=credentials.keychain('youtube',action)
                 args=run.call_args.args[0]
                 self.assertFalse(self.secret in str(run.call_args))
                 if action=='save':
@@ -261,8 +261,160 @@ class Live(unittest.TestCase):
                     self.assertTrue(result==self.secret)
             run.return_value=subprocess.CompletedProcess([],44)
             self.assertFalse(credentials.keychain('instagram','status')['configured'])
-            self.assertIn('keychain_failed',self.run_cli('instagram','media','--keychain','--run')[2])
+            self.assertIn('keychain_failed',self.run_cli('youtube','check','--video','fixture0000','--keychain','--run')[2])
         self.assertFalse(self.server.calls)
+
+    def failure(self,platform,status,payload):
+        self.server.platform=platform
+        self.server.responses.append((status,payload))
+        args=['instagram','media'] if platform=='instagram' else ['youtube','check','--video','fixture0000']
+        before=len(self.server.calls)
+        with patch.object(connect,'GUARD',self.root/('trial'+str(before))):
+            code,_,err=self.run_cli(*args,'--run')
+        self.assertEqual(code,2)
+        self.assertEqual(len(self.server.calls),before+1)
+        return json.loads(err.splitlines()[-1])
+
+    def test_meta_error_codes_without_response_text(self):
+        for number,sub,kind in [(190,463,'invalid_credential'),(102,467,'invalid_credential'),
+                                (190,459,'challenge'),(190,492,'permission_denied'),
+                                (10,0,'permission_denied'),(200,0,'permission_denied'),
+                                (4,0,'rate_limited'),(80002,0,'rate_limited'),
+                                (100,33,'unsupported_parameter'),(368,0,'application_restricted'),
+                                (9999,0,'upstream_error')]:
+            payload=dict(error=dict(code=number,error_subcode=sub,message='do-not-echo',
+                                    fbtrace_id='private-trace'))
+            with self.subTest(number=number,sub=sub):
+                result=self.failure('instagram',400,payload)
+                self.assertEqual(result.pop('error'),kind)
+                self.assertIn('next_allowed_at',result)
+                result.pop('next_allowed_at')
+                self.assertEqual(result,dict(code=number,error_subcode=sub))
+        bad=self.failure('instagram',400,dict(error=dict(code=True,error_subcode='463')))
+        self.assertFalse({'code','error_subcode'} & set(bad))
+        echo=self.failure('instagram',400,dict(error=dict(code=190,message=self.secret)))
+        self.assertEqual(echo['error'],'unsafe_response')
+        self.assertEqual(self.failure('instagram',429,dict(error=dict(code=190)))['error'],'rate_limited')
+
+    def test_bounded_errors_and_http_precedence(self):
+        for status,kind in [(401,'invalid_credential'),(403,'http_forbidden'),(429,'rate_limited'),
+                            (500,'http_unavailable'),(302,'redirect')]:
+            payload=dict(error=dict(code=190,message='x'*65537))
+            result=self.failure('instagram',status,payload)
+            self.assertEqual(result['error'],kind)
+            self.assertNotIn('code',result)
+        for status,kind in [(403,'http_forbidden'),(429,'rate_limited')]:
+            result=self.failure('instagram',status,dict(error=dict(code=190)))
+            self.assertEqual(result['error'],kind)
+
+    def test_youtube_reasons_are_allowlisted(self):
+        for status,reason,kind in [(400,'keyInvalid','invalid_credential'),
+                                  (403,'quotaExceeded','rate_limited'),
+                                  (403,'forbidden','permission_denied'),
+                                  (403,'accessNotConfigured','application_restricted'),
+                                  (400,'invalidParameter','unsupported_parameter')]:
+            data=dict(error=dict(code=status,errors=[dict(reason=reason,message='hidden')]))
+            result=self.failure('youtube',status,data)
+            self.assertEqual((result['error'],result['reason']),(kind,reason))
+            self.assertNotIn('hidden',str(result))
+        unknown=self.failure('youtube',400,dict(error=dict(errors=[dict(reason='opaque-value')])))
+        self.assertNotIn('opaque-value',str(unknown))
+        self.assertNotIn('reason',unknown)
+        modern=dict(error=dict(details=[dict(reason='API_KEY_INVALID')]))
+        self.assertEqual(self.failure('youtube',400,modern)['error'],'invalid_credential')
+
+    def test_tiered_cooldown_and_eu_isolation(self):
+        guard=connect.public_guard
+        now=[1800000000]
+        def attempt(name,outcome,folder):
+            report=dict(scope_digest=secrets.token_hex(32),status=outcome)
+            with guard.journal(folder,'local',report,name,clock=lambda:now[0]):
+                pass
+        for name in ('instagram','youtube'):
+            for failure in ('invalid_credential','http_unauthorized','validation_failed',
+                            'unsupported_parameter','timeout','network_error','http_unavailable'):
+                with self.subTest(name=name,failure=failure):
+                    folder=self.root/(name+failure)
+                    folder.mkdir(mode=0o700)
+                    for n in range(3):
+                        attempt(name,failure,folder)
+                        now[0]+=59 if n<2 else 86399
+                        with self.assertRaisesRegex(core.Problem,'cooldown'):
+                            attempt(name,'verified',folder)
+                        now[0]+=1
+                    attempt(name,'verified',folder)
+                    now[0]+=60
+                    attempt(name,'validation_failed',folder)
+                    now[0]+=60
+                    attempt(name,'verified',folder)
+        for status in ('http_forbidden','application_restricted','challenge','rate_limited',
+                       'redirect','permission_denied','access_denied','validation_failed'):
+            name='eu-title' if status=='validation_failed' else 'instagram'
+            folder=self.root/status
+            folder.mkdir(mode=0o700)
+            attempt(name,status,folder)
+            now[0]+=86399
+            with self.assertRaisesRegex(core.Problem,'cooldown'):
+                attempt(name,'verified',folder)
+            now[0]+=1
+            attempt(name,'verified',folder)
+
+    def test_cooldown_receipt_and_no_implicit_retry(self):
+        from datetime import datetime
+        self.server.responses.append((401,dict(error=dict(code=190))))
+        first=json.loads(self.run_cli('instagram','media','--run')[2])
+        second=json.loads(self.run_cli('instagram','media','--run')[2])
+        self.assertEqual(second['error'],'cooldown')
+        self.assertEqual(first['next_allowed_at'],second['next_allowed_at'])
+        end=json.loads((connect.GUARD/'instagram.jsonl').read_text().splitlines()[-1])
+        self.assertEqual(datetime.fromisoformat(first['next_allowed_at']).timestamp(),end['at']+60)
+        self.assertEqual(len(self.server.calls),1)
+
+    def test_comment_noise_skipped_without_batch_failure(self):
+        db=self.store()
+        self.run_cli('instagram','retention','--task','sample','--run')
+        texts=['login required','captcha','access denied','请登录后查看','','  ','+unsafe']
+        items=[dict(COMMENT,id=str(i+500),text=text) for i,text in enumerate(texts)]
+        self.feed(ME,dict(data=[MEDIA]),dict(data=items+[dict(id='600',timestamp=TIME),COMMENT]))
+        choice=core.digest(['media','101','201','301'])
+        code,rows,err=self.run_cli('instagram','comments','--task','sample','--media',choice,'--run')
+        self.assertEqual(code,0,err)
+        self.assertEqual(rows[-1]['added'],1)
+        self.assertEqual(rows[-2]['skipped'],dict(barrier_text=4,empty_text=2,missing_text=1,unsafe_text=1))
+        self.assertEqual(core.details(db,'sample')['total'],1)
+        self.feed(ME,dict(data=[MEDIA]),dict(data=[COMMENT,dict(id='600',timestamp=TIME,username='private')]))
+        with self.assertRaisesRegex(core.Problem,'unexpected_comment_fields'):
+            ig.read(platform_read.reader('instagram',self.secret,5),choice)
+
+    def test_shape_diagnostics_never_print_values_or_arbitrary_keys(self):
+        for payload,kind,expected in [
+                ([dict(username='untrusted')],'invalid_account','user_id'),
+                ([ME,dict(data=[],summary='untrusted')],'unexpected_fields','summary'),
+                ([ME,dict(data=[dict(id='301')])],'missing_owner_or_fields','owner'),
+                ([ME,dict(data=[dict(MEDIA,owner=dict(id='999999999'))])],'owner_mismatch','id'),
+                ([ME,dict(data=[dict(MEDIA,media_type='untrusted')])],'invalid_media','media_type'),
+                ([ME,dict(data=[dict(MEDIA,owner=1234)])],'owner_mismatch','owner')]:
+            self.feed(*payload)
+            with patch.object(connect,'GUARD',self.root/secrets.token_hex(6)):
+                result=json.loads(self.run_cli('instagram','media','--run')[2])
+            self.assertEqual(result['error'],kind)
+            self.assertIn(expected,str(result['diagnostic']))
+            self.assertFalse(any(s in str(result['diagnostic']) for s in ('untrusted','999999999','1234')))
+        evil={'short_secret':'untrusted','x'*128:0,'bad\nfield':True,'username':None}
+        result=self.failure('instagram',200,dict(ME,**evil))
+        self.assertEqual(result['diagnostic']['extra']['username'],'null')
+        self.assertFalse(any(s in str(result) for s in ('short_secret','untrusted','xxxx','bad')))
+        choice=core.digest(['media','101','201','301'])
+        self.feed(ME,dict(data=[MEDIA]),dict(data=[dict(COMMENT,**{'from':dict(id='untrusted')})]))
+        with self.assertRaises(core.Problem) as err:
+            ig.read(platform_read.reader('instagram',self.secret,5),choice)
+        self.assertEqual(err.exception.diagnostic['extra'],{'from':'object'})
+
+    def test_instagram_keychain_save_disabled_before_prompt(self):
+        with patch.object(sys,'platform','darwin'),patch.object(subprocess,'run') as run:
+            self.assertIn('keychain_disabled',self.run_cli('instagram','save')[2])
+            self.assertIn('keychain_disabled',self.run_cli('instagram','media','--keychain','--run')[2])
+            run.assert_not_called()
 
     def test_nonpublic_quota_and_redirect_stop_without_extra_calls(self):
         for status,payload in [(200,dict(items=[dict(status=dict(privacyStatus='unlisted'))])),
