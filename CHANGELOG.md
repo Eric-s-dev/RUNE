@@ -3,7 +3,9 @@
 <a name="zh"></a>
 # RUNE 版本记录
 
-## 0.2.0 · 未发布
+## 0.2.0-dev.20261218 · 未发布
+
+- CLI 和 MCP 改用带日期的开发版本号。工具清单补充行为提示、枚举和数值范围。新增 Linux 和 macOS 全量 CI，日志列出跳过数，待首次远端运行。
 
 - [MCP](docs/host-tests.md#observe) · 2026-12-18 KST，Codex CLI `0.178.0` 在一次临时模型会话中自行完成了 3 次合成数据只读调用。
 
@@ -43,7 +45,9 @@
 <a name="en"></a>
 # RUNE changelog
 
-## 0.2.0 · Unreleased
+## 0.2.0-dev.20261218 · Unreleased
+
+- The CLI and MCP now report a dated development version. Tool lists include hints, enums and numeric bounds. Full Linux and macOS CI reports skips. The first remote run is pending.
 
 - [MCP](docs/host-tests.en.md#observe) · On 2026-12-18 KST, Codex CLI `0.178.0` made three read-only calls itself in one ephemeral model session using synthetic data only.
 
@@ -83,7 +87,9 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 <a name="ko"></a>
 # RUNE 변경 기록
 
-## 0.2.0 · 미배포
+## 0.2.0-dev.20261218 · 미배포
+
+- CLI와 MCP에 날짜가 포함된 개발 버전을 표시합니다. 도구 목록에 동작 힌트, 선택값, 숫자 범위를 추가했습니다. Linux와 macOS 전체 CI에서 건너뛴 수를 표시합니다. 첫 원격 실행은 대기 중입니다.
 
 - [MCP](docs/host-tests.ko.md#observe) · 2026-12-18 KST에 Codex CLI `0.178.0`가 임시 모델 세션 한 번에서 합성 데이터만으로 읽기 전용 도구를 직접 3회 호출했습니다.
 

@@ -4,9 +4,9 @@
 
 客服问了「需要 GEO 报价吗」，客户只问「多少钱」。这张工单应该命中 GEO 吗？本例会跳过它。只有获准处理的客户发言会参与评分，客服和系统消息的正文不进入证据。
 
-本地开发版 `0.2.0`，只用自制合成数据验证。需要含 SQLite 的 Python ≥ 3.9、UTF-8 终端和 zsh 或 Bash。从源码根目录运行。无需安装依赖、登录或提供密钥。不要把原始聊天、个人信息、内部备注或凭据交给程序。
+本地开发版 `0.2.0-dev.20261218`，只用自制合成数据验证。需要含 SQLite 的 Python ≥ 3.9、UTF-8 终端和 zsh 或 Bash。从源码根目录运行。无需安装依赖、登录或提供密钥。不要把原始聊天、个人信息、内部备注或凭据交给程序。
 
-多个开发快照共用 `0.2.0`。打开工单库前，运行 `python3 -I -S -B run.py intake --help` 确认有 `--kind {form,support}`，再用 `python3 -I -S -B run.py sources` 确认 `local_intake.schema` 为 `rune.intake.v1`。缺少任一项时请停止，保留原库和备份，换用包含这两项的源码。
+多个早期开发快照曾共用 `0.2.0`。打开工单库前，运行 `python3 -I -S -B run.py intake --help` 确认有 `--kind {form,support}`，再用 `python3 -I -S -B run.py sources` 确认 `local_intake.schema` 为 `rune.intake.v1`。缺少任一项时请停止，保留原库和备份，换用包含这两项的源码。
 
 [浏览器演示](#demo) · [命令行练习](#cli) · [上传或粘贴](#file) · [字段](#schema) · [常见错误](#errors) · [单条表单](intake.md)
 

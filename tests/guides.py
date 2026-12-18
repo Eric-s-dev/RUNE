@@ -247,11 +247,12 @@ class Documentation(unittest.TestCase):
         repo = "https://github.com/Eric-s-dev/RUNE"
         version = run.notice.VERSION
         product = "RUNE — Reach Users, No Exceptions"
-        self.assertRegex(version, r'^\d+\.\d+\.\d+$')
+        self.assertRegex(version, r'^\d+\.\d+\.\d+-dev\.[0-9]{8}$')
         self.assertEqual(run.notice.PRODUCT, product)
         self.assertEqual(run.mcp.INFO, dict(name='local-review', title=product, version=version))
         manifest = json.loads((ROOT / 'browser/manifest.json').read_text('utf-8'))
-        self.assertEqual(manifest['version'], version)
+        self.assertEqual(manifest['version'], version.split('-')[0])
+        self.assertEqual(manifest['version_name'], version)
         self.assertIn("RUNE", manifest["name"])
         self.assertEqual(manifest['permissions'], ['contextMenus'])
         self.assertNotIn('host_permissions', manifest)
@@ -261,6 +262,7 @@ class Documentation(unittest.TestCase):
         for lang in LANGS:
             readme = source('README', lang)
             self.assertIn(product, readme)
+            self.assertIn(version, readme)
             self.assertIn('src="docs/media/rune.svg"', readme)
             self.assertEqual(recipes('README')['clone'], f'git clone --branch work/offline-intake --single-branch {repo}.git\ncd RUNE')
             self.assertIn(repo + '/archive/refs/heads/work/offline-intake.zip', readme)
