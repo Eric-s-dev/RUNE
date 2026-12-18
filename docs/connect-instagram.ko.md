@@ -14,18 +14,19 @@
 
 ## 로컬 인증 정보
 
-개인 터미널에서 녹화 없이 이번 프로세스의 숨김 입력란에만 붙여 넣으세요. 채팅, 모델, 인수, 환경 변수에 넣지 마세요. 아래 macOS 키체인 명령은 저장, 존재 확인, 삭제 순서입니다. 필요한 명령만 실행하세요.
+개인 터미널에서 이번 프로세스의 숨김 입력만 사용하세요. 녹화하거나 모델에 보내지 마세요. macOS `security -w`는 `getpass(3)`을 사용합니다. 로컬 설명서에는 128자 제한이 있어 긴 토큰이 잘릴 수 있습니다. `instagram save`와 `--keychain`을 비활성화했습니다. 아래 명령은 기존 항목 확인과 삭제 전용입니다. 제공자 측 권한도 따로 취소하세요.
 
 <!-- example: instagramKeys -->
 ```sh
-python3 -I -S -B browser/connect.py instagram save
 python3 -I -S -B browser/connect.py instagram status
 python3 -I -S -B browser/connect.py instagram delete
 ```
 
-저장 시 시스템이 입력을 요청하며 기존 항목을 덮어쓰지 않습니다. 읽을 때 `--keychain`을 붙이고 매번 허용을 선택하세요. 항상 허용은 선택하지 마세요. 제공자 쪽 권한도 별도로 취소하세요.
+Meta 오류는 고정 분류와 유효한 숫자 `code`, `error_subcode`만 표시합니다. 190은 보통 인증 정보가 잘못됐거나 만료된 경우입니다. 하위 코드 459, 464는 본인 확인이 필요합니다. 권한 부족이나 앱 제한 시 중단하세요. 필드 진단에는 알려진 필드 이름과 유형만 표시하고 값은 제외합니다. 생성자에게만 owner가 반환될 수 있습니다. 누락되거나 일치하지 않으면 중단합니다. v27.0 문서의 REELS는 media_product_type 항목이며 media_type은 IMAGE, VIDEO, CAROUSEL_ALBUM만 명시합니다.
 
-온라인 `--run`마다 새 미리보기가 표시됩니다. 범위와 권한을 확인하고 해당 실행의 `scope_digest`를 붙여 넣은 다음 숨김 입력란에 인증 정보를 넣으세요. 이전 미리보기는 재사용할 수 없습니다. `~/.rune-reads/`에 플랫폼별로 작업자 코드, 시각, 해시, 결과만 기록합니다. 성공 후 최소 60초 대기하고 실패 시 24시간 이상 중단 후 검토하세요. 실행당 네트워크 시간은 30초 이내입니다. 요청당 15초, 64 KiB이며 리디렉션과 재시도는 없습니다. 로그나 프록시를 바꿔 우회하지 마세요.
+본문 누락, 공백, 웹 접근 제한 문구, 안전하지 않은 텍스트는 개별적으로 건너뛰고 `skipped`에 유형별로 집계합니다. 연락처 등 민감한 내용은 `blocked`에 집계합니다. 요청하지 않은 신원 필드가 있으면 전체 처리를 중단합니다.
+
+온라인 `--run`마다 새 미리보기가 표시됩니다. 범위와 권한을 확인하고 해당 실행의 `scope_digest`를 붙여 넣은 다음 숨김 입력란에 인증 정보를 넣으세요. 이전 미리보기는 재사용할 수 없습니다. `~/.rune-reads/`에 플랫폼별로 작업자 코드, 시각, 해시, 결과만 기록합니다. 다음 허용 시각과 시간대는 `next_allowed_at`에 표시됩니다. 성공, 잘못된 인증 정보, 로컬 검증 실패, 필드나 매개변수 오류, 네트워크 오류, 시간 초과, 5xx 발생 후 최소 60초 대기합니다. 복구 가능한 오류가 연속 세 번 발생하거나 접근 거부, 앱 제한, 본인 확인 요구, 요청 한도, 리디렉션 또는 알 수 없는 서버 오류가 발생하면 최소 24시간 중단합니다. 원인을 확인한 뒤 직접 다시 승인하세요. 실행당 네트워크 시간은 30초 이내입니다. 요청당 15초, 64 KiB이며 리디렉션과 재시도는 없습니다. 로그나 프록시를 바꿔 우회하지 마세요.
 
 ## 미디어 선택 및 가져오기
 
@@ -56,4 +57,4 @@ python3 -I -S -B run.py export igreview
 
 취소하려면 [Instagram](https://www.instagram.com/) 설정 → Website permissions → Apps and websites → Active → 앱 → Remove를 선택하세요. 개발자 대시보드의 Instagram 설정 또는 App Roles에서도 계정을 제거하세요. 화면 이름은 달라질 수 있습니다. 권한이 사라졌는지 확인하세요.
 
-[Access](https://developers.facebook.com/documentation/instagram-platform/overview) · [Setup](https://developers.facebook.com/documentation/instagram-platform/create-an-instagram-app) · [Token](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) · [Graph version](https://developers.facebook.com/docs/graph-api/guides/versioning/) · [Meta Postman](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api) · [Media](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media) · [Owner](https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media) · [Comments](https://developers.facebook.com/documentation/instagram-platform/comment-moderation) · [Pagination](https://developers.facebook.com/docs/graph-api/results)
+[Access](https://developers.facebook.com/documentation/instagram-platform/overview) · [Setup](https://developers.facebook.com/documentation/instagram-platform/create-an-instagram-app) · [Token](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) · [Graph version](https://developers.facebook.com/docs/graph-api/guides/versioning/) · [Meta Postman](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api) · [Media](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media) · [Owner](https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media) · [Comments](https://developers.facebook.com/documentation/instagram-platform/comment-moderation) · [Pagination](https://developers.facebook.com/docs/graph-api/results) · [Meta errors](https://developers.facebook.com/docs/graph-api/guides/error-handling/) · [Limits](https://developers.facebook.com/docs/graph-api/overview/rate-limiting/) · [Apple SecurityTool](https://github.com/apple-oss-distributions/Security/blob/main/SecurityTool/macOS/keychain_add.c)

@@ -14,18 +14,19 @@ Implemented, awaiting live verification. Review interactions only. Scores measur
 
 ## Local credential
 
-Paste only at the hidden prompt for this process. Use a private terminal without recording. Keep secrets out of chat, models, arguments and environment variables. Optional macOS Keychain commands below save, check presence or delete. Run only the one you need.
+Only use hidden input for the current process in a private terminal. Keep it out of recordings and models. The macOS `security -w` prompt uses `getpass(3)`. The local manual lists a 128-character limit, which risks truncation. Both `instagram save` and `--keychain` are disabled. The commands below only check and delete old entries. Revoke separately at the provider.
 
 <!-- example: instagramKeys -->
 ```sh
-python3 -I -S -B browser/connect.py instagram save
 python3 -I -S -B browser/connect.py instagram status
 python3 -I -S -B browser/connect.py instagram delete
 ```
 
-The system prompts on save and existing items are never overwritten. Append `--keychain` to a read and choose Allow each time. Avoid Always Allow. Revoke at the provider separately.
+Meta errors expose a fixed category and valid numeric `code` and `error_subcode` only. Code 190 usually indicates an invalid or expired credential. Subcodes 459 and 464 require user verification. Stop on missing permissions or app restrictions. Diagnostics show known field names and types without values. Only creators may receive owner. Missing or mismatched ownership stops the batch. The v27.0 reference lists REELS under media_product_type. The only documented media_type values are IMAGE, VIDEO and CAROUSEL_ALBUM.
 
-Each online `--run` starts with a new preview. Check scope and rights, paste that run’s `scope_digest`, then enter the credential at the hidden prompt. Earlier previews cannot be reused. Separate journals under `~/.rune-reads/` hold operator code, time, digest and outcome only. Wait at least 60 seconds after success. Stop for at least 24 hours after failure and investigate. Network time is capped at 30 seconds per run. Each request has 15 seconds and 64 KiB, with no redirects or retries. Never switch logs or proxies to bypass a stop.
+Missing or blank text, web barrier phrases and unsafe text are skipped individually and counted by category in `skipped`. Sensitive text including contact details counts toward `blocked`. Unrequested identity fields stop the entire batch.
+
+Each online `--run` starts with a new preview. Check scope and rights, paste that run’s `scope_digest`, then enter the credential at the hidden prompt. Earlier previews cannot be reused. Separate journals under `~/.rune-reads/` hold operator code, time, digest and outcome only. Check `next_allowed_at` for the next permitted time with zone. Allow at least 60 seconds after success, invalid credentials, local validation failures, field or parameter mismatches, network errors, timeouts or 5xx. Three consecutive recoverable failures, a refusal, restricted application, challenge, rate limit, redirect or unknown upstream error require at least 24 hours. Investigate and confirm again manually. Network time is capped at 30 seconds per run. Each request has 15 seconds and 64 KiB, with no redirects or retries. Never switch logs or proxies to bypass a stop.
 
 ## Choose media and import
 
@@ -56,4 +57,4 @@ Each read checks /me and owner. Media and top-level comments are each capped at 
 
 To revoke, open [Instagram](https://www.instagram.com/) settings → Website permissions → Apps and websites → Active → app → Remove. Also remove the account in the dashboard under Instagram setup or App Roles. Labels may vary. Verify that access is gone.
 
-[Access](https://developers.facebook.com/documentation/instagram-platform/overview) · [Setup](https://developers.facebook.com/documentation/instagram-platform/create-an-instagram-app) · [Token](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) · [Graph version](https://developers.facebook.com/docs/graph-api/guides/versioning/) · [Meta Postman](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api) · [Media](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media) · [Owner](https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media) · [Comments](https://developers.facebook.com/documentation/instagram-platform/comment-moderation) · [Pagination](https://developers.facebook.com/docs/graph-api/results)
+[Access](https://developers.facebook.com/documentation/instagram-platform/overview) · [Setup](https://developers.facebook.com/documentation/instagram-platform/create-an-instagram-app) · [Token](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) · [Graph version](https://developers.facebook.com/docs/graph-api/guides/versioning/) · [Meta Postman](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api) · [Media](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media) · [Owner](https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media) · [Comments](https://developers.facebook.com/documentation/instagram-platform/comment-moderation) · [Pagination](https://developers.facebook.com/docs/graph-api/results) · [Meta errors](https://developers.facebook.com/docs/graph-api/guides/error-handling/) · [Limits](https://developers.facebook.com/docs/graph-api/overview/rate-limiting/) · [Apple SecurityTool](https://github.com/apple-oss-distributions/Security/blob/main/SecurityTool/macOS/keychain_add.c)

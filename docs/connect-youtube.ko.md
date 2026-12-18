@@ -29,7 +29,7 @@ python3 -I -S -B browser/connect.py youtube delete
 
 저장 시 시스템이 입력을 요청하며 기존 항목을 덮어쓰지 않습니다. 읽을 때 `--keychain`을 붙이고 매번 허용을 선택하세요. 항상 허용은 선택하지 마세요. 제공자 쪽 권한도 별도로 취소하세요.
 
-온라인 `--run`마다 새 미리보기가 표시됩니다. 범위와 권한을 확인하고 해당 실행의 `scope_digest`를 붙여 넣은 다음 숨김 입력란에 인증 정보를 넣으세요. 이전 미리보기는 재사용할 수 없습니다. `~/.rune-reads/`에 플랫폼별로 작업자 코드, 시각, 해시, 결과만 기록합니다. 성공 후 최소 60초 대기하고 실패 시 24시간 이상 중단 후 검토하세요. 실행당 네트워크 시간은 30초 이내입니다. 요청당 15초, 64 KiB이며 리디렉션과 재시도는 없습니다. 로그나 프록시를 바꿔 우회하지 마세요.
+온라인 `--run`마다 새 미리보기가 표시됩니다. 범위와 권한을 확인하고 해당 실행의 `scope_digest`를 붙여 넣은 다음 숨김 입력란에 인증 정보를 넣으세요. 이전 미리보기는 재사용할 수 없습니다. `~/.rune-reads/`에 플랫폼별로 작업자 코드, 시각, 해시, 결과만 기록합니다. 다음 허용 시각과 시간대는 `next_allowed_at`에 표시됩니다. 성공, 잘못된 인증 정보, 로컬 검증 실패, 필드나 매개변수 오류, 네트워크 오류, 시간 초과, 5xx 발생 후 최소 60초 대기합니다. 복구 가능한 오류가 연속 세 번 발생하거나 접근 거부, 앱 제한, 본인 확인 요구, 요청 한도, 리디렉션 또는 알 수 없는 서버 오류가 발생하면 최소 24시간 중단합니다. 원인을 확인한 뒤 직접 다시 승인하세요. 실행당 네트워크 시간은 30초 이내입니다. 요청당 15초, 64 KiB이며 리디렉션과 재시도는 없습니다. 로그나 프록시를 바꿔 우회하지 마세요.
 
 저장소 루트에서 `VIDEO_ID_HERE`를 공개 동영상의 11자리 ID로 바꾸고 한 줄씩 실행하세요. 첫 줄은 미리보기입니다. 둘째 줄에서는 약관과 개인정보 처리방침에 동의하면 YES를 입력한 뒤 해시를 확인하고 안내를 따르세요.
 
@@ -43,4 +43,6 @@ python3 -I -S -B browser/connect.py youtube check --video VIDEO_ID_HERE --run
 
 공개 댓글은 기술적으로 프로젝트 키로 조회할 수 있습니다. 정책 III.A, III.D.1, III.E.2, III.E.4.d/h, III.I, III.L과 가이드는 개인정보 수집, 집계, 출처 간 결합, 파생 지표, 괴롭힘을 제한합니다. 사용자 승인 없이 얻은 API 데이터는 임시 저장 후 30일 이내에 삭제하거나 새로 받아야 합니다. 가이드는 일부 YouTube 전용 기본 계산을 허용합니다. 별도 분석 승인을 가정하지 않습니다. 독립적 댓글 표시가 전면 금지된 것은 확인되지 않았습니다. 출처 간 잠재 고객 채점은 이 조건에 맞지 않아 댓글 본문도 요청하지 않습니다. 두 list 메서드는 요청당 1단위이며 관련 API의 기본 일일 공유 한도는 10,000단위입니다. 실제 프로젝트 설정을 확인하세요.
 
-[Policies](https://developers.google.com/youtube/terms/developer-policies) · [Guide](https://developers.google.com/youtube/terms/developer-policies-guide) · [videos.list](https://developers.google.com/youtube/v3/docs/videos/list) · [commentThreads.list](https://developers.google.com/youtube/v3/docs/commentThreads/list) · [Quota](https://developers.google.com/youtube/data/determine_quota_cost) · [Key header](https://cloud.google.com/docs/authentication/api-keys-use)
+[Policies](https://developers.google.com/youtube/terms/developer-policies) · [Guide](https://developers.google.com/youtube/terms/developer-policies-guide) · [videos.list](https://developers.google.com/youtube/v3/docs/videos/list) · [commentThreads.list](https://developers.google.com/youtube/v3/docs/commentThreads/list) · [Quota](https://developers.google.com/youtube/data/determine_quota_cost) · [Key header](https://cloud.google.com/docs/authentication/api-keys-use) · [API errors](https://developers.google.com/youtube/v3/docs/core_errors) · [YouTube errors](https://developers.google.com/youtube/v3/docs/errors)
+
+서버 오류는 고정 오류 분류와 유효한 숫자 코드, 알려진 `reason`만 표시합니다. keyInvalid는 프로젝트 키 오류, quotaExceeded는 할당량 소진을 뜻합니다.
