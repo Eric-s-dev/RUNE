@@ -371,6 +371,24 @@ class Cli(unittest.TestCase):
                 path.chmod(old)
         self.cmd('mcp','one','--allow-review')
 
+    def test_review_reports_lock_and_permission_changes(self):
+        folder = Path(self.state)
+        with closing(storage.open_existing(folder,readonly=False)) as db, \
+                closing(storage.open_existing(folder,readonly=False)) as other:
+            server = mcp.Server(db,'one',writable=True)
+            args = dict(name='review',arguments=dict(id=1,expected='pending',status='approved'))
+            db.execute('PRAGMA busy_timeout=10')
+            with other:
+                other.execute('BEGIN IMMEDIATE')
+                self.assertIn('database_busy_retry',server.call(args)['content'][0]['text'])
+            path = folder/'local.sqlite'
+            path.chmod(0o400)
+            try:
+                self.assertIn('writable_database_required',server.call(args)['content'][0]['text'])
+            finally:
+                path.chmod(0o600)
+            self.assertIn('missing_or_stale',server.call(args)['content'][0]['text'])
+
     def test_stdout_disconnect_and_repeated_plugin_cycles(self):
         path = Path(self.state)/'local.sqlite'
         before = path.read_bytes()

@@ -35,9 +35,16 @@ def database_path(folder, *, existing=False):
     return path
 
 
+def require_writable(path):
+    require(all(p.stat().st_mode & 0o200 and os.access(p, os.W_OK)
+                for p in (path, path.parent)), 'writable_database_required')
+
+
 def open_existing(folder, *, readonly):
     """Open an existing task store without creating a schema or an empty file."""
     path = database_path(folder, existing=True).resolve(strict=True)
+    if not readonly:
+        require_writable(path)
     mode = 'ro' if readonly else 'rw'
     db = sqlite3.connect(path.as_uri()+'?mode='+mode, uri=True, timeout=3, factory=ledger.Connection)
     try:

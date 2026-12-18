@@ -1,5 +1,8 @@
 """Bounded JSON-RPC over stdio, local data only. No file or network tools."""
 import json
+from pathlib import Path
+import sqlite3
+import storage
 import sys
 
 import adapters
@@ -131,6 +134,10 @@ class Server:
     def invoke(self, name, a):
         db, task = self.db, self.task
         require(name in self.tools, 'unknown_tool')
+        if name not in READ_ONLY:
+            path = db.execute('PRAGMA database_list').fetchone()[2]
+            if path:
+                storage.require_writable(Path(path))
         if self.browser_run is not None:
             return handoff.operate(db, task, self.browser_run, name[8:], a)
         if name == "sources":
@@ -177,7 +184,16 @@ class Server:
             failed = bool(self.browser_run and data.get('error'))
             return dict(content=[dict(type="text", text=dumps(data))], isError=failed)
         except Problem as err:
-            return dict(content=[dict(type="text", text=dumps(dict(error=str(err))))], isError=True)
+            code = str(err)
+        except sqlite3.OperationalError as err:
+            message = str(err).lower()
+            if 'locked' in message or 'busy' in message:
+                code = 'database_busy_retry'
+            elif 'readonly' in message or 'read-only' in message:
+                code = 'writable_database_required'
+            else:
+                raise
+        return dict(content=[dict(type="text", text=dumps(dict(error=code)))], isError=True)
 
     def request(self, method, params):
         meta = params.get('_meta', {})
