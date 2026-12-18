@@ -80,8 +80,9 @@ def parser():
     c.add_argument('--profiles', default=str(ROOT/'profiles.json'))
     for name in ('region','trigger','block','alias-block'):
         c.add_argument('--'+name, action='append', default=[])
-    preview = command('preview','Print a read-only host configuration fragment, without installation')
+    preview = command('preview','Print host configuration, read-only by default. No installation')
     preview.add_argument('host',choices=hosts.HOSTS)
+    preview.add_argument('--name',default='local_review')
     command('info','Show rules and review counts')
     audit = command('audit','Page through local operation receipts without excerpts or notes')
     audit.add_argument('--after',type=int,default=0)
@@ -176,8 +177,8 @@ def parser():
     rev.add_argument('ids',nargs='+',type=int)
     rev.add_argument('--expected',default='pending',choices=core.STATES)
     rev.add_argument('--note',default='')
-    for mode in ('mcp','desk'):
-        s = command(mode, 'Start '+mode+' bound to one task, read-only by default')
+    for mode in ('mcp','desk','preview'):
+        s = preview if mode=='preview' else command(mode, 'Start '+mode+' bound to one task, read-only by default')
         s.add_argument('--selection-basis',default='', help='Enable permitted selections for this session')
         s.add_argument('--allow-review',action='store_true')
         s.add_argument('--allow-export',action='store_true',
@@ -186,7 +187,7 @@ def parser():
             s.add_argument('--ephemeral',choices=('geo','logistics'),
                            help='Start one empty in-memory task. Ignore --state. Discard on exit')
             s.add_argument('--browser-run',help='Expose only a single authorized browser handoff')
-        else:
+        elif mode=='desk':
             s.add_argument('--intake-kind',choices=('form','support'),help='Schema for this session, default form')
             s.add_argument('--intake-source',help='Enable confirmed intake for one local source name')
             s.add_argument('--intake-basis',help='Operator permission for that source, no personal information')
@@ -422,7 +423,26 @@ def main():
     if args.action == 'feed':
         raise core.Problem('offline_build')
     if args.action == 'preview':
-        hosts.print_preview(args.host, hosts.preview(args.host,args.task,args.state))
+        options = []
+        if args.allow_review:
+            options.append('--allow-review')
+        if args.allow_export:
+            options.append('--allow-export')
+        if args.selection_basis:
+            selection.excerpt(args.selection_basis,240)
+            core.require(not args.selection_basis.startswith('-'),'invalid_selection_basis')
+            options.extend(['--selection-basis',args.selection_basis])
+        db = storage.open_existing(args.state,readonly=True)
+        try:
+            core.details(db,args.task)
+            if args.allow_review or args.selection_basis:
+                storage.require_writable(Path(db.path))
+        finally:
+            db.close()
+        fragment = hosts.preview(args.host,args.task,args.state,name=args.name,options=options)
+        if options:
+            print('RUNE: extra permissions enabled: '+' '.join(x for x in options if x.startswith('--')),file=sys.stderr)
+        hosts.print_preview(args.host,fragment)
         return
     if args.action == 'sources':
         return ports.sources(args.platform, args.capability)

@@ -1,6 +1,7 @@
 """Bounded JSON-RPC over stdio, local data only. No file or network tools."""
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 import storage
@@ -112,9 +113,91 @@ class Fault(Exception):
             self.error['data'] = data
 
 
+def invalid(key, reason, expected):
+    safe = key if isinstance(key,str) and re.fullmatch('[A-Za-z_][A-Za-z0-9_-]{0,63}',key) else 'arguments'
+    raise Fault(-32602,'Invalid params',dict(field=safe,reason=reason,expected=expected))
+
+
+def arguments(params, schema):
+    for key in params:
+        if key not in ('name','arguments','_meta'):
+            invalid(key,'unknown field','name, arguments, _meta')
+    values = params.get('arguments')
+    if values is None:
+        values = {}
+    if not isinstance(values,dict):
+        invalid('arguments','wrong type','object')
+    properties = schema['properties']
+    for key in schema['required']:
+        if key not in values:
+            invalid(key,'required',properties[key]['type'])
+    result = {}
+    for key,value in values.items():
+        if key not in properties:
+            invalid(key,'unknown field',list(properties))
+        if value is None and key not in schema['required']:
+            continue
+        kind = properties[key]['type']
+        if type(value) is not {'integer':int,'string':str,'boolean':bool}[kind]:
+            invalid(key,'wrong type',kind)
+        result[key] = value
+    return result
+
+
 def valid(cond):
     if not cond:
         raise Fault(-32602, "Invalid params")
+
+
+def oversized_id(chunk, stream):
+    """Keep a bounded top-level envelope, replacing nested values with null.
+    Scan through quoted escapes across chunks. Never trust a nested or duplicate ID.
+    """
+    envelope = bytearray()
+    stack = []
+    quoted = escaped = invalid_frame = False
+    while chunk:
+        if not invalid_frame:
+            for byte in chunk:
+                if len(envelope) >= MAX or len(stack) > 512:
+                    invalid_frame = True
+                    break
+                if quoted:
+                    if len(stack) <= 1:
+                        envelope.append(byte)
+                    if escaped:
+                        escaped = False
+                    elif byte == 92:
+                        escaped = True
+                    elif byte == 34:
+                        quoted = False
+                elif byte in (123,91):
+                    if not stack:
+                        envelope.append(byte)
+                    elif len(stack)==1:
+                        envelope.extend(b'null')
+                    stack.append(125 if byte==123 else 93)
+                elif byte in (125,93):
+                    if not stack or stack.pop()!=byte:
+                        invalid_frame = True
+                        break
+                    if not stack:
+                        envelope.append(byte)
+                else:
+                    quoted = byte==34
+                    if len(stack)<=1 and byte not in b' \r\n\t':
+                        envelope.append(byte)
+        if chunk.endswith(b'\n'):
+            break
+        chunk = stream.readline(MAX+1)
+    if not (invalid_frame or quoted or stack):
+        try:
+            obj = decode(envelope.decode())
+            if isinstance(obj,dict) and type(obj.get('id')) in (str,int):
+                return obj['id']
+        except (Problem,UnicodeError):
+            pass
+    return None
 
 
 class Server:
@@ -169,14 +252,16 @@ class Server:
 
     def call(self, params):
         name = params.get("name")
-        valid(isinstance(name, str) and name in self.tools)
+        if not isinstance(name,str) or name not in self.tools:
+            flags = dict(review='--allow-review',export_approved='--allow-export',
+                         add_selection='--selection-basis')
+            flag = flags.get(name) if isinstance(name,str) else None
+            if isinstance(name,str) and name in handoff_catalog():
+                flag = '--browser-run'
+            invalid('name','tool unavailable','Start a separate session with '+flag if flag else list(self.tools))
+        s = self.tools[name]['inputSchema']
         try:
-            valid(set(params) <= {'name','arguments','_meta'})
-            args = params.get('arguments', {})
-            s = self.tools[name]['inputSchema']
-            valid(isinstance(args, dict) and set(s['required']) <= set(args) <= set(s['properties']))
-            for key, value in args.items():
-                valid(type(value) is (int if s['properties'][key]['type']=='integer' else str))
+            args = arguments(params,s)
         except Fault:
             if self.browser_run and name in ('browser_check', 'browser_submit'):
                 self.invoke(name, {})
@@ -186,7 +271,15 @@ class Server:
             failed = bool(self.browser_run and data.get('error'))
             return dict(content=[dict(type="text", text=dumps(data))], isError=failed)
         except Problem as err:
-            code = str(err)
+            code = err
+            for key,value in args.items():
+                spec = s['properties'][key]
+                if 'minimum' in spec and not spec['minimum'] <= value <= spec['maximum']:
+                    err.details.update(field=key,expected=f"{spec['minimum']}..{spec['maximum']}")
+                    break
+                if 'enum' in spec and value not in spec['enum']:
+                    err.details.update(field=key,expected=', '.join(spec['enum']))
+                    break
         except sqlite3.OperationalError as err:
             message = str(err).lower()
             if 'locked' in message or 'busy' in message:
@@ -209,7 +302,7 @@ class Server:
                 valid(isinstance(identity, dict) and
                       all(isinstance(identity.get(k), str) for k in ('name', 'version')))
             if version != MODERN:
-                raise Fault(-32022, "Unsupported protocol version", dict(supported=[MODERN],requested=version))
+                raise Fault(-32022, "Unsupported protocol version", dict(supported=[MODERN]))
         elif method == 'initialize':
             client = params.get('clientInfo')
             valid(self.phase=='new' and isinstance(params.get('protocolVersion'),str)
@@ -252,6 +345,8 @@ class Server:
             if not (isinstance(msg, dict) and msg.get("jsonrpc")=="2.0" and isinstance(msg.get("method"),str)):
                 raise Fault(-32600, "Invalid Request")
             method = msg["method"]
+            if msg.get("params") is None:
+                msg["params"] = {}
             if "id" not in msg:
                 if method == "notifications/initialized" and self.phase == 'starting' and isinstance(msg.get('params',{}),dict):
                     self.phase = 'ready'
@@ -276,10 +371,11 @@ class Server:
             if not raw:
                 break
             if len(raw) > MAX:
-                while raw and not raw.endswith(b'\n'):
-                    raw = sys.stdin.buffer.readline(MAX+1)
-                raw = b''
-            reply = self.handle(raw)
+                rid = oversized_id(raw,sys.stdin.buffer)
+                reply = dict(jsonrpc='2.0',id=rid,error=dict(code=-32001,message='Request too large',
+                                                             data=dict(max_bytes=MAX)))
+            else:
+                reply = self.handle(raw)
             if reply is not None:
                 try:
                     print(json.dumps(reply,ensure_ascii=True), flush=True)

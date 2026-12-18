@@ -17,10 +17,31 @@ import ledger
 
 
 class Problem(ValueError):
-    pass
+    def __init__(self, code, **details):
+        super().__init__(code)
+        self.details = details
 
 
+@contextmanager
+def validating(name, expected):
+    try:
+        yield
+    except Problem as exc:
+        exc.details.setdefault('field',name)
+        exc.details.setdefault('expected',expected)
+        raise
+
+
+TIME_FORMAT = 'ISO 8601 with seconds and UTC offset, e.g. 2026-01-01T00:00:00Z'
+URL_FORMAT = 'HTTPS without query, fragment or @ account. Use source_id instead or preview eligible queries with --strip-query.'
 HINTS = {
+    'unknown_business': 'Choose geo or logistics, or supply --profiles with a matching business key.',
+    'unknown_task': 'Run tasks to check names or create TASK geo in the selected state.',
+    'missing_database': 'Check --state or run create TASK geo to initialize this state.',
+    'invalid_header': 'Use unique column names from the input schema. For import use platform, text and source_id or url.',
+    'export_too_large': 'Page with limit and after_id (CLI --limit and --after-id), or narrow filters.',
+    'export_item_too_large': 'One item exceeds the byte budget. Omit optional fields or use a local export.',
+
     'private_state_required': 'Use an existing directory you own, not a symlink. Run chmod 700 DIRECTORY.',
     'database_changed_reconnect': 'State was replaced. Reconnect to the current database.',
     'database_recovery_required': 'Restore owner write access to the private directory and database, then retry. Keep the journal intact.',
@@ -30,6 +51,8 @@ HINTS = {
 def error_detail(error):
     code = str(error)
     result = dict(error=code)
+    if isinstance(error, Problem):
+        result.update(error.details)
     if code in HINTS:
         result['hint'] = HINTS[code]
     return result
@@ -670,7 +693,8 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
     conditions.append("id>?")
     bind.append(after_id)
     if work_url:
-        link(work_url)
+        with validating('work_url', URL_FORMAT):
+            link(work_url)
     if author_ref:
         tag(author_ref)
     for field, target in [('url',work_url),('author_ref',author_ref)]:
@@ -682,10 +706,12 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
         bind.append(status)
     if since:
         conditions.append("published_utc>=?")
-        bind.append(instant(since))
+        with validating('since',TIME_FORMAT):
+            bind.append(instant(since))
     if until:
-        end = instant(until)
-        require(not since or instant(since) < end, 'invalid_window')
+        with validating('until',TIME_FORMAT+' later than since'):
+            end = instant(until)
+            require(not since or instant(since) < end, 'invalid_window')
         conditions.append("published_utc<?")
         bind.append(end)
     for key, val in [('region',region), ('platform',platform), ('text',query), ('alias',alias), ('bio',bio)]:

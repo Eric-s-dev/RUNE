@@ -282,6 +282,30 @@ class Protocol(Db):
         self.meta[mcp.PREFIX+'protocolVersion']='unknown'
         self.assertEqual(self.rpc('tools/list',_meta=self.meta)['error']['code'],-32022)
 
+    def test_actionable_redacted_params(self):
+        for name,args,key,hint in [('item',{},'id','required'),('item',{'id':None},'id','integer'),
+                                   ('list_items',{'size':'private'},'size','unknown'),
+                                   ('list_items',{'limit':'private'},'limit','integer'),
+                                   ('review',{},'name','--allow-review')]:
+            error = self.rpc('tools/call',name=name,arguments=args,_meta=self.meta)['error']
+            self.assertEqual(error['code'],-32602)
+            self.assertEqual(error['data']['field'],key)
+            self.assertIn(hint,core.dumps(error['data']))
+            self.assertNotIn('private',core.dumps(error))
+        for key,value,hint in [('limit',500,'100'),('status','all','approved'),('since','2026-05-01','UTC')]:
+            reply = self.server.call(dict(name='list_items',arguments={key:value}))
+            data = core.decode(reply['content'][0]['text'])
+            self.assertEqual(data['field'],key)
+            self.assertIn(hint,data['expected'])
+            self.assertNotIn(str(value),core.dumps(data))
+
+    def test_nulls(self):
+        self.server.phase='starting'
+        self.server.handle(b'{"jsonrpc":"2.0","method":"notifications/initialized","params":null}')
+        self.assertEqual(self.server.phase,'ready')
+        self.assertFalse(self.server.call(dict(name='list_items',arguments=dict(limit=None)))['isError'])
+        self.assertFalse(self.server.call(dict(name='task_info',arguments=None))['isError'])
+
     def test_disabled_and_invalid(self):
         for name,a in [('review',dict(id=1)),('add_selection',SAMPLE),('read_file',{}),
                        ('item',dict(id=True)),('task_info',dict(task='two')),('list_items',dict(limit='bad'))]:
@@ -408,7 +432,7 @@ os.kill(os.getpid(),9)
             self.assertTrue(server.call(dict(name='item',arguments=dict(id=1)))['isError'])
             for args in [('show','one','1'), ('list','one')]:
                 result = self.cmd(*args,code=2)
-                self.assertEqual(json.loads(result.stderr),dict(error='unknown_task'))
+                self.assertEqual(json.loads(result.stderr)['error'],'unknown_task')
                 self.assertFalse(result.stdout)
 
     def test_readonly_store_refuses_review(self):
@@ -607,6 +631,31 @@ os.kill(os.getpid(),9)
                 storage.snapshot(src,Path(empty))
             self.assertEqual(list(Path(empty).iterdir()),[])
 
+    def test_large_line_ids(self):
+        nested = b'{"id":"decoy","data":"' + b'x'*200000 + b'"}'
+        rows = [b'{"jsonrpc":"2.0","id":42,"method":"ping","params":'+nested+b'}',
+                b'{"jsonrpc":"2.0","method":"ping","params":'+nested+b',"id":"last"}',
+                b'{"id":1,"params":'+nested+b',"id":2}',b'{"jsonrpc":"2.0","id":3,"method":"ping"}']
+        replies = [json.loads(v) for v in self.cmd('mcp','one',data=b'\n'.join(rows)).stdout.splitlines()]
+        self.assertEqual([r['id'] for r in replies],[42,'last',None,3])
+        for row in replies[:3]:
+            self.assertEqual(row['error']['message'],'Request too large')
+        self.assertIn('result',replies[-1])
+
+    def test_scoped_previews(self):
+        self.assertIn(b'create',self.cmd('preview','missing','codex',code=2).stderr)
+        preview = self.cmd('preview','one','antigravity','--name','sales','--allow-review',
+                           '--allow-export','--selection-basis','synthetic')
+        args = json.loads(preview.stdout)['mcpServers']['sales']['args']
+        for flag in ('--allow-review','--allow-export','--selection-basis'):
+            self.assertIn(flag.encode(),preview.stderr)
+            self.assertIn(flag,args)
+        self.assertNotIn(b'synthetic',preview.stderr)
+        self.assertIn(b'geo',self.cmd('create','other','missing',code=2).stderr)
+        self.state += '/absent'
+        self.assertIn(b'create',self.cmd('preview','one','generic',code=2).stderr)
+        self.assertFalse(Path(self.state).exists())
+
     def test_previews(self):
         import hosts
         for name in hosts.HOSTS:
@@ -642,7 +691,10 @@ os.kill(os.getpid(),9)
         home.mkdir()
         working = home / "project 空格"
         working.mkdir()
-        target = working / "missing state"
+        target = working / "private state"
+        subprocess.run([sys.executable,"-ISB",str(ROOT/"run.py"),"--state",str(target),
+                        "create","sales","geo"],check=True,capture_output=True)
+        before = list(home.rglob("*"))
         safe_args = ["-I", "-S", "-B", str(ROOT / "run.py"), "--state", str(target),
                      "mcp", "sales"]
         entry = dict(command=sys.executable, args=safe_args)
@@ -664,7 +716,7 @@ os.kill(os.getpid(),9)
                     self.assertEqual(candidate, entry)
                 else:
                     self.assertEqual(candidate, {"mcpServers": {"local_review": dict(type="stdio", **entry)}})
-                self.assertEqual(list(home.rglob("*")), [working])
+                self.assertEqual(list(home.rglob("*")), before)
                 with patch("subprocess.Popen", side_effect=AssertionError("no host launch")), \
                         patch("socket.socket", side_effect=AssertionError("no network")), \
                         patch("builtins.open", side_effect=AssertionError("no config I/O")), \
