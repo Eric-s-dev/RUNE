@@ -52,6 +52,7 @@ Restart the host, review trust and server approval yourself and request only `li
 
 **Never install a working tree.** All three hosts copied a dummy `private/` file. Use a clean archive for development, e.g. `pkg=$(mktemp -d) && git archive HEAD | tar -x -C "$pkg"`. For a local marketplace substitute `"$pkg"` for the repository and keep it until uninstall. Repeat install directly after updating a Codex directory source. Git-backed Codex caches may include host-generated `.git`.
 
+<a name="grants"></a>
 ### Grant access in your terminal
 
 By default you can read the whole store and start an empty task with `create_task`. **Run grants yourself.** Check the installation source in the inventory above and keep terminal approvals on. These commands find the installation automatically. Standalone `mcp` and `mcp TASK` ignore plugin grants.
@@ -69,7 +70,7 @@ Codex
 
 <!-- example: grantCodexReview -->
 ```sh
-root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
+root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"] or "")') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
 ```
 
 Antigravity
@@ -92,7 +93,7 @@ Codex
 
 <!-- example: grantCodexImport -->
 ```sh
-root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --import-basis synthetic --operator desk-a
+root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"] or "")') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --import-basis synthetic --operator desk-a
 ```
 
 Antigravity

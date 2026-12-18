@@ -7,9 +7,9 @@
 
 - [插件](docs/agents.md#plugins)支持 Claude Code、Codex 和 Antigravity 本地安装。新增独立用户数据目录、终端授权与撤回。补充模式错误提示和首尔座机检查，普通导入仍只警告。
 
-- CLI 和 MCP 改用带日期的开发版本号。工具清单补充行为提示、枚举和数值范围。新增 Linux 和 macOS 全量 CI，日志列出跳过数，首轮 Linux 通过，macOS 工作台测试失败，去除反向解析后待远端复验。
+- CLI 和 MCP 改用带日期的开发版本号。工具清单补充行为提示、枚举和数值范围。新增 Linux 和 macOS 全量 CI，日志列出跳过数，此前 ubuntu-24.04 的 Python 3.9、3.13 及 macos-15 的 3.13 均通过，Linux 跳过部分 macOS 原生检查。
 
-- [MCP](docs/host-tests.md#observe) · 2026-12-18 KST，Codex CLI `0.178.0` 在一次临时模型会话中自行完成了 3 次合成数据只读调用。
+- [MCP](docs/host-tests.md#observe) · 2026-12-18 KST，Codex CLI `0.178.0` 在临时模型会话中通过 `initialize` 2025-06-18 对内存测试服务完成 3 次合成读取。
 
 - [macOS 隔离预检](docs/host-tests.md#isolation)用 `--fixture-only` 核对本机 Codex 和 Claude Code 的签名与对应的合成配置片段。两次各通过 15 次项目内调用，均未启动宿主。
 
@@ -44,7 +44,7 @@
 - 提供三语工作台、CLI、MCP stdio、引导演示和审核通过记录的 JSON / CSV 导出。
 - 随附 11 个渠道的 15 项离线契约、合成演练、权限与错误测试。线上连接数为 0，无自动联系或后台采集。
 
-[快速开始](README.md#guided) · [验收记录](docs/acceptance.md#zh) · [限制](docs/coverage.md)
+[快速开始](docs/guide.md#guided) · [验收记录](docs/acceptance.md#zh) · [限制](docs/coverage.md)
 
 <a name="en"></a>
 # RUNE changelog
@@ -53,9 +53,9 @@
 
 - [Plugins](docs/agents.en.md#plugins) support local installation in Claude Code, Codex and Antigravity. Added per-user storage, terminal grants and revocation, mode hints and Seoul landline checks. Ordinary imports still only warn.
 
-- The CLI and MCP now report a dated development version. Tool lists include hints, enums and numeric bounds. Full Linux and macOS CI reports skips. Linux passed initially. The macOS desk tests failed. The reverse DNS change awaits remote verification.
+- The CLI and MCP now report a dated development version. Tool lists include hints, enums and numeric bounds. Full Linux and macOS CI reports skips. Earlier CI passed on ubuntu-24.04 with Python 3.9 and 3.13 and on macos-15 with 3.13. Linux skips some macOS native checks.
 
-- [MCP](docs/host-tests.en.md#observe) · On 2026-12-18 KST, Codex CLI `0.178.0` made three read-only calls itself in one ephemeral model session using synthetic data only.
+- [MCP](docs/host-tests.en.md#observe) · On 2026-12-18 KST, Codex CLI `0.178.0` made 3 synthetic reads from the in-memory test server via `initialize` 2025-06-18 in an ephemeral model session.
 
 - The [macOS isolation check](docs/host-tests.en.md#isolation) used `--fixture-only` to check local Codex and Claude Code signatures and the corresponding synthetic launch previews. Each run passed 15 internal calls without launching a host.
 
@@ -90,7 +90,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 - Use the three-language desk, CLI, MCP over stdio, guided demo and approved JSON / CSV exports.
 - Try 15 offline contracts across 11 channels with synthetic exercises, permission checks and error cases. There are 0 live connections, no outreach and no background collection.
 
-[Quick start](README.en.md#guided) · [Verification](docs/acceptance.md#en) · [Limitations](docs/coverage.en.md)
+[Quick start](docs/guide.en.md#guided) · [Verification](docs/acceptance.md#en) · [Limitations](docs/coverage.en.md)
 
 <a name="ko"></a>
 # RUNE 변경 기록
@@ -99,9 +99,9 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 
 - Claude Code, Codex, Antigravity에서 [플러그인](docs/agents.ko.md#plugins)을 로컬로 설치할 수 있습니다. 사용자 저장소, 터미널 권한 설정과 철회, 모드 오류 안내 및 서울 전화번호 검사를 추가했습니다. 일반 가져오기는 경고만 표시합니다.
 
-- CLI와 MCP에 날짜가 포함된 개발 버전을 표시합니다. 도구 목록에 동작 힌트, 선택값, 숫자 범위를 추가했습니다. Linux와 macOS 전체 CI에서 건너뛴 수를 표시합니다. 첫 실행에서 Linux는 통과했으나 macOS 작업대 테스트는 실패했습니다. 역방향 DNS 제거 후 원격 재검증을 기다립니다.
+- CLI와 MCP에 날짜가 포함된 개발 버전을 표시합니다. 도구 목록에 동작 힌트, 선택값, 숫자 범위를 추가했습니다. Linux와 macOS 전체 CI에서 건너뛴 수를 표시합니다. 기존 CI에서 ubuntu-24.04는 Python 3.9와 3.13, macos-15는 3.13으로 통과했습니다. Linux에서는 macOS 전용 검사 일부를 건너뜁니다.
 
-- [MCP](docs/host-tests.ko.md#observe) · 2026-12-18 KST에 Codex CLI `0.178.0`가 임시 모델 세션 한 번에서 합성 데이터만으로 읽기 전용 도구를 직접 3회 호출했습니다.
+- [MCP](docs/host-tests.ko.md#observe) · 2026-12-18 KST에 Codex CLI `0.178.0`가 임시 모델 세션에서 `initialize` 2025-06-18로 메모리 시험 서버의 가상 자료를 3회 조회했습니다.
 
 - [macOS 격리 사전 검사](docs/host-tests.ko.md#isolation)에서 `--fixture-only`로 로컬 Codex와 Claude Code의 서명과 합성 테스트용 설정 미리보기를 확인했습니다. 두 검사에서 각각 내부 호출 15건이 통과했고 호스트는 실행하지 않았습니다.
 
@@ -136,4 +136,4 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 - 세 언어의 화면, CLI, MCP stdio, 단계별 데모와 승인 항목 JSON / CSV 내보내기를 제공합니다.
 - 11개 채널의 오프라인 계약 15종, 가상 연습, 권한 및 오류 검사가 포함됩니다. 실제 연결은 0개이며 자동 연락이나 백그라운드 수집은 없습니다.
 
-[빠른 시작](README.ko.md#guided) · [검증 기록](docs/acceptance.md#ko) · [제한 사항](docs/coverage.ko.md)
+[빠른 시작](docs/guide.ko.md#guided) · [검증 기록](docs/acceptance.md#ko) · [제한 사항](docs/coverage.ko.md)

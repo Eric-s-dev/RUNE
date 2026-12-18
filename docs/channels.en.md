@@ -2,7 +2,7 @@
 
 # Platform contract walkthrough
 
-Run from the repository root after checking Python in the [README](../README.en.md#channels). All steps use bundled examples or the fabricated input below. No SDK, account, installation or external request is needed.
+Run from the repository root after checking Python in the [README](guide.en.md#preflight). All steps use bundled examples or the fabricated input below. No SDK, account, installation or external request is needed.
 
 **Scope** · The program builds unsigned read plans, parses several response shapes, checks resources, timestamps and pagination, and deduplicates events. It never dispatches requests, registers callbacks or verifies a live grant. Custom samples produce diagnostics only and cannot enter a task. Keep real responses, credentials, conversations and personal data out.
 

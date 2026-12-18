@@ -1,6 +1,7 @@
 """Check the translated guides against the offline CLI. Never run Markdown as shell."""
 import ast
 import collections
+import csv
 from contextlib import contextmanager
 from html import unescape
 import hashlib
@@ -11,6 +12,7 @@ from pathlib import Path
 import re
 import select
 import shlex
+import shutil
 import struct
 import subprocess
 import sys
@@ -28,7 +30,7 @@ BASES = ('README', 'docs/guide', 'docs/agents', 'docs/channels', 'docs/browser',
          'docs/browser-access', 'docs/costs', 'docs/host-tests', 'docs/open-data',
          'docs/milestones', 'docs/coverage', 'docs/intake', 'docs/support', 'docs/lifecycle',
          'docs/title-bridge','docs/ted-search','docs/connect-instagram','docs/connect-youtube')
-BLOCK = re.compile(r'^<!-- example: (\w+) -->\n```(sh|json)\n(.*?)\n```$', re.M | re.S)
+BLOCK = re.compile(r'^<!-- example: (\w+) -->\n```(sh|json|csv)\n(.*?)\n```$', re.M | re.S)
 CLI = [sys.executable, '-I', '-S', '-B', str(ROOT / 'run.py')]
 FILES = {'examples/' + f for f in ('items.csv', 'audit.json', 'selection.json',
                                    'demo.json', 'synthetic.xml', 'synthetic.atom')}
@@ -134,7 +136,7 @@ class Documentation(unittest.TestCase):
 
     def test_registered_suites_and_acceptance_totals(self):
         report = source('docs/acceptance')
-        verify = recipes('README')['verify']
+        verify = recipes('docs/guide')['verify']
         self.assertEqual(recipes('docs/acceptance')['verify'], verify)
         self.assertIn(verify, source('CONTRIBUTING'))
         total = 0
@@ -147,10 +149,13 @@ class Documentation(unittest.TestCase):
             self.assertIn(f'](../{name}) | {count} | OK |', report, name)
             total += count
         self.assertIn(f'| **Total** | **{total}** | **OK** |', report)
+        for lang in LANGS:
+            guide = source('docs/guide',lang)
+            self.assertIn(str(total), next(line for line in guide.splitlines() if '`--full`' in line))
 
     def test_verifier_manifest(self):
         import verify
-        blocks = recipes('README')
+        blocks = recipes('docs/guide')
         self.assertEqual(blocks['quickCheck'], 'python3 -I -S -B verify.py')
         names = [Path(shlex.split(line)[-1]).stem for line in blocks['verify'].splitlines()]
         self.assertEqual(names, list(verify.QUICK))
@@ -281,6 +286,73 @@ class Documentation(unittest.TestCase):
             self.assertIn("](../NOTICE)", body)
         self.assertEqual(source("CONTRIBUTING").count("[GPL-3.0-only](LICENSE)"), len(LANGS))
 
+    def test_readme_installation_and_numbers(self):
+        steps = recipes('README')
+        agents = recipes('docs/agents')
+        manifest = json.loads((ROOT/'plugin.json').read_text())
+        repo = manifest['repository'].split('github.com/')[1]
+        plugin = manifest['name']
+        for client, path, action in [('claude','.claude-plugin','install'), ('codex','.agents/plugins','add')]:
+            market = json.loads((ROOT/path/'marketplace.json').read_text())
+            entry, = market['plugins']
+            self.assertEqual(entry['name'], plugin)
+            key = plugin+'@'+market['name']
+            lines = steps['install'+client.title()].splitlines()
+            self.assertEqual(lines, [
+                f'{client} plugin marketplace add {repo}', f'{client} plugin {action} {key}',
+                f'{client} plugin list --json',
+                'claude mcp list' if client=='claude' else f'codex mcp get {plugin} --json'])
+            for lang in LANGS:
+                for line in lines:
+                    self.assertIn('`'+line+'`', source('docs/agents',lang))
+        self.assertEqual(steps['agyInstall'], agents['agyInstall']+'\nagy plugin list --json')
+        self.assertIn('ref=main', steps['agyInstall'])
+        self.assertIn(manifest['repository']+'/archive/refs/heads/$ref.tar.gz', steps['agyInstall'])
+        self.assertEqual(steps['grantCodexReview'], agents['grantCodexReview'])
+        self.assertEqual(len(run.adapters.DEMO_NAMES), 8)
+        self.assertEqual(sum(len(run.adapters.demo_rows(name, run.adapters.lookup(name).capability))
+                             for name in run.adapters.DEMO_NAMES), 16)
+        for app in ('Claude','Codex','Antigravity'):
+            review = agents['grant'+app+'Review']
+            self.assertIn('"${root:?}/run.py" grant set --allow-review --allow-export',review)
+            self.assertEqual(agents['grant'+app+'Import'],
+                             review.replace('--operator','--import-basis synthetic --operator'))
+        for lang in LANGS:
+            body = source('README',lang)
+            self.assertIn('`agy plugin uninstall '+plugin+'`', body)
+            self.assertLessEqual(len(body.splitlines()),180)
+            self.assertEqual(collections.Counter(re.findall(r'\d+', body)),
+                             collections.Counter(re.findall(r'\d+', source('README'))))
+            self.assertIn('`would_add=2`',body)
+            self.assertIn('`unmatched=1`',body)
+
+    def test_readme_csv_fields(self):
+        limits = dict(platform=40, text=4000, source_id=200, url=1024, context=1024,
+                      region=200, language=200, published=32, heat=9, alias=200, bio=200, author_ref=40)
+        self.assertEqual(set(limits),run.core.FIELDS)
+        for lang, labels in zip(LANGS,[('必填','二选一','可选'),('Yes','Either','No'),('필수','택일','선택')]):
+            table = re.findall(r'^\| `(\w+)` \| (.*?) \| (.*?) \| `([^`]+)` \|$',source('README',lang),re.M)
+            self.assertEqual([row[0] for row in table],list(limits))
+            for n,(field,label,rule,value) in enumerate(table):
+                self.assertEqual(label,labels[0 if n<2 else 1 if n<4 else 2])
+                self.assertEqual(int(re.findall(r'\d+',rule)[-1]),limits[field])
+            examples = {f:v for f,_,_,v in table}
+            self.assertEqual(set(run.core.record(examples)),set(limits))
+            for field in ('platform','text'):
+                with self.assertRaises(run.core.Problem):
+                    run.core.record(dict(examples,**{field:''}))
+            for field in ('source_id','url'):
+                run.core.record(dict(examples,**{field:''}))
+            with self.assertRaises(run.core.Problem):
+                run.core.record(dict(examples,source_id='',url=''))
+            for field,limit in limits.items():
+                value = {'url':'https://example.invalid/','heat':'1',
+                         'published':'2026-01-01T00:00:00.123456+00:00'}.get(field,'a')
+                value = value.ljust(limit,'1' if field=='heat' else 'a')
+                run.core.record(dict(examples,**{field:value}))
+                with self.assertRaises(run.core.Problem):
+                    run.core.record(dict(examples,**{field:value+value[-1]}))
+
     def test_public_source_package(self):
         # Stay offline. Check repository links and versions even in a ZIP without .git.
         repo = "https://github.com/Eric-s-dev/RUNE"
@@ -303,8 +375,8 @@ class Documentation(unittest.TestCase):
             self.assertIn(product, readme)
             self.assertIn(version, readme)
             self.assertIn('src="docs/media/rune.svg"', readme)
-            self.assertEqual(recipes('README')['clone'], f'git clone --branch work/offline-intake --single-branch {repo}.git\ncd RUNE')
-            self.assertIn(repo + '/archive/refs/heads/work/offline-intake.zip', readme)
+            self.assertEqual(recipes('README')['clone'], f'git clone --branch main --single-branch {repo}.git\ncd RUNE')
+            self.assertIn(repo + '/archive/refs/heads/main.zip', readme)
             self.assertIn('python3 -I -S -B run.py --version', readme)
         version_check = subprocess.run([*CLI, '--version'], check=True, text=True,
                                        capture_output=True, timeout=15)
@@ -361,16 +433,16 @@ class Documentation(unittest.TestCase):
                 check_png((ROOT/'docs'/path).read_bytes())
 
     def test_setup_blocks(self):
-        readme = recipes('README')
-        self.assertEqual(readme['fresh'],recipes('docs/guide')['fresh'])
-        self.assertEqual(readme['fresh'].replace('REVIEW_DIR','BACKUP_DIR'),
+        readme = recipes('docs/guide')
+        self.assertEqual(readme['practiceFresh'],recipes('docs/guide')['fresh'])
+        self.assertEqual(readme['practiceFresh'].replace('REVIEW_DIR','BACKUP_DIR'),
                          recipes('docs/guide')['backupDir'])
-        self.assertEqual(readme['fresh'].splitlines()[0],
+        self.assertEqual(readme['practiceFresh'].splitlines()[0],
                          'REVIEW_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"')
         self.assertEqual(readme['verify'].splitlines(), [
             'python3 -I -S -B tests/'+name+'.py' for name in ('workspace','check','offline','contracts','browser','sources','exports','intake','support','lifecycle','titlehost','ted','connectors','guides')])
         steps = recipes('docs/open-data')['notice'].splitlines()
-        self.assertEqual(steps[:2], readme['fresh'].replace('REVIEW_DIR','NOTICE_DIR').splitlines())
+        self.assertEqual(steps[:2], readme['practiceFresh'].replace('REVIEW_DIR','NOTICE_DIR').splitlines())
         base = 'python3 -I -S -B run.py --state "${NOTICE_DIR:?}" '
         self.assertEqual(steps[2:], [base + args for args in [
             'create rfq logistics',
@@ -393,7 +465,7 @@ class Documentation(unittest.TestCase):
         self.assertTrue(inventory['synthetic_only'])
         self.assertFalse(inventory['external_hosts_tested'] or inventory['mcp_callable'])
         self.assertTrue(set(inventory['commands']).isdisjoint(run.mcp.catalog(True,True,True)))
-        blocks = recipes('README')
+        blocks = recipes('docs/guide')
         prefix = 'python3 -I -S -B run.py '
         self.assertEqual(blocks['pairedCalls'],prefix+'host-check')
         self.assertEqual(blocks['rehearse'],prefix+'rehearse all')
@@ -499,10 +571,10 @@ class Walkthrough(unittest.TestCase):
         return outputs
 
     @contextmanager
-    def desk(self, name):
+    def desk(self, name, cwd=ROOT, env=None):
         if name == 'demo':
             self.assertEqual(self.doc[name], 'python3 -I -S -B run.py demo')
-            command = CLI + ['demo']
+            command = [sys.executable, '-I', '-S', '-B', 'run.py', 'demo']
         elif name in ('browserDesk', 'browserNative'):
             args = ['browser-demo'] + (['logistics','--webkit'] if name == 'browserNative' else []) + ['--desk']
             self.assertEqual(self.doc[name], 'python3 -I -S -B run.py ' + ' '.join(args))
@@ -514,7 +586,7 @@ class Walkthrough(unittest.TestCase):
             command = CLI + args
         else:
             command = self.command(self.doc[name])
-        p = subprocess.Popen(command,cwd=ROOT,stdin=subprocess.DEVNULL,
+        p = subprocess.Popen(command,cwd=cwd,env=env,stdin=subprocess.DEVNULL,
                              stderr=subprocess.PIPE,stdout=subprocess.DEVNULL)
         try:
             self.assertTrue(select.select([p.stderr],[],[],8)[0])
@@ -591,9 +663,9 @@ class Walkthrough(unittest.TestCase):
 
     def test_browser_paths(self):
         self.doc = recipes('docs/browser')
-        self.assertEqual(recipes('README')['browserDesk'], self.doc['browserDesk'])
+        self.assertEqual(recipes('docs/guide')['browserDesk'], self.doc['browserDesk'])
         self.assertEqual(recipes('README')['demo'], self.doc['demo'])
-        self.assertEqual(self.doc['browserSetup'].splitlines()[0], recipes('README')['fresh'].splitlines()[0])
+        self.assertEqual(self.doc['browserSetup'].splitlines()[0], recipes('docs/guide')['practiceFresh'].splitlines()[0])
         sample = json.loads(self.doc['excerpt'])
         self.assertEqual(set(sample), {'url', 'platform', 'text'})
         self.assertEqual(len(sample['text']), 56)
@@ -678,7 +750,7 @@ class Walkthrough(unittest.TestCase):
 
     def test_channel_examples(self):
         recipes_ = recipes("docs/channels")
-        self.assertEqual(recipes_["channelDemo"], recipes("README")["channelDemo"])
+        self.assertEqual(recipes_["channelDemo"], recipes("docs/guide")["channelDemo"])
         prefix = "python3 -I -S -B run.py "
 
         def local(args, raw=None, error=None):
@@ -752,9 +824,75 @@ class Walkthrough(unittest.TestCase):
             self.assertIn("official_account_inbox", request("?panel=channels&ui=en"))
             self.assertEqual(json.loads(request("export?platform=wechat"))["total"], 1)
 
+    def test_readme_in_clean_copy(self):
+        # Only execute fixed local commands after exact comparison with the published blocks.
+        self.doc = recipes('README')
+        self.assertEqual(list(self.doc), ['installClaude','installCodex','agyInstall','grantCodexReview',
+            'clone','demo','trial','previewTrial','confirmTrial','exportTrial','events','fair','fairConfirm','saveTrial'])
+        cwd = self.state/'clean copy'
+        cwd.mkdir()
+        for name in ('app','browser','examples'):
+            shutil.copytree(ROOT/name,cwd/name,ignore=shutil.ignore_patterns('__pycache__'))
+        for name in ('run.py','profiles.json','LICENSE','NOTICE'):
+            shutil.copyfile(ROOT/name,cwd/name)
+        home = self.state/'empty home'
+        home.mkdir(mode=0o700)
+        (self.state/'python3').symlink_to(sys.executable)
+        env = dict(HOME=str(home), PATH=str(self.state)+':/usr/bin:/bin', LANG='en_US.UTF-8')
+
+        def local(command):
+            result = subprocess.run(['/bin/sh','-ec',command],cwd=cwd,env=env,timeout=15,
+                                    stdin=subprocess.DEVNULL,capture_output=True,text=True)
+            self.assertEqual((result.returncode,result.stderr),(0,''))
+            return result.stdout.splitlines()
+
+        def step(key,*lines):
+            fixed = '\n'.join(lines)
+            self.assertEqual(self.doc[key],fixed)
+            return [json.loads(x) if x.startswith('{') else Path(x) for x in local(fixed)]
+
+        cmd = 'python3 -I -S -B run.py '
+        self.assertEqual(local(cmd+'--version'),[f'RUNE {run.notice.VERSION} · GPL-3.0-only'])
+        self.demo_steps(cwd,env)
+        self.assertFalse(list(home.iterdir()))
+        (cwd/'trial.csv').write_text(self.doc['trial']+'\n',encoding='utf-8')
+        cmd += '--user-state '
+        load = cmd+'import leads trial.csv --basis synthetic'
+        created, plan = step('previewTrial',cmd+'create leads geo',load+' --dry-run')
+        self.assertEqual((created['total'],plan['would_add'],plan['unmatched']),(0,2,1))
+        added, main, other, evidence = step('confirmTrial',load,cmd+'list leads',
+                                            cmd+'list leads --status unmatched',cmd+'show leads 1')
+        self.assertEqual((added['added'],main['total'],other['total']),(2,1,1))
+        self.assertEqual((main['items'][0]['source_id'],evidence['score']),('q1',100))
+        self.assertEqual(other['items'][0]['source_id'],'q2')
+        review, saved, out = step('exportTrial',cmd+'review leads approved 1 --expected pending',
+            'OUT=$(mktemp -d "$HOME/rune-export.XXXXXXXX")',
+            cmd+'export leads --format csv --output "${OUT:?}/approved.csv"','echo "${OUT:?}"')
+        self.assertEqual((review['updated'],saved['total']),(1,1))
+        with (out/'approved.csv').open(encoding='utf-8-sig') as f:
+            row, = csv.DictReader(f)
+            self.assertEqual(row['source_id'],'q1')
+        (cwd/'events.json').write_text(self.doc['events'],encoding='utf-8')
+        load = cmd+'import fair trial.csv --basis synthetic'
+        created, plan = step('fair',cmd+'create fair events --profiles events.json',load+' --dry-run')
+        self.assertEqual((created['total'],plan['would_add'],plan['unmatched']),(0,2,1))
+        added, page = step('fairConfirm',load,cmd+'list fair')
+        item, = page['items']
+        self.assertEqual((added['added'],item['source_id'],item['score']),(2,'q2',100))
+        counts, dest = step('saveTrial','BACKUP=$(mktemp -d "$HOME/rune-backup.XXXXXXXX")',
+                            cmd+'snapshot "${BACKUP:?}"','echo "${BACKUP:?}"')
+        self.assertEqual(counts,dict(tasks=2,items=4,reviews=1))
+        self.assertTrue((dest/'local.sqlite').is_file())
+        self.assertTrue((home/'.local/share/rune/local.sqlite').is_file())
+        self.assertFalse((cwd/'.state').exists())
+        self.assertTrue(local('python3 --version')[0].startswith('Python 3.'))
+
     def test_quick_start(self):
         self.doc = recipes('README')
-        with self.desk('demo') as request:
+        self.demo_steps()
+
+    def demo_steps(self, cwd=ROOT, env=None):
+        with self.desk('demo',cwd,env) as request:
             results = request('?region=CA')
             self.assertIn('匹配 1 条',results)
             self.assertIn('Could we get a quote?',results)
@@ -763,9 +901,16 @@ class Walkthrough(unittest.TestCase):
             self.assertIn('得分 80',page)
             self.assertIn('上下文 +30',page)
             self.assertIn('需求 +50',page)
-            form = dict(csrf=self.token(results),ids=4,expected='pending',status='approved')
+            # Submit the checked row and both default options from the rendered form.
+            ids, = re.findall(r'type="checkbox" name="ids" value="([0-9]+)"', results)
+            form = dict(csrf=self.token(results), ids=ids)
+            for field in ('expected','status'):
+                select = re.search(r'<select [^>]*name="'+field+r'">(.*?)</select>', results)[1]
+                form[field], = re.findall(r'<option value="([^"]+)" selected>', select)
+            self.assertEqual((ids, form['expected'], form['status']), ('4','pending','approved'))
             self.assertIn('返回列表',request('review',form))
             self.assertIn('共 5 条　待审 4　通过 1',request())
+            self.assertIn('符合筛选条件的已通过记录共 1 条',request('?status=approved&panel=approved_export'))
 
     def test_localized_workflow(self):
         self.doc = recipes('README')
@@ -845,8 +990,8 @@ class Walkthrough(unittest.TestCase):
                 db.rollback()
         self.assertEqual(store.read_bytes(),original)
 
-    def test_readme(self):
-        self.doc = recipes('README')
+    def test_sales_appendix(self):
+        self.doc = recipes('docs/guide')
         created, plan, stored = self.replay('sales')
         self.assertEqual((created['total'],plan['dry_run'],plan['would_add']),(0,True,9))
         self.assertEqual(stored, json.loads(self.doc['firstReceipt']))
@@ -876,7 +1021,7 @@ class Walkthrough(unittest.TestCase):
                 self.assertIn(marker,agents)
             self.assertIn('](intake'+lang+'.md#desk)',source('docs/channels',lang))
             self.assertIn('`source_conflict`',source('docs/intake',lang))
-        self.assertEqual(guide['intakeDemo'], recipes('README')['intakeDemo'])
+        self.assertEqual(guide['intakeDemo'], recipes('docs/guide')['intakeDemo'])
         self.assertEqual(guide['intakeDemo'], 'python3 -I -S -B run.py intake-demo')
         template = 'python3 -I -S -B run.py --state "${FORM_DIR:?}" '
         scope = ' --source web --basis synthetic'
@@ -947,11 +1092,11 @@ class Walkthrough(unittest.TestCase):
             self.assertIn('](docs/support'+lang+'.md)',source('README',lang))
             self.assertIn('](support'+lang+'.md#file)',source('docs/guide',lang))
             self.assertIn('`--intake-kind support`',source('docs/agents',lang))
-            for base in ('README','docs/support'):
+            for base in ('docs/guide','docs/support'):
                 for marker in ('intake --help','--kind {form,support}','local_intake.schema','rune.intake.v1'):
                     self.assertIn(marker,source(base,lang))
         program='python3 -I -S -B run.py '
-        self.assertEqual(guide['supportDemo'],recipes('README')['supportDemo'])
+        self.assertEqual(guide['supportDemo'],recipes('docs/guide')['supportDemo'])
         self.assertEqual(guide['supportDemo'],program+'intake-demo --kind support')
         self.assertEqual(guide['supportCargo'],program+'intake-demo logistics --kind support')
         template=program+'--state "${TICKET_DIR:?}" '

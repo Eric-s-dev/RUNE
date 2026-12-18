@@ -3,7 +3,7 @@
 <a name="zh"></a>
 # RUNE 使用帮助
 
-先读[快速开始](README.md#guided)和[故障排查](docs/guide.md#troubleshooting)。在项目根目录用以下命令启动空白演示并复现问题。
+先读[快速开始](docs/guide.md#guided)和[故障排查](docs/guide.md#troubleshooting)。在项目根目录用以下命令启动空白演示并复现问题。
 
 ```sh
 python3 -I -S -B run.py --version
@@ -18,7 +18,7 @@ python3 -I -S -B run.py demo --guided
 <a name="en"></a>
 # Getting help with RUNE
 
-Start with the [guided demo](README.en.md#guided) and [troubleshooting](docs/guide.en.md#troubleshooting). Run these commands at the project root to reproduce an issue in a fresh demo.
+Start with the [guided demo](docs/guide.en.md#guided) and [troubleshooting](docs/guide.en.md#troubleshooting). Run these commands at the project root to reproduce an issue in a fresh demo.
 
 ```sh
 python3 -I -S -B run.py --version
@@ -33,7 +33,7 @@ Keep customer material, raw logs, paths, session URLs, databases and credentials
 <a name="ko"></a>
 # RUNE 사용 도움말
 
-[단계별 데모](README.ko.md#guided)와 [문제 해결](docs/guide.ko.md#troubleshooting)을 먼저 확인합니다. 프로젝트 루트에서 다음 명령으로 새 데모를 실행해 문제를 재현하세요.
+[단계별 데모](docs/guide.ko.md#guided)와 [문제 해결](docs/guide.ko.md#troubleshooting)을 먼저 확인합니다. 프로젝트 루트에서 다음 명령으로 새 데모를 실행해 문제를 재현하세요.
 
 ```sh
 python3 -I -S -B run.py --version

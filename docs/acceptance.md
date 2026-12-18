@@ -37,13 +37,13 @@ python3 -I -S -B tests/guides.py
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [ted.py](../tests/ted.py) | 11 | OK |
 | [connectors.py](../tests/connectors.py) | 15 | OK |
-| [guides.py](../tests/guides.py) | 29 | OK |
-| **Total** | **367** | **OK** |
+| [guides.py](../tests/guides.py) | 32 | OK |
+| **Total** | **370** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
 
-- [MCP](host-tests.md#observe) · 2026-12-18 KST，Codex CLI `0.178.0` 在一次临时模型会话中自行完成了 3 次合成数据只读调用。
+- [MCP](host-tests.md#observe) · 2026-12-18 KST，Codex CLI `0.178.0` 在临时模型会话中通过 `initialize` 2025-06-18 对内存测试服务完成 3 次合成读取。
 
 - [macOS 隔离预检](host-tests.md#isolation)用 `--fixture-only` 核对本机 Codex 和 Claude Code 的签名与对应的合成配置片段。两次各通过 15 次项目内调用，均未启动宿主。
 
@@ -65,7 +65,7 @@ python3 -I -S -B tests/guides.py
 - **[本机自检](host-tests.md#doctor)**　仅启动 RUNE 自己的 CLI 和 MCP 子进程。比较 5 条记录和 80 分样本，确认拒绝审核写入并复核数据库字节。12 份宿主预览为静态检查，本轮没有启动外部客户端。
 
 - **[本机浏览器实测](../tests/loopback.js)**　系统 WebKit 的非持久会话实际加载两个合成任务的本机地址，点击确认导入、重放、地区筛选、证据、审核、导出预览和选文提交。只在 HTTP 测试里核对下载字节，不写浏览器下载目录。复现并修正同源表单 403 与空闲预连接阻塞，仍拒绝 `Origin: null`。验证产生的测试数据库在独立临时目录中，结束后清理。
-- **[从空库开始](../README.md#guided)**　两个业务分别运行三种语言的 HTTP 表单。先预览并确认，再重复导入，按页面实际链接打开证据、确认审核和下载 JSON、CSV。检查退出重置、导入前后数量、错误的摘要、跨来源请求、非法字段和旧预览返回 409。另用系统 WebKit 的非持久会话检查 72 个组合，涵盖 8 个界面、3 种语言、1260 / 390 / 320 三种像素宽度，核对布局、表单和按钮是否被遮挡。无页面联网，未做真机或外部浏览器自动化验证。
+- **[从空库开始](guide.md#guided)**　两个业务分别运行三种语言的 HTTP 表单。先预览并确认，再重复导入，按页面实际链接打开证据、确认审核和下载 JSON、CSV。检查退出重置、导入前后数量、错误的摘要、跨来源请求、非法字段和旧预览返回 409。另用系统 WebKit 的非持久会话检查 72 个组合，涵盖 8 个界面、3 种语言、1260 / 390 / 320 三种像素宽度，核对布局、表单和按钮是否被遮挡。无页面联网，未做真机或外部浏览器自动化验证。
 
 在仓库根目录依次运行以上命令。使用合成输入、临时数据库和本机回环服务。测试结束后临时目录自动释放。测试不需要账号、API key、安装包、真实客户或公网。
 
@@ -91,7 +91,7 @@ python3 -I -S -B tests/guides.py
 <a name="en"></a>
 ## English record
 
-- [MCP](host-tests.en.md#observe) · On 2026-12-18 KST, Codex CLI `0.178.0` made three read-only calls itself in one ephemeral model session using synthetic data only.
+- [MCP](host-tests.en.md#observe) · On 2026-12-18 KST, Codex CLI `0.178.0` made 3 synthetic reads from the in-memory test server via `initialize` 2025-06-18 in an ephemeral model session.
 
 - The [macOS isolation check](host-tests.en.md#isolation) used `--fixture-only` to check local Codex and Claude Code signatures and the corresponding synthetic launch previews. Each run passed 15 internal calls without launching a host.
 
@@ -113,7 +113,7 @@ python3 -I -S -B tests/guides.py
 - **[Local diagnostics](host-tests.en.md#doctor)**　Only RUNE CLI and MCP processes run. Checks compare the five records and 80-point example, require review writes to fail and compare database bytes. Twelve host fragments are static previews. No external client started in this run.
 
 - **[Native loopback forms](../tests/loopback.js)**　Nonpersistent system WebKit visits two local demo sessions and clicks import, replay, region filter, evidence, review, export preview and selection submission. HTTP tests check download bytes without writing the browser's download folder. Fixed same-origin form failures and idle preconnection stalls. `Origin: null` stays blocked. Test databases live in separate temporary directories and are cleaned up.
-- **[Start empty](../README.en.md#guided)**　Real loopback submissions for both profiles in three languages follow the rendered links from preview and confirmation through replay, evidence and approval to JSON and CSV downloads. Checks include restart, counts, bad digests, cross-origin submissions, extra fields and HTTP 409 for stale previews. A separate nonpersistent system WebKit run checks 72 combinations of 8 screens, 3 languages and widths of 1260 / 390 / 320 pixels for layout, form fields and unobstructed buttons. No page network access, physical device or external browser automation.
+- **[Start empty](guide.en.md#guided)**　Real loopback submissions for both profiles in three languages follow the rendered links from preview and confirmation through replay, evidence and approval to JSON and CSV downloads. Checks include restart, counts, bad digests, cross-origin submissions, extra fields and HTTP 409 for stale previews. A separate nonpersistent system WebKit run checks 72 combinations of 8 screens, 3 languages and widths of 1260 / 390 / 320 pixels for layout, form fields and unobstructed buttons. No page network access, physical device or external browser automation.
 
 Run the commands above from the project root. The suites use synthetic inputs, temporary databases and local loopback servers. Temporary workspaces are cleaned up after the tests. No account, API key, package installation, real customer data or public network is required.
 
@@ -139,7 +139,7 @@ Run the commands above from the project root. The suites use synthetic inputs, t
 <a name="ko"></a>
 ## 한국어 검증 기록
 
-- [MCP](host-tests.ko.md#observe) · 2026-12-18 KST에 Codex CLI `0.178.0`가 임시 모델 세션 한 번에서 합성 데이터만으로 읽기 전용 도구를 직접 3회 호출했습니다.
+- [MCP](host-tests.ko.md#observe) · 2026-12-18 KST에 Codex CLI `0.178.0`가 임시 모델 세션에서 `initialize` 2025-06-18로 메모리 시험 서버의 가상 자료를 3회 조회했습니다.
 
 - [macOS 격리 사전 검사](host-tests.ko.md#isolation)에서 `--fixture-only`로 로컬 Codex와 Claude Code의 서명과 합성 테스트용 설정 미리보기를 확인했습니다. 두 검사에서 각각 내부 호출 15건이 통과했고 호스트는 실행하지 않았습니다.
 
@@ -161,7 +161,7 @@ Run the commands above from the project root. The suites use synthetic inputs, t
 - **[로컬 진단](host-tests.ko.md#doctor)**　RUNE의 CLI와 MCP 프로세스만 시작해 5건의 자료와 80점 예시, 검토 쓰기 거절과 DB 바이트 일치를 확인했습니다. 호스트 12개의 설정 예시는 정적으로 검사했습니다. 이번 검사에서 외부 클라이언트를 실행하지 않았습니다.
 
 - **[로컬 브라우저 실습](../tests/loopback.js)**　시스템 WebKit 비영구 세션에서 로컬 데모 두 개를 열고 가져오기, 재입력, 지역 필터, 근거, 검토, 내보내기 미리보기와 선택문 제출을 클릭했습니다. HTTP 테스트에서 다운로드 바이트를 확인했고 브라우저 다운로드 폴더에는 저장하지 않았습니다. 동일 출처 양식의 403 오류와 유휴 연결 지연을 고쳤고 `Origin: null`은 계속 차단합니다. 테스트 데이터베이스는 별도 임시 디렉터리에 만들고 종료 시 정리합니다.
-- **[빈 목록에서 시작](../README.ko.md#guided)**　두 업종과 세 언어에서 로컬 HTTP 양식을 실제로 제출했습니다. 미리보기, 확인, 재입력, 근거, 승인, JSON과 CSV 다운로드 순으로 화면의 링크를 따라갔습니다. 재시작, 건수, 잘못된 해시, 다른 출처 요청, 추가 필드와 이전 미리보기의 HTTP 409를 확인했습니다. 시스템 WebKit의 비영구 세션에서도 화면 8개와 언어 3개, 너비 1260 / 390 / 320픽셀의 조합 72개를 검사해 배치와 양식, 버튼 가림 여부를 확인했습니다. 네트워크를 사용하지 않았으며 실제 모바일 기기와 외부 브라우저 자동화는 검증하지 않았습니다.
+- **[빈 목록에서 시작](guide.ko.md#guided)**　두 업종과 세 언어에서 로컬 HTTP 양식을 실제로 제출했습니다. 미리보기, 확인, 재입력, 근거, 승인, JSON과 CSV 다운로드 순으로 화면의 링크를 따라갔습니다. 재시작, 건수, 잘못된 해시, 다른 출처 요청, 추가 필드와 이전 미리보기의 HTTP 409를 확인했습니다. 시스템 WebKit의 비영구 세션에서도 화면 8개와 언어 3개, 너비 1260 / 390 / 320픽셀의 조합 72개를 검사해 배치와 양식, 버튼 가림 여부를 확인했습니다. 네트워크를 사용하지 않았으며 실제 모바일 기기와 외부 브라우저 자동화는 검증하지 않았습니다.
 
 프로젝트 최상위 디렉터리에서 위 명령을 순서대로 실행합니다. 가상 입력, 임시 데이터베이스와 로컬 루프백 서버를 사용하며 테스트가 끝나면 임시 디렉터리를 정리합니다. 계정, API 키, 패키지 설치, 실제 고객 자료나 외부 인터넷 연결은 필요하지 않습니다.
 

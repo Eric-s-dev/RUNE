@@ -52,6 +52,7 @@
 
 **작업 폴더를 설치하지 마세요.** 세 호스트 모두 가상 `private/` 파일을 복사했습니다. 개발 시 `pkg=$(mktemp -d) && git archive HEAD | tar -x -C "$pkg"`처럼 깨끗한 아카이브를 사용하세요. 로컬 마켓에서는 저장소 대신 `"$pkg"`를 지정하고 제거할 때까지 유지하세요. Codex 디렉터리 원본을 갱신하면 설치를 다시 실행하세요. Git 기반 Codex 캐시에는 호스트가 생성한 `.git`이 포함될 수 있습니다.
 
+<a name="grants"></a>
 ### 본인 터미널에서 권한 설정
 
 기본으로 전체 목록을 읽고 `create_task`로 빈 작업을 만들 수 있습니다. 위 목록에서 설치 출처를 확인하고 터미널 승인 기능을 켜 두세요. 권한 명령은 **본인이 직접** 실행하세요. 설치 폴더는 자동으로 찾습니다. 별도로 실행하는 `mcp`와 `mcp TASK`에는 적용되지 않습니다.
@@ -69,7 +70,7 @@ Codex
 
 <!-- example: grantCodexReview -->
 ```sh
-root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
+root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"] or "")') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
 ```
 
 Antigravity
@@ -92,7 +93,7 @@ Codex
 
 <!-- example: grantCodexImport -->
 ```sh
-root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"])') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --import-basis synthetic --operator desk-a
+root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"] or "")') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --import-basis synthetic --operator desk-a
 ```
 
 Antigravity

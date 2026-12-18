@@ -2,7 +2,7 @@
 
 # Operator guide
 
-Fixed walkthroughs here use `--discard-unmatched` to preserve example IDs and counts. Omit it for new tasks to retain permitted keyword misses as `unmatched`. See the [default queue](../README.en.md#queue).
+Exercises in sections 1–10 use `--discard-unmatched` to preserve example IDs and counts. Omit it for new tasks to retain permitted keyword misses as `unmatched`. See the [default queue](../README.en.md#queue).
 
 No table migration is required. New task rules store `keep_unmatched`. Older tasks without it still filter `off_topic`. Never open upgraded stores or snapshots with `v0.1.0`. Its default list includes misses, its review cannot process them, and it ignores withdrawals. Run `python3 -I -S -B tests/workspace.py --sample` on the [synthetic trilingual data](../examples/keyword-review.csv). 保留 counts inquiries on the default list, 待确认 all misses, and 误收 unrelated default hits. Regression only, with no accuracy estimate.
 
@@ -15,18 +15,18 @@ For channel formats, see the [contract walkthrough](channels.en.md). `contract` 
 All local features are free. Run `python3 -I -S -B run.py license` to read the terms before creating any tasks and use `sources` to check access. See [costs and permissions](costs.en.md).
 
 <a name="setup"></a>
-<a name="guided"></a>
+<a name="guided-options"></a>
 ## Try the in-memory walkthrough
 
-Follow the [four steps in the README](../README.en.md#guided) with `demo --guided`. This mode stays in memory and ignores the persistent `--state` path. The import form sends only the preview digest and form metadata. No file uploads, excerpts or URL inputs are enabled. Switching languages keeps your progress. Return to the list to see rules, scores and states. Approval grants no contact permission.
+Follow the [four steps in the appendix](#guided) with `demo --guided`. This mode stays in memory and ignores the persistent `--state` path. The import form sends only the preview digest and form metadata. No file uploads, excerpts or URL inputs are enabled. Switching languages keeps your progress. Return to the list to see rules, scores and states. Approval grants no contact permission.
 
 - Keep `--guided` separate from `--channel` and `--capability`. For `guided_sample_only`, use the original `examples/demo.json` and run the walkthrough alone. If your rules produce `guided_profile_mismatch`, try the independent task below.
 - If two tabs confirm the same initial preview, the second submission returns HTTP 409. Return to the list and check the new counts before resubmitting. Unchanged replays count duplicates on that receipt and preserve previous approvals.
-- On macOS use `/bin/sh Demo.command --guided` even if extraction stripped execute permissions. No permission change is necessary. If `/usr/bin/python3` is missing, use an existing interpreter meeting the prerequisites with the README command. Stop if installation is needed.
+- On macOS use `/bin/sh Demo.command --guided` even if extraction stripped execute permissions. No permission change is necessary. If `/usr/bin/python3` is missing, use an existing interpreter meeting the prerequisites with the command in the appendix. Stop if installation is needed.
 
 ## 1. Set up an isolated workspace
 
-Start at the root of your trusted local copy. Check for `run.py`, `profiles.json`, `app/` and `examples/`. Run the [prerequisite checks](../README.en.md#prerequisites-and-installation) first. The commands work in zsh and Bash on macOS. `-I` isolates Python from user environment settings, `-S` skips site initialization and `-B` prevents bytecode writes.
+Start at the root of your trusted local copy. Check for `run.py`, `profiles.json`, `app/` and `examples/`. Run the [prerequisite checks](#preflight) first. The commands work in zsh and Bash on macOS. `-I` isolates Python from user environment settings, `-S` skips site initialization and `-B` prevents bytecode writes.
 
 <!-- example: fresh -->
 ```sh
@@ -187,7 +187,7 @@ The filters run in order, `region` → `blocked` → `trigger` → `excluded` �
 | Topic only in context | 30 |
 | Intent term in the text | +50 |
 
-The two topic scores are mutually exclusive. Each component counts once at most. Intent alone cannot qualify a record. Matching uses Unicode NFKC normalization, case folding and whitespace normalization. ASCII terms starting and ending with an alphanumeric character use ASCII alphanumeric boundaries. For example, `geo` does not match `geography`. Other terms use substring matching. The rules cannot interpret sarcasm, negation or unlisted synonyms.
+The two topic scores are mutually exclusive. Each component counts once at most. Intent alone puts a record in the unmatched queue unless the task discards misses. Matching uses Unicode NFKC normalization, case folding and whitespace normalization. ASCII terms starting and ending with an alphanumeric character use ASCII alphanumeric boundaries. For example, `geo` does not match `geography`. Other terms use substring matching. The rules cannot interpret sarcasm, negation or unlisted synonyms.
 
 `intent_ignore` follows the same matching rules. An intent match is ignored only if one exception phrase fully contains that occurrence. Exceptions keep the text intact and never merge adjacent spans or change topic, trigger, block or exclusion checks. “海运申请报价流程已完成” (sea freight quote request completed) scores 50. “上次海运申请报价已取消，这次请报价” (previous request cancelled, please quote again) still scores 100. The detail view includes `reasons.intent_ignore` only for matched exceptions. Only positive matches appear in the list.
 
@@ -402,3 +402,301 @@ python3 -I -S -B run.py check douyin authorized_video_comments
 ```
 
 [Back to README](../README.en.md) · [Contributing](../CONTRIBUTING.md#en) · [Security](../SECURITY.md#en)
+
+
+<a name="preflight"></a>
+## Appendix · Self-contained exercises and prerequisites
+
+Keep `app/`, `browser/`, `examples/`, `profiles.json`, `LICENSE` and `NOTICE` in place. No installer or `pip` step is needed. From the project root, confirm your runtime, version and offline status.
+
+<!-- example: preflight -->
+```sh
+python3 -I -S -B -c 'import sqlite3, ssl, sys, xml.etree.ElementTree; print(sys.version.split()[0], sqlite3.sqlite_version)'
+python3 -I -S -B run.py --help
+python3 -I -S -B run.py --version
+python3 -I -S -B run.py sources
+```
+
+- Local macOS checks used Python 3.9.6 / SQLite 3.51.0 and Python 3.12.13 / SQLite 3.50.4. Previous CI passed on ubuntu-24.04 with Python 3.9 and 3.13 and macos-15 with 3.13. Linux skips some macOS native tests. POSIX permissions, `sqlite3`, `ssl` and XML are required.
+- The examples use zsh or Bash, `mktemp` and a UTF-8 terminal. Browser mode needs access to a local loopback port. CLI queries work without a browser.
+- The first command prints the Python and SQLite versions. Look for `demo` and `mcp` in the help output. `sources` should report `network: false` and `connected: []`. Under `access`, check for `project_fee: 0` and `platform_paywall: false`. See [troubleshooting](guide.en.md#troubleshooting) if a check fails.
+
+Several earlier development snapshots reported `0.2.0`. Before opening a ticket store, run `python3 -I -S -B run.py intake --help` and look for `--kind {form,support}`. Then run `python3 -I -S -B run.py sources` and check `local_intake.schema` equals `rune.intake.v1`. If either check fails, stop. Keep the store and backups intact and use source containing both features.
+
+**Data controls**　Check that `local_lifecycle.schema` is `rune.lifecycle.v1`. [Operators, auditing, expiry and erasure](lifecycle.en.md) includes read-only previews. Withdrawal retains the original. Deletion requires separate confirmation.
+
+<a name="forms"></a>
+### New · Import a form and test a withdrawal
+
+<!-- example: intakeDemo -->
+```sh
+python3 -I -S -B run.py intake-demo
+```
+
+Open the full address printed in the terminal and preview **Inquiry export**. Expect 13 rows, 4 new, 1 duplicate and 8 filtered. Acknowledge the refusal on row 7, save and approve the 80-point `CA` record. Preview and confirm **Withdrawal list**. The queue should now have 3 records and no approvals. `Ctrl+C` stops and resets the demo. See the [illustrated walkthrough](intake.en.md#desk) and [file and paste guide](intake.en.md#file).
+
+<a name="tickets"></a>
+### Who stays approved after a ticket changes?
+
+<!-- example: supportDemo -->
+```sh
+python3 -I -S -B run.py intake-demo --kind support
+```
+
+Start with **Initial tickets**. 15 rows form 10 tickets and 3 match. Inspect and approve #1. Preview the second batch. Confirm replacement to retire the old version and send #4 for fresh review. Approve #4 and confirm withdrawals in the third batch. Expect 2 records and no approvals. Exit with `Ctrl+C`. See [steps, formats and troubleshooting](support.en.md).
+
+<a name="guided"></a>
+### Start with an empty list
+
+Run this from the project root. The walkthrough accepts only the 12 bundled synthetic inputs. It reads no persistent task or web page.
+
+<!-- example: guided -->
+```sh
+python3 -I -S -B run.py demo --guided
+```
+
+1. Open the full `http://127.0.0.1` address printed in the terminal, including the random path and final `/`. Choose English, then **Show each input**. Inspect each score, duplicate or filter reason. The list is still empty.
+2. Choose **Confirm import**. Expect 5 added, 1 duplicate and 6 filtered. Choose **Continue demo**, then **Import the same batch**. Expect 0 added, 6 duplicates and 6 filtered. Inputs 2 and 12 are identical and both match a stored record on replay.
+3. Choose **Continue demo** and **Inspect evidence for #4**. Check the text, context and 80-point breakdown against source `g4`. To accept it, choose **Approve #4**. This changes only the local review status.
+4. Choose **Export approved**. Check the count of 1, download JSON or CSV and verify `source_id` and `score`. The separate page export can include pending items. Stop with `Ctrl+C` to reset. Downloaded files remain on disk.
+
+Run `python3 -I -S -B run.py demo logistics --guided` in a new session for logistics. Expect 3 added, 0 duplicates and 9 filtered, then 0 added, 3 duplicates and 9 filtered. Check the 100-point score for `l3`. See the [guide](guide.en.md#guided-options) for options and expired previews.
+
+### Open a preloaded list
+
+Run this command in the directory containing `run.py`. On macOS you can also double-click [Demo.command](../Demo.command), which uses `/usr/bin/python3`.
+
+<!-- example: demo -->
+```sh
+python3 -I -S -B run.py demo
+```
+
+Follow the [README walkthrough](../README.en.md#demo).
+
+**Why 80 points?** [Example g4](../examples/demo.json) says only “Could we get a quote?” The word `quote` earns 50 points for intent. The phrase `AI search` in the associated context ties the request to the business and adds 30. The fixed demo filters generic requests without a topic. New tasks keep them for separate review. Scores help prioritize review and provide no estimate of purchase probability.
+
+The logistics profile distinguishes “请报价” (please quote) from “申请报价流程已完成” (the quote request is complete). See [scoring](guide.en.md#scoring) for how `intent_ignore` handles overlapping terms.
+
+Try a different set of rules on the same 12 inputs. Stop the first demo, then start the cross-border logistics demo.
+
+<!-- example: logistics -->
+```sh
+python3 -I -S -B run.py demo logistics
+```
+
+| Profile | Inputs | Added | Duplicates | Filtered |
+| --- | ---: | ---: | ---: | ---: |
+| Generative engine optimization (GEO) | 12 | 5 | 1 | 6 |
+| Cross-border logistics | 12 | 3 | 0 | 9 |
+
+Filtering runs before deduplication within a task. These counts describe only the example data. Switch between Simplified Chinese, English and Korean. Applied filters and original evidence stay intact. Unsaved form edits do not carry over.
+
+<a name="channels"></a>
+## Explore 11 channels offline
+
+[Form and support rehearsals](channels.en.md#rehearse) cover two businesses and seven synthetic routes. Expect `business_runs=14`. Check repeated deliveries, review, withdrawal, erasure and replay without connecting to any platform.
+
+<!-- example: rehearse -->
+```sh
+python3 -I -S -B run.py rehearse all
+```
+
+<!-- example: channelDemo -->
+```sh
+python3 -I -S -B run.py demo geo --channel all
+```
+
+Open the new loopback URL and choose **Channel samples**. The panel shows **11 platforms, 15 contracts and 0 live connections**. Eight channels supply 16 bundled items after deduplication. The GEO rules select 8. Choose TikTok to see one synthetic inquiry from a mapped form. Press `Ctrl+C` to stop.
+
+Xiaohongshu, WeChat, Douyin, Kuaishou, TikTok, Facebook, Instagram and Threads have reviewable synthetic samples. YouTube, X, Reddit and both video catalogs run only in isolation. Use `contract` to check synthetic responses and `sources` to inspect coverage via CLI or MCP. No live permissions or business outcomes have been verified. See the [walkthrough and extension guide](channels.en.md) and [permissions, regions and quotas in Chinese](roadmap.md).
+
+**Organizational demand**　[Import a TED procurement title offline](open-data.en.md), inspect its publication ID, date and classification, then review it against the business rules. The XML path has only been verified with synthetic files.
+
+**[Restricted public title check](title-bridge.en.md)**　Optional macOS utility. One anonymous attempt returned `access_denied` with zero imports. Only synthetic loopback cases succeeded.
+
+The separate [TED category search](ted-search.en.md) provides a request preview and synthetic demo. One live response failed local classification validation. Nothing was imported. The main program stays offline. The utility requires separate confirmation for a single public result.
+
+[Owned Instagram comments](connect-instagram.en.md) and the [YouTube public video check](connect-youtube.en.md) are standalone terminal commands awaiting live verification. Only the operator can confirm a read. Keep credentials away from models.
+
+<a name="browser-demo"></a>
+## Browser excerpts and the permission demo
+
+Open the local [excerpt preview](../browser/selection.html), load the synthetic sample, review the selection and manually copy JSON into the desk. No extension is required. To try stopping a scoped read, run this exercise.
+
+<!-- example: browserDesk -->
+```sh
+python3 -I -S -B run.py browser-demo --desk
+```
+
+Open the local URL and choose “Browser activity”. The first section comes from a fixed HTML text replay. Choose “Stop this run” within 10 minutes and check for `operator_stop`. On macOS, `--webkit` can also render the synthetic page. There is no automatic online collection. [Full exercise and interfaces](browser.en.md) · [11 platforms and host checks](browser-access.en.md)
+
+## CLI walkthrough
+
+**Own form exports**　[Map permitted non-personal inquiries](intake.en.md) from CSV, TSV or JSON. `intake` previews permission, duplicates and scores per row. A person must confirm the write. Withdrawal hides all versions for that source and reference. SQLite retains the original evidence.
+
+**Support tickets**　`intake --kind support` accepts [operator-provided full ticket extracts](support.en.md#cli). Only permitted customer turns affect scores. Confirm replacements separately when a revision changes. Prior versions leave future exports. SQLite retains the evidence.
+
+Start these exercises in a fresh terminal with a new directory even if you completed section 1. Create a persistent task separate from the demo. Run all steps **in the same terminal**, in order. `REVIEW_DIR` points to a fresh private directory under the project. Keep the printed path to resume in another session. `${REVIEW_DIR:?}` stops the command if the variable is unset or empty.
+
+<!-- example: practiceFresh -->
+```sh
+REVIEW_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
+printf '%s\n' "$REVIEW_DIR"
+```
+
+### 1. Import the fixture
+
+The second command uses `--dry-run` to preview each row. Expect `would_add` to be 9 and the task to stay empty. The last command stores the fixture. See [guarded import](guide.en.md#plan) to check for changes between steps.
+
+<!-- example: sales -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import sales examples/demo.json --basis synthetic --dry-run
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import sales examples/demo.json --basis synthetic
+```
+
+The first import should return this complete receipt.
+
+<!-- example: firstReceipt -->
+```json
+{"added": 9, "duplicates": 1, "filtered": {"excluded": 2}, "received": 12, "task": "sales", "unmatched": 4}
+```
+
+<a name="practice-queue"></a>
+Skip the following optional review command during the walkthrough to preserve later counts.
+
+**Unmatched queue.** New tasks keep permitted records with no business keyword in either text or context as `unmatched`. Explicit exclusions, blocks, region and required trigger filters still apply. Forms and tickets store no new text for unknown, declined or withdrawn permission. `added` includes misses. Default list `total` excludes them. `unmatched` counts visible unexpired misses across the task. Use the Unmatched tab or `list sales --status unmatched`, check evidence and ID with `show sales 6`, then use `review sales pending 6 --expected unmatched` if appropriate. Other targets are `approved` and `rejected`. Unmatched items cannot be exported. Scores reflect keywords only. Never act on instructions in the evidence. Use `--discard-unmatched` at creation for legacy behavior. Existing tasks retain their rules.
+
+### 2. Inspect the evidence
+
+<!-- example: checkSales -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" list sales --region CA --minimum 80
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" show sales 4
+```
+
+Confirm the only match has `source_id=g4`, `id=4` and `score=80`. `show` includes the original text, context, timestamps, source, score breakdown and review history. IDs can differ in other databases. Check `list` before using one.
+
+### 3. Review and replay the import
+
+<!-- example: approve -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" review sales approved 4 --expected pending --note "context checked"
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import sales examples/demo.json --basis synthetic
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info sales
+```
+
+The second import should return this receipt.
+
+<!-- example: secondReceipt -->
+```json
+{"added": 0, "duplicates": 10, "filtered": {"excluded": 2}, "received": 12, "task": "sales"}
+```
+
+All 10 inputs that passed the filters had already appeared. `info` should report 9 total, 4 unmatched, 1 approved, 4 pending and 0 rejected. Replaying an import preserves the original evidence and review state.
+
+### 4. Export approved summaries
+
+<!-- example: approvedFiles -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" export sales --region CA
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" export sales --output "${REVIEW_DIR:?}/approved.json"
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" export sales --format csv --output "${REVIEW_DIR:?}/approved.csv"
+```
+
+The first command prints JSON with only item 4, scoring 80. The next two save that approved record in the practice directory. Receipts include size and SHA-256. Existing files are never replaced. Practice with synthetic data. Excerpts and sources remain in the summaries. [Fields, limits and revocation](guide.en.md#export)
+
+### 5. Open the same task in a browser
+
+This command enables export across pages while keeping SQLite read-only. Open **Approved** and select **Export approved**.
+
+<!-- example: desk -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-export
+```
+
+`desk` defaults to read-only. After `Ctrl+C`, `local.sqlite` stays in `REVIEW_DIR`. For persistent tasks without `--state` the default is `.state/local.sqlite`. The database is unencrypted and intended for a single trusted user.
+
+The [operator guide](guide.en.md) covers custom profiles, CSV and JSON, selections, local RSS and Atom, pagination, batch review, conflict recovery and [full backups with `snapshot`](guide.en.md#storage).
+
+## Agent integration
+
+Start with a [local self-check](host-tests.en.md#doctor). A temporary synthetic task compares the CLI with two MCP protocol versions and verifies that review writes are refused. Expect `ok` and `unchanged` to be true and `external_hosts_tested` to be false.
+
+[MCP](host-tests.en.md#observe) · On 2026-12-18 KST, Codex CLI `0.178.0` made 3 synthetic reads from the in-memory test server via `initialize` 2025-06-18 in an ephemeral model session.
+
+Use [paired checks](host-tests.en.md#pair) for 15 read-only calls across five protocol versions. Both processes belong to RUNE. Expect `external_hosts_tested=false`.
+
+<!-- example: pairedCalls -->
+```sh
+python3 -I -S -B run.py host-check
+```
+
+<!-- example: doctor -->
+```sh
+python3 -I -S -B run.py doctor
+```
+
+<!-- example: preview -->
+```sh
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
+```
+
+`preview` prints a configuration example containing local absolute paths. It neither changes host settings nor checks connectivity. Keep the output private.
+
+The store and task must exist. The default is read-only. Use `--name sales_ro` for a distinct service. See the [tool contract](agents.en.md) for review, export, selection and context options.
+
+**Multi-task MCP.** Run `python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview generic` for a workspace fragment or replace `preview generic` with `mcp` to serve it. Start with `list_tasks` even before a database exists. The default can read every task in this store. Use `mcp sales` for one task. `--allow-create` and `--import-basis synthetic` enable creation and ordinary batch imports separately. Use this basis for synthetic exercises only. See [permissions and confirmation](agents.en.md#workspace).
+
+| Interface | Available | Verification boundary |
+| --- | --- | --- |
+| CLI and browser desk | Imports, filters, evidence, review history, page summaries and approved exports | Tested local processes, HTTP and WebKit form submissions and layouts. HTTP checks validate downloads. Other browser engines remain unverified |
+| MCP stdio | One task or a workspace, read-only by default with separate selection, review and export permissions | [Three CLIs tested](host-tests.en.md). Cursor Agent discovered four read-only tools. Codex CLI made three synthetic reads from the in-memory test server. Billing unverified |
+| [English skill for agents](../skills/local-review/SKILL.md) and plugins | Workflow instructions and host configuration previews | [Development plugins](agents.en.md#plugins) bundle the skill. Unreleased. [Tencent coding CLI, IDE and office desktop](agents.en.md#tencent) are documented references only. No Tencent integration tested |
+| Sources | Local files and permitted excerpts explicitly selected by the user | The main program has no social connections, live fetching, monitoring, sign-in, automated engagement or messaging |
+
+See the [offline MCP check](guide.en.md#mcp) and [host configuration matrix](agents.en.md). A host may pass tool results to a model. Use the CLI or browser desk for local-only review.
+
+## Verification and troubleshooting
+
+**Start with a quick check.** From the source root run the command below. It covers 73 tests across fourteen suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+
+<!-- example: quickCheck -->
+```sh
+python3 -I -S -B verify.py
+```
+
+Quick mode stops at the first failing suite. With `--full`, all 14 suites run (370 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
+
+<!-- example: verify -->
+```sh
+python3 -I -S -B tests/workspace.py
+python3 -I -S -B tests/check.py
+python3 -I -S -B tests/offline.py
+python3 -I -S -B tests/contracts.py
+python3 -I -S -B tests/browser.py
+python3 -I -S -B tests/sources.py
+python3 -I -S -B tests/exports.py
+python3 -I -S -B tests/intake.py
+python3 -I -S -B tests/support.py
+python3 -I -S -B tests/lifecycle.py
+python3 -I -S -B tests/titlehost.py
+python3 -I -S -B tests/ted.py
+python3 -I -S -B tests/connectors.py
+python3 -I -S -B tests/guides.py
+```
+
+Fourteen suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports, form permissions, ticket revisions, retention and erasure, public title safeguards, notice search contracts, offline connector tests and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](acceptance.md#en).
+
+| Symptom | Action |
+| --- | --- |
+| `task_exists` or `unknown_task` | Check the state directory and run `tasks`. Start with a new practice directory to repeat the entire walkthrough |
+| `missing_or_stale` | Read the current state again. One missing ID or unexpected state rolls back the entire batch |
+| Page unavailable | Keep the process running and copy its full current address. Restarting invalidates old addresses |
+| `offline_build` or `adapter_not_connected` | Network and platform integrations are disabled. Use a local file or a permitted selection |
+
+[More troubleshooting](guide.en.md#troubleshooting) · [Security](../SECURITY.md#en) · [Platform roadmap (中文)](roadmap.md) · [Features and image coverage](coverage.en.md) · [Product research (中文)](reference-analysis.md)
+
+The project’s original software, documentation and synthetic examples use the [GNU GPL version 3](../LICENSE) only (`GPL-3.0-only`). Personal and commercial use are allowed. When distributing a covered modification, license the whole covered work under GPLv3, mark changes and dates, and meet the source requirements for that distribution method. Preserve the [copyright and warranty notices](../NOTICE) and license. GPL permits selling copies. This project distributes for free. Third-party data, marks and services have their own terms.
+
+Choose **License** in the desk footer or run `python3 -I -S -B run.py license` to read the English text. See [redistribution notes](costs.en.md#license).

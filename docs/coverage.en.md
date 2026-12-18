@@ -2,7 +2,7 @@
 
 # RUNE capabilities and test coverage
 
-This build was checked with synthetic inputs on a local machine. Start with the [empty workspace](../README.en.md#guided), then see the [test record](acceptance.md#en) and [release gates](milestones.en.md). The [sample view](media/desk-en.png) shows our own desk and fixtures.
+This build was checked with synthetic inputs on a local machine. Start with the [empty workspace](guide.en.md#guided), then see the [test record](acceptance.md#en) and [release gates](milestones.en.md). The [sample view](media/desk-en.png) shows our own desk and fixtures.
 
 ## What works today
 
@@ -11,7 +11,7 @@ This build was checked with synthetic inputs on a local machine. Start with the 
 | **Implemented** | [Import and deduplication](guide.en.md#plan) | GEO, logistics and custom regional or business rules. CSV, JSON, manual excerpts, offline RSS / Atom and synthetic procurement XML. Deduplication is per task. Changed text or context yields a new version. |
 | **Implemented** | [Local forms and withdrawals](intake.en.md) | Upload or paste CSV, TSV or JSON, preview and confirm. Refusals and withdrawals hide all revisions by task, source and reference. [Preview and erase](lifecycle.en.md) separately. Old copies remain readable. |
 | **Implemented** | [Support revisions](support.en.md) | Synthetic extracts test role filtering, turn order, deduplication, fresh reviews after replacement and withdrawals. Operators verify scope and completeness. No live support integration. |
-| **Implemented** | [Desk and review](../README.en.md#guided) | Inspect sources, original text, matches and score components. Approve, reject or reopen in batches. Local changes retain the source and review history. |
+| **Implemented** | [Desk and review](guide.en.md#guided) | Inspect sources, original text, matches and score components. Approve, reject or reopen in batches. Local changes retain the source and review history. |
 | **Implemented** | [Export](guide.en.md#export) | CLI and desk export approved JSON or CSV across pages. Explicitly enabled MCP returns bounded JSON. The separate page summary may include pending items. Summaries include excerpts and may be identifying. |
 | **Partial** | [Tools and hosts](agents.en.md) | Local CLI and MCP stdio tested. Host configuration examples and prior probes are labelled separately. No installed Skill, packaged plugin or cross-plan validation. |
 | **Partial** | [Browser input](browser.en.md) | User-provided excerpts and a fixed single-page HTML exercise cover stopping, throttling and local audit. Live agent-browser integration is on the roadmap. Stop at login, permission, challenge or rate limits. |

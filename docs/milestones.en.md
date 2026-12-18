@@ -6,7 +6,7 @@ Build a free, open-source review tool for multiple regions and industries. Use e
 
 ## 1　Offline core ready to try
 
-Run `verify.py` and the GEO exercise in the [quick start](../README.en.md). Filter by `CA` for one item scoring 80. After review expect 5 total and 4 pending. Logistics keeps 3 from the same synthetic batch. Restarting the demo resets progress. See the [guide](guide.en.md) for persistent tasks, configuration, deduplication, evidence, backups and the local MCP check. The [test record](acceptance.md#en) lists the environment and limitations.
+Run `verify.py` and the GEO exercise in the [quick start](guide.en.md#preflight). Filter by `CA` for one item scoring 80. After review expect 5 total and 4 pending. Logistics keeps 3 from the same synthetic batch. Restarting the demo resets progress. See the [guide](guide.en.md) for persistent tasks, configuration, deduplication, evidence, backups and the local MCP check. The [test record](acceptance.md#en) lists the environment and limitations.
 
 The [forms exercise](intake.en.md#desk) has a separate 13-row fixture. Confirm the refusal on row 7, approve `g2` and apply its withdrawal. Check that future exports and MCP queries exclude it.
 
@@ -14,7 +14,7 @@ The [ticket exercise](support.en.md#demo) uses 15 synthetic rows with multiple t
 
 ## 2　Host compatibility partly verified
 
-[MCP](host-tests.en.md#observe) · On 2026-12-18 KST, Codex CLI `0.178.0` made three read-only calls itself in one ephemeral model session using synthetic data only.
+[MCP](host-tests.en.md#observe) · On 2026-12-18 KST, Codex CLI `0.178.0` made 3 synthetic reads from the in-memory test server via `initialize` 2025-06-18 in an ephemeral model session.
 
 The [macOS isolation check](host-tests.en.md#isolation) used `--fixture-only` to check local Codex and Claude Code signatures and the corresponding synthetic launch previews. Each run passed 15 internal calls without launching a host.
 
