@@ -9,6 +9,7 @@ import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import wraps
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import ledger
@@ -273,7 +274,9 @@ def score(r, cfg):
 
 
 def database(path):
-    db = sqlite3.connect(str(path), timeout=3, factory=ledger.Connection)
+    memory = str(path) == ':memory:'
+    target = ':memory:' if memory else Path(path).resolve().as_uri()+'?mode=rwc'
+    db = sqlite3.connect(target, uri=not memory, timeout=3, factory=ledger.Connection)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     db.executescript("""

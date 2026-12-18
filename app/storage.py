@@ -87,7 +87,7 @@ def snapshot(source, destination):
         copy = Path(tmp) / 'local.sqlite'
         uri = src.resolve(strict=True).as_uri() + '?mode=ro'
         with closing(sqlite3.connect(uri, uri=True, timeout=2)) as original, \
-                closing(sqlite3.connect(str(copy))) as saved:
+                closing(sqlite3.connect(copy.resolve().as_uri()+'?mode=rwc', uri=True)) as saved:
             original.backup(saved, pages=128, progress=progress, sleep=0.05)
             freeze_copy(saved)
             require(saved.execute('PRAGMA quick_check').fetchall() == [('ok',)]
