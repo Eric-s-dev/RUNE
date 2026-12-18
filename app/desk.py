@@ -73,8 +73,21 @@ class Page(BaseHTTPRequestHandler):
 
     def same_site(self, *, writing):
         sites = self.headers.get_all('Sec-Fetch-Site', [])
-        return (self.headers.get_all('Host') == [self.server.host]
-                and (not sites or sites == ['same-origin'] or (not writing and sites == ['none'])))
+        if self.headers.get_all('Host') != [self.server.host]:
+            return False
+        if not sites or sites == ['same-origin']:
+            return True
+        if writing:
+            return False
+        if sites == ['none']:
+            return True
+        # Only a top-level navigation to a desk landing page, never a download.
+        entry = self.path.partition('?')[0]
+        return (sites == ['cross-site'] and self.command=='GET'
+                and self.headers.get_all('Sec-Fetch-Mode') == ['navigate']
+                and self.headers.get_all('Sec-Fetch-Dest') == ['document']
+                and (entry == self.server.prefix+'/' or
+                     (self.server.intake is not None and entry == self.server.prefix+'/intake')))
 
     def do_GET(self):
         s = self.server
@@ -225,7 +238,8 @@ class LoopbackServer(HTTPServer):
 class Incoming:
     """Buffer one bounded HTTP request. Never pass a live reader to the desk."""
     def __init__(self, timeout):
-        self.deadline = time.monotonic()+timeout
+        self.timeout = timeout
+        self.deadline = time.monotonic()+30
         self.data = bytearray()
         self.size = None
 
@@ -233,6 +247,8 @@ class Incoming:
         chunk = client.recv(65536)
         if not chunk:
             return True
+        if not self.data:
+            self.deadline = time.monotonic()+self.timeout
         self.data.extend(chunk)
         if self.size is None:
             end = re.search(rb'\r?\n\r?\n',self.data)
@@ -272,8 +288,13 @@ class Local(LoopbackServer):
         if self.waiting is None:  # handle_request() processes one known client.
             return super().process_request(request, client_address)
         if len(self.waiting.get_map()) >= self.max_waiting:
-            self.shutdown_request(request)
-            return
+            idle = [key for key in self.waiting.get_map().values() if not key.data[1].data]
+            if not idle:
+                self.shutdown_request(request)
+                return
+            oldest = min(idle,key=lambda key:key.data[1].deadline).fileobj
+            self.waiting.unregister(oldest)
+            self.shutdown_request(oldest)
         self.waiting.register(request, selectors.EVENT_READ,
                               (client_address, Incoming(request.gettimeout())))
         request.setblocking(False)

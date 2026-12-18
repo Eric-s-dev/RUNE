@@ -65,8 +65,19 @@ class Session:
         self.pending = None
 
     def _version(self):
-        # data_version changes for commits by other connections, total_changes for local writes.
-        return (self.db.execute('PRAGMA data_version').fetchone()[0], self.db.total_changes)
+        # A source commit, deletion or review (including an ABA transition)
+        # invalidates cached excerpts. Recompute the full plan under lock on apply.
+        scope = 'support:'+self.source if self.kind=='support' else self.source
+        with core.read_snapshot(self.db):
+            core.config(self.db,self.task)
+            if not intake._initialized(self.db):
+                return None,0,None,None
+            last = self.db.execute('SELECT max(id) FROM intake_log WHERE task=? AND source=?',
+                                   (self.task,scope)).fetchone()[0]
+            version = self.db.execute("""SELECT count(DISTINCT l.id),max(l.id),max(h.rowid)
+                FROM leads l LEFT JOIN history h ON h.lead=l.id WHERE l.task=? AND l.origin=?""",
+                (self.task,'intake:'+scope)).fetchone()
+            return (last,*version)
 
     def expire(self, *, check_changes=False):
         if self.pending is None:

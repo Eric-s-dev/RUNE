@@ -1,6 +1,6 @@
 """Offline approval-to-export checks. Only synthetic inputs and loopback traffic."""
 import csv
-from contextlib import contextmanager
+from contextlib import contextmanager, closing
 import hashlib
 import http.client
 from html.parser import HTMLParser
@@ -562,6 +562,33 @@ class Workflow(unittest.TestCase):
                 self.assertEqual(slow.recv(1),b'')
                 self.assertLess(time.monotonic()-start,4.8)
                 self.assertEqual(partial.recv(1),b'')
+
+    def test_navigation_and_idle_capacity(self):
+        with self.desk(demo='geo',include_address=True) as (web,address):
+            url = urlsplit(address)
+            nav = {'Sec-Fetch-Site':'cross-site','Sec-Fetch-Mode':'navigate','Sec-Fetch-Dest':'document'}
+            def fetch(path='',method='GET',headers=nav):
+                with closing(http.client.HTTPConnection(url.hostname,url.port,timeout=3)) as conn:
+                    conn.request(method,url.path+path,headers=headers)
+                    with conn.getresponse() as response:
+                        response.read()
+                        return response.status
+            self.assertEqual(fetch(),200)
+            self.assertEqual(fetch('export'),403)
+            self.assertEqual(fetch('sample','POST'),403)
+            self.assertEqual(fetch(headers=dict(nav,**{'Sec-Fetch-Dest':'iframe'})),403)
+            self.assertEqual(fetch(headers=dict(nav,**{'Sec-Fetch-Mode':'cors'})),403)
+            idle = []
+            try:
+                for _ in range(16):
+                    idle.append(socket.create_connection((url.hostname,url.port),timeout=3))
+                self.assertTrue(web())
+                time.sleep(4.2)
+                idle[-1].sendall(f'GET {url.path} HTTP/1.0\r\nHost: {url.netloc}\r\n\r\n'.encode())
+                self.assertIn(b' 200 ',idle[-1].recv(100))
+            finally:
+                for sock in idle:
+                    sock.close()
 
     def test_preconnect_cannot_stall_the_desk(self):
         with self.desk(demo='geo', include_address=True) as (_,address):

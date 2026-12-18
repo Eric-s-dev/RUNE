@@ -758,6 +758,18 @@ class Web(unittest.TestCase):
         self.assertNotIn('GEO quote',self.request('/intake-preview',self.form()))
         self.assertNotIn('NEVER_RENDER_THIS','\n'.join(self.db.iterdump()))
 
+    def test_other_tasks_and_sources_do_not_expire_upload(self):
+        ticket = self.preview()
+        peer = core.database(self.path)
+        self.addCleanup(peer.close)
+        core.create(peer,'other',core.task_config(PROFILES,'geo'))
+        args = peer,'sales','other','synthetic',core.dumps(ONE),'json'
+        plan = intake.process(*args)
+        intake.process(*args,expected=plan['plan_id'])
+        self.assertIn('GEO quote',self.request('/intake?ui=en'))
+        self.request('/intake-apply',ticket)
+        self.assertEqual(core.details(self.db,'sales')['total'],2)
+
     def test_changes_in_another_connection_disable_an_old_preview(self):
         ticket = self.preview()
         peer = core.database(self.path)
@@ -781,7 +793,9 @@ class Web(unittest.TestCase):
 
         def commit_elsewhere(sql):
             if sql == 'BEGIN IMMEDIATE' and not writes:
-                core.create(peer,'other',core.task_config(PROFILES,'geo'))
+                args = peer,'sales','web','synthetic',core.dumps(STOP),'json'
+                plan = intake.process(*args)
+                intake.process(*args,expected=plan['plan_id'],confirm_holds=True)
                 writes.append(sql)
         self.db.set_trace_callback(commit_elsewhere)
         try:
@@ -790,7 +804,7 @@ class Web(unittest.TestCase):
             self.db.set_trace_callback(None)
         self.assertEqual(writes,['BEGIN IMMEDIATE'])
         self.assertFalse(core.details(self.db,'sales')['total'])
-        self.assertFalse(intake.log(self.db,'sales'))
+        self.assertEqual(len(intake.log(self.db,'sales')),1)
         self.assertFalse(self.db.in_transaction)
 
     def test_ticket_expiration_while_waiting_for_write_lock(self):
