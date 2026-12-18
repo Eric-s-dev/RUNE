@@ -23,20 +23,20 @@ python3 -I -S -B tests/guides.py
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
-| [check.py](../tests/check.py) | 37 | OK |
+| [check.py](../tests/check.py) | 44 | OK |
 | [offline.py](../tests/offline.py) | 27 | OK |
 | [contracts.py](../tests/contracts.py) | 35 | OK |
-| [browser.py](../tests/browser.py) | 38 | OK |
+| [browser.py](../tests/browser.py) | 39 | OK |
 | [sources.py](../tests/sources.py) | 20 | OK |
-| [exports.py](../tests/exports.py) | 20 | OK |
+| [exports.py](../tests/exports.py) | 22 | OK |
 | [intake.py](../tests/intake.py) | 29 | OK |
 | [support.py](../tests/support.py) | 31 | OK |
-| [lifecycle.py](../tests/lifecycle.py) | 16 | OK |
+| [lifecycle.py](../tests/lifecycle.py) | 17 | OK |
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [ted.py](../tests/ted.py) | 11 | OK |
 | [connectors.py](../tests/connectors.py) | 15 | OK |
 | [guides.py](../tests/guides.py) | 27 | OK |
-| **Total** | **314** | **OK** |
+| **Total** | **325** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
