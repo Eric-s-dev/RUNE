@@ -484,7 +484,8 @@ def _assess(cfg, items, origin, basis):
 
 
 def _insert(db, task, assessed, origin, basis):
-    require(db.in_transaction, 'transaction_required')
+    if not db.in_transaction:
+        db.execute('BEGIN IMMEDIATE')
     # A SQLite INTEGER PRIMARY KEY alone would reuse the last deleted number.
     next_id = ("(SELECT 1+max(coalesce((SELECT max(id) FROM leads),0),"
                "coalesce((SELECT max(id) FROM erased_leads),0)))"
