@@ -43,7 +43,10 @@ QUICK = {
     'lifecycle': ('Lifecycle.test_audit_is_transactional_minimal_and_task_bound',
                   'Lifecycle.test_withdrawal_purges_all_versions_without_erasing_the_hold',
                   'Lifecycle.test_retention_gates_all_readers_and_reviews_before_explicit_cleanup',
-                  'Lifecycle.test_manual_case_erase_covers_retired_revisions_and_stops_restore'),
+                  'Lifecycle.test_manual_case_erase_covers_retired_revisions_and_stops_restore',
+                  'Lifecycle.test_minimal_evidence_surfaces_and_private_operator_notes',
+                  'Lifecycle.test_unknown_regions_are_explicit_and_opt_in_without_guessing',
+                  'Lifecycle.test_query_cleanup_is_opt_in_bounded_and_plan_bound'),
     'guides': ('Documentation.test_local_links', 'Documentation.test_language_parity',
                'Walkthrough.test_quick_start'),
 }

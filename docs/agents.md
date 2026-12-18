@@ -37,8 +37,8 @@
 | --- | --- | --- |
 | `sources` | 可选 `platform` 和 `capability` | 默认可用。`connected` 为空。无参数列出范围，指定平台仅[回放合成样例](channels.md)，不接受原始响应 |
 | `task_info` | 空对象 | 默认可用。返回任务、规则和审核计数 |
-| `list_items` | 可选 `query`、`region`、`platform`、`status`、`minimum`、`since`、`until`、`work_url`、`author_ref`、`after_id`、`limit`、`offset`、`order`、`alias`、`bio` | 默认可用。每页最多 100 条，见[查询](guide.md#queries) |
-| `item` | 整数 `id` | 默认可用。返回完整证据和审核历史 |
+| `list_items` | 可选 `query`、`region`、`platform`、`status`、`minimum`、`since`、`until`、`work_url`、`after_id`、`limit`、`offset`、`order` | 默认可用。每页最多 100 条，见[查询](guide.md#queries) |
+| `item` | 整数 `id` | 默认可用。证据和状态变化，省略昵称、签名、作者代号、内部授权说明及审核备注 |
 | `export_approved` | 与 `list_items` 相同的筛选项，去掉状态、分页和排序 | `--allow-export` 单独开启。返回已通过摘要，不接受文件路径。上限与字段见[导出](guide.md#export) |
 | `add_selection` | 必填 `platform`、`url`、`text`，可选 `source_id`、`language`、`region`、`context`、`published`、`author_ref` | 仅启动时指定 `--selection-basis` 才公开。逐条导入并返回回执 |
 | `review` | `id`、`expected`、`status` 和可选 `note` | 仅指定 `--allow-review` 才公开。一次修改一条本地记录 |

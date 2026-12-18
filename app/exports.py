@@ -25,7 +25,7 @@ def _summary(task, row):
     # A database with missing review evidence must not silently produce approvals.
     core.require(row['status'] == row['reviewed_state'] == 'approved'
                  and row['reviewed_at'], 'review_evidence_missing')
-    evidence = core.decode(row['evidence'])
+    evidence = core.review_evidence(core.decode(row['evidence']))
     points = core.decode(row['reasons'])['points']
     core.require(sum(points.values()) == row['score'], 'score_mismatch')
     text = evidence['text']

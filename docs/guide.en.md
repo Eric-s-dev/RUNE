@@ -104,6 +104,12 @@ The `local_intake` entry in `sources` lists size limits and default headers for 
 
 These commands create a separate `inbox` task. The review state of `sales` stays intact.
 
+**Missing regions**　With `--region` set, a missing region or `--`, `unknown`, `n/a`, `IP未知`, `未知`, `未提供`, `미상` or `알 수 없음` that does not match directly is counted as `region_unknown`. Other mismatches count as `region`. Add `--include-unknown-region` when creating the task to retain unknowns. No inference from IP or language. A query matches only the region actually supplied.
+
+**URL cleanup**　Queries are rejected by default. For ordinary CSV or JSON only, add `--strip-query` to both the preview and confirmation commands below. For `https://example.invalid/watch?v=fake-1&utm_source=demo` supply `source_id` equal to `fake-1`. IDs and values must contain 1–64 ASCII letters, digits, underscores or hyphens. At most one of `id` and `v` is allowed and must match the ID. Other accepted keys are `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` and `utm_term`. No repeated keys. Review `query_stripped` and the row flags. Repeat the preview if a parameter changes. Only the base URL and source ID persist. The base URL alone might not locate the original. Use a clean permalink if parameters are essential. Selections, handoffs, forms and tickets never use this conversion. Links are provenance only.
+
+**Outputs**　Lists, details, desk, MCP and exports omit structured `alias`, `bio` and `author_ref`. These optional fields remain in the local database for filtering. `evidence_sha256` covers the displayed evidence object. MCP also omits internal permission statements and review notes. Text, source IDs, links and user-entered filters can still contain personal data. Sanitize inputs before import.
+
 <a name="plan"></a>
 ### Guarded import
 

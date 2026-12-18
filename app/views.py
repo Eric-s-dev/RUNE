@@ -208,8 +208,6 @@ def table(t, params, result, writable):
         check = f'<input type="checkbox" name="ids" value="{i}" aria-label="{t["id"]} {i}">' if writable else ''
         terms = list(dict.fromkeys(w for words in item['matches'].values() for w in words))
         source = h(item['platform'])
-        if item.get('alias'):
-            source += '<small dir="auto">'+h(item['alias'])+'</small>'
         state = item['status']
         score = item['score']
         values = [
@@ -256,7 +254,10 @@ def kv(name, content):
 
 def rules_panel(t, cfg):
     body = kv(t['business'],h(cfg['business']))
-    body += kv(t['region'],tags(cfg['regions']) or t['all'])
+    regions = tags(cfg['regions']) or t['all']
+    if cfg.get('include_unknown_region'):
+        regions += ' · ' + h(t['unknown_included'])
+    body += kv(t['region'],regions)
     for key in ('topics','intent','intent_ignore','triggers','exclude','block','alias_block'):
         if key in cfg:
             body += kv(t[key], tags(cfg[key]) or t['unset'])
@@ -336,14 +337,17 @@ def evidence_panel(t, item):
     if 'support' in item:
         body += kv(t['revision'], h(item['support']['revision']))
         body += kv(t['customer_turns'], h(', '.join(map(str,item['support']['customer_turns']))))
-    for key in ('url','author_ref','published','region','language'):
+    for key in ('url','published','region','language'):
         if record.get(key):
             body += kv(t[key], h(record[key]))
-    body += kv(t['basis'],h(item['basis'])) + kv(t['observed'],h(item['observed'])) + '</dl>'
+    if 'basis' in item:
+        body += kv(t['basis'],h(item['basis']))
+    body += kv(t['observed'],h(item['observed'])) + '</dl>'
     if item['history']:
         body += f'<h3>{t["history"]}</h3>'
         for entry in item['history']:
-            body += (f'<p>{t[entry["previous"]]} → {t[entry["current"]]} · {h(entry["note"])}'
+            note = ' · ' + h(entry['note']) if entry.get('note') else ''
+            body += (f'<p>{t[entry["previous"]]} → {t[entry["current"]]}{note}'
                      f'<small>{h(entry["at"])}</small></p>')
     raw = h(json.dumps(item,indent=2,ensure_ascii=False,sort_keys=True))
     return body + f'<details><summary>{t["raw"]}</summary><pre>{raw}</pre></details>'

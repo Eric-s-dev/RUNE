@@ -288,5 +288,126 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(ledger.exists(self.db,'audit_events'))
 
 
+    def test_minimal_evidence_surfaces_and_private_operator_notes(self):
+        import views
+        self.add()
+        core.review(self.db,'demo',[1],'approved','private-review-note')
+        server = mcp.Server(self.db,'demo',allow_export=True)
+        item = core.get(self.db,'demo',1)
+        self.assertEqual(item['history'][0]['note'],'private-review-note')
+        local = core.search(self.db,'demo',alias='synthetic',bio='signature',author_ref='synthetic_ref')
+        self.assertEqual(local['total'],1)
+        agent = [server.call(dict(name=name,arguments=args)) for name,args in
+                 [('item',dict(id=1)),('list_items',{}),('export_approved',{})]]
+        for secret in ('private-review-note','private-synthetic-basis'):
+            self.assertNotIn(secret,core.dumps(agent))
+        for output in (core.dumps(local),core.dumps(agent),core.dumps(item),
+                       views.render(self.db,'demo',{'id':'1'},'synthetic','',False),
+                       core.dumps(exports.approved(self.db,'demo',{}))):
+            for key in ('alias','bio','author_ref'):
+                self.assertNotIn(ITEM[key],output)
+        for name in ('list_items','export_approved'):
+            for key in ('alias','bio','author_ref'):
+                with self.assertRaises(mcp.Fault):
+                    server.call(dict(name=name,arguments={key:'synthetic'}))
+        self.assertEqual(exports.approved(self.db,'demo',{})['items'][0]['evidence_sha256'],
+                         core.digest(item['evidence']))
+
+
+    def test_unknown_regions_are_explicit_and_opt_in_without_guessing(self):
+        import views
+        cases = [dict(ITEM,source_id=str(n),region=region) for n,region in
+                 enumerate(('', 'unknown','IP未知','미상','N/A','KR','US'))]
+        core.create(self.db,'strict',core.task_config(PROFILES,'geo',['KR']))
+        preview = core.checked_import(self.db,'strict',cases,'json','synthetic')
+        self.assertEqual(preview['filtered'],{'region_unknown':5,'region':1})
+        self.assertEqual(preview['rows'][0]['reason'],'region_unknown')
+        self.assertEqual(preview['would_add'],1)
+        cfg = core.task_config(PROFILES,'geo',['KR'],include_unknown_region=True)
+        core.create(self.db,'open',cfg)
+        result = self.add(*cases,task='open')
+        self.assertEqual(result['filtered'],{'region':1})
+        self.assertEqual(result['added'],6)
+        self.assertEqual(core.search(self.db,'open',region='KR')['total'],1)
+        self.assertNotIn('region',core.get(self.db,'open',1)['evidence'])
+        for ui in ('zh','en','ko'):
+            labels = views.labels(ui)
+            self.assertIn(labels['unknown_included'],views.rules_panel(labels,cfg))
+            self.assertTrue(labels['plan_region_unknown'] and labels['plan_erased'])
+        with self.assertRaisesRegex(core.Problem,'region_filter_required'):
+            core.task_config(PROFILES,'geo',include_unknown_region=True)
+
+
+    def test_query_cleanup_is_opt_in_bounded_and_plan_bound(self):
+        import selection
+        path = 'https://example.invalid/watch'
+        row = dict(ITEM,url=path+'?v=fake-1&utm_source=campaign-a')
+        args = self.db,'demo',[row],'json','synthetic'
+        with self.assertRaisesRegex(core.Problem,'unsafe_url'):
+            core.checked_import(*args)
+        with self.assertRaisesRegex(core.Problem,'unsafe_url'):
+            selection.url(row['url'])
+        plan = core.checked_import(*args,strip_query=True)
+        self.assertTrue(plan['rows'][0]['query_stripped'])
+        self.assertEqual(plan['query_stripped'],1)
+        self.assertNotIn('campaign-a',core.dumps(plan))
+        row['url'] = row['url'].replace('campaign-a','campaign-b')
+        with self.assertRaisesRegex(core.Problem,'plan_changed'):
+            core.checked_import(*args,strip_query=True,expected=plan['plan_id'])
+        row['url'] = row['url'].replace('campaign-b','campaign-a')
+        result = core.checked_import(*args,strip_query=True,expected=plan['plan_id'])
+        self.assertEqual(result['added'],1)
+        self.assertEqual(core.get(self.db,'demo',1)['evidence']['url'],path)
+        self.assertNotIn('campaign-a','\n'.join(self.db.iterdump()))
+        self.assertEqual(core.checked_import(*args,strip_query=True)['duplicates'],1)
+        csv = 'platform,source_id,text,url\nfixture,s1,GEO quote,https://example.invalid/article?id=s1'
+        report = core.checked_import(self.db,'demo',core.parse(csv,'csv'),'csv','synthetic',strip_query=True)
+        self.assertEqual(report['query_stripped'],1)
+
+    def test_credentials_redirects_and_ambiguous_queries_stay_rejected(self):
+        url = 'https://example.invalid/story?'
+        examples = ['','v=other','id=fake-1&v=fake-1','id=fake-1&id=fake-1','id=fake-1#part',
+                    'utm_source=a&utm_source=b','utm_source=a%23','u=example','access_token=x',
+                    'utm_source=red%26id%3D123','next=/login','id=fake-1;redirect=x','utm_medium=x+y',
+                    'utm_campaign='+'a'*70,'utm_term=a@b.test','utm_source=','ID=fake-1']
+        for value in [url+tail for tail in examples]+['https://example.invalid/login?id=fake-1',
+                        'https://u@example.invalid/view?id=fake-1','http://example.invalid/p?id=fake-1']:
+            with self.subTest(value=value),self.assertRaisesRegex(core.Problem,'row_1:unsafe_url'):
+                core.checked_import(self.db,'demo',[dict(ITEM,url=value)],'json','synthetic',strip_query=True)
+        with self.assertRaisesRegex(core.Problem,'query_source_id_required'):
+            core.checked_import(self.db,'demo',[dict(ITEM,source_id='',url=url+'id=1')],
+                                'json','synthetic',strip_query=True)
+        self.assertFalse(self.db.execute('SELECT 1 FROM leads').fetchone())
+
+
+    def test_minimized_cli_workflow(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def command(*args,data='',error=None):
+                p = subprocess.run([*CLI,'--state',folder,*args],text=True,input=data,capture_output=True)
+                if error:
+                    self.assertEqual((p.returncode,json.loads(p.stderr)['error']),(2,error))
+                    return
+                self.assertEqual(p.returncode,0,p.stderr)
+                return json.loads(p.stdout)
+            command('create','demo','geo','--region','KR','--include-unknown-region',
+                    '--alias-block','private-alias-term')
+            opts = ('import','demo','-','--basis','synthetic','--strip-query')
+            data = core.dumps([dict(ITEM,url='https://example.invalid/a?id=fake-1&utm_source=trial')])
+            command(*opts,data=data,error='preview_required')
+            plan = command(*opts,'--dry-run',data=data)
+            self.assertEqual(plan['would_add'],1)
+            self.assertEqual(command(*opts,'--expect-plan',plan['plan_id'],data=data)['query_stripped'],1)
+            view = command('show','demo','1')
+            self.assertEqual(view['evidence']['url'],'https://example.invalid/a')
+            for k in ('alias','bio','author_ref'):
+                self.assertNotIn(k,view['evidence'])
+            import storage
+            db = storage.open_existing(Path(folder),readonly=True)
+            try:
+                self.assertNotIn('private-alias-term',core.dumps(mcp.Server(db,'demo').invoke('task_info',{})))
+            finally:
+                db.close()
+
+
 if __name__ == '__main__':
     unittest.main()

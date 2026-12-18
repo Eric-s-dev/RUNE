@@ -104,6 +104,12 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 
 以下命令使用新任务 `inbox`，不会改变 `sales` 的审核状态。
 
+**缺失地区**　设置 `--region` 后，没有地区或值为 `--`、`unknown`、`n/a`、`IP未知`、`未知`、`未提供`、`미상`、`알 수 없음` 时，未直接命中的记录会单列为 `region_unknown`，其余不匹配计为 `region`。要保留未知地区，在新建任务时同时加 `--include-unknown-region`。系统不从语言或 IP 推断地区。只有输入的地区才会命中查询筛选。
+
+**链接清理**　默认拒绝查询参数。只有普通 CSV 或 JSON 导入可显式清理。在下方的导入预览与确认命令中都加上 `--strip-query`。例如 `https://example.invalid/watch?v=fake-1&utm_source=demo` 要同时提供 `source_id` 为 `fake-1`。编号和参数值只能含 1 至 64 个 ASCII 字母、数字、下划线或连字符。仅允许 `id` 或 `v` 之一且须和编号一致，另允许 `utm_source`、`utm_medium`、`utm_campaign`、`utm_content`、`utm_term`。参数名不能重复。核对 `query_stripped` 及每行标记。参数改变后重新预览。仅保存基础网址和来源编号，基础网址可能无法单独定位原文。若参数不可丢失，请改用干净的永久链接。选文、交接、表单和工单不执行此转换，所有链接仅作证据。
+
+**输出边界**　列表、详情、工作台、MCP 和导出均不返回结构化的 `alias`、`bio` 和 `author_ref`。本地仍存储这些可选字段，可用于过滤。`evidence_sha256` 对显示的证据对象计算。MCP 还省略内部说明和备注。原文、来源编号、链接、用户输入的筛选条件仍可能包含个人信息，导入前务必清理。
+
 <a name="plan"></a>
 ### 锁定导入内容
 

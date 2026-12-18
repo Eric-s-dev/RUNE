@@ -68,6 +68,8 @@ def parser():
     batch.add_argument('business',choices=['geo','logistics'],nargs='?',default='geo')
     c = command('create','Freeze a new task from a business profile')
     c.add_argument('business')
+    c.add_argument('--include-unknown-region',action='store_true',
+                   help='Keep missing and unknown regions alongside explicit --region filters')
     c.add_argument('--profiles', default=str(ROOT/'profiles.json'))
     for name in ('region','trigger','block','alias-block'):
         c.add_argument('--'+name, action='append', default=[])
@@ -94,6 +96,8 @@ def parser():
     imp.add_argument('file')
     imp.add_argument('--format', choices=['csv','json'])
     imp.add_argument('--basis',required=True)
+    imp.add_argument('--strip-query',action='store_true',
+                     help='Drop reviewed tracking or matching ID parameters. Requires dry run and plan')
     approval = imp.add_mutually_exclusive_group()
     approval.add_argument('--dry-run', action='store_true',
                           help='Preview row outcomes in an existing task without storing inputs')
@@ -203,7 +207,8 @@ def execute(db, args):
     t = args.task
     if op == 'create':
         profiles = core.decode(read(args.profiles))
-        cfg = core.task_config(profiles, args.business, args.region, args.trigger, args.block, args.alias_block)
+        cfg = core.task_config(profiles, args.business, args.region, args.trigger, args.block, args.alias_block,
+                               include_unknown_region=args.include_unknown_region)
         return core.create(db, t, cfg)
     if op == 'audit':
         return ledger.events(db,t,after=args.after,limit=args.limit)
@@ -221,7 +226,8 @@ def execute(db, args):
         fmt = args.format or ('csv' if args.file.lower().endswith('.csv') else 'json')
         items = core.parse(read(args.file), fmt)
         if args.dry_run or args.expect_plan is not None:
-            return core.checked_import(db, t, items, fmt, args.basis, args.expect_plan)
+            return core.checked_import(db,t,items,fmt,args.basis,args.expect_plan,strip_query=args.strip_query)
+        core.require(not args.strip_query,'preview_required')
         return core.ingest(db, t, items, fmt, args.basis)
     if op in ('intake','intake-log'):
         import intake

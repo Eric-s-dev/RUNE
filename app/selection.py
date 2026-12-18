@@ -1,5 +1,4 @@
 """One human-selected excerpt. No browser, file, clipboard or network access."""
-from urllib.parse import urlsplit
 import re
 
 import core
@@ -38,20 +37,7 @@ def excerpt(value, limit):
     return value
 
 
-def url(value):
-    """Provenance only. A source link is never resolved or followed."""
-    u = urlsplit(core.link(value))
-    labels = u.hostname.split('.')
-    core.require(value.startswith('https://') and len(u.hostname) <= 253 and len(labels) >= 2
-                 and re.fullmatch(r'[a-z]{2,24}', labels[-1])
-                 and all(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', item)
-                         and not item.startswith('xn--') for item in labels)
-                 and not re.search(r'[/]{2}|[<>"`%@]|(?:^|/)\.{1,2}(?:$|/)', u.path)
-                 and not re.search(r'(?i)(?:^|/)(?:auth|log-?in|sign-?in|logout|accounts?|token|'
-                                   r'session|oauth2?|private|password|reset|invite)(?:/|$)', u.path)
-                 and not set(labels) & {'auth','accounts','login','signin','oauth','private'},
-                 'unsafe_url')
-    return u
+url = core.provenance_url
 
 
 def receive(db, task, row, basis):

@@ -37,8 +37,8 @@
 | --- | --- | --- |
 | `sources` | 선택 사항 `platform`, `capability` | 기본 제공. `connected`는 빈 목록입니다. 인자가 없으면 범위를 표시합니다. 플랫폼 지정 시 [내장 예시를 재생](channels.ko.md)하며 원본 응답 입력은 받지 않습니다 |
 | `task_info` | 빈 객체 | 기본 제공. 작업, 규칙, 검토 건수 |
-| `list_items` | 선택 항목 `query`, `region`, `platform`, `status`, `minimum`, `since`, `until`, `work_url`, `author_ref`, `after_id`, `limit`, `offset`, `order`, `alias`, `bio` | 기본 제공. 페이지당 최대 100건. [조회](guide.ko.md#queries) 참고 |
-| `item` | 정수 `id` | 기본 제공. 전체 근거와 검토 이력 |
+| `list_items` | 선택 항목 `query`, `region`, `platform`, `status`, `minimum`, `since`, `until`, `work_url`, `after_id`, `limit`, `offset`, `order` | 기본 제공. 페이지당 최대 100건. [조회](guide.ko.md#queries) 참고 |
+| `item` | 정수 `id` | 기본 제공. 별명, 소개, 작성자 코드, 내부 허가 근거와 검토 메모를 제외한 근거와 상태 변경 |
 | `export_approved` | `list_items`에서 상태, 페이지, 정렬을 제외한 조건 | `--allow-export`로 별도 활성화. 승인 요약만 반환하며 파일 경로는 받지 않습니다. 한도와 필드는 [내보내기](guide.ko.md#export) 참고 |
 | `add_selection` | 필수 `platform`, `url`, `text`. 선택 `source_id`, `language`, `region`, `context`, `published`, `author_ref` | 시작 시 `--selection-basis`를 지정한 경우에만 제공. 한 건을 가져오고 결과 반환 |
 | `review` | `id`, `expected`, `status` 및 선택 사항인 `note` | `--allow-review`로 활성화. 로컬 기록 한 건 변경 |

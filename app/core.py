@@ -73,6 +73,22 @@ def link(s):
     return s
 
 
+def provenance_url(value):
+    """Provenance only. A source link is never resolved or followed."""
+    u = urlsplit(link(value))
+    labels = u.hostname.split('.')
+    require(value.startswith('https://') and len(u.hostname) <= 253 and len(labels) >= 2
+                 and re.fullmatch(r'[a-z]{2,24}', labels[-1])
+                 and all(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', item)
+                         and not item.startswith('xn--') for item in labels)
+                 and not re.search(r'[/]{2}|[<>"`%@]|(?:^|/)\.{1,2}(?:$|/)', u.path)
+                 and not re.search(r'(?i)(?:^|/)(?:auth|log-?in|sign-?in|logout|accounts?|token|'
+                                   r'session|oauth2?|private|password|reset|invite)(?:/|$)', u.path)
+                 and not set(labels) & {'auth','accounts','login','signin','oauth','private'},
+                 'unsafe_url')
+    return u
+
+
 def stamp():
     return datetime.now(timezone.utc).isoformat(timespec='microseconds')
 
@@ -95,6 +111,15 @@ FIELDS = {"platform", "source_id", "url", "text", "context", "region", "language
 STATES = ("pending", "approved", "rejected")
 INTAKE_PREFIX = 'rune_form_'
 SUPPORT_PREFIX = 'rune_case_'
+
+
+PROFILE_FIELDS = frozenset(('alias','bio','author_ref'))
+VISIBLE_FIELDS = frozenset(('platform','source_id','url','text','context','region','language','published','heat'))
+
+
+def review_evidence(record):
+    """Project the same evidence for a local detail, MCP and the export checksum."""
+    return {key:value for key,value in record.items() if key in VISIBLE_FIELDS}
 
 
 def input_lines(obj):
@@ -144,7 +169,12 @@ def parse(raw, fmt):
     return rows
 
 
-def task_config(profiles, business, regions=(), triggers=(), block=(), alias_block=()):
+# Explicit missing-value markers, never a guess based on language or an IP address.
+UNKNOWN_REGIONS = frozenset(('', '--', 'unknown', 'n/a', 'ip未知', '未知', '未提供', '미상', '알 수 없음'))
+
+
+def task_config(profiles, business, regions=(), triggers=(), block=(), alias_block=(),
+                *, include_unknown_region=False):
     tag(business)
     require(isinstance(profiles, dict) and business in profiles, "unknown_business")
     p = profiles[business]
@@ -157,6 +187,10 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
         require(isinstance(words, list) and len(words) <= 100, "invalid_terms")
         cfg[key] = sorted(set(norm(clean(w, 64)) for w in words))
     require(cfg['topics'] and cfg['intent'], "empty_profile")
+    require(type(include_unknown_region) is bool)
+    if include_unknown_region:
+        require(cfg['regions'],'region_filter_required')
+        cfg['include_unknown_region'] = True
     return dict(cfg, business=business)
 
 
@@ -196,8 +230,12 @@ def score(r, cfg):
                        for start in _term_starts(term, text))
         return [w for w in cfg[key] if present(w)]
 
-    if cfg['regions'] and norm(r.get('region', '')) not in cfg['regions']:
-        return "region"
+    region = norm(r.get('region',''))
+    if cfg['regions'] and region not in cfg['regions']:
+        if region not in UNKNOWN_REGIONS:
+            return 'region'
+        if not cfg.get('include_unknown_region'):
+            return 'region_unknown'
     # For tickets, context comes only from earlier permitted customer turns.
     customer_context = r.get('platform','').startswith(SUPPORT_PREFIX)
     if (hits("block", body) or hits("block", alias) or hits("alias_block", alias)
@@ -435,21 +473,55 @@ def ingest_transaction(db, task, items, origin, basis):
     return _insert(db, task, assessed, origin, basis)
 
 
-def checked_import(db, task, items, origin, basis, expected=None):
+def _strip_provenance(items):
+    """Allow a reviewed projection of a few known query forms, never an outbound URL."""
+    require(isinstance(items,list) and 1<=len(items)<=500,'expected_1_to_500')
+    cleaned,changed = [],set()
+    for i,item in enumerate(items,1):
+        try:
+            require(isinstance(item,dict),'unknown_field')
+            if isinstance(item.get('url'),str) and '?' in item['url']:
+                base,query = clean(item['url'],1024).split('?',1)
+                provenance_url(base)
+                key = item.get('source_id')
+                require(isinstance(key,str) and re.fullmatch('[A-Za-z0-9_-]{1,64}',key),
+                        'query_source_id_required')
+                names = set()
+                for pair in query.split('&'):
+                    name,_,value = pair.partition('=')
+                    require(name in ('id','v','utm_source','utm_medium','utm_campaign','utm_content','utm_term')
+                            and name not in names and re.fullmatch('[A-Za-z0-9_-]{1,64}',value),'unsafe_url')
+                    if name in ('id','v'):
+                        require(not names.intersection(('id','v')) and value==key,'unsafe_url')
+                    names.add(name)
+                item = dict(item,url=base)
+                changed.add(i)
+            cleaned.append(item)
+        except Problem as exc:
+            raise Problem(f'row_{i}:{exc}') from None
+    return cleaned,changed
+
+
+def checked_import(db, task, items, origin, basis, expected=None, *, strip_query=False):
     """Preview on a read-only connection or compare and apply under one write lock."""
-    require(origin in ('csv', 'json') and not db.in_transaction)
+    require(origin in ('csv', 'json') and not db.in_transaction and type(strip_query) is bool)
+    records,changed = _strip_provenance(items) if strip_query else (items,set())
     require(expected is None or (isinstance(expected, str) and
             re.fullmatch(r'[a-f0-9]{64}', expected)), 'invalid_plan_id')
     with db:
         db.execute('BEGIN' if expected is None else 'BEGIN IMMEDIATE')
         cfg = config(db, task)
         created = db.execute("SELECT created FROM tasks WHERE name=?", (task,)).fetchone()[0]
-        assessed = _assess(cfg, items, origin, basis)
+        assessed = _assess(cfg, records, origin, basis)
         report = dict(task=task, received=len(items), would_add=0, duplicates=0,
                       filtered={}, dry_run=True, rows=[])
+        if strip_query:
+            report['query_stripped'] = len(changed)
         first = {}
         for i, (_, scored, key) in enumerate(assessed, 1):
             row = dict(row=i)
+            if i in changed:
+                row['query_stripped'] = True
             if key is not None and ledger.erased(db,task,key):
                 scored = 'erased'
             if isinstance(scored, str):
@@ -474,6 +546,8 @@ def checked_import(db, task, items, origin, basis, expected=None):
         result = _insert(db, task, assessed, origin, basis)
         require(result['added'] == report['would_add'] and result['duplicates'] == report['duplicates']
                 and result['filtered'] == report['filtered'], 'plan_changed')
+        if strip_query:
+            result['query_stripped'] = len(changed)
         return dict(result, applied_plan=plan)
 
 
@@ -488,6 +562,7 @@ def get(db, task, id):
     item = dict(row)
     for k in ('evidence','reasons'):
         item[k] = decode(item[k])
+    item['evidence'] = review_evidence(item['evidence'])
     if (item['origin'] or '').startswith('intake:support:'):
         current = db.execute("SELECT revision,turns FROM support_cases WHERE task=? AND lead=?",
                              (task,id)).fetchone()
@@ -579,8 +654,8 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
     page = []
     for row in rows:
         item = dict(row)
-        r = decode(item.pop('evidence'))
-        item.update({k: v for k,v in r.items() if k not in ('text','bio','context')})
+        r = review_evidence(decode(item.pop('evidence')))
+        item.update({k: v for k,v in r.items() if k not in ('text','context')})
         item["excerpt"] = r['text'][:240]
         item["matches"] = {k:v for k,v in decode(item.pop('reasons')).items()
                            if k not in ("points", "intent_ignore") and v}

@@ -37,8 +37,8 @@ The optional `config.intent_ignore` in `task_info` lists intent exceptions. `ite
 | --- | --- | --- |
 | `sources` | Optional `platform` and `capability` | Available by default. `connected` stays empty. No arguments list coverage. Specifying a platform [replays a bundled sample](channels.en.md). No raw response inputs |
 | `task_info` | Empty object | Default. Task, rules and review counts |
-| `list_items` | Optional `query`, `region`, `platform`, `status`, `minimum`, `since`, `until`, `work_url`, `author_ref`, `after_id`, `limit`, `offset`, `order`, `alias`, `bio` | Default. Up to 100 per page. See [queries](guide.en.md#queries) |
-| `item` | Integer `id` | Default. Full evidence and review history |
+| `list_items` | Optional `query`, `region`, `platform`, `status`, `minimum`, `since`, `until`, `work_url`, `after_id`, `limit`, `offset`, `order` | Default. Up to 100 per page. See [queries](guide.en.md#queries) |
+| `item` | Integer `id` | Default. Evidence and state changes without aliases, bios, author codes, private permission statements or review notes |
 | `export_approved` | Filters from `list_items` except status, paging and order | Separate `--allow-export` flag. Approved summaries only. No file path. See [exports](guide.en.md#export) for limits and fields |
 | `add_selection` | Required `platform`, `url`, `text`. Optional `source_id`, `language`, `region`, `context`, `published`, `author_ref` | Only exposed with `--selection-basis` at startup. Imports one selection and returns a receipt |
 | `review` | `id`, `expected`, `status` and optional `note` | Only exposed with `--allow-review`. Changes one local record |
