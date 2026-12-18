@@ -369,19 +369,23 @@ class Plugin(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
+        # verify.py puts HOME below the checkout. Use a separate installation
+        # so the fixture state stays outside the running plugin even in CI.
+        self.install = self.package('操作 目录')
+        self.command = [sys.executable,'-ISB',str(self.install/'run.py')]
         self.folder = self.home/'.local/share/rune'
         self.file = self.folder/'plugin-grants.json'
         self.env = dict(HOME=temp.name,LANG='en_US.UTF-8',PATH=temp.name)
         (self.home/'python3').symlink_to(sys.executable)
 
     def cli(self,*args,fail=False):
-        p = subprocess.run(CLI+list(args),cwd=self.home,env=self.env,capture_output=True,timeout=8)
+        p = subprocess.run(self.command+list(args),cwd=self.home,env=self.env,capture_output=True,timeout=8)
         self.assertEqual(bool(p.returncode),fail,p.stderr)
         return p.stderr if fail else json.loads(p.stdout)
 
     @contextmanager
     def session(self,cmd=None,warning=False):
-        with subprocess.Popen(cmd or CLI+['plugin'],cwd=self.home,env=self.env,
+        with subprocess.Popen(cmd or self.command+['plugin'],cwd=self.home,env=self.env,
                               stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE,bufsize=0) as p:
             def rpc(method,**params):
@@ -440,7 +444,7 @@ class Plugin(unittest.TestCase):
         self.env['PLUGIN_DATA']=self.env['XDG_DATA_HOME']
         self.assertIn(b'unsafe_user_state',self.cli('plugin',fail=True))
         del self.env['PLUGIN_DATA']
-        self.env['XDG_DATA_HOME']=str(ROOT)
+        self.env['XDG_DATA_HOME']=str(self.install)
         self.assertIn(b'unsafe_user_state',self.cli('plugin',fail=True))
 
     def test_home(self):
@@ -464,7 +468,7 @@ class Plugin(unittest.TestCase):
                  '--allow-export-context','--import-basis','synthetic-basis','--selection-basis','fixture')
         self.assertEqual(self.file.stat().st_mode & 0o777,0o600)
         self.assertEqual(self.cli('grant','show')['operator'],'tester')
-        with self.session(CLI+['--user-state','mcp']) as (tools,_):
+        with self.session(self.command+['--user-state','mcp']) as (tools,_):
             self.assertEqual(tools,self.BASE)
         with self.session() as (tools,call):
             self.assertEqual(tools,self.BASE|{'create_task','preview_import','confirm_import',
