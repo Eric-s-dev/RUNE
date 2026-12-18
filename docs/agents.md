@@ -31,6 +31,8 @@
 
 先调用 `sources`，核对 `local_intake.schema` 为 `rune.intake.v1`。`local_intake.kinds` 给出两种输入的表头、编号和指南。`mcp_intake=false` 表示工具没有批量写入权限，不能让模型代替操作者应用限制。单次读取的详情与历史、总数与列表共享一个数据库快照。后续请求会重新读取。
 
+`task_info` 的 `config.intent_ignore` 是可选的意向例外词表。`item` 返回的 `reasons.intent_ignore` 标记正文中的例外短语，`list_items` 的 `matches` 不把它们列为正向命中。旧任务可能没有这两个字段。
+
 | 工具 | 输入 | 权限与输出 |
 | --- | --- | --- |
 | `sources` | 可选 `platform` 和 `capability` | 默认可用。`connected` 为空。无参数列出范围，指定平台仅[回放合成样例](channels.md)，不接受原始响应 |

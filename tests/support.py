@@ -54,20 +54,49 @@ class Tickets(unittest.TestCase):
         def plan(*rows):
             return self.run_batch(list(rows),task='cargo')['rows'][0]
         for text in ('海运到釜山可以报价吗？','去新加坡的货代能报价吗？','国际物流可以给个报价吗',
-                     '海运到温哥华能给个报价吗？','跨境运输请报价'):
+                     '海运到温哥华能给个报价吗？','跨境运输请报价',
+                     '上次海运申请报价已取消，这次请报价。','海运请报价，前次申请报价流程已完成。'):
             with self.subTest(text=text):
                 ticket=dict(BASE,message=text)
                 self.assertEqual(plan(ticket)['score'],100)
                 self.assertEqual(plan(dict(ticket,permission='unknown'))['reason'],'unknown')
                 self.assertEqual(plan(dict(ticket,permission='declined'))['reason'],'declined')
-        for text in ('海运报价已收到，谢谢','货代可以报价。','整理上月的国际物流报价'):
-            self.assertEqual(plan(dict(BASE,message=text))['score'],50)
+        for text in ('海运报价已收到，谢谢','货代可以报价。','整理上月的国际物流报价',
+                     '已取消海运申请报价。','海运申请报价流程已完成','物流申请报价，海运申请报价'):
+            with self.subTest(text=text):
+                self.assertEqual(plan(dict(BASE,message=text))['score'],50)
         ask=dict(BASE,message='可以报价吗？',turn='3')
         self.assertEqual(plan(ask)['reason'],'off_topic')
         topic=dict(BASE,message='跨境运输')
         self.assertEqual(plan(topic,ask)['score'],80)
+        self.assertEqual(plan(topic,dict(ask,message='请报价'))['score'],80)
+        self.assertEqual(plan(topic,dict(ask,message='申请报价已取消'))['score'],30)
         self.assertEqual(plan(dict(topic,role='staff'),ask)['reason'],'off_topic')
         self.assertEqual(plan(dict(topic,message='海运已解决'),ask)['reason'],'excluded')
+
+    def test_ignored_phrase_is_explained_but_never_listed_as_a_positive_match(self):
+        self.apply(dict(BASE,message='海运申请报价流程已完成'),task='cargo')
+        server = mcp.Server(self.db,'cargo')
+        config = server.invoke('task_info',{})['config']
+        self.assertEqual(config['intent_ignore'],['申请报价'])
+        row = server.invoke('list_items',{})['items'][0]
+        self.assertEqual(row['matches'],dict(topics=['海运']))
+        evidence = server.invoke('item',dict(id=row['id']))
+        self.assertEqual(evidence['score'],50)
+        self.assertEqual(evidence['reasons']['intent'],[])
+        self.assertEqual(evidence['reasons']['intent_ignore'],['申请报价'])
+        for lang in views.LANGUAGES:
+            t = views.labels(lang)
+            rule = views.rules_panel(t,config)
+            detail = views.evidence_panel(t,evidence)
+            for html in (rule,detail):
+                self.assertIn(t['intent_ignore'],html)
+                self.assertIn('>申请报价<',html)
+            self.assertNotIn('>请报价<',detail)
+            self.assertNotIn(t['intent_ignore'],views.rules_panel(t,core.config(self.db,'sales')))
+            escaped = views.rules_panel(t,dict(config,intent_ignore=['<hidden>']))
+            self.assertIn('&lt;hidden&gt;',escaped)
+            self.assertNotIn('<hidden>',escaped)
 
     def test_both_industries_and_evidence(self):
         for task,ref,turns,expected_topic in [('sales','g1',[1,3],'ai search'),
@@ -509,15 +538,16 @@ class Cli(unittest.TestCase):
             self.assertIn(option,' '.join(p.stdout.split()))
 
     def test_full_flow_and_snapshot(self):
-        self.check_ticket_flow()
+        self.check_ticket_flow('geo','g1',[1,3,4],['pricing'])
 
     def test_logistics_revision_and_snapshot(self):
         self.state = self.root/'cargo'
         self.command[-1] = str(self.state)
         self.invoke('create','sales','logistics')
-        self.check_ticket_flow()
+        self.check_ticket_flow('logistics','l1',[1,2,3],['可以报价吗'])
 
-    def check_ticket_flow(self):
+    def check_ticket_flow(self,business,ref,turns,intent):
+        self.assertEqual(self.invoke('info','sales')['config']['business'],business)
         db = self.state/'local.sqlite'
         before = hashlib.sha256(db.read_bytes()).digest()
         plan = self.sample('cases')
@@ -526,6 +556,9 @@ class Cli(unittest.TestCase):
         args = ('--apply',plan['plan_id'])
         self.sample('cases',*args,error='confirm_holds_required')
         self.assertEqual(self.sample('cases',*args,'--confirm-holds')['added'],3)
+        first = self.invoke('show','sales','1')
+        self.assertEqual(first['evidence']['source_id'],ref)
+        self.assertEqual(first['support']['customer_turns'],turns[:-1])
         self.sample('cases',*args,'--confirm-holds',error='plan_changed')
         p = self.sample('case-updates')
         self.invoke('review','sales','approved','1')
@@ -541,12 +574,9 @@ class Cli(unittest.TestCase):
         self.assertEqual(self.invoke('export','sales')['total'],0)
         item = self.invoke('show','sales','4')
         self.assertEqual((item['support']['revision'],item['score'],item['status']),(2,100,'pending'))
-        if item['evidence']['source_id']=='l1':
-            self.assertEqual(item['support']['customer_turns'],[1,2,3])
-            self.assertEqual(item['reasons']['intent'],['可以报价吗'])
-        else:
-            self.assertEqual(item['evidence']['source_id'],'g1')
-            self.assertEqual(item['support']['customer_turns'],[1,3,4])
+        self.assertEqual(item['evidence']['source_id'],ref)
+        self.assertEqual(item['support']['customer_turns'],turns)
+        self.assertEqual(item['reasons']['intent'],intent)
         self.assertEqual(self.sample('cases')['filtered']['stale_revision'],2)
         self.invoke('review','sales','approved','4')
         stop = self.sample('case-withdrawals')
@@ -562,7 +592,7 @@ class Cli(unittest.TestCase):
         self.invoke('show','sales','4',error='not_found')
         logs = self.invoke('intake-log','sales')
         self.assertEqual(len(logs),3)
-        for token in ('quote','g1','GEO','Which type'):
+        for token in ('quote',ref,'GEO','Which type','跨境运输','报价'):
             self.assertNotIn(token,core.dumps(logs))
 
     def test_stdin_and_schema_cannot_be_switched(self):

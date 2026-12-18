@@ -54,6 +54,49 @@ class Review(Db):
         with self.assertRaises(core.Problem):
             core.get(self.db,'two',1)
 
+    def test_intent_ignore_is_local_to_a_single_literal_span(self):
+        def rule(intent, phrases, **options):
+            p = dict(topics=['GEO'],intent=[intent],exclude=[],intent_ignore=phrases)
+            return core.task_config({'test':p},'test',**options)
+
+        def scored(cfg, text):
+            return core.score({'text':'GEO '+text},cfg)
+
+        cfg = rule('quote',['old quote','closed quote','quote received'])
+        for text, expected in [('ＯＬＤ   QuoTe',50),('old quote and closed quote',50),
+                               ('old quote, quote',100),('quote received, quote received',50),
+                               ('xold quote',100),('old quoted',50),('quote unquoted',100)]:
+            with self.subTest(text=text):
+                self.assertEqual(scored(cfg,text)[0],expected)
+        # Never merge neighbouring exceptions or split new words at the mask.
+        self.assertEqual(scored(rule('甲乙丙',['甲乙','乙丙']),'甲乙丙')[0],100)
+        self.assertEqual(scored(rule('乙乙',['乙乙乙']),'乙乙乙乙')[0],50)
+        self.assertEqual(scored(rule('乙乙',['甲乙乙']),'甲乙乙乙')[0],100)
+        self.assertEqual(scored(rule('quote',['un']),'unquote')[0],50)
+        self.assertEqual(scored(rule('quote',['old .* quote']),'old new quote')[0],100)
+        self.assertEqual(scored(rule('quote',['old quote'],block=['quote']),'old quote'),'blocked')
+        self.assertEqual(scored(rule('quote',['old quote'],triggers=['quote']),'old quote')[0],50)
+        self.assertEqual(scored(dict(cfg,exclude=['quote']),'old quote'),'excluded')
+        self.assertEqual(scored(rule('geo',['geo']),'')[0],50)
+
+    def test_optional_intent_ignore_is_stored_and_bounded(self):
+        legacy = dict(PROFILES['logistics'])
+        legacy.pop('intent_ignore')
+        old = core.task_config({'logistics':legacy},'logistics')
+        core.create(self.db,'old',old)
+        item = dict(SAMPLE,text='已取消海运申请报价。',context='')
+        for task, score in [('old',100),('two',50)]:
+            self.assertEqual(self.add([item],task)['added'],1)
+            self.assertEqual(core.search(self.db,task)['items'][0]['score'],score)
+            self.assertEqual(self.add([item],task)['duplicates'],1)
+        self.assertNotIn('intent_ignore',core.config(self.db,'old'))
+        self.assertEqual(core.config(self.db,'two')['intent_ignore'],['申请报价'])
+        for malformed in (None,'abc',{},[''],[False],['a'*65],['x']*101):
+            with self.assertRaises(core.Problem):
+                core.task_config({'custom':dict(legacy,intent_ignore=malformed)},'custom')
+        with self.assertRaisesRegex(core.Problem,'invalid_profile'):
+            core.task_config({'custom':dict(legacy,typo=[])},'custom')
+
     def test_fractional_precision_and_time_ranges(self):
         rows=[]
         for i in range(1,7):

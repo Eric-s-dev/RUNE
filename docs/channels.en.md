@@ -76,6 +76,8 @@ python3 -I -S -B run.py demo logistics --channel wechat --capability official_ac
 
 This run shows synthetic logistics inquiries via the WeChat Official Account channel. Three callbacks yield two unique items and one match. Stopping the process clears the in-memory review history.
 
+The channel demo and local imports use the same task [scoring rules](guide.en.md#scoring). `intent_ignore` affects only intent points. Event deduplication, permissions and channel availability stay unchanged.
+
 ## 3. Replay a synthetic response
 
 <!-- example: roundTrip -->

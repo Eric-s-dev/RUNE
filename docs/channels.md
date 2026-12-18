@@ -76,6 +76,8 @@ python3 -I -S -B run.py demo logistics --channel wechat --capability official_ac
 
 这次只查看公众号的物流询问。3 个回调去重后保留 2 条，业务筛选后 1 条。入口仍为合成数据。停止进程后内存中的操作记录会清空。
 
+渠道演练与本地导入共用任务的[评分规则](guide.md#scoring)。`intent_ignore` 只影响需求词计分，不改变事件去重、授权或渠道可用状态。
+
 ## 3. 回放合成响应
 
 <!-- example: roundTrip -->

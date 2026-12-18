@@ -257,8 +257,9 @@ def kv(name, content):
 def rules_panel(t, cfg):
     body = kv(t['business'],h(cfg['business']))
     body += kv(t['region'],tags(cfg['regions']) or t['all'])
-    for key in ('topics','intent','triggers','exclude','block','alias_block'):
-        body += kv(t[key], tags(cfg[key]) or t['unset'])
+    for key in ('topics','intent','intent_ignore','triggers','exclude','block','alias_block'):
+        if key in cfg:
+            body += kv(t[key], tags(cfg[key]) or t['unset'])
     return f'<h2>{t["rules"]}</h2><dl>{body}</dl>'
 
 
@@ -327,6 +328,8 @@ def evidence_panel(t, item):
     for field_name, label in [('topics','body'),('context','context'),('intent','demand')]:
         body += f'<div><span>{t[label]} +{why[field_name]}</span>{tags(reasons[field_name])}</div>'
     body += '</section><dl>'
+    if reasons.get('intent_ignore'):
+        body += kv(t['intent_ignore'],tags(reasons['intent_ignore']))
     body += kv(t['origin'], h(item['origin'])+' · '+h(record['platform']))
     if record.get('source_id'):
         body += kv(t['id'], h(record['source_id']))

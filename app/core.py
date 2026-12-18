@@ -146,7 +146,9 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
     tag(business)
     require(isinstance(profiles, dict) and business in profiles, "unknown_business")
     p = profiles[business]
-    require(isinstance(p, dict) and set(p) == {"topics", "intent", "exclude"}, "invalid_profile")
+    required = {"topics", "intent", "exclude"}
+    require(isinstance(p, dict) and required <= p.keys() <= required | {"intent_ignore"},
+            "invalid_profile")
     cfg = dict(p, regions=list(regions), triggers=list(triggers), block=list(block),
                alias_block=list(alias_block))
     for key, words in cfg.items():
@@ -156,16 +158,40 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
     return dict(cfg, business=business)
 
 
+def _term_starts(term, text):
+    """Literal matches, including overlaps. Check boundaries in the original text."""
+    if term not in text:
+        return
+    pattern = re.escape(term)
+    if term.isascii() and term[0].isalnum() and term[-1].isalnum():
+        pattern = r'(?<![a-z0-9])' + pattern + r'(?![a-z0-9])'
+    for match in re.finditer(r'(?=' + pattern + ')', text):
+        yield match.start()
+
+
+def _intent_limits(text, phrases):
+    """At each offset, keep the furthest end of any single exception starting by it."""
+    found, limits = [], []
+    for phrase in phrases:
+        for start in _term_starts(phrase, text):
+            if not limits:
+                limits = [0] * len(text)
+            if not found or found[-1] != phrase:
+                found.append(phrase)
+            limits[start] = max(limits[start], start + len(phrase))
+    for index in range(1, len(limits)):
+        limits[index] = max(limits[index], limits[index-1])
+    return found, limits
+
+
 def score(r, cfg):
     body, alias = norm(r['text']), norm(r.get('alias', ''))
     context = norm(r.get('context', ''))
 
-    def hits(key, text):
+    def hits(key, text, limits=()):
         def present(term):
-            # Never match "geo" inside e.g. "geography".
-            if term.isascii() and term[0].isalnum() and term[-1].isalnum():
-                return re.search(r'(?<![a-z0-9])' + re.escape(term) + r'(?![a-z0-9])', text)
-            return term in text
+            return any(not limits or start + len(term) > limits[start]
+                       for start in _term_starts(term, text))
         return [w for w in cfg[key] if present(w)]
 
     if cfg['regions'] and norm(r.get('region', '')) not in cfg['regions']:
@@ -175,9 +201,12 @@ def score(r, cfg):
     if (hits("block", body) or hits("block", alias) or hits("alias_block", alias)
             or (customer_context and hits("block", context))):
         return "blocked"
+    ignored, limits = _intent_limits(body, cfg.get('intent_ignore', ()))
     why = {"topics": hits("topics", body), "context": hits("topics", context),
-           "intent": hits("intent", body), "triggers": hits("triggers", body),
+           "intent": hits("intent", body, limits), "triggers": hits("triggers", body),
            "exclude": hits("exclude", body)}
+    if ignored:
+        why['intent_ignore'] = ignored
     if cfg['triggers'] and not why['triggers']:
         return "trigger"
     points = {"topics": 50 if why['topics'] else 0,
@@ -529,7 +558,8 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
         r = decode(item.pop('evidence'))
         item.update({k: v for k,v in r.items() if k not in ('text','bio','context')})
         item["excerpt"] = r['text'][:240]
-        item["matches"] = {k:v for k,v in decode(item.pop('reasons')).items() if k != "points" and v}
+        item["matches"] = {k:v for k,v in decode(item.pop('reasons')).items()
+                           if k not in ("points", "intent_ignore") and v}
         page.append(item)
     check_intake_links(db,task,[item['id'] for item in page])
     result = dict(task=task, total=total, offset=offset, items=page)

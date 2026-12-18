@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent
 # Fixed test selectors. Never execute commands taken from docs or input files.
 QUICK = {
     'check': ('Review.test_profiles_and_evidence', 'Review.test_versions_and_review',
+              'Review.test_intent_ignore_is_local_to_a_single_literal_span',
               'Protocol.test_modern', 'Cli.test_real_stdio', 'Feeds.test_feed'),
     'offline': ('Acceptance.test_geo', 'Acceptance.test_logistics',
                 'Doctor.test_real_subprocess_both_protocols_and_clean_state'),
@@ -36,6 +37,7 @@ QUICK = {
                 'Cli.test_full_flow_and_snapshot',
                 'Tickets.test_mislinked_reference_prevents_false_withdrawal_and_export',
                 'Tickets.test_logistics_quote_questions_keep_context_and_permission_separate',
+                'Tickets.test_ignored_phrase_is_explained_but_never_listed_as_a_positive_match',
                 'ReadConsistency.test_review_history_matches_status',
                 'Cli.test_logistics_revision_and_snapshot'),
     'guides': ('Documentation.test_local_links', 'Documentation.test_language_parity',
@@ -97,7 +99,7 @@ def verify(full=False, progress=None):
 
 def main():
     flags = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    flags.add_argument('--full', action='store_true', help='Run all eight suites, including native checks where available')
+    flags.add_argument('--full', action='store_true', help='Run every suite, including native checks where available')
     flags.add_argument('--json', action='store_true', help='Emit a single machine-readable summary')
     args = flags.parse_args()
 

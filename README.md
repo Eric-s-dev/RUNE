@@ -82,6 +82,8 @@ python3 -I -S -B run.py demo
 
 **这条询价为什么得 80 分？** [样本 g4](examples/demo.json) 的正文只有 “Could we get a quote?”。正文里的 `quote` 得 50 分，关联内容中的 `AI search` 说明询价与业务有关，再得 30 分。没有业务上下文的泛泛询价会被过滤。分数用于安排复核顺序，不能推算成交概率。
 
+物流规则还会区分「请报价」与「申请报价流程已完成」。在[评分说明](docs/guide.md#scoring)中查看如何用 `intent_ignore` 处理这类重叠。
+
 同一份 12 条样本可以换业务规则重跑。先停止上一个演示，再启动跨境物流版。
 
 <!-- example: logistics -->
@@ -249,7 +251,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 验证与排错
 
-**先做快速自检。** 在源码根目录运行下面的命令，九组共 37 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
+**先做快速自检。** 在源码根目录运行下面的命令，九组共 39 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
 
 <!-- example: quickCheck -->
 ```sh

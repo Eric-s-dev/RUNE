@@ -31,6 +31,8 @@
 
 먼저 `sources`를 호출하고 `local_intake.schema`가 `rune.intake.v1`인지 확인하세요. `local_intake.kinds`에서 두 입력 유형의 열, 번호와 안내서를 제공합니다. `mcp_intake=false`는 일괄 쓰기 도구가 없다는 뜻입니다. 적용 확인은 운영자가 합니다. 단일 응답은 상세 정보와 이력 또는 개수와 목록에 같은 DB 스냅샷을 사용합니다. 다음 요청은 새로 조회합니다.
 
+`task_info`의 `config.intent_ignore`는 선택 사항인 의도 예외 목록입니다. `item`의 `reasons.intent_ignore`에 일치한 예외 문구를 표시합니다. `list_items`의 `matches`는 이를 긍정 일치 항목에 포함하지 않습니다. 기존 작업에는 두 필드가 없을 수 있습니다.
+
 | 도구 | 입력 | 권한 및 출력 |
 | --- | --- | --- |
 | `sources` | 선택 사항 `platform`, `capability` | 기본 제공. `connected`는 빈 목록입니다. 인자가 없으면 범위를 표시합니다. 플랫폼 지정 시 [내장 예시를 재생](channels.ko.md)하며 원본 응답 입력은 받지 않습니다 |

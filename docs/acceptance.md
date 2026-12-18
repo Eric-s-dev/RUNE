@@ -19,16 +19,16 @@ python3 -I -S -B tests/guides.py
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
-| [check.py](../tests/check.py) | 33 | OK |
+| [check.py](../tests/check.py) | 35 | OK |
 | [offline.py](../tests/offline.py) | 16 | OK |
 | [contracts.py](../tests/contracts.py) | 27 | OK |
 | [browser.py](../tests/browser.py) | 38 | OK |
 | [sources.py](../tests/sources.py) | 16 | OK |
 | [exports.py](../tests/exports.py) | 20 | OK |
 | [intake.py](../tests/intake.py) | 29 | OK |
-| [support.py](../tests/support.py) | 30 | OK |
+| [support.py](../tests/support.py) | 31 | OK |
 | [guides.py](../tests/guides.py) | 26 | OK |
-| **Total** | **235** | **OK** |
+| **Total** | **238** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
@@ -37,6 +37,7 @@ python3 -I -S -B tests/guides.py
 
 - **[表单导入与撤回](intake.md#desk)**　使用独立的 13 行合成表单。GEO 新增 4、重复 1、过滤 8，物流新增 3、重复 1、过滤 9。通过后按编号撤回，列表、证据、MCP 和后续下载不再返回原记录。验证两个进程争用、旧页面、重复提交、整批回滚和回环上传校验。系统 WebKit 在内存中构造测试文件，实际上传 CSV、粘贴 TSV 并提交表单。另检查 6 个状态 × 3 种语言 × 3 个宽度，共 54 个组合。未调用系统文件选择器。
 - **[客服工单与修订](support.md#demo)**　15 行合成资料合并为 10 张工单，GEO 与物流分别选中 3 张。覆盖版本冲突、审批失效、两种确认、撤回后的重放和旧下载拦截。两个独立 MCP 进程读取更改。本机 WebKit 点击完成首批导入、查看客户证据、审批、替换和撤回。另检查 8 个页面状态 × 3 种语言 × 3 个宽度，共 72 个组合。未接入真实客服、平台或外部宿主。 韩语工作台使用内存 CSV 和粘贴的 JSON 修订，关闭服务后经 CLI 重读，核对新版本、待审状态和导出计数。
+- **意向例外。** 验证旧词表保持原分、物流申请流程描述得 50 分、另有独立请求时得 100 分。重叠片段、输入边界、列表正向词和三语详情由本地合成样例覆盖。
 - **一致性与损坏检测**　临时 WAL 库中让另一个连接在两次读取之间修改审批、替换或撤回，核对单个响应的状态、历史、行数与列表。模拟错位的编号关联和不一致的撤回状态。另将 500 条已通过记录各半替换和撤回，核实已通过清单为空，重放无新增。
 - **[本机自检](host-tests.md#doctor)**　仅启动 RUNE 自己的 CLI 和 MCP 子进程。比较 5 条记录和 80 分样本，确认拒绝审核写入并复核数据库字节。11 份宿主预览为静态检查，本轮没有启动外部客户端。
 
@@ -71,6 +72,7 @@ python3 -I -S -B tests/guides.py
 
 - **[Form intake and withdrawals](intake.en.md#desk)**　Separate 13-row fixture. GEO adds 4, with 1 duplicate and 8 filtered. Logistics adds 3, with 1 duplicate and 9 filtered. Withdrawing an approved reference excludes it from lists, evidence, MCP and future downloads. Tests cover concurrent writers, stale forms, replay, atomic rollback and loopback validation. System WebKit constructs a file in memory, uploads CSV, pastes TSV and submits the forms. Another 54 checks cover 6 states, 3 languages and 3 widths. The OS file picker was not exercised.
 - **[Support tickets and revisions](support.en.md#demo)**　15 synthetic rows yield 10 tickets. GEO and logistics each select 3. Checks cover revision conflicts, invalidated approval, two confirmation gates, replay after withdrawal and stale download rejection. Two independent MCP processes read updates. System WebKit completed import, evidence inspection, approval, replacement and withdrawal. Another 72 checks cover 8 states, 3 languages and 3 widths. No live support system, platform or external host was connected for this workflow. The Korean desk accepted an in-memory CSV and a pasted JSON revision. A separate CLI reopened the store after shutdown and checked revision, pending status and export count.
+- **Intent exceptions.** Saved rules retain their score. The logistics example scores 50 for a past request and 100 with a separate new request. Synthetic checks cover overlapping phrases, input limits, positive match lists and details in all three languages.
 - **Consistency and damaged links**　A second connection changes status, replaces or withdraws between reads in a temporary WAL store. Each response is checked for consistent status, history, count and rows. Tests also inject mismatched references and inconsistent holds. Of 500 approvals, 250 are replaced and 250 withdrawn, leaving no approvals or additions on replay.
 - **[Local diagnostics](host-tests.en.md#doctor)**　Only RUNE CLI and MCP processes run. Checks compare the five records and 80-point example, require review writes to fail and compare database bytes. Eleven host fragments are static previews. No external client started in this run.
 
@@ -105,6 +107,7 @@ Run the commands above from the project root. The suites use synthetic inputs, t
 
 - **[양식과 철회](intake.ko.md#desk)**　별도 가상 양식 13행을 사용했습니다. GEO는 추가 4건, 중복 1건, 제외 8건이고 물류는 추가 3건, 중복 1건, 제외 9건입니다. 승인 후 번호를 철회하면 목록, 근거, MCP와 이후 다운로드에서 제외됩니다. 동시 쓰기, 만료된 양식, 재전송, 전체 롤백과 루프백 입력 검사를 확인했습니다. 시스템 WebKit에서 메모리 파일로 CSV 업로드, TSV 붙여넣기와 제출을 수행했습니다. 상태 6개, 언어 3개, 너비 3개로 54개 조합도 검사했습니다. 운영체제 파일 선택 창은 사용하지 않았습니다.
 - **[고객 문의 티켓과 수정](support.ko.md#demo)**　가상 자료 15행이 티켓 10건이 되며 GEO와 물류에서 각각 3건을 선택합니다. 버전 충돌, 승인 무효화, 별도 확인 두 종류, 철회 후 재입력과 이전 다운로드 차단을 확인했습니다. 독립된 MCP 프로세스 두 개에서 변경 사항을 조회했습니다. 시스템 WebKit에서 가져오기, 근거 확인, 승인, 교체와 철회를 완료했습니다. 상태 8개, 언어 3개와 너비 3개로 72개 조합을 추가 검사했습니다. 이 흐름에서는 실제 상담 시스템, 플랫폼이나 외부 호스트에 연결하지 않았습니다. 한국어 화면에서 메모리 CSV를 업로드하고 JSON 수정본을 붙여넣었습니다. 서비스 종료 후 CLI로 DB를 다시 열어 버전, 대기 상태와 내보내기 건수를 확인했습니다.
+- **의도 예외.** 기존 규칙의 점수를 유지하고 물류 예시에서 과거 신청 설명은 50점, 별도의 새 요청이 있으면 100점임을 확인했습니다. 가상 자료로 겹치는 표현, 입력 한도, 긍정 일치 목록과 세 언어의 상세 정보를 점검했습니다.
 - **일관성과 연결 손상 검사**　임시 WAL DB에서 두 읽기 사이에 다른 연결로 승인 상태 변경, 교체 또는 철회를 수행하고 한 응답의 상태, 이력, 개수와 목록을 확인했습니다. 번호 연결과 차단 상태 불일치도 시험했습니다. 승인 500건 중 250건을 교체하고 250건을 철회한 뒤 승인 0건, 재입력 추가 0건을 확인했습니다.
 - **[로컬 진단](host-tests.ko.md#doctor)**　RUNE의 CLI와 MCP 프로세스만 시작해 5건의 자료와 80점 예시, 검토 쓰기 거절과 DB 바이트 일치를 확인했습니다. 호스트 11개의 설정 예시는 정적으로 검사했습니다. 이번 검사에서 외부 클라이언트를 실행하지 않았습니다.
 

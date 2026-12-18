@@ -31,6 +31,8 @@ Add `--intake-kind support` to the desk for [ticket extracts](support.en.md). A 
 
 Call `sources` first. Check `local_intake.schema` equals `rune.intake.v1`. `local_intake.kinds` supplies headers, references and guides for both input kinds. `mcp_intake=false` means no batch write tool. Keep confirmation with the operator. A single read uses one database snapshot for details and history or counts and rows. Each new request reads again.
 
+The optional `config.intent_ignore` in `task_info` lists intent exceptions. `item` reports matched phrases in `reasons.intent_ignore`. They do not appear as positive terms in `matches` from `list_items`. Older tasks may lack both fields.
+
 | Tool | Input | Permission and output |
 | --- | --- | --- |
 | `sources` | Optional `platform` and `capability` | Available by default. `connected` stays empty. No arguments list coverage. Specifying a platform [replays a bundled sample](channels.en.md). No raw response inputs |

@@ -82,6 +82,8 @@ python3 -I -S -B run.py demo
 
 **Why 80 points?** [Example g4](examples/demo.json) says only “Could we get a quote?” The word `quote` earns 50 points for intent. The phrase `AI search` in the associated context ties the request to the business and adds 30. A generic request without a relevant topic is filtered out. Scores help prioritize review and provide no estimate of purchase probability.
 
+The logistics profile distinguishes “请报价” (please quote) from “申请报价流程已完成” (the quote request is complete). See [scoring](docs/guide.en.md#scoring) for how `intent_ignore` handles overlapping terms.
+
 Try a different set of rules on the same 12 inputs. Stop the first demo, then start the cross-border logistics demo.
 
 <!-- example: logistics -->
@@ -249,7 +251,7 @@ See the [offline MCP check](docs/guide.en.md#mcp) and [host configuration matrix
 
 ## Verification and troubleshooting
 
-**Start with a quick check.** From the source root run the command below. It covers 37 tests across nine suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+**Start with a quick check.** From the source root run the command below. It covers 39 tests across nine suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
 
 <!-- example: quickCheck -->
 ```sh

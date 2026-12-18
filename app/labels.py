@@ -91,6 +91,7 @@ TEXT = {
     'business': ('业务', 'Profile', '업종'),
     'topics': ('业务词', 'Topic terms', '업종 키워드'),
     'intent': ('需求词', 'Intent terms', '수요 키워드'),
+    'intent_ignore': ('不计意向的短语', 'Ignored for intent scoring', '의도 점수에서 제외하는 문구'),
     'triggers': ('触发词（任一）', 'Triggers (any)', '필수 키워드 중 하나'),
     'exclude': ('排除词', 'Excluded terms', '제외 키워드'),
     'block': ('正文或昵称屏蔽', 'Block in text or alias', '본문 또는 별명 차단'),

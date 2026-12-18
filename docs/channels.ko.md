@@ -76,6 +76,8 @@ python3 -I -S -B run.py demo logistics --channel wechat --capability official_ac
 
 이번에는 위챗 공식 계정의 가상 물류 문의만 확인합니다. 콜백 3건에서 중복을 제거하면 2건이며 업종에 맞는 문의는 1건입니다. 프로세스를 종료하면 메모리의 검토 기록도 사라집니다.
 
+채널 실습과 로컬 가져오기에는 같은 작업의 [점수 규칙](guide.ko.md#scoring)을 적용합니다. `intent_ignore`는 수요 키워드 점수에만 영향을 줍니다. 이벤트 중복 제거, 권한 및 채널 이용 가능 여부는 그대로 유지합니다.
+
 ## 3. 가상 응답 재생
 
 <!-- example: roundTrip -->

@@ -88,6 +88,7 @@ Expect this receipt for the import.
 ```
 
 - `topics` applies to text and context. `intent` and `exclude` apply to the text only. All three fields are required. The first two lists must contain at least one term each.
+- Optional `intent_ignore` applies only to intent terms. The logistics profile uses `["申请报价"]`. Omit it or use an empty list for ordinary matching.
 - `--trigger` requires at least one trigger in the text. `--block` checks both text and alias. `--alias-block` only checks the alias. Each option can be repeated.
 - Each list takes up to 100 terms of up to 64 characters each. Business, task, platform, feed and author identifiers follow `[a-z][a-z0-9_-]{0,39}`. Free text supports UTF-8.
 - A task stores the normalized rules at creation. Changing the source file leaves existing tasks unchanged. Import the same fixture into a new task to compare two versions.
@@ -175,6 +176,8 @@ The filters run in order, `region` → `blocked` → `trigger` → `excluded` �
 | Intent term in the text | +50 |
 
 The two topic scores are mutually exclusive. Each component counts once at most. Intent alone cannot qualify a record. Matching uses Unicode NFKC normalization, case folding and whitespace normalization. ASCII terms starting and ending with an alphanumeric character use ASCII alphanumeric boundaries. For example, `geo` does not match `geography`. Other terms use substring matching. The rules cannot interpret sarcasm, negation or unlisted synonyms.
+
+`intent_ignore` follows the same matching rules. An intent match is ignored only if one exception phrase fully contains that occurrence. Exceptions keep the text intact and never merge adjacent spans or change topic, trigger, block or exclusion checks. “海运申请报价流程已完成” (sea freight quote request completed) scores 50. “上次海运申请报价已取消，这次请报价” (previous request cancelled, please quote again) still scores 100. The detail view includes `reasons.intent_ignore` only for matched exceptions. Only positive matches appear in the list.
 
 Within a task, the SHA-256 fingerprint covers platform, stable source ID (falling back to URL), normalized text and normalized context. The first evidence and review state survive a replay. Changes to heat, region or time alone do not update the record. A change to normalized text or context creates a new pending record. Give each comment on the same URL its own ID to avoid merging identical short replies. The tool does not link people across platforms.
 

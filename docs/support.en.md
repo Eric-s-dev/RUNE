@@ -30,6 +30,8 @@ Open the full loopback URL printed in the terminal on this computer. Keep its te
 
 Use the next command for logistics. Tickets `l1`, `l2` and `l3` correspond to `g1`, `g2` and `g3` in GEO. In insertion order both sets start at 80, 100 and 50. Logistics #1 earns 80 from turns 1 and 2 about cross-border shipping and charges. The final turn of revision 2 asks for a sea freight quote to Busan. It matches both topic and intent, so #4 scores 100. A simple Chinese acknowledgement of a sea freight quote matches only the topic for 50. Regions come from the input. RUNE does not infer location.
 
+For a newly created logistics task, “已取消海运申请报价” (sea freight quote request cancelled) scores 50. `reasons.intent_ignore` lists “申请报价”. Adding “这次请报价” (please quote this time) brings the score to 100. Review the text yourself. Literal exceptions cannot cover every negation or historical statement.
+
 <!-- example: supportCargo -->
 ```sh
 python3 -I -S -B run.py intake-demo logistics --kind support
