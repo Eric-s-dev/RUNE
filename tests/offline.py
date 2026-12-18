@@ -27,7 +27,7 @@ class Doctor(unittest.TestCase):
             self.assertTrue(r['ok'] and r['cleaned_up'] and r['unchanged'])
             self.assertFalse(r['external_hosts_tested'] or r['live_connections'])
             self.assertEqual(r['tools'], ['item','list_items','sources','task_info'])
-            self.assertEqual((r['records'], r['ca_score']), (5, 80))
+            self.assertEqual((r['records'], r['ca_score'], r['unmatched'], r['total']), (5, 80, 4, 9))
             self.assertEqual([s['protocol'] for s in r['sessions']], ['2026-07-28', '2025-11-25'])
             self.assertTrue(all(s['review_denied'] and s['task_info_matches_cli']
                                 and s['region_query_matches_cli'] for s in r['sessions']))

@@ -25,7 +25,7 @@ PY
 
 테스트에서는 루프백의 가상 제목을 읽고 자체 클라이언트로 MCP stdio 하위 프로세스를 실행합니다. `add_selection`, `task_info`, `list_items`, `item` 및 원문 근거를 확인합니다. 8건 중 네이티브 검사는 건너뛸 수 있습니다. 두 번째 명령은 DNS 조회 없이 `preview`, `network: false`와 `scope_digest`만 출력합니다. **가상 예시는 절대 승인하지 마세요.**
 
-`mcp TASK --ephemeral geo` 또는 `mcp TASK --ephemeral logistics`는 `--state`를 무시하고 해당 프로세스의 메모리에 빈 작업을 만듭니다. 발췌문을 추가하려면 `--selection-basis`가 필요합니다. `--browser-run`과 함께 사용할 수 없습니다. 종료하면 작업이 사라집니다. 외부 호스트에는 입력과 결과가 남을 수 있습니다. 이 검사에서는 외부 모델을 실행하지 않습니다.
+`mcp TASK --ephemeral geo` 또는 `mcp TASK --ephemeral logistics`는 `--state`를 무시하고 해당 프로세스의 메모리에 빈 작업을 만듭니다. 발췌문을 추가하려면 `--selection-basis`가 필요합니다. `--browser-run`과 함께 사용할 수 없습니다. 종료하면 작업이 사라집니다. 외부 호스트에는 입력과 결과가 남을 수 있습니다. 이 검사에서는 외부 모델을 실행하지 않습니다. 단일 제목 도구는 `--discard-unmatched`를 명시하여 키워드가 없는 제목을 이전처럼 제외합니다.
 
 ## 온라인 확인 전
 

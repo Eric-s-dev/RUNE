@@ -25,7 +25,7 @@ PY
 
 测试在回环服务中读取合成标题，再经项目自己的客户端启动 MCP stdio 子进程，核对 `add_selection`、`task_info`、`list_items`、`item` 和原始证据。8 个测试，原生项可跳过。第二条命令只输出 `preview`、`network: false` 和 `scope_digest`，不会发起 DNS 查询。**不要确认这个虚构样本。**
 
-`mcp TASK --ephemeral geo` 或 `mcp TASK --ephemeral logistics` 新建仅本进程可见的内存任务，忽略 `--state`。仅显式提供 `--selection-basis` 才能添加选文。不能同时指定 `--browser-run`。进程结束后任务消失。外部宿主仍可能保存输入和结果。这些试验没有运行外部模型。
+`mcp TASK --ephemeral geo` 或 `mcp TASK --ephemeral logistics` 新建仅本进程可见的内存任务，忽略 `--state`。仅显式提供 `--selection-basis` 才能添加选文。不能同时指定 `--browser-run`。进程结束后任务消失。外部宿主仍可能保存输入和结果。这些试验没有运行外部模型。 单条标题工具显式加 `--discard-unmatched`，未命中业务词的标题按原规则过滤。
 
 ## 做任何联网尝试前
 

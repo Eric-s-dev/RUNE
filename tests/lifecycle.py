@@ -473,6 +473,12 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(content(lines[3])['score'],100)
             second = launch(missing,requests[:2]+[requests[3]])
             self.assertEqual(content(second.stdout.splitlines()[-1])['total'],0)
+            selected['text']='unrelated title'
+            default=launch(missing,requests)
+            self.assertEqual(content(default.stdout.splitlines()[2])['unmatched'],1)
+            legacy=launch(missing,requests,['--discard-unmatched'])
+            self.assertEqual(legacy.returncode,0,legacy.stderr)
+            self.assertEqual(content(legacy.stdout.splitlines()[1])['filtered'],dict(off_topic=1))
             bad = launch(missing,(),['--browser-run','synthetic'])
             self.assertEqual(core.decode(bad.stderr)['error'],'ephemeral_grant_conflict')
             self.assertFalse(missing.exists())

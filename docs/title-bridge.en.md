@@ -25,7 +25,7 @@ PY
 
 The tests read a synthetic loopback title and use this project’s client to launch an MCP stdio process. They check `add_selection`, `task_info`, `list_items`, `item` and the original evidence. Expect 8 tests with possible native skips. The second command prints only `preview`, `network: false` and `scope_digest`, without DNS. **Never confirm the fictional sample.**
 
-`mcp TASK --ephemeral geo` or `mcp TASK --ephemeral logistics` starts an empty process-local task, ignoring `--state`. Adding an excerpt requires `--selection-basis`. Do not combine this mode with `--browser-run`. The task disappears on process exit. An external host may retain inputs and results. These checks run no external model.
+`mcp TASK --ephemeral geo` or `mcp TASK --ephemeral logistics` starts an empty process-local task, ignoring `--state`. Adding an excerpt requires `--selection-basis`. Do not combine this mode with `--browser-run`. The task disappears on process exit. An external host may retain inputs and results. These checks run no external model. The single-title client explicitly passes `--discard-unmatched` to keep its original filter for keyword misses.
 
 ## Before any online attempt
 

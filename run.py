@@ -194,6 +194,7 @@ def parser():
             s.add_argument('--import-basis',default='',help='Workspace only. Enable two-step inline imports on this operator basis')
             s.add_argument('--allow-export-context',action='store_true',help='Permit include_context with --allow-export')
         if mode == 'mcp':
+            s.add_argument('--discard-unmatched',action='store_true',help='Only for --ephemeral. Drop keyword misses')
             s.add_argument('--ephemeral',choices=('geo','logistics'),
                            help='Start one empty in-memory task. Ignore --state. Discard on exit')
             s.add_argument('--browser-run',help='Expose only a single authorized browser handoff')
@@ -375,6 +376,8 @@ def main():
             core.require(not args.import_basis.startswith('-'),'invalid_import_basis')
         if args.task is None and args.selection_basis:
             selection.excerpt(args.selection_basis,240)
+    if args.action=='mcp' and args.discard_unmatched:
+        core.require(args.ephemeral,'ephemeral_required')
     if args.action=='mcp' and args.task is None:
         core.require(not args.ephemeral and args.browser_run is None,'task_required')
         profiles = core.decode(read(ROOT/'profiles.json')) if args.allow_create else None
@@ -392,7 +395,7 @@ def main():
         try:
             ledger.bind(db,args.operator,'mcp')
             profiles = core.decode(read(ROOT/'profiles.json'))
-            core.create(db,args.task,core.task_config(profiles,args.ephemeral))
+            core.create(db,args.task,core.task_config(profiles,args.ephemeral,discard_unmatched=args.discard_unmatched))
             return execute(db,args)
         finally:
             db.close()

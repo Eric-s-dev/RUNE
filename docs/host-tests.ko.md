@@ -13,7 +13,7 @@
 python3 -I -S -B run.py doctor
 ```
 
-성공하면 `ok`는 참이고 `records`는 5, `ca_score`는 80입니다. [요청별 메타데이터](https://modelcontextprotocol.io/specification/2026-07-28/basic)와 [기존 초기화](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)에서 `task_info`, `list_items`, 읽기 전용 도구 4개, 검토 거부와 DB 바이트 불변을 확인합니다. 새 규약의 `resultType`은 `complete`입니다.
+성공하면 `ok`는 참이고 `records`는 5, `ca_score`는 80입니다. [요청별 메타데이터](https://modelcontextprotocol.io/specification/2026-07-28/basic)와 [기존 초기화](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)에서 `task_info`, `list_items`, 읽기 전용 도구 4개, 검토 거부와 DB 바이트 불변을 확인합니다. 새 규약의 `resultType`은 `complete`입니다. `records`는 기본 목록 건수입니다. 별도로 `unmatched` 4건이 있어 `total`은 9건입니다.
 
 `--host workbuddy`로 설정 예시 하나를 검사할 수 있습니다. `previews_only`는 정적 설정 검사이며 `external_hosts_tested`는 항상 거짓입니다. 등록, 호스트, 네트워크 또는 모델 호출은 없습니다. `doctor_write_boundary` 또는 `doctor_mismatch`가 나타나면 연동을 멈추고 버전, 권한, 테스트 결과를 확인하세요.
 

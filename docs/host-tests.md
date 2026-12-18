@@ -13,7 +13,7 @@
 python3 -I -S -B run.py doctor
 ```
 
-成功时 `ok` 为真，`records` 为 5，`ca_score` 为 80。分别走[逐请求元数据](https://modelcontextprotocol.io/specification/2026-07-28/basic)和[旧版初始化](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)两套流程。新协议的每个结果都包含 `resultType` 为 `complete`。两路都核对 `task_info`、`list_items`、四项只读工具、审核调用被拒绝和数据库字节不变。
+成功时 `ok` 为真，`records` 为 5，`ca_score` 为 80。分别走[逐请求元数据](https://modelcontextprotocol.io/specification/2026-07-28/basic)和[旧版初始化](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)两套流程。新协议的每个结果都包含 `resultType` 为 `complete`。两路都核对 `task_info`、`list_items`、四项只读工具、审核调用被拒绝和数据库字节不变。 `records` 统计默认列表，另有 `unmatched` 4 条，`total` 为 9。
 
 `--host workbuddy` 可只检查一个配置片段。`previews_only` 是静态配置检查，`external_hosts_tested` 始终为假。无宿主调用、注册、网络或模型调用。若遇 `doctor_write_boundary` 或 `doctor_mismatch`，暂停接入，检查源码版本、权限和测试结果。
 

@@ -154,7 +154,8 @@ def check(host=None):
                          'doctor_write_boundary')
         return dict(ok=True, version=notice.VERSION, synthetic=True, live_connections=0,
                     external_hosts_tested=False, previews_only=previews,
-                    tools=TOOLS, sessions=sessions, records=5, ca_score=80,
+                    tools=TOOLS, sessions=sessions, records=expected['counts']['pending'],
+                    unmatched=expected['counts']['unmatched'],total=expected['total'],ca_score=page['items'][0]['score'],
                     unchanged=True, cleaned_up=True)
     except core.Problem:
         raise

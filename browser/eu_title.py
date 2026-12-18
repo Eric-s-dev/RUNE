@@ -124,7 +124,8 @@ def review(req):
                                     ('item',dict(id=1))],3):
         requests.append(dict(jsonrpc='2.0',id=i,method='tools/call',params=dict(name=name,arguments=args)))
     cmd = [sys.executable,'-I','-S','-B',str(ROOT/'run.py'),'--operator','eu-reader',
-           'mcp','eu-review','--ephemeral',req['profile'],'--selection-basis','eu/'+req['permission_ref']]
+           'mcp','eu-review','--ephemeral',req['profile'],'--discard-unmatched',
+           '--selection-basis','eu/'+req['permission_ref']]
     with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as tmp:
         process = subprocess.run(cmd,cwd=tmp,env=dict(HOME=tmp,TMPDIR=tmp,PATH='/usr/bin:/bin',LANG='en_US.UTF-8'),
                      input=''.join(core.dumps(v)+'\n' for v in requests).encode(),capture_output=True,timeout=12)

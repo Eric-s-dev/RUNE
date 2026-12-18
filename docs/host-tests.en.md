@@ -13,7 +13,7 @@ Use `doctor` to start only RUNE subprocesses. It creates a private disposable di
 python3 -I -S -B run.py doctor
 ```
 
-On success, `ok` is true, `records` is 5 and `ca_score` is 80. The [per-request metadata](https://modelcontextprotocol.io/specification/2026-07-28/basic) and [legacy handshake](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) flows check `task_info`, `list_items`, four read-only tools, a rejected review call and unchanged database bytes. Modern results carry `complete` in `resultType`.
+On success, `ok` is true, `records` is 5 and `ca_score` is 80. The [per-request metadata](https://modelcontextprotocol.io/specification/2026-07-28/basic) and [legacy handshake](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) flows check `task_info`, `list_items`, four read-only tools, a rejected review call and unchanged database bytes. Modern results carry `complete` in `resultType`. `records` counts the default list. Another 4 items are `unmatched`, giving a `total` of 9.
 
 Use `--host workbuddy` to check just one generated fragment. `previews_only` covers static configuration checks. `external_hosts_tested` stays false. No registration, host, network or model call occurs. On `doctor_write_boundary` or `doctor_mismatch`, pause setup and check versions, permissions and test results.
 
