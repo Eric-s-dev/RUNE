@@ -95,7 +95,13 @@ def run_suite(name, selected, env):
     if (p.returncode or not outcome or not count or not result['tests']
             or (selected and len(selected) != result['tests'])):
         failed = re.findall(r'^(?:ERROR|FAIL): (test_[a-z0-9_]+) ', log, re.M)
-        return dict(result, reason='suite_failed', failed=sorted(set(failed)))
+        # Only fixed exception classes, never messages or arbitrary identifiers.
+        kinds = re.findall(r'^(?:[a-z_]+\.)?(AssertionError|TimeoutError|TimeoutExpired|'
+                           r'CalledProcessError|ConnectionRefusedError|ConnectionResetError|'
+                           r'KeyError|IndexError|ValueError|TypeError|OSError|Problem|'
+                           r'OperationalError|JSONDecodeError)(?::|$)', log, re.M)
+        return dict(result, reason='suite_failed', failed=sorted(set(failed)),
+                    failure_types=sorted(set(kinds)))
     return dict(result, ok=True)
 
 

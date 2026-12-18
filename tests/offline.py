@@ -341,13 +341,24 @@ class IsolatedFixture(unittest.TestCase):
 
 
 class Acceptance(unittest.TestCase):
+    def test_bind_never_uses_reverse_dns(self):
+        from unittest.mock import patch
+        sys.path.insert(0, str(ROOT/'app'))
+        self.addCleanup(sys.path.pop, 0)
+        import desk
+        with patch('socket.getfqdn',side_effect=AssertionError), \
+                desk.Local(('127.0.0.1',0),desk.Page) as server:
+            self.assertEqual(server.server_name,'127.0.0.1')
+            self.assertGreater(server.server_port,0)
+
     def exercise(self,business,expected,*options):
         with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
             state = Path(temp)/'unused'
             p = subprocess.Popen(CMD+['--state',str(state),'demo',business,*options],stderr=subprocess.PIPE,
                                  stdout=subprocess.DEVNULL,stdin=subprocess.DEVNULL)
             try:
-                self.assertTrue(select.select([p.stderr],[],[],5)[0])
+                if not select.select([p.stderr],[],[],5)[0]:
+                    raise TimeoutError("desk_startup")
                 url = urlsplit(p.stderr.readline().decode().strip())
                 self.assertEqual(url.hostname,'127.0.0.1')
                 def request(target='',data=None):

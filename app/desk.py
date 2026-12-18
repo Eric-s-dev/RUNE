@@ -1,5 +1,6 @@
 """Single task, single process. No scripting, third-party assets or outbound calls."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from socketserver import TCPServer
 import re
 import secrets
 import selectors
@@ -196,6 +197,13 @@ class Page(BaseHTTPRequestHandler):
 
 
 class Local(HTTPServer):
+    def server_bind(self):
+        # HTTPServer asks DNS for a display name before printing our ready URL.
+        # The numeric loopback endpoint is the only authority we serve.
+        core.require(self.server_address[0]=='127.0.0.1','loopback_required')
+        TCPServer.server_bind(self)
+        self.server_name,self.server_port=self.server_address
+
     # Browsers can open spare TCP connections without sending a request.
     # Keep those separate until readable. Serve SQLite on its original thread.
     waiting = None
