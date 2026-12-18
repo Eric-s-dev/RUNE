@@ -1,4 +1,4 @@
-"""Operator-controlled journal shared by the two separate EU public readers."""
+"""Operator journals. Both EU readers always share one file."""
 from contextlib import contextmanager
 import os
 from pathlib import Path
@@ -43,7 +43,14 @@ def prior(log, digest, now):
 
 @contextmanager
 def reserve(folder, actor, report, *, clock=time.time):
+    with journal(folder,actor,report,'eu-title',clock=clock):
+        yield
+
+
+@contextmanager
+def journal(folder, actor, report, name, *, clock=time.time):
     """Single operator-owned journal. A reservation is durable before DNS or navigation."""
+    core.require(name in ('eu-title','instagram','youtube'),'invalid_journal')
     import fcntl
     import stat
     core.require(folder and ledger.operator(actor),'guard_and_operator_required')
@@ -52,7 +59,7 @@ def reserve(folder, actor, report, *, clock=time.time):
     private_directory(folder)
     directory = os.open(folder,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
     try:
-        fd = os.open('eu-title.jsonl',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_APPEND|os.O_NONBLOCK,
+        fd = os.open(name+'.jsonl',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_APPEND|os.O_NONBLOCK,
                      0o600,dir_fd=directory)
     finally:
         os.close(directory)

@@ -246,7 +246,7 @@ class Search(unittest.TestCase):
         addr='93.184.216.34'
         tls.getpeername.return_value=(addr,443)
         with patch.dict('os.environ',{},clear=True), \
-                patch.object(ted.feeds,'public_address',return_value=addr) as dns, \
+                patch.object(ted.read_https.feeds,'public_address',return_value=addr) as dns, \
                 patch.object(ssl,'SSLContext',return_value=context) as tls_client, \
                 patch('socket.socket') as sockets,patch.object(ted,'exchange',return_value=DATA) as send:
             tcp=sockets.return_value.__enter__.return_value
