@@ -166,7 +166,9 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info inbox
 | `heat` | Optional nonnegative integer or numeric string of 1–9 decimal digits. Zero is valid. No effect on score |
 | `published` | Optional, e.g. `2026-05-13T07:00:00+08:00`. Include seconds and a time zone. `Z` and up to 6 fractional digits are accepted. Leave blank if unknown |
 
-Use a header row in CSV. JSON accepts a single object or an array. Omit optional fields or use an empty string instead of `null`. Unknown fields, duplicate column names and repeated JSON keys are rejected. UTF-8 input may start with a BOM. Each CSV or JSON batch accepts 1–500 records and up to 1 MiB. One invalid record rolls back the batch. Use regular files, not symlinks. To read standard input pass `-` and specify `--format csv` for CSV.
+For ordinary imports, supply CSV headers or a JSON object or array. Empty strings and `null` omit optional fields. Use 1–500 rows of UTF-8 up to 1 MiB, with an optional BOM. Use a regular file or `-` for stdin with `--format csv` for CSV. Invalid rows and extra fields reject the batch by default. Duplicate headers and JSON keys always fail.
+
+Ordinary imports lowercase platform names. Add `--ignore-extra-columns` or `--skip-invalid-rows` to both preview and confirmation. Check `ignored_columns` and `skipped_rows`. Errors give a one-based data row, field, reason and format. Long numbers in text are blocked except explicit product codes like HS 8471300000 up to ten digits. Links accept percent-encoded UTF-8 text. Controls, encoded separators, dot segments and account paths fail. Use a source ID without a link instead.
 
 `feed-file` reads title, description and pubDate in local RSS 2.0 files and title, summary and published in Atom 1.0 files. Atom updated is never substituted for publication time. The parser reads text without following links or attachments. Each XML file is limited to 512 KiB, 100 entries, 32 nesting levels, 5000 elements and 40 attributes per element. DTDs and entity declarations are rejected. Each entry needs a guid, id or usable link. The value used as an identifier is limited to 159 characters. Use a unique, stable name per feed. Renaming changes its deduplication key. The online `feed` command always fails closed in this build.
 
@@ -249,11 +251,11 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" export sales
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" export sales --format csv --output "${REVIEW_DIR:?}/approved.csv"
 ```
 
-**Scope.** Only currently approved records from the bound task, across pages in ascending ID order. Desk page number and sort order have no effect. Supports the text, source, time, minimum score and ID lower bound [filters](#queries). The export command rejects `status`, `order`, `limit` and `offset`. Narrow by time or region if the result exceeds 2,000 rows or 4 MiB and returns `export_too_large`. Empty JSON results have an empty item list. Empty CSV has a header only.
+Only approved items in this task matching the [filters](#queries), in ID order. No `status`, `order` or `offset`. Above 2,000 rows or 4 MiB the default returns `export_too_large`. Set `--limit` (1–2000), then pass `next_after_id` to `--after-id` until `null`. Find the cursor in JSON or the CSV file receipt. Paged CSV on stdout sends its receipt to stderr. A single oversized row returns `export_item_too_large`. Recheck if status changes between pages.
 
 **Files.** Without `--output` the command writes to stdout. For a file, use a new name with the matching extension in a private directory you own. Avoid symbolic links. `export_exists` signals a name collision. `export_extension` indicates a mismatched extension. `sha256` covers the file bytes. `items_sha256` covers the JSON records. CSV uses blank cells for missing values and lowercase text for booleans. It adds an apostrophe before potential spreadsheet formulas. Use JSON to preserve literal values.
 
-**Review.** Summaries include source, URL, region, times, heat, score and components, approval time, up to 240 characters and the evidence digest `evidence_sha256`. `excerpt_truncated` indicates a shortened excerpt. Aliases, author references, bios, context, notes and permission statements are omitted. Excerpts, source IDs and URLs may still be sensitive. Verify full local evidence with `show`. Revocation affects future exports. Handle copies already saved separately.
+**Review.** Summaries include source, URL, region, times, heat, score and components, approval time, up to 240 characters and the evidence digest `evidence_sha256`. `excerpt_truncated` indicates a shortened excerpt. Defaults omit aliases, author references, bios, context, notes and permission statements. Add `--include-context` and `--include-notes` for context and the approval note. In the desk select fields and refresh the preview. Excerpts, source IDs and URLs may still be sensitive. Verify full local evidence with `show`. Revocation affects future exports. Handle copies already saved separately.
 
 **Desk.** Add `--allow-export` to the `desk` command below. Open **Approved → Export approved**, check the count and filters, then download. If matching approvals change after preview, the download returns `409`. Reopen the preview. The separate **Download page JSON** link includes the current page only and may contain pending or rejected records.
 
@@ -340,6 +342,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" snapshot "${BACKUP_DIR:?}"
 ```
 
 `snapshot` opens the source read-only, uses the SQLite backup API, checks the copy for structural and foreign key consistency and saves it as `local.sqlite`. The destination must be empty and accessible only to you. Other files in the source directory are left out. Both databases are unencrypted. Keep them private and out of version control.
+
+After a writer crashes, a read-only command can let SQLite roll back a hot journal through a temporary connection. For `database_recovery_required`, keep the journal, restore owner write access to the directory and database, then retry. Reopen the session on `database_changed_reconnect`. Cross-site navigation is limited to top-level desk entry pages. Keep downloads and writes same-origin.
 
 If you ran only the commands in the previous sections and skipped the manual browser submission, expect this receipt.
 

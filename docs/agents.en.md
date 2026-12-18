@@ -21,9 +21,11 @@ The [REA project](https://github.com/morluto/rea) describes its [skill](https://
 
 ## Tool contract
 
-Complete the [guide setup](guide.en.md#setup) and keep the same `REVIEW_DIR`. `preview` only prints a fragment. It does not verify the task exists. Keep absolute paths private, regenerate after moving the directory or switching interpreters, and avoid overwriting host configuration.
+Complete the [guide setup](guide.en.md#setup) and keep the same `REVIEW_DIR`. `preview` checks the existing store and task before printing the fragment. Keep absolute paths private, regenerate after moving the directory or switching interpreters, and avoid overwriting host configuration.
 
 Preview rejects arguments with control characters, non-printable characters or `${` and returns `unsafe_preview_path`. Use plain directory names and inspect the command and each argument before use.
+
+Default service `local_review` is read-only. Try `preview sales antigravity --name sales_ro`. Preview and startup accept `--allow-review`, `--allow-export` and `--selection-basis synthetic` independently. Use that basis only for synthetic data. Preview warns on stderr about extra permissions. The basis appears in the configuration. Each service binds one task.
 
 Only `create` initializes a local task store. Default `mcp` and `desk` sessions, CLI lookups and import previews open SQLite with `mode=ro` and set `query_only`. For `missing_database` check the `--state` path. Enabling review, selection, a browser grant or a stop control requires a writable connection. Browser grant status checks may also record expiry events. This restriction does not govern other permissions held by the host.
 
@@ -41,12 +43,15 @@ The optional `config.intent_ignore` in `task_info` lists intent exceptions. `ite
 | `task_info` | Empty object | Default. Task, rules and review counts |
 | `list_items` | Optional `query`, `region`, `platform`, `status`, `minimum`, `since`, `until`, `work_url`, `after_id`, `limit`, `offset`, `order` | Default. Up to 100 per page. See [queries](guide.en.md#queries) |
 | `item` | Integer `id` | Default. Evidence and state changes without aliases, bios, author codes, private permission statements or review notes |
-| `export_approved` | Filters from `list_items` except status, paging and order | Separate `--allow-export` flag. Approved summaries only. No file path. See [exports](guide.en.md#export) for limits and fields |
+| `export_approved` | Filters from `list_items` except status, offset and order. Accepts `limit` | Separate `--allow-export` flag. Approved summaries only. No file path. See [exports](guide.en.md#export) for limits and fields |
 | `add_selection` | Required `platform`, `url`, `text`. Optional `source_id`, `language`, `region`, `context`, `published`, `author_ref` | Only exposed with `--selection-basis` at startup. Imports one selection and returns a receipt |
 | `review` | `id`, `expected`, `status` and optional `note` | Only exposed with `--allow-review`. Changes one local record |
 
 - The default set contains 4 tools. Each write permission is independent. No arbitrary file, URL fetching, shell or messaging tools are available. Default sessions and sessions with only export enabled use a read-only SQLite connection.
 - Send one UTF-8 JSON-RPC 2.0 message per line, with a limit of 65536 bytes per input line including the newline. Responses can be longer. Only responses go to stdout. Business errors set `isError` and include JSON in `content[0].text`. Protocol errors use `error`. Unknown tools or invalid arguments can return `-32602`.
+
+- Without a page size, `export_approved` refuses overflow. Pass `limit` (1–100), then use `next_after_id` as `after_id` until `null`. Pages stop at 64 KiB. Recheck if approvals changed. With export permission, also start with `--allow-export-context` to permit `include_context=true`. Review notes stay local.
+- Optional `null` means omitted. Required fields need values. Inspect `error.data` or the business error’s `field` and `expected`. Oversized requests receive `-32001` with a null ID if the original ID cannot be determined reliably.
 - [Legacy lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) tests cover `initialize` and `notifications/initialized` for 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25. Tests also cover [2026-07-28 per-request metadata](https://modelcontextprotocol.io/specification/2026-07-28/basic/index) and [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover). This synchronous tools subset omits concurrent cancellation, resources, sampling and long-running tasks. There is no full protocol certification.
 - The [`doctor` self-check](host-tests.en.md#doctor) compares tool lists, results and write denials locally. Modern successful responses include `resultType` set to `complete`. Legacy responses omit it. Preview checks compare against project templates without starting a host.
 
@@ -74,6 +79,7 @@ The table follows public vendor documentation. Use the exact identifier in the f
 | `preview` argument | Configuration reference | Still to verify |
 | --- | --- | --- |
 | `codex` | [Codex](https://developers.openai.com/codex/mcp/) TOML `mcp_servers` table, `.codex/config.toml` in trusted projects | Test in an isolated trusted project |
+| `antigravity` | Antigravity · `mcpServers` | Check command and arguments above. Automatic import unverified |
 | `claude` | [Claude Code](https://code.claude.com/docs/en/mcp) project `.mcp.json` using `mcpServers` | First approval, isolated subscription environment and scope |
 | `cursor` | [Cursor](https://cursor.com/guides/coding-agent-mcp) `.cursor/mcp.json` supports local commands | Test local and cloud sessions separately |
 | `trae` | [TRAE China IDE](https://docs.trae.cn/ide_add-mcp-servers) project `.trae/mcp.json` and stdio | Requires project-level enablement. Other regions and TraeWork need separate checks |

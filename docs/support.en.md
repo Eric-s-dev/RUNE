@@ -140,13 +140,15 @@ Open the printed URL. Select `examples/cases.csv` and CSV, or choose JSON and pa
 
 Use UTF-8, up to 1 MiB and 1–500 rows per batch. CSV, TSV, a JSON object or an array of objects are accepted. Every cell must be a string. `--format` sets the format. `--mapping` takes a JSON file mapping fields below to actual column names, one to one. Unknown columns fail validation.
 
+Forms and tickets cannot skip invalid rows. For parseable batches, correct all reported rows and preview again. Customers may discuss logins or verification codes and use list or formula prefixes. Long numbers in references and URLs are exempt from phone checks. Body and context retain checks with exceptions for explicit product codes such as HS and HTS up to ten digits. Remove personal information first.
+
 | Field | Rules |
 | --- | --- |
 | `ticket_ref` | Required stable, non-personal code matching `[a-z0-9][a-z0-9_-]{0,63}`. Never use account or contact identifiers. |
 | `permission` | Required column. Only `allowed` reaches scoring. Blank or `unknown` on a customer row skips the entire ticket in this batch. Previous records remain unchanged. |
 | `declined` / `withdrawn` | Values in the previous column. Either overrides all other rows. Only the reference and permission are needed. A new hold requires confirmation and blocks future replay in that scope. |
 | `revision` / `turn` | Required for permitted customer rows. Positive integer strings of 1–9 digits without leading zeros. Use one revision for all turns. Order follows the turn number. Gaps are fine. Identical turns count once. |
-| `role` / `message` | Permitted customer rows need `customer` and text. Text from `staff` and `system` is excluded. Last turn up to 4000 characters. Earlier turns joined with newlines up to 1024 characters in total. |
+| `role` / `message` | Permitted customer rows need `customer` and text. Text from `staff` and `system` is excluded. Each turn allows 4000 characters. Matching and revision identity use the full history. Only the most recent 1024 context characters are stored, with `context_truncated` when shortened. |
 | `region` / `language` | Optional. Nonempty regions must agree. Language comes from the last turn. |
 | `published` / `url` | Optional. Time stamps need a zone and must stay in order. The last turn supplies the displayed time. Nonempty links must agree. Only checked HTTPS evidence URLs without query or fragment are accepted. No URL is opened. |
 

@@ -44,7 +44,7 @@ Choose `examples/inquiries.csv` and CSV, or select TSV and paste the two lines b
 <pre>submission_ref	permission	service_request	region
 demo_1	allowed	GEO quote	SG</pre>
 
-The server holds one pending preview. A new preview, confirmation, cancellation, a five-minute timeout or other database writes invalidate it. A language switch can redisplay a valid preview. Expand the impact list when more than two references will be held. After `plan_changed`, preview again. If you missed the receipt, check the log before retrying.
+The server holds one pending preview. A new preview, confirmation, cancellation, a five-minute timeout or changes to the same task and source invalidate it. A language switch can redisplay a valid preview. Expand the impact list when more than two references will be held. After `plan_changed`, preview again. If you missed the receipt, check the log before retrying.
 
 Stop with `Ctrl+C`. This store persists. Run these checks in the same terminal to inspect batches and the queue. To restart, run only the last command from the previous block.
 
@@ -100,6 +100,8 @@ The export now has 0 items, the queue has 3 and the log has 2 batches. `intake-l
 ## File and field contract
 
 Use UTF-8 with up to 1 MiB and 500 records. Supply CSV, tab-separated TSV, a JSON object or an array of objects. Values must be strings. No nested fields, evaluation of formulas, attachments or URL retrieval. When an extension is missing, use `--format csv`, `--format tsv` or `--format json`. Use `-` and specify the format for stdin.
+
+Forms and tickets cannot skip invalid rows. For parseable batches, correct all reported rows and preview again. Customers may discuss logins or verification codes and use list or formula prefixes. Long numbers in references and URLs are exempt from phone checks. Body and context retain checks with exceptions for explicit product codes such as HS and HTS up to ten digits. Remove personal information first.
 
 | Field | Default column | Required |
 | --- | --- | --- |

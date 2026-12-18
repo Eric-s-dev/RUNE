@@ -264,6 +264,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 `preview` prints a configuration example containing local absolute paths. It neither changes host settings nor checks connectivity. Keep the output private.
 
+The store and task must exist. The default is read-only. Use `--name sales_ro` for a distinct service. See the [tool contract](docs/agents.en.md) for review, export, selection and context options.
+
 | Interface | Available | Verification boundary |
 | --- | --- | --- |
 | CLI and browser desk | Imports, filters, evidence, review history, page summaries and approved exports | Tested local processes, HTTP and WebKit form submissions and layouts. HTTP checks validate downloads. Other browser engines remain unverified |
@@ -301,7 +303,7 @@ python3 -I -S -B tests/connectors.py
 python3 -I -S -B tests/guides.py
 ```
 
-Twelve suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports, form permissions, ticket revisions, retention and erasure, public title safeguards, notice search contracts, and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](docs/acceptance.md#en).
+Thirteen suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports, form permissions, ticket revisions, retention and erasure, public title safeguards, notice search contracts, offline connector tests and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](docs/acceptance.md#en).
 
 | Symptom | Action |
 | --- | --- |

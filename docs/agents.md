@@ -21,9 +21,11 @@
 
 ## 工具契约
 
-完成[操作手册](guide.md#setup)的准备后，使用同一个 `REVIEW_DIR`。`preview` 只打印片段，不检查任务是否存在。将片段视为本地私有资料，换解释器或移动目录后需重新预览。不要自动覆盖宿主配置。
+完成[操作手册](guide.md#setup)的准备后，使用同一个 `REVIEW_DIR`。`preview` 先检查库和任务是否存在，再输出片段。将片段视为本地私有资料，换解释器或移动目录后需重新预览。不要自动覆盖宿主配置。
 
 预览会拒绝包含控制字符、不可打印字符或 `${` 的参数，并返回 `unsafe_preview_path`。请使用普通目录名，执行前逐项检查生成的命令和参数。
+
+默认只读，服务名为 `local_review`。例如 `preview sales antigravity --name sales_ro`。可在预览或启动时分别追加 `--allow-review`、`--allow-export`、`--selection-basis synthetic`。仅在合成练习使用此依据。附加权限会在预览的标准错误流提示，依据会进入配置。每个服务仍绑定一个任务。
 
 只有 `create` 会初始化本地任务库。默认的 `mcp` 和 `desk`、命令行查询以及导入预检以 `mode=ro` 打开 SQLite，并设置 `query_only`。路径不存在时返回 `missing_database`，请检查 `--state`。如启用审核、选文、授权交接或停止权限，则需要可写连接。浏览器授权状态检查也可能写入过期事件。宿主本身拥有的其他权限不受此限制。
 
@@ -41,12 +43,15 @@
 | `task_info` | 空对象 | 默认可用。返回任务、规则和审核计数 |
 | `list_items` | 可选 `query`、`region`、`platform`、`status`、`minimum`、`since`、`until`、`work_url`、`after_id`、`limit`、`offset`、`order` | 默认可用。每页最多 100 条，见[查询](guide.md#queries) |
 | `item` | 整数 `id` | 默认可用。证据和状态变化，省略昵称、签名、作者代号、内部授权说明及审核备注 |
-| `export_approved` | 与 `list_items` 相同的筛选项，去掉状态、分页和排序 | `--allow-export` 单独开启。返回已通过摘要，不接受文件路径。上限与字段见[导出](guide.md#export) |
+| `export_approved` | 与 `list_items` 相同的筛选项，去掉状态、偏移和排序，可用 `limit` | `--allow-export` 单独开启。返回已通过摘要，不接受文件路径。上限与字段见[导出](guide.md#export) |
 | `add_selection` | 必填 `platform`、`url`、`text`，可选 `source_id`、`language`、`region`、`context`、`published`、`author_ref` | 仅启动时指定 `--selection-basis` 才公开。逐条导入并返回回执 |
 | `review` | `id`、`expected`、`status` 和可选 `note` | 仅指定 `--allow-review` 才公开。一次修改一条本地记录 |
 
 - 默认 4 个工具，两项写权限互相独立。工具不接受任意文件、抓取请求、系统命令或发信动作。默认模式和仅开启导出时，SQLite 连接均为只读。
 - 每行一条 UTF-8 JSON-RPC 2.0 消息，输入行含换行最多 65536 字节。响应行可能更长。stdout 只返回响应。业务错误通过 `isError` 和 `content[0].text` 中的 JSON 返回，协议错误使用 `error`。未知工具或参数不合法可返回 `-32602`。
+
+- `export_approved` 不传页长时超限即拒绝。传 `limit`（1–100）后把 `next_after_id` 作为下次的 `after_id`，直到返回 `null`。每页最多 64 KiB，期间若审批变化请重查。除导出权限外还须启动时加 `--allow-export-context`，才能传 `include_context=true`。不返回审核备注。
+- 可选参数的 `null` 等同省略。必填项仍需给值。查看 `error.data` 或业务错误的 `field` 和 `expected`。超长输入返回 `-32001`，无法可靠确定请求编号时使用空编号。
 - [旧版生命周期](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)覆盖 2024-11-05、2025-03-26、2025-06-18、2025-11-25 的 `initialize` 与 `notifications/initialized`。另有 [2026-07-28 逐请求元数据](https://modelcontextprotocol.io/specification/2026-07-28/basic/index)及 [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover) 测试。同步工具子集不包含并行取消、资源、采样和长任务。未经过完整协议认证。
 - [`doctor` 自检](host-tests.md#doctor)在本机核对两条路径的工具清单、查询结果与拒写行为。新协议成功响应包含 `resultType` 为 `complete`，旧协议不添加这个字段。配置检查只按本项目预期模板比对，不会启动宿主。
 
@@ -74,6 +79,7 @@
 | `preview` 参数 | 官方配置参考 | 待核实 |
 | --- | --- | --- |
 | `codex` | [Codex](https://developers.openai.com/codex/mcp/) 的 TOML 表 `mcp_servers`，可信项目可用 `.codex/config.toml` | 仅在隔离的可信项目测试 |
+| `antigravity` | Antigravity · `mcpServers` | 按上表核对命令和参数，未验证自动导入 |
 | `claude` | [Claude Code](https://code.claude.com/docs/en/mcp) 的项目 `.mcp.json` 和 `mcpServers` | 检查首次审批、独立订阅环境与作用域 |
 | `cursor` | [Cursor](https://cursor.com/guides/coding-agent-mcp) 的 `.cursor/mcp.json`，支持本地命令 | 区分本地和云端 |
 | `trae` | [TRAE 中国版 IDE](https://docs.trae.cn/ide_add-mcp-servers) 的项目级 `.trae/mcp.json` 和 stdio | 需启用项目级功能，不外推到海外版或 TraeWork |

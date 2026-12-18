@@ -21,9 +21,11 @@
 
 ## 도구별 입출력
 
-[실습 준비](guide.ko.md#setup)를 마친 뒤 같은 `REVIEW_DIR`을 사용합니다. `preview`는 설정 일부만 출력하며 작업의 존재 여부를 검사하지 않습니다. 경로 정보는 비공개로 유지하세요. 디렉터리를 옮기거나 인터프리터를 바꾸면 다시 미리보기를 실행하고 기존 호스트 설정을 덮어쓰지 마세요.
+[실습 준비](guide.ko.md#setup)를 마친 뒤 같은 `REVIEW_DIR`을 사용합니다. `preview`는 DB와 작업이 있는지 확인한 뒤 설정을 출력합니다. 경로 정보는 비공개로 유지하세요. 디렉터리를 옮기거나 인터프리터를 바꾸면 다시 미리보기를 실행하고 기존 호스트 설정을 덮어쓰지 마세요.
 
 제어 문자, 인쇄할 수 없는 문자 또는 `${`가 있는 인수는 미리보기에서 `unsafe_preview_path`로 거부합니다. 일반적인 폴더 이름을 사용하고 실행 전 명령과 각 인수를 확인하세요.
+
+기본 서비스 `local_review`는 읽기 전용입니다. 예시는 `preview sales antigravity --name sales_ro`입니다. 미리보기와 실행 시 `--allow-review`, `--allow-export`, `--selection-basis synthetic`을 각각 선택합니다. 예시 근거는 가상 데이터에만 사용하세요. 추가 권한은 표준 오류로 알리고 근거는 설정에 포함합니다. 서비스별 작업은 하나입니다.
 
 `create`만 로컬 작업 저장소를 초기화합니다. 기본 `mcp`와 `desk` 세션, CLI 조회, 가져오기 미리보기는 SQLite를 `mode=ro`로 열고 `query_only`를 설정합니다. `missing_database`가 표시되면 `--state` 경로를 확인하세요. 검토, 선택문, 브라우저 전달, 중단 권한을 활성화하면 쓰기 연결이 필요합니다. 브라우저 승인 상태를 확인하는 과정에서도 만료 이벤트를 기록할 수 있습니다. 호스트의 다른 권한까지 제한하지는 않습니다.
 
@@ -41,12 +43,15 @@
 | `task_info` | 빈 객체 | 기본 제공. 작업, 규칙, 검토 건수 |
 | `list_items` | 선택 항목 `query`, `region`, `platform`, `status`, `minimum`, `since`, `until`, `work_url`, `after_id`, `limit`, `offset`, `order` | 기본 제공. 페이지당 최대 100건. [조회](guide.ko.md#queries) 참고 |
 | `item` | 정수 `id` | 기본 제공. 별명, 소개, 작성자 코드, 내부 허가 근거와 검토 메모를 제외한 근거와 상태 변경 |
-| `export_approved` | `list_items`에서 상태, 페이지, 정렬을 제외한 조건 | `--allow-export`로 별도 활성화. 승인 요약만 반환하며 파일 경로는 받지 않습니다. 한도와 필드는 [내보내기](guide.ko.md#export) 참고 |
+| `export_approved` | `list_items`에서 상태, 오프셋, 정렬을 제외한 조건과 `limit` | `--allow-export`로 별도 활성화. 승인 요약만 반환하며 파일 경로는 받지 않습니다. 한도와 필드는 [내보내기](guide.ko.md#export) 참고 |
 | `add_selection` | 필수 `platform`, `url`, `text`. 선택 `source_id`, `language`, `region`, `context`, `published`, `author_ref` | 시작 시 `--selection-basis`를 지정한 경우에만 제공. 한 건을 가져오고 결과 반환 |
 | `review` | `id`, `expected`, `status` 및 선택 사항인 `note` | `--allow-review`로 활성화. 로컬 기록 한 건 변경 |
 
 - 기본 도구는 4개입니다. 두 가지 쓰기 권한은 독립적으로 설정합니다. 임의 파일 읽기, URL 가져오기, 셸 실행, 메시지 발송 도구는 없습니다. 기본 세션과 내보내기만 켠 세션은 SQLite를 읽기 전용으로 엽니다.
 - 줄당 UTF-8 JSON-RPC 2.0 메시지 하나를 보냅니다. 입력 한 줄은 줄바꿈 포함 최대 65536바이트입니다. 응답은 더 길 수 있습니다. stdout에는 응답만 기록합니다. 업무 오류에는 `isError`와 `content[0].text`의 JSON을 사용하고 프로토콜 오류에는 `error`를 사용합니다. 알 수 없는 도구나 잘못된 인자는 `-32602`를 반환할 수 있습니다.
+
+- `export_approved`는 페이지 크기 없이 한도를 넘으면 거부합니다. `limit`(1–100)을 지정하고 `next_after_id`를 다음 `after_id`로 전달해 `null`까지 조회하세요. 페이지당 최대 64 KiB이며 승인이 바뀌면 다시 확인하세요. 내보내기 권한과 함께 `--allow-export-context`로 시작해야 `include_context=true`를 사용할 수 있습니다. 검토 메모는 반환하지 않습니다.
+- 선택 인수의 `null`은 생략으로 처리합니다. 필수 값은 입력해야 합니다. `error.data` 또는 업무 오류의 `field`와 `expected`를 확인하세요. 입력 한도를 넘으면 `-32001`을 반환하며 요청 번호를 확정할 수 없을 때만 번호를 비웁니다.
 - [기존 초기화 절차](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)에서 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25의 `initialize`와 `notifications/initialized`를 검사합니다. [2026-07-28 요청별 메타데이터](https://modelcontextprotocol.io/specification/2026-07-28/basic/index) 및 [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)도 검사합니다. 동기식 도구 일부만 구현했으며 동시 취소, 리소스, 샘플링, 장시간 작업은 제공하지 않습니다. 전체 프로토콜 인증을 받지 않았습니다.
 - [`doctor` 자체 검사](host-tests.ko.md#doctor)에서 두 방식의 도구 목록, 조회 결과, 쓰기 거절을 로컬로 확인합니다. 새 규약의 성공 응답은 `resultType` 값이 `complete`이고 기존 규약에서는 이 필드를 생략합니다. 호스트를 시작하지 않고 프로젝트 템플릿과 비교합니다.
 
@@ -74,6 +79,7 @@
 | `preview` 인자 | 공식 설정 참고 자료 | 추가 확인 사항 |
 | --- | --- | --- |
 | `codex` | [Codex](https://developers.openai.com/codex/mcp/) TOML의 `mcp_servers` 표. 신뢰하는 프로젝트의 `.codex/config.toml` | 신뢰할 수 있는 별도 프로젝트에서만 테스트 |
+| `antigravity` | Antigravity · `mcpServers` | 위 명령과 인수를 확인하세요. 자동 가져오기는 미검증 |
 | `claude` | [Claude Code](https://code.claude.com/docs/en/mcp) 프로젝트 `.mcp.json`의 `mcpServers` | 최초 승인, 격리된 구독 환경과 적용 범위 |
 | `cursor` | [Cursor](https://cursor.com/guides/coding-agent-mcp) `.cursor/mcp.json`에서 로컬 명령 지원 | 로컬과 클라우드 환경을 구분 |
 | `trae` | [TRAE 중국판 IDE](https://docs.trae.cn/ide_add-mcp-servers) 프로젝트의 `.trae/mcp.json`과 stdio | 프로젝트 설정 활성화 필요. 해외판과 TraeWork는 별도 확인 |
