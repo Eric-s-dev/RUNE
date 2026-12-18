@@ -335,7 +335,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
             outcomes.append(outcome)
             if preview_rows is not None:
                 snippets.append(dict(outcome, ref=ref, excerpt=snippet))
-        plan = core.digest(['rune-intake-v1', task,created,cfg,source,basis,revision,
+        plan = core.digest(['rune-intake-v2', db.store_id, task,created,cfg,source,basis,revision,
                             batch.content_id,counts,outcomes,affected,pending])
         if expected is None:
             if preview_rows is not None:

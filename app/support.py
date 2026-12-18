@@ -242,7 +242,7 @@ class Batch:
                 if preview_rows is not None:
                     snippets.append(dict(outcome,ref=ref,excerpt=snippet))
 
-            plan = core.digest(['support-v1',task,created,cfg,scope,basis,last,self.content_id,
+            plan = core.digest(['support-v2', db.store_id,task,created,cfg,scope,basis,last,self.content_id,
                                 counts,outcomes,affected,pending,replacements,changes])
             if expected is None:
                 if preview_rows is not None:

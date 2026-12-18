@@ -555,7 +555,7 @@ def checked_import(db, task, items, origin, basis, expected=None, *, strip_query
                 row.update(outcome='would_add', score=scored[0], points=scored[1]['points'])
             report['rows'].append(row)
         # Binds even filtered input, ordering and approval basis without echoing excerpts.
-        plan = digest(['review-import-v1', created, cfg, origin, basis, items, report])
+        plan = digest(['review-import-v2', db.store_id, created, cfg, origin, basis, items, report])
         if expected is None:
             return dict(report, plan_id=plan)
         require(plan == expected, 'plan_changed')

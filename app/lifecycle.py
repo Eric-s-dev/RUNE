@@ -1,5 +1,6 @@
 """Local-only lifecycle operations. A preview never writes, even on legacy stores."""
 from contextlib import contextmanager
+import hashlib
 import re
 
 import core
@@ -25,7 +26,7 @@ def _plan(db,task,details,scope):
     created = db.execute('SELECT created FROM tasks WHERE name=?',(task,)).fetchone()[0]
     version = (db.execute('SELECT max(id) FROM audit_events WHERE task=?',(task,)).fetchone()[0]
                if ledger.exists(db,'audit_events') else None)
-    return core.digest(['rune-lifecycle-v1',task,created,db.operator,version,details,scope])
+    return core.digest(['rune-lifecycle-v2', db.store_id,task,created,db.operator,version,details,scope])
 
 
 def _counts(db,task,days):
@@ -92,8 +93,7 @@ def _targets(db,task,mode,ident):
     else:
         require(False,'invalid_scope')
     # The cursor is closed before deleting. Receipt fields never include evidence.
-    rows = list(db.execute(f"""SELECT l.id,l.fingerprint,l.status,l.observed,{fields},
-                                (SELECT max(rowid) FROM history WHERE lead=l.id) AS history_id
+    rows = list(db.execute(f"""SELECT l.id,l.fingerprint,l.status,l.observed,{fields}
                                 FROM leads l {joins} WHERE {where} ORDER BY l.id LIMIT ?""",
                            params+[-1 if mode=='id' else 501]))
     return rows,registry
@@ -141,7 +141,11 @@ def purge(db,task,mode,*,ident=None,expected=None,confirm=False):
         report = dict(task=task,mode=mode,selected=ident,ids=[r['id'] for r in rows[:500]],
                       more=more,ids_truncated=len(rows)>500,
                       approved=sum(r['status']=='approved' for r in rows))
-        plan = _plan(db,task,report,[dict(r) for r in rows])
+        history = hashlib.sha256()
+        for row in rows:
+            for event in db.execute('SELECT rowid,* FROM history WHERE lead=? ORDER BY rowid',(row['id'],)):
+                history.update(core.dumps(tuple(event)).encode()+b'\n')
+        plan = _plan(db,task,report,[[dict(r) for r in rows],history.hexdigest()])
         if expected is None:
             return dict(report,dry_run=True,would_erase=len(rows),plan_id=plan)
         require(expected==plan,'plan_changed')

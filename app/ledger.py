@@ -1,5 +1,6 @@
 """Local operation receipts. Never accept the operator from imported records or tool arguments."""
 from datetime import datetime, timedelta
+import os
 import secrets
 import sqlite3
 
@@ -11,6 +12,14 @@ class Connection(sqlite3.Connection):
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)
         self.session = 'session-' + secrets.token_hex(8)
+        # Bind previews to the opened file, including on pre-audit stores.
+        # Independent in-memory databases have no persistent file identity.
+        path = self.execute('PRAGMA database_list').fetchone()[2]
+        if path:
+            stat = os.stat(path)
+            self.store_id = (stat.st_dev, stat.st_ino)
+        else:
+            self.store_id = self.session
         self.operator = None
         self.via = 'library'
 
