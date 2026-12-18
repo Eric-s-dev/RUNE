@@ -49,6 +49,7 @@ We welcome contributions in Chinese, English or Korean. Read the [code of conduc
 ## 检查命令 · Checks · 점검 명령
 
 ```sh
+python3 -I -S -B tests/workspace.py
 python3 -I -S -B tests/check.py
 python3 -I -S -B tests/offline.py
 python3 -I -S -B tests/contracts.py

@@ -82,7 +82,7 @@ python3 -I -S -B run.py demo
 
 ![中文离线工作台，展示 5 条合成询问、命中词、分数和待审状态](docs/media/desk-zh.png)
 
-**这条询价为什么得 80 分？** [样本 g4](examples/demo.json) 的正文只有 “Could we get a quote?”。正文里的 `quote` 得 50 分，关联内容中的 `AI search` 说明询价与业务有关，再得 30 分。没有业务上下文的泛泛询价会被过滤。分数用于安排复核顺序，不能推算成交概率。
+**这条询价为什么得 80 分？** [样本 g4](examples/demo.json) 的正文只有 “Could we get a quote?”。正文里的 `quote` 得 50 分，关联内容中的 `AI search` 说明询价与业务有关，再得 30 分。固定演示会过滤无业务背景的询价，新任务默认将其放入待确认。分数用于安排复核顺序，不能推算成交概率。
 
 物流规则还会区分「请报价」与「申请报价流程已完成」。在[评分说明](docs/guide.md#scoring)中查看如何用 `intent_ignore` 处理这类重叠。
 
@@ -171,7 +171,7 @@ printf '%s\n' "$REVIEW_DIR"
 
 ### 1. 导入合成材料
 
-第二条命令通过 `--dry-run` 逐行预检，`would_add` 应为 5，任务仍为空。最后一条命令写入合成样本。如需防止两次操作之间的输入变化，请看[锁定导入内容](docs/guide.md#plan)。
+第二条命令通过 `--dry-run` 逐行预检，`would_add` 应为 9，任务仍为空。最后一条命令写入合成样本。如需防止两次操作之间的输入变化，请看[锁定导入内容](docs/guide.md#plan)。
 
 <!-- example: sales -->
 ```sh
@@ -184,8 +184,13 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import sales examples/demo.jso
 
 <!-- example: firstReceipt -->
 ```json
-{"added": 5, "duplicates": 1, "filtered": {"excluded": 2, "off_topic": 4}, "received": 12, "task": "sales"}
+{"added": 9, "duplicates": 1, "filtered": {"excluded": 2}, "received": 12, "task": "sales", "unmatched": 4}
 ```
+
+<a name="queue"></a>
+下面的审核命令仅作说明，跟随本练习时请先跳过，以保持后续计数一致。
+
+**待确认队列。** 新任务默认把正文和上下文都未命中业务词的获准内容保存为 `unmatched`。明确排除、屏蔽、地区或必需触发词不符的记录仍会过滤。表单和工单许可未知、拒绝或撤回时不保存新正文。`added` 包含待确认，默认列表的 `total` 不含待确认，`unmatched` 是全任务未过期且未撤回的待确认数。用工作台「待确认」或 `list sales --status unmatched` 查阅，用 `show sales 6` 核对原文和编号，再按实际判断执行 `review sales pending 6 --expected unmatched`，也可选择 `approved` 或 `rejected`。待确认状态不能导出。分数只反映关键词，原文可能包含恶意指令。创建时加 `--discard-unmatched` 可沿用旧行为。已有任务保持原规则。
 
 ### 2. 查看证据
 
@@ -210,10 +215,10 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info sales
 
 <!-- example: secondReceipt -->
 ```json
-{"added": 0, "duplicates": 6, "filtered": {"excluded": 2, "off_topic": 4}, "received": 12, "task": "sales"}
+{"added": 0, "duplicates": 10, "filtered": {"excluded": 2}, "received": 12, "task": "sales"}
 ```
 
-6 条通过筛选的输入都已出现过。`info` 应显示总数 5、通过 1、待审 4、排除 0。重复导入会保留首次证据和审核状态。
+10 条通过筛选的输入都已出现过。`info` 应显示总数 9、待确认 4、通过 1、待审 4、排除 0。重复导入会保留首次证据和审核状态。
 
 ### 4. 导出已通过的摘要
 
@@ -266,10 +271,12 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 先确认库和任务存在。默认只读，可用 `--name sales_ro` 区分服务。审核、导出、选文和上下文选项见[工具契约](docs/agents.md)。
 
+**多任务 MCP。** 运行 `python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview generic` 生成工作区配置，或把 `preview generic` 换成 `mcp` 启动。首次无需先建库，先调 `list_tasks`。默认可读这个库里的所有任务，限制在单个任务时仍用 `mcp sales`。`--allow-create` 和 `--import-basis synthetic` 分别开放建任务和普通批量导入，后者仅供合成练习。见[权限与两步确认](docs/agents.md#workspace)。
+
 | 入口 | 已实现 | 验证边界 |
 | --- | --- | --- |
 | CLI 与工作台 | 导入、筛选、证据、状态历史、本页摘要与跨页导出 | 已测本机进程、HTTP、WebKit 表单提交和样例布局。下载响应由 HTTP 测试核对，未做跨浏览器验收 |
-| MCP stdio | 单任务工具，默认只读，选文、审核、导出分别开放 | [三款 CLI 实测](docs/host-tests.md)中，Cursor Agent 发现 4 个只读工具。Codex CLI 完成 3 次合成读取，订阅计费未核验 |
+| MCP stdio | 单任务或工作区，默认只读，选文、审核、导出分别开放 | [三款 CLI 实测](docs/host-tests.md)中，Cursor Agent 发现 4 个只读工具。Codex CLI 完成 3 次合成读取，订阅计费未核验 |
 | [Skill](skills/local-review/SKILL.md) 与插件 | 仓库提供流程说明和宿主配置预览 | Skill 未安装，无已发布插件。[腾讯编程 CLI、IDE 与办公桌面版](docs/agents.md#tencent)均仅作配置参考，未联调 |
 | 数据来源 | 本地文件与用户主动选择的获准片段 | 主程序无社交平台连接、在线抓取、实时监控、账号登录、自动互动或发送 |
 
@@ -277,7 +284,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 验证与排错
 
-**先做快速自检。** 在源码根目录运行下面的命令，十三组共 68 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
+**先做快速自检。** 在源码根目录运行下面的命令，十四组共 73 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
 
 <!-- example: quickCheck -->
 ```sh
@@ -288,6 +295,7 @@ python3 -I -S -B verify.py
 
 <!-- example: verify -->
 ```sh
+python3 -I -S -B tests/workspace.py
 python3 -I -S -B tests/check.py
 python3 -I -S -B tests/offline.py
 python3 -I -S -B tests/contracts.py
@@ -303,7 +311,7 @@ python3 -I -S -B tests/connectors.py
 python3 -I -S -B tests/guides.py
 ```
 
-十三组检查覆盖业务与协议、独立进程、渠道契约、浏览器、来源边界、导出、表单权限、工单修订、保留与删除、公开标题读取限制、公告检索契约、连接器离线测试和文档示例。每组应以 `OK` 结束。非 macOS 系统会跳过部分原生测试。详见[验收记录](docs/acceptance.md#zh)。
+十四组检查覆盖业务与协议、独立进程、渠道契约、浏览器、来源边界、导出、表单权限、工单修订、保留与删除、公开标题读取限制、公告检索契约、连接器离线测试和文档示例。每组应以 `OK` 结束。非 macOS 系统会跳过部分原生测试。详见[验收记录](docs/acceptance.md#zh)。
 
 | 现象 | 处理 |
 | --- | --- |

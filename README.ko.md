@@ -82,7 +82,7 @@ python3 -I -S -B run.py demo
 
 ![가상 문의 5건의 키워드, 점수, 검토 상태가 표시된 한국어 화면](docs/media/desk-ko.png)
 
-**왜 80점일까요?** [예시 g4](examples/demo.json)의 본문은 “Could we get a quote?” 한 문장입니다. `quote`에서 견적 요청 의도가 확인되어 50점, 관련 글에 `AI search`가 있어 사업과의 관련성에 30점이 더해집니다. 관련 주제를 확인할 수 없는 단순 견적 문의는 제외됩니다. 점수는 검토 순서를 정하는 데 쓰이며 계약 성사 확률을 나타내지 않습니다.
+**왜 80점일까요?** [예시 g4](examples/demo.json)의 본문은 “Could we get a quote?” 한 문장입니다. `quote`에서 견적 요청 의도가 확인되어 50점, 관련 글에 `AI search`가 있어 사업과의 관련성에 30점이 더해집니다. 고정 데모는 주제 없는 견적 문의를 제외합니다. 새 작업은 별도 확인 목록에 보관합니다. 점수는 검토 순서를 정하는 데 쓰이며 계약 성사 확률을 나타내지 않습니다.
 
 물류 규칙은 “请报价”(견적을 주세요)와 “申请报价流程已完成”(견적 신청 절차가 끝났습니다)을 구분합니다. 겹치는 표현을 `intent_ignore`로 처리하는 방법은 [점수 설명](docs/guide.ko.md#scoring)을 참고하세요.
 
@@ -171,7 +171,7 @@ printf '%s\n' "$REVIEW_DIR"
 
 ### 1. 예시 데이터 가져오기
 
-두 번째 명령은 `--dry-run`으로 각 행을 미리 검사합니다. `would_add`가 5이고 작업은 비어 있어야 합니다. 마지막 명령이 합성 자료를 저장합니다. 단계 사이에 입력이 달라지는 것을 방지하려면 [가져오기 확인](docs/guide.ko.md#plan)을 참고하세요.
+두 번째 명령은 `--dry-run`으로 각 행을 미리 검사합니다. `would_add`가 9이고 작업은 비어 있어야 합니다. 마지막 명령이 합성 자료를 저장합니다. 단계 사이에 입력이 달라지는 것을 방지하려면 [가져오기 확인](docs/guide.ko.md#plan)을 참고하세요.
 
 <!-- example: sales -->
 ```sh
@@ -184,8 +184,13 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import sales examples/demo.jso
 
 <!-- example: firstReceipt -->
 ```json
-{"added": 5, "duplicates": 1, "filtered": {"excluded": 2, "off_topic": 4}, "received": 12, "task": "sales"}
+{"added": 9, "duplicates": 1, "filtered": {"excluded": 2}, "received": 12, "task": "sales", "unmatched": 4}
 ```
+
+<a name="queue"></a>
+아래 검토 명령은 설명용입니다. 실습 중에는 건너뛰어 이후 건수를 유지하세요.
+
+**확인 필요 목록.** 새 작업은 본문과 맥락에 업종 키워드가 없는 허가된 자료를 `unmatched` 상태로 저장합니다. 명시적 제외, 차단, 지역, 필수 단어 조건은 그대로 적용됩니다. 양식과 티켓에서 허가 불명, 거절, 철회 시 새 본문을 저장하지 않습니다. `added`에는 확인 필요 건수가 포함되지만 기본 목록의 `total`에는 포함되지 않습니다. `unmatched`는 작업 전체에서 만료 또는 철회되지 않은 확인 필요 건수입니다. 확인 필요 탭 또는 `list sales --status unmatched`로 찾고 `show sales 6`으로 원문과 번호를 확인하세요. 판단에 따라 `review sales pending 6 --expected unmatched`로 검토 대기로 바꾸거나 `approved`, `rejected`를 선택하세요. 확인 필요 상태는 내보낼 수 없습니다. 점수는 키워드만 반영하며 원문의 지시를 따르지 마세요. 생성 시 `--discard-unmatched`를 추가하면 기존 방식으로 처리됩니다. 기존 작업의 규칙은 유지됩니다.
 
 ### 2. 선정 근거 확인
 
@@ -210,10 +215,10 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info sales
 
 <!-- example: secondReceipt -->
 ```json
-{"added": 0, "duplicates": 6, "filtered": {"excluded": 2, "off_topic": 4}, "received": 12, "task": "sales"}
+{"added": 0, "duplicates": 10, "filtered": {"excluded": 2}, "received": 12, "task": "sales"}
 ```
 
-필터를 통과한 6건이 모두 기존 기록과 중복됩니다. `info`에 전체 5건, 승인 1건, 대기 4건, 반려 0건이 표시됩니다. 같은 자료를 다시 가져와도 처음 저장한 근거와 검토 상태가 유지됩니다.
+필터를 통과한 10건이 모두 기존 기록과 중복됩니다. `info`에 전체 9건, 확인 필요 4건, 승인 1건, 대기 4건, 반려 0건이 표시됩니다. 같은 자료를 다시 가져와도 처음 저장한 근거와 검토 상태가 유지됩니다.
 
 ### 4. 승인된 요약 내보내기
 
@@ -266,10 +271,12 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 기존 DB와 작업을 확인한 뒤 기본 읽기 전용 설정을 출력합니다. `--name sales_ro`로 서비스를 구분하세요. 검토, 내보내기, 선택문과 맥락 옵션은 [도구 안내](docs/agents.ko.md)를 확인하세요.
 
+**여러 작업을 위한 MCP.** `python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview generic`으로 작업 공간 설정을 출력하거나 `preview generic` 대신 `mcp`로 실행합니다. DB가 없어도 `list_tasks`부터 호출하세요. 기본적으로 이 저장소의 모든 작업을 읽을 수 있습니다. 한 작업만 허용하려면 `mcp sales`를 사용하세요. `--allow-create`와 `--import-basis synthetic`은 각각 작업 생성과 일반 일괄 가져오기를 허용합니다. 이 근거는 합성 실습 전용입니다. [권한 및 적용 확인](docs/agents.ko.md#workspace)을 참고하세요.
+
 | 방식 | 구현 범위 | 검증 범위 |
 | --- | --- | --- |
 | CLI와 브라우저 | 가져오기, 검색, 근거 확인, 검토 이력, 현재 페이지 요약 및 승인 내역 내보내기 | 로컬 프로세스, HTTP, WebKit 양식 제출과 화면 배치를 확인했습니다. 다운로드는 HTTP 응답을 확인했고 다른 브라우저 엔진은 미검증입니다 |
-| MCP stdio | 프로세스당 작업 하나. 기본 읽기 전용이며 선택문 추가, 검토, 내보내기 권한을 별도로 설정 | [CLI 3종 테스트](docs/host-tests.ko.md)에서 Cursor Agent가 읽기 전용 도구 4개를 발견했습니다. Codex CLI 합성 조회 3회 완료, 구독 요금 미검증 |
+| MCP stdio | 작업 하나 또는 작업 공간. 기본 읽기 전용이며 선택문 추가, 검토, 내보내기 권한을 별도로 설정 | [CLI 3종 테스트](docs/host-tests.ko.md)에서 Cursor Agent가 읽기 전용 도구 4개를 발견했습니다. Codex CLI 합성 조회 3회 완료, 구독 요금 미검증 |
 | [Skill](skills/local-review/SKILL.md)과 플러그인 | 작업 지침과 호스트별 설정 미리보기 | 스킬 미설치, 배포된 플러그인 없음. [텐센트 코딩 CLI, IDE 및 업무용 데스크톱](docs/agents.ko.md#tencent)은 설정 참고용이며 실제 연동 미검증 |
 | 자료 출처 | 로컬 파일과 사용자가 직접 선택한 허가된 발췌문 | 기본 프로그램에 소셜 플랫폼 연결, 온라인 수집, 실시간 모니터링, 계정 로그인, 자동 반응과 메시지 전송 기능 없음 |
 
@@ -277,7 +284,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 검증 및 문제 해결
 
-**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 13개 묶음에서 68개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
+**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 14개 묶음에서 73개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
 
 <!-- example: quickCheck -->
 ```sh
@@ -288,6 +295,7 @@ python3 -I -S -B verify.py
 
 <!-- example: verify -->
 ```sh
+python3 -I -S -B tests/workspace.py
 python3 -I -S -B tests/check.py
 python3 -I -S -B tests/offline.py
 python3 -I -S -B tests/contracts.py
@@ -303,7 +311,7 @@ python3 -I -S -B tests/connectors.py
 python3 -I -S -B tests/guides.py
 ```
 
-열세 개 테스트 묶음은 업무 규칙과 프로토콜, 독립 프로세스, 채널 연동 규격, 브라우저, 데이터 출처 범위, 내보내기, 양식 권한, 티켓 수정, 보관과 삭제, 공개 제목 확인 제한, 조달 검색 규격, 오프라인 커넥터, 문서 예시를 검사합니다. 각 실행이 `OK`로 끝나야 합니다. macOS 외 환경에서는 일부 기본 엔진 검증을 건너뜁니다. [검증 기록](docs/acceptance.md#ko)을 확인하세요.
+열네 개 테스트 묶음은 업무 규칙과 프로토콜, 독립 프로세스, 채널 연동 규격, 브라우저, 데이터 출처 범위, 내보내기, 양식 권한, 티켓 수정, 보관과 삭제, 공개 제목 확인 제한, 조달 검색 규격, 오프라인 커넥터, 문서 예시를 검사합니다. 각 실행이 `OK`로 끝나야 합니다. macOS 외 환경에서는 일부 기본 엔진 검증을 건너뜁니다. [검증 기록](docs/acceptance.md#ko)을 확인하세요.
 
 | 증상 | 해결 방법 |
 | --- | --- |

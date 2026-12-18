@@ -2,6 +2,10 @@
 
 # 操作手册
 
+本页固定练习用 `--discard-unmatched` 保持示例编号与数量。新任务省略此选项时，获准但未命中业务关键词的内容会进入 `unmatched`，详见[默认队列](../README.md#queue)。
+
+无需迁移旧表。新任务的 `keep_unmatched` 保存在规则中，旧任务没有此标记，继续过滤 `off_topic`。不要用 `v0.1.0` 读新库或快照，它会把待确认混入默认列表，无法按此状态审核，也不识别撤回。运行 `python3 -I -S -B tests/workspace.py --sample` 检查[三语合成数据](../examples/keyword-review.csv)。保留统计默认列表中的询价，待确认统计所有未命中，误收统计默认列表中的无关项。只作回归，不估算准确率。
+
 以下练习从空目录开始，不需要先跑首页的示例。命令只使用仓库内的合成数据。业务命令共享同一个 SQLite 文件，浏览器和 MCP 可以在不连接平台的情况下读取它。
 
 [准备](#setup) · [规则](#profiles) · [输入](#inputs) · [评分与去重](#scoring) · [查询](#queries) · [审核](#review) · [浏览器](#browser) · [MCP](#mcp) · [保存与恢复](#storage) · [排错](#troubleshooting)
@@ -32,11 +36,11 @@ printf '%s\n' "$REVIEW_DIR"
 
 保留输出路径。`mktemp -d` 每次建立一个不同的私有目录，Git 已忽略这类练习目录。所有后续代码块在同一终端执行。全局选项 `--state` 必须位于子命令前。使用已存在的目录时，必须由本人持有、不是符号链接，且不能向组或其他用户开放权限。
 
-只有 `create` 会初始化本地任务库。对错误路径执行查询或启动工作台会返回 `missing_database`，不会创建空库。默认工作台和 MCP 在 SQLite 层只读。
+命令行用 `create` 初始化本地任务库，工作区也可在授权后创建。对错误路径执行查询或启动工作台会返回 `missing_database`，不会创建空库。默认工作台和 MCP 在 SQLite 层只读。
 
 <!-- example: seed -->
 ```sh
-python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create sales geo --discard-unmatched
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import sales examples/demo.json --basis synthetic
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" tasks
 ```
@@ -50,7 +54,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" tasks
 
 <!-- example: lane -->
 ```sh
-python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create lane logistics --region GB --region KR --trigger quote --trigger 견적 --block spam --alias-block vendor
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create lane logistics --region GB --region KR --trigger quote --trigger 견적 --block spam --alias-block vendor --discard-unmatched
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import lane examples/items.csv --basis synthetic
 ```
 
@@ -75,7 +79,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import lane examples/items.csv
 
 <!-- example: custom -->
 ```sh
-python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create focused audit --profiles examples/audit.json --region GB --region CA --trigger audit --trigger quote --block "we offer" --alias-block vendor
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create focused audit --profiles examples/audit.json --region GB --region CA --trigger audit --trigger quote --block "we offer" --alias-block vendor --discard-unmatched
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import focused examples/demo.json --basis synthetic
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 ```
@@ -117,7 +121,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 
 <!-- example: importPlan -->
 ```sh
-python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create inbox geo
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create inbox geo --discard-unmatched
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import inbox examples/items.csv --basis synthetic --dry-run
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info inbox
 ```

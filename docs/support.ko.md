@@ -2,6 +2,8 @@
 
 # 고객 문의 티켓 가져오기, 수정 및 철회
 
+이 안내서의 고정 실습은 예시 번호와 건수를 유지하기 위해 `--discard-unmatched`를 사용합니다. 새 작업에서 이를 생략하면 허가된 키워드 미일치 자료를 `unmatched`로 보관합니다. [기본 목록](../README.ko.md#queue)을 참고하세요.
+
 상담원이 GEO 견적을 언급하고 고객은 가격만 물었습니다. GEO 수요로 볼 수 있을까요? 이 예에서는 해당 티켓을 제외합니다. 허가된 고객 발화만 채점하며 상담원과 시스템 메시지 본문은 근거에서 제외합니다.
 
 로컬 개발판 `0.2.0-dev.20261218`은 가상 자료만으로 검증했습니다. SQLite가 포함된 Python 3.9 이상, UTF-8 터미널과 zsh 또는 Bash를 사용해 소스 루트에서 실행하세요. 별도 설치, 로그인, 키가 필요 없습니다. 대화 원문, 개인 정보, 내부 메모나 인증 정보를 입력하지 마세요.
@@ -46,7 +48,7 @@ python3 -I -S -B run.py intake-demo logistics --kind support
 <!-- example: supportStart -->
 ```sh
 TICKET_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
-python3 -I -S -B run.py --state "${TICKET_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${TICKET_DIR:?}" create sales geo --discard-unmatched
 FIRST="$(python3 -I -S -B run.py --state "${TICKET_DIR:?}" intake sales examples/cases.csv --kind support --source web --basis synthetic | python3 -I -S -B -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d,indent=2),file=sys.stderr); print(d["plan_id"])')"
 ```
 
@@ -104,7 +106,7 @@ python3 -I -S -B run.py --state "${TICKET_DIR:?}" intake sales examples/cases.cs
 <!-- example: supportDesk -->
 ```sh
 DESK_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
-python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo --discard-unmatched
 python3 -I -S -B run.py --state "${DESK_DIR:?}" desk sales --intake-kind support --intake-source web --intake-basis synthetic --allow-review --allow-export
 ```
 

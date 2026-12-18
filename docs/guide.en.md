@@ -2,6 +2,10 @@
 
 # Operator guide
 
+Fixed walkthroughs here use `--discard-unmatched` to preserve example IDs and counts. Omit it for new tasks to retain permitted keyword misses as `unmatched`. See the [default queue](../README.en.md#queue).
+
+No table migration is required. New task rules store `keep_unmatched`. Older tasks without it still filter `off_topic`. Never open upgraded stores or snapshots with `v0.1.0`. Its default list includes misses, its review cannot process them, and it ignores withdrawals. Run `python3 -I -S -B tests/workspace.py --sample` on the [synthetic trilingual data](../examples/keyword-review.csv). 保留 counts inquiries on the default list, 待确认 all misses, and 误收 unrelated default hits. Regression only, with no accuracy estimate.
+
 Start with a fresh directory. You do not need to run the README walkthrough first. These exercises use only synthetic data from this repository. The commands share one SQLite file that the local browser desk and MCP server can read without connecting to any platform.
 
 [Setup](#setup) · [Profiles](#profiles) · [Inputs](#inputs) · [Scoring and duplicates](#scoring) · [Queries](#queries) · [Review](#review) · [Browser](#browser) · [MCP](#mcp) · [Storage](#storage) · [Troubleshooting](#troubleshooting)
@@ -32,11 +36,11 @@ printf '%s\n' "$REVIEW_DIR"
 
 Save the printed path. Each `mktemp -d` call creates a new private directory that Git ignores. Use the same terminal for every block below. Put the global option `--state` before the subcommand. An existing directory must belong to you, have no group or other permissions and not be a symlink.
 
-Only `create` initializes the task store. A query or desk launch on a missing path returns `missing_database` without creating a database. The default desk and MCP sessions open SQLite read-only.
+Use `create` to initialize a store from the CLI. A workspace with creation permission can also initialize it. A query or desk launch on a missing path returns `missing_database` without creating a database. The default desk and MCP sessions open SQLite read-only.
 
 <!-- example: seed -->
 ```sh
-python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create sales geo --discard-unmatched
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import sales examples/demo.json --basis synthetic
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" tasks
 ```
@@ -50,7 +54,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" tasks
 
 <!-- example: lane -->
 ```sh
-python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create lane logistics --region GB --region KR --trigger quote --trigger 견적 --block spam --alias-block vendor
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create lane logistics --region GB --region KR --trigger quote --trigger 견적 --block spam --alias-block vendor --discard-unmatched
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import lane examples/items.csv --basis synthetic
 ```
 
@@ -75,7 +79,7 @@ Here is the complete [examples/audit.json](../examples/audit.json). To adapt it,
 
 <!-- example: custom -->
 ```sh
-python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create focused audit --profiles examples/audit.json --region GB --region CA --trigger audit --trigger quote --block "we offer" --alias-block vendor
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create focused audit --profiles examples/audit.json --region GB --region CA --trigger audit --trigger quote --block "we offer" --alias-block vendor --discard-unmatched
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import focused examples/demo.json --basis synthetic
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 ```
@@ -117,7 +121,7 @@ Preview CSV or JSON against an existing task over a read-only connection. This e
 
 <!-- example: importPlan -->
 ```sh
-python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create inbox geo
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create inbox geo --discard-unmatched
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import inbox examples/items.csv --basis synthetic --dry-run
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info inbox
 ```

@@ -2,6 +2,8 @@
 
 # 客服工单的导入、修订和撤回
 
+本页固定练习用 `--discard-unmatched` 保持示例编号与数量。新任务省略此选项时，获准但未命中业务关键词的内容会进入 `unmatched`，详见[默认队列](../README.md#queue)。
+
 客服问了「需要 GEO 报价吗」，客户只问「多少钱」。这张工单应该命中 GEO 吗？本例会跳过它。只有获准处理的客户发言会参与评分，客服和系统消息的正文不进入证据。
 
 本地开发版 `0.2.0-dev.20261218`，只用自制合成数据验证。需要含 SQLite 的 Python ≥ 3.9、UTF-8 终端和 zsh 或 Bash。从源码根目录运行。无需安装依赖、登录或提供密钥。不要把原始聊天、个人信息、内部备注或凭据交给程序。
@@ -46,7 +48,7 @@ python3 -I -S -B run.py intake-demo logistics --kind support
 <!-- example: supportStart -->
 ```sh
 TICKET_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
-python3 -I -S -B run.py --state "${TICKET_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${TICKET_DIR:?}" create sales geo --discard-unmatched
 FIRST="$(python3 -I -S -B run.py --state "${TICKET_DIR:?}" intake sales examples/cases.csv --kind support --source web --basis synthetic | python3 -I -S -B -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d,indent=2),file=sys.stderr); print(d["plan_id"])')"
 ```
 
@@ -104,7 +106,7 @@ python3 -I -S -B run.py --state "${TICKET_DIR:?}" intake sales examples/cases.cs
 <!-- example: supportDesk -->
 ```sh
 DESK_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
-python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo --discard-unmatched
 python3 -I -S -B run.py --state "${DESK_DIR:?}" desk sales --intake-kind support --intake-source web --intake-basis synthetic --allow-review --allow-export
 ```
 

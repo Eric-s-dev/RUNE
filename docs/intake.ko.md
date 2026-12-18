@@ -2,6 +2,8 @@
 
 # 허가된 양식 내보내기와 철회
 
+이 안내서의 고정 실습은 예시 번호와 건수를 유지하기 위해 `--discard-unmatched`를 사용합니다. 새 작업에서 이를 생략하면 허가된 키워드 미일치 자료를 `unmatched`로 보관합니다. [기본 목록](../README.ko.md#queue)을 참고하세요.
+
 자체 양식이나 자발적 문의에서 필요한 열만 내보내 검토 대기열로 가져옵니다. 사용 목적을 확인하고 개인 자료, 인증 정보, 불필요한 열을 먼저 제거하세요. 허가된 비개인 자료만 사용합니다. 허가 표시는 운영자 진술이며 프로그램에서 권리를 증명할 수 없습니다. 승인해도 연락하지 않습니다.
 
 여러 고객 발화나 순차적인 수정이 있다면 [티켓 흐름](support.ko.md#demo)을 사용하세요. 두 흐름의 같은 번호는 별개입니다. 철회는 처음 사용한 유형과 출처에 적용하세요.
@@ -35,7 +37,7 @@ python3 -I -S -B run.py intake-demo
 <!-- example: intakeDesk -->
 ```sh
 DESK_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
-python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo --discard-unmatched
 python3 -I -S -B run.py --state "${DESK_DIR:?}" desk sales --intake-source web --intake-basis synthetic --allow-review --allow-export
 ```
 
@@ -61,7 +63,7 @@ python3 -I -S -B run.py --state "${DESK_DIR:?}" list sales
 <!-- example: intakeStart -->
 ```sh
 FORM_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
-python3 -I -S -B run.py --state "${FORM_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${FORM_DIR:?}" create sales geo --discard-unmatched
 python3 -I -S -B run.py --state "${FORM_DIR:?}" intake sales examples/inquiries.csv --source web --basis synthetic
 ```
 

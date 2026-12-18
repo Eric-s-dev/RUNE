@@ -2,6 +2,8 @@
 
 # Permitted form exports and withdrawals
 
+Fixed walkthroughs here use `--discard-unmatched` to preserve example IDs and counts. Omit it for new tasks to retain permitted keyword misses as `unmatched`. See the [default queue](../README.en.md#queue).
+
 Turn a minimal export from your own form or incoming inquiry into a review queue. Verify the purpose and remove personal information, authentication data and extra columns before use. Use only permitted non-personal material. Permission flags are operator assertions. RUNE cannot verify entitlement. Approval never contacts anyone.
 
 For multiple customer turns or ordered revisions use the [ticket workflow](support.en.md#demo). The same reference is independent across these workflows. Apply a withdrawal under its original kind and source.
@@ -35,7 +37,7 @@ This creates a separate practice store. Supply both `--intake-source` and `--int
 <!-- example: intakeDesk -->
 ```sh
 DESK_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
-python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo --discard-unmatched
 python3 -I -S -B run.py --state "${DESK_DIR:?}" desk sales --intake-source web --intake-basis synthetic --allow-review --allow-export
 ```
 
@@ -61,7 +63,7 @@ In a trusted source directory, run these commands in the same Bash or zsh sessio
 <!-- example: intakeStart -->
 ```sh
 FORM_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
-python3 -I -S -B run.py --state "${FORM_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${FORM_DIR:?}" create sales geo --discard-unmatched
 python3 -I -S -B run.py --state "${FORM_DIR:?}" intake sales examples/inquiries.csv --source web --basis synthetic
 ```
 

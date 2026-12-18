@@ -2,6 +2,8 @@
 
 # 授权表单与撤回
 
+本页固定练习用 `--discard-unmatched` 保持示例编号与数量。新任务省略此选项时，获准但未命中业务关键词的内容会进入 `unmatched`，详见[默认队列](../README.md#queue)。
+
 把自有表单或主动询问的最小化导出文件转成可审核的记录。先核实用途，移除个人资料、登录信息和多余列。只使用获准处理的非个人资料。文件中的许可是操作者声明，软件无法证明授权。审核通过也不会联系任何人。
 
 如果有同一工单的多条客户发言或有序修订，请使用[工单流程](support.md#demo)。同一编号在两条流程中独立，撤回必须在原来的类型和来源内处理。
@@ -35,7 +37,7 @@ python3 -I -S -B run.py intake-demo
 <!-- example: intakeDesk -->
 ```sh
 DESK_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
-python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo --discard-unmatched
 python3 -I -S -B run.py --state "${DESK_DIR:?}" desk sales --intake-source web --intake-basis synthetic --allow-review --allow-export
 ```
 
@@ -61,7 +63,7 @@ python3 -I -S -B run.py --state "${DESK_DIR:?}" list sales
 <!-- example: intakeStart -->
 ```sh
 FORM_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
-python3 -I -S -B run.py --state "${FORM_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${FORM_DIR:?}" create sales geo --discard-unmatched
 python3 -I -S -B run.py --state "${FORM_DIR:?}" intake sales examples/inquiries.csv --source web --basis synthetic
 ```
 

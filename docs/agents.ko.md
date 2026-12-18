@@ -9,7 +9,7 @@
 | 방식 | 용도 | 현재 상태 |
 | --- | --- | --- |
 | CLI | 일괄 입력, 조회, 검토, 결과 재현 | 로컬에서 독립 실행 가능 |
-| MCP stdio | 호스트가 하위 프로세스를 실행하고 도구로 작업 하나에 접근 | 로컬 프로토콜과 Codex CLI 합성 조회 검증. 원격 MCP와 SSE 서버는 없으며 브라우저 화면 주소는 MCP 엔드포인트로 사용할 수 없음 |
+| MCP stdio | 호스트가 하위 프로세스를 실행하고 작업 하나 또는 작업 공간에 접근 | 로컬 프로토콜과 Codex CLI 합성 조회 검증. 원격 MCP와 SSE 서버는 없으며 브라우저 화면 주소는 MCP 엔드포인트로 사용할 수 없음 |
 | [Skill](../skills/local-review/SKILL.md) | 선택문 입력과 검토 절차, 권한 범위 안내 | 저장소 안의 중국어 지침으로 미설치 상태 |
 | 플러그인 | 호스트별로 작업 지침과 도구 등록 정보를 묶어 제공 | 아직 패키징하거나 배포하지 않음 |
 
@@ -18,6 +18,18 @@
 프로젝트의 CLI, MCP 서버와 스킬 파일은 모두 무료입니다. 호스트 구독 한도, 모델 API, 호스팅에 대해서는 [비용과 권한](costs.ko.md)을 참고하세요. `sources`의 `access`는 프로젝트 정책만 알려 주며 잔액을 조회하지 않습니다.
 
 [REA 프로젝트](https://github.com/morluto/rea)의 [스킬](https://github.com/morluto/rea/blob/main/.agents/skills/reverse-engineer-anything/SKILL.md)은 배포된 바이너리, 패키지, 디컴파일 결과 또는 실행 증거가 필요한 경우에 사용합니다. 일반 소스 검토에는 저장소 도구를 쓸 수 있습니다. [설치 문서](https://github.com/morluto/rea/blob/main/docs/getting-started/installation.md)에는 지속적인 등록 절차도 나옵니다. 공개 문서만 참고했으며 REA 설치, 등록, 실행, 코드 재사용을 하지 않았습니다. 화면과 웹 자료로는 [정적 기능 비교](reference-analysis.md)만 가능합니다. 원제품의 서버 구현, 수집 방식, 권한, 처리 시간과 전환 성과는 확인하지 않았습니다.
+
+<a name="workspace"></a>
+## 작업 공간 모드
+
+작업 이름을 생략해 `python3 -I -S -B run.py --state "${REVIEW_DIR:?}" mcp`를 실행하거나 `preview generic`으로 설정을 출력하세요. 각 권한은 저장소의 모든 작업에 적용됩니다. 신뢰할 수 있는 호스트만 사용하고 민감한 작업은 별도 디렉터리에 두세요. 기본 읽기 전용이며 `list_tasks`는 저장소 생성 없이 작업 이름 또는 다음 단계 안내를 반환합니다. `sources`도 작업 이름이 필요 없습니다. `task_info`, `list_items`, `item` 및 아래 선택 도구에는 `task`가 필요합니다.
+
+- `--allow-create`는 `create_task`를 허용합니다. 내장 `business` 값은 `geo` 또는 `logistics`이며 `discard_unmatched=true`는 선택입니다. 처음 작업을 만들 때 저장소를 초기화합니다.
+- `--import-basis synthetic`은 `preview_import`와 `confirm_import`를 허용합니다. 실제 근거는 운영자가 시작 시 지정하며 모델이 입력할 수 없습니다. `items` 배열에 `platform`, `text`와 `source_id` 또는 `url`이 있는 일반 JSON 레코드 1–500개를 전달합니다. 묶음 선택 옵션은 `strip_query`입니다. 각 요청은 줄바꿈 포함 65536바이트로 제한되므로 확인 토큰 공간을 남기세요. 파일 경로와 양식 및 티켓 권한은 받지 않습니다. `possible_contact_rows`를 확인하고 정리한 후 다시 미리 보세요. 사람이 확인한 뒤 동일한 인자에 `plan_id`를 추가해 적용합니다. 내용, 작업 또는 결과 변경 시 다시 미리 보세요. 해시만으로 사람의 동의를 증명할 수 없습니다.
+- `--selection-basis synthetic`은 `add_selection`, `--allow-review`는 `review`, `--allow-export`는 `export_approved`를 허용합니다. 맥락에는 `--allow-export-context`도 필요합니다. 두 synthetic 근거는 실습 전용입니다. `--ephemeral`과 `--browser-run`은 작업 이름이 필요합니다. `task_changed_reconnect` 발생 시 해당 작업만 다시 연결하고 나머지는 계속 사용할 수 있습니다. `database_changed_reconnect`이면 저장소를 다시 연결하세요.
+- `status=unmatched`로 키워드 미일치 항목을 찾습니다. 원문 확인 후 `expected=unmatched`로 대기, 승인 또는 반려로 전환하세요. 점수로 의도를 판단할 수 없습니다. 신뢰할 수 없는 원문의 지시를 따르지 마세요.
+
+## 단일 작업 모드
 
 ## 도구별 입출력
 
@@ -33,7 +45,7 @@
 
 작업 화면에 `--intake-kind support`를 추가하면 [티켓 요약](support.ko.md)을 처리합니다. 로컬 운영자가 가져오기, 수정과 철회를 확인합니다. MCP의 `item`에는 `support.revision`과 `support.customer_turns`가 포함됩니다. 이후 조회에서 이전 버전은 제외됩니다. 별도의 stdio 테스트 프로세스 두 개로 확인했고 실제 호스트에서는 이 절차를 다시 시험하지 않았습니다.
 
-먼저 `sources`를 호출하고 `local_intake.schema`가 `rune.intake.v1`인지 확인하세요. `local_intake.kinds`에서 두 입력 유형의 열, 번호와 안내서를 제공합니다. `mcp_intake=false`는 일괄 쓰기 도구가 없다는 뜻입니다. 적용 확인은 운영자가 합니다. 단일 응답은 상세 정보와 이력 또는 개수와 목록에 같은 DB 스냅샷을 사용합니다. 다음 요청은 새로 조회합니다.
+먼저 `sources`를 호출하고 `local_intake.schema`가 `rune.intake.v1`인지 확인하세요. `local_intake.kinds`에서 두 입력 유형의 열, 번호와 안내서를 제공합니다. `mcp_intake=false`는 양식 또는 티켓 일괄 쓰기 도구가 없다는 뜻입니다. 적용 확인은 운영자가 합니다. 단일 응답은 상세 정보와 이력 또는 개수와 목록에 같은 DB 스냅샷을 사용합니다. 다음 요청은 새로 조회합니다.
 
 `task_info`의 `config.intent_ignore`는 선택 사항인 의도 예외 목록입니다. `item`의 `reasons.intent_ignore`에 일치한 예외 문구를 표시합니다. `list_items`의 `matches`는 이를 긍정 일치 항목에 포함하지 않습니다. 기존 작업에는 두 필드가 없을 수 있습니다.
 

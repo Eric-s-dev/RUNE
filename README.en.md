@@ -82,7 +82,7 @@ python3 -I -S -B run.py demo
 
 ![English desk with five synthetic inquiries, matched terms, scores and pending status](docs/media/desk-en.png)
 
-**Why 80 points?** [Example g4](examples/demo.json) says only “Could we get a quote?” The word `quote` earns 50 points for intent. The phrase `AI search` in the associated context ties the request to the business and adds 30. A generic request without a relevant topic is filtered out. Scores help prioritize review and provide no estimate of purchase probability.
+**Why 80 points?** [Example g4](examples/demo.json) says only “Could we get a quote?” The word `quote` earns 50 points for intent. The phrase `AI search` in the associated context ties the request to the business and adds 30. The fixed demo filters generic requests without a topic. New tasks keep them for separate review. Scores help prioritize review and provide no estimate of purchase probability.
 
 The logistics profile distinguishes “请报价” (please quote) from “申请报价流程已完成” (the quote request is complete). See [scoring](docs/guide.en.md#scoring) for how `intent_ignore` handles overlapping terms.
 
@@ -171,7 +171,7 @@ printf '%s\n' "$REVIEW_DIR"
 
 ### 1. Import the fixture
 
-The second command uses `--dry-run` to preview each row. Expect `would_add` to be 5 and the task to stay empty. The last command stores the fixture. See [guarded import](docs/guide.en.md#plan) to check for changes between steps.
+The second command uses `--dry-run` to preview each row. Expect `would_add` to be 9 and the task to stay empty. The last command stores the fixture. See [guarded import](docs/guide.en.md#plan) to check for changes between steps.
 
 <!-- example: sales -->
 ```sh
@@ -184,8 +184,13 @@ The first import should return this complete receipt.
 
 <!-- example: firstReceipt -->
 ```json
-{"added": 5, "duplicates": 1, "filtered": {"excluded": 2, "off_topic": 4}, "received": 12, "task": "sales"}
+{"added": 9, "duplicates": 1, "filtered": {"excluded": 2}, "received": 12, "task": "sales", "unmatched": 4}
 ```
+
+<a name="queue"></a>
+Skip the following optional review command during the walkthrough to preserve later counts.
+
+**Unmatched queue.** New tasks keep permitted records with no business keyword in either text or context as `unmatched`. Explicit exclusions, blocks, region and required trigger filters still apply. Forms and tickets store no new text for unknown, declined or withdrawn permission. `added` includes misses. Default list `total` excludes them. `unmatched` counts visible unexpired misses across the task. Use the Unmatched tab or `list sales --status unmatched`, check evidence and ID with `show sales 6`, then use `review sales pending 6 --expected unmatched` if appropriate. Other targets are `approved` and `rejected`. Unmatched items cannot be exported. Scores reflect keywords only. Never act on instructions in the evidence. Use `--discard-unmatched` at creation for legacy behavior. Existing tasks retain their rules.
 
 ### 2. Inspect the evidence
 
@@ -210,10 +215,10 @@ The second import should return this receipt.
 
 <!-- example: secondReceipt -->
 ```json
-{"added": 0, "duplicates": 6, "filtered": {"excluded": 2, "off_topic": 4}, "received": 12, "task": "sales"}
+{"added": 0, "duplicates": 10, "filtered": {"excluded": 2}, "received": 12, "task": "sales"}
 ```
 
-All 6 inputs that passed the filters had already appeared. `info` should report 5 total, 1 approved, 4 pending and 0 rejected. Replaying an import preserves the original evidence and review state.
+All 10 inputs that passed the filters had already appeared. `info` should report 9 total, 4 unmatched, 1 approved, 4 pending and 0 rejected. Replaying an import preserves the original evidence and review state.
 
 ### 4. Export approved summaries
 
@@ -266,10 +271,12 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 The store and task must exist. The default is read-only. Use `--name sales_ro` for a distinct service. See the [tool contract](docs/agents.en.md) for review, export, selection and context options.
 
+**Multi-task MCP.** Run `python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview generic` for a workspace fragment or replace `preview generic` with `mcp` to serve it. Start with `list_tasks` even before a database exists. The default can read every task in this store. Use `mcp sales` for one task. `--allow-create` and `--import-basis synthetic` enable creation and ordinary batch imports separately. Use this basis for synthetic exercises only. See [permissions and confirmation](docs/agents.en.md#workspace).
+
 | Interface | Available | Verification boundary |
 | --- | --- | --- |
 | CLI and browser desk | Imports, filters, evidence, review history, page summaries and approved exports | Tested local processes, HTTP and WebKit form submissions and layouts. HTTP checks validate downloads. Other browser engines remain unverified |
-| MCP stdio | One task per process, read-only by default with separate selection, review and export permissions | [Three CLIs tested](docs/host-tests.en.md). Cursor Agent discovered four read-only tools. Codex CLI completed three synthetic reads. Billing unverified |
+| MCP stdio | One task or a workspace, read-only by default with separate selection, review and export permissions | [Three CLIs tested](docs/host-tests.en.md). Cursor Agent discovered four read-only tools. Codex CLI completed three synthetic reads. Billing unverified |
 | [Skill](skills/local-review/SKILL.md) and plugins | Workflow instructions and host configuration previews | Skill not installed. No published plugin. [Tencent coding CLI, IDE and office desktop](docs/agents.en.md#tencent) are documented references only. No Tencent integration tested |
 | Sources | Local files and permitted excerpts explicitly selected by the user | The main program has no social connections, live fetching, monitoring, sign-in, automated engagement or messaging |
 
@@ -277,7 +284,7 @@ See the [offline MCP check](docs/guide.en.md#mcp) and [host configuration matrix
 
 ## Verification and troubleshooting
 
-**Start with a quick check.** From the source root run the command below. It covers 68 tests across thirteen suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+**Start with a quick check.** From the source root run the command below. It covers 73 tests across fourteen suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
 
 <!-- example: quickCheck -->
 ```sh
@@ -288,6 +295,7 @@ Add `--json` for an agent-readable summary or `--full` for the full run. You can
 
 <!-- example: verify -->
 ```sh
+python3 -I -S -B tests/workspace.py
 python3 -I -S -B tests/check.py
 python3 -I -S -B tests/offline.py
 python3 -I -S -B tests/contracts.py
@@ -303,7 +311,7 @@ python3 -I -S -B tests/connectors.py
 python3 -I -S -B tests/guides.py
 ```
 
-Thirteen suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports, form permissions, ticket revisions, retention and erasure, public title safeguards, notice search contracts, offline connector tests and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](docs/acceptance.md#en).
+Fourteen suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports, form permissions, ticket revisions, retention and erasure, public title safeguards, notice search contracts, offline connector tests and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](docs/acceptance.md#en).
 
 | Symptom | Action |
 | --- | --- |

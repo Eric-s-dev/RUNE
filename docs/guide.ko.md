@@ -2,6 +2,10 @@
 
 # 사용 설명서
 
+이 안내서의 고정 실습은 예시 번호와 건수를 유지하기 위해 `--discard-unmatched`를 사용합니다. 새 작업에서 이를 생략하면 허가된 키워드 미일치 자료를 `unmatched`로 보관합니다. [기본 목록](../README.ko.md#queue)을 참고하세요.
+
+기존 테이블을 마이그레이션하지 않습니다. 새 작업 규칙에 `keep_unmatched`를 저장합니다. 이 항목이 없는 기존 작업은 `off_topic`을 계속 제외합니다. `v0.1.0`은 미일치 건을 기본 목록에 표시하고 해당 상태를 검토하지 못하며 철회도 인식하지 못하므로 새 DB나 스냅샷을 열지 마세요. `python3 -I -S -B tests/workspace.py --sample`로 [3개 언어 합성 자료](../examples/keyword-review.csv)를 확인하세요. 保留는 기본 목록의 실제 문의, 待确认은 모든 미일치 건, 误收는 기본 목록의 무관한 항목입니다. 회귀 검사 전용이며 정확도 추정치는 제공하지 않습니다.
+
 빈 디렉터리에서 시작하는 실습입니다. README 실습을 미리 실행할 필요는 없습니다. 이 저장소의 가상 데이터만 사용합니다. 명령줄, 로컬 브라우저 화면, MCP 서버가 하나의 SQLite 파일을 공유하며 외부 플랫폼에 연결할 필요가 없습니다.
 
 [준비](#setup) · [업종별 설정](#profiles) · [입력](#inputs) · [점수와 중복](#scoring) · [조회](#queries) · [검토](#review) · [브라우저](#browser) · [MCP](#mcp) · [저장과 복원](#storage) · [문제 해결](#troubleshooting)
@@ -32,11 +36,11 @@ printf '%s\n' "$REVIEW_DIR"
 
 출력된 경로를 보관하세요. `mktemp -d`는 실행할 때마다 Git이 무시하는 새 개인용 디렉터리를 만듭니다. 이후 명령은 모두 같은 터미널에서 실행합니다. 전역 옵션 `--state`는 하위 명령 앞에 둡니다. 기존 디렉터리를 사용할 경우 본인 소유여야 하며 그룹과 다른 사용자에게 권한이 없어야 합니다. 심볼릭 링크는 사용할 수 없습니다.
 
-로컬 작업 저장소는 `create`로만 초기화됩니다. 없는 경로에서 조회하거나 작업 화면을 열면 빈 데이터베이스를 만들지 않고 `missing_database`를 반환합니다. 기본 작업 화면과 MCP는 SQLite를 읽기 전용으로 엽니다.
+CLI에서는 `create`로 저장소를 초기화합니다. 권한이 있는 작업 공간에서도 생성할 수 있습니다. 없는 경로에서 조회하거나 작업 화면을 열면 빈 데이터베이스를 만들지 않고 `missing_database`를 반환합니다. 기본 작업 화면과 MCP는 SQLite를 읽기 전용으로 엽니다.
 
 <!-- example: seed -->
 ```sh
-python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create sales geo --discard-unmatched
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import sales examples/demo.json --basis synthetic
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" tasks
 ```
@@ -50,7 +54,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" tasks
 
 <!-- example: lane -->
 ```sh
-python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create lane logistics --region GB --region KR --trigger quote --trigger 견적 --block spam --alias-block vendor
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create lane logistics --region GB --region KR --trigger quote --trigger 견적 --block spam --alias-block vendor --discard-unmatched
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import lane examples/items.csv --basis synthetic
 ```
 
@@ -75,7 +79,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import lane examples/items.csv
 
 <!-- example: custom -->
 ```sh
-python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create focused audit --profiles examples/audit.json --region GB --region CA --trigger audit --trigger quote --block "we offer" --alias-block vendor
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create focused audit --profiles examples/audit.json --region GB --region CA --trigger audit --trigger quote --block "we offer" --alias-block vendor --discard-unmatched
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import focused examples/demo.json --basis synthetic
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 ```
@@ -117,7 +121,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 
 <!-- example: importPlan -->
 ```sh
-python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create inbox geo
+python3 -I -S -B run.py --state "${REVIEW_DIR:?}" create inbox geo --discard-unmatched
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import inbox examples/items.csv --basis synthetic --dry-run
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info inbox
 ```

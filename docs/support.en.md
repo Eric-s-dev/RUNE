@@ -2,6 +2,8 @@
 
 # Import, revise and withdraw support tickets
 
+Fixed walkthroughs here use `--discard-unmatched` to preserve example IDs and counts. Omit it for new tasks to retain permitted keyword misses as `unmatched`. See the [default queue](../README.en.md#queue).
+
 A staff reply mentions GEO and a quote. The customer only asks about price. Should this count as GEO demand? RUNE skips the ticket. Only permitted customer turns affect scoring. Staff and system message text stays out of evidence.
 
 Local development version `0.2.0-dev.20261218`, tested with synthetic data only. Start at the source root with Python ≥ 3.9 including SQLite, a UTF-8 terminal and zsh or Bash. No dependencies to install, login or keys. Keep raw chats, personal information, internal notes and credentials out of all inputs.
@@ -46,7 +48,7 @@ Create a new private practice directory inside the repository. Each preview prin
 <!-- example: supportStart -->
 ```sh
 TICKET_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
-python3 -I -S -B run.py --state "${TICKET_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${TICKET_DIR:?}" create sales geo --discard-unmatched
 FIRST="$(python3 -I -S -B run.py --state "${TICKET_DIR:?}" intake sales examples/cases.csv --kind support --source web --basis synthetic | python3 -I -S -B -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d,indent=2),file=sys.stderr); print(d["plan_id"])')"
 ```
 
@@ -104,7 +106,7 @@ Expect 2 visible records, 0 approved exports and 3 confirmed batches. The last c
 <!-- example: supportDesk -->
 ```sh
 DESK_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
-python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo
+python3 -I -S -B run.py --state "${DESK_DIR:?}" create sales geo --discard-unmatched
 python3 -I -S -B run.py --state "${DESK_DIR:?}" desk sales --intake-kind support --intake-source web --intake-basis synthetic --allow-review --allow-export
 ```
 
