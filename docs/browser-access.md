@@ -42,6 +42,14 @@
 | [Coder Agents](https://coder.com/docs/coder-agents/tools) · [MCP](https://coder.com/docs/coder-agents/bring-your-own-mcp-servers) | 与 Qoder 分开核实。文档覆盖工作区工具和自带 MCP，未确认通用浏览器选文桥。 |
 | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/browser-use.zh.md) | 官方仓库说明 `dsh-browser-use` 需要显式启用实验性提供方，初始引擎为 Chromium。未安装，未验证当前环境。 |
 
+## 后台浏览器候选与来源
+
+- [Aside 官方文档](https://docs.aside.com/help/how-aside-works)介绍后台任务和可观察的活动面板，[开发者接口](https://docs.aside.com/help/developers)包含 CLI、MCP 和 REPL。核验过一份旧版签名 CLI 与本机技能的静态对应关系。无法确定原始下载渠道及对应的历史制品校验值，因此未执行。使用已有会话可能暴露登录状态，需要独立空白环境和来源明确的授权。
+
+- [ego(lite)](https://lite.ego.app/) 是名称相近的候选。其 [Space](https://www.egolite.ai/document/en/docs/space) 可以分开任务标签页，但可能共享登录。macOS 版使用有界面浏览器。没有确认本机安装、无头运行、关盖后继续或与 RUNE 联调成功。
+
+- [独立的 WebKit 标题核对](title-bridge.md)只针对欧盟采购固定链接。2026-12-18 KST 的一次匿名尝试未通过，未导入数据。没有对上面 11 个社交平台进行自动化测试。
+
 ## 浏览器自身的验证边界
 
 本机 WebKit 实测了手动选文和固定合成 HTML。可选扩展依据 Chrome 的 [contextMenus](https://developer.chrome.com/docs/extensions/reference/api/contextMenus)、[tabs](https://developer.chrome.com/docs/extensions/reference/api/tabs)、[消息传递](https://developer.chrome.com/docs/extensions/develop/concepts/messaging)和[工作进程生命周期](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle)。测试使用 JavaScriptCore 合成事件。Chrome 权限提示、菜单行为、工作进程退出时序和目标平台兼容性均未实测。

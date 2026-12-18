@@ -17,6 +17,32 @@ python3 -I -S -B run.py doctor
 
 `--host workbuddy` 可只检查一个配置片段。`previews_only` 是静态配置检查，`external_hosts_tested` 始终为假。无宿主调用、注册、网络或模型调用。若遇 `doctor_write_boundary` 或 `doctor_mismatch`，暂停接入，检查源码版本、权限和测试结果。
 
+<a name="observe"></a>
+## 2026-12-18 KST 复核
+
+- 两个原生 CLI 均通过 Apple 签名、开发者团队和程序标识检查。隔离环境拒绝读写外部标记、绑定端口和连接回环，5 条合成样本正常。当前脚本还固定了配置与样例的文件摘要，定制副本不能用于宿主验收。
+
+- Codex `0.178.0` 识别进程配置并初始化。`mcpServerStatus/list` 返回 `-32603`，托管偏好无法同步。官方的 `mcpServer/tool/call` 需要线程已配置的服务。未启动线程、降低隔离强度或调用工具。
+
+- Claude Code `2.1.349` 的应用包路径经单独核验。临时项目识别成功，停在 `pending_approval`。未批准、未登录。当前脚本也识别这种签名包目录。Cursor Agent 此前的结果仍只到发现工具。此次无法独立验证 JavaScript 包来源，未再启动。Node 的签名只覆盖运行时。
+
+- [Google Antigravity CLI](https://antigravity.google/docs/cli/mcp/) `1.5.32` 仅在隔离中查看版本和本机帮助。`agy mcp` 的帮助列出配置管理操作，没有看到直接业务工具调用命令。未加载 RUNE。
+
+## 用合成任务验证宿主调用
+
+1. 先运行下面的自测。本项目的测试进程分别扮演两种协议的客户端，检查仅发现工具、正确读出、错误参数、越权写入和空目录。测试不证明任何外部宿主已经完成调用。
+
+<!-- example: observedCalls -->
+```sh
+python3 -I -S -B tests/offline.py -k read_only_host_session
+```
+
+2. 只有在独立获准、隔离、禁网的宿主测试环境中，才可让已核验的客户端暂时启动[测试服务](../tests/host_session.py)。使用 Python 绝对路径和独立参数 `-I`、`-S`、`-B`、`tests/host_session.py` 的绝对路径。无需状态目录。拒绝额外参数，数据库只在内存中，播种后切换为只读。遇信任、登录、付费或持久连接提示就停止。
+
+3. 先列出四个只读工具，再通过客户端分别调用 `task_info {}`、`list_items {"region":"CA"}` 和 `item {"id":4}`。期望待审 5 条、地区命中 1 条、4 号证据 `g4` 得 80 分。正常关闭标准输入后，标准错误流只输出统计。检查 `checks_complete=true`、`errors=0`、`successful_calls=3` 和客户端可见结果。中断进程可能没有回执。
+
+4. `external_host_verified=false` 始终保留。客户端自报名称可伪造，服务侧回执只能证明收到符合预期的调用。独立验收需同时核对客户端版本、实际启动环境、收到的返回值和内外两侧的记录，不公开私有路径或对话内容。
+
 ## 已安装客户端的早期检查
 
 2026-12-17 KST · macOS arm64 · Python 3.9.6 · [配置矩阵](agents.md) · [本机协议自测](guide.md#mcp) · [检查脚本](../tests/probe_macos.py)

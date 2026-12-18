@@ -15,6 +15,9 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'tests'))
+import probe_fixtures
+
 PY = Path(sys.executable).resolve()
 SANDBOX = '/usr/bin/sandbox-exec'
 
@@ -77,6 +80,32 @@ def require(condition, code):
         raise Blocked(code)
 
 
+NATIVE = {'codex': ('codex','2DC432GLL2'),
+          'claude': ('com.anthropic.claude-code','Q6L2SF6YDW')}
+
+
+def claude_layout(home, entry):
+    versions = home / '.local/share/claude/versions'
+    if entry.parent == versions and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', entry.name):
+        return True
+    # The version entry in recent distributions is a link to an app bundle.
+    try:
+        parts = entry.relative_to(versions/'bundles').parts
+    except ValueError:
+        return False
+    return (len(parts)==5 and parts[1:]==('claude.app','Contents','MacOS','claude')
+            and bool(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+@[0-9a-f]{12}\.[0-9a-f]{8}',parts[0])))
+
+
+def signed_host(name, entry):
+    identifier,team = NATIVE[name]
+    rule = f'anchor apple generic and identifier "{identifier}" and certificate leaf[subject.OU] = "{team}"'
+    check = subprocess.run(['/usr/bin/codesign','--verify','--strict','-R='+rule,str(entry)],
+                           cwd=ROOT,env={'PATH':'/usr/bin:/bin'},stdin=subprocess.DEVNULL,
+                           capture_output=True,timeout=20)
+    require(check.returncode==0,'host_signature_unverified')
+
+
 def host_binary(name, entry):
     # Narrow to the layouts this probe understands. Never run a PATH shim,
     # the IDE, an updater, a shell launcher or an npm package manager.
@@ -89,8 +118,7 @@ def host_binary(name, entry):
         require(entry.name == 'codex' and entry.parents[2] == base
                 and entry.parent.name == 'bin', 'unsupported_codex_layout')
     elif name == 'claude':
-        require(entry.parent == home / '.local/share/claude/versions'
-                and re.fullmatch(r'\d+\.\d+\.\d+', entry.name), 'unsupported_claude_layout')
+        require(claude_layout(home,entry),'unsupported_claude_layout')
     elif name == 'cursor':
         require(entry.name == 'cursor-agent'
                 and entry.parents[1] == home / '.local/share/cursor-agent/versions',
@@ -105,6 +133,8 @@ def host_binary(name, entry):
     with entry.open('rb') as f:
         require(f.read(4) in (b'\xcf\xfa\xed\xfe', b'\xca\xfe\xba\xbe'), 'unsupported_binary')
     require(os.access(entry, os.X_OK), 'missing_execute_permission')
+    if name in NATIVE:
+        signed_host(name,entry)
     return entry, prefix
 
 
@@ -118,7 +148,8 @@ class Probe:
         self.name = name
         self.work = base / 'synthetic project'
         self.work.mkdir(mode=0o700)
-        self.report = dict(host=name, model_turn=False, registration=False, network=False)
+        self.report = dict(host=name, model_turn=False, registration=False, network=False,
+                           native_signature_checked=name in NATIVE)
         self.state = self.work / 'state'
         self.app = self.work / 'demo'
         host, args = host_binary(name, entry)
@@ -187,7 +218,11 @@ class Probe:
             require(path.resolve() == path and path.is_file(), 'unexpected_source')
             destination = self.app / path.relative_to(ROOT)
             destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, destination)
+            relative = path.relative_to(ROOT).as_posix()
+            if relative in probe_fixtures.FIXED:
+                destination.write_bytes(probe_fixtures.pinned(ROOT,relative))
+            else:
+                shutil.copyfile(path, destination)
         command = [str(PY), '-I', '-S', '-B', str(self.app/'run.py'), '--state', str(self.state)]
         self.cli = command
         for args in (['create', 'smoke', 'geo'],

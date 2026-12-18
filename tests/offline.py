@@ -165,6 +165,58 @@ class Acceptance(unittest.TestCase):
                 p.stderr.close()
             self.assertFalse(state.exists())
 
+    def test_read_only_host_session_observes_calls_without_trusting_client_identity(self):
+        # A direct client can inspect the receipt, but cannot prove an external host ran.
+        cli = [*CMD[:-1],str(ROOT/'tests/host_session.py')]
+        def run(messages):
+            with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as d:
+                p = subprocess.run(cli,cwd=d,env={'HOME':d,'TMPDIR':d,'PATH':'/usr/bin:/bin'},
+                                   text=True,input=''.join(json.dumps(m)+'\n' for m in messages),
+                                   capture_output=True,timeout=15)
+                self.assertEqual(p.returncode,0,p.stderr)
+                self.assertEqual(list(Path(d).iterdir()),[])
+                self.assertNotIn('untrusted',p.stderr)
+                return list(map(json.loads,p.stdout.splitlines())),json.loads(p.stderr)
+
+        for modern in (False,True):
+            client = dict(name='untrusted-test',version='untrusted-version')
+            v='2026-07-28' if modern else '2025-11-25'
+            meta = {'io.modelcontextprotocol/protocolVersion':v,
+                    'io.modelcontextprotocol/clientInfo':client,
+                    'io.modelcontextprotocol/clientCapabilities':{}}
+            def call(i,method,**params):
+                if modern:
+                    params['_meta']=meta
+                return dict(jsonrpc='2.0',id=i,method=method,params=params)
+            messages = ([call(1,'server/discover')] if modern else [
+                call(1,'initialize',clientInfo=client,protocolVersion=v,capabilities={}),
+                dict(jsonrpc='2.0',method='notifications/initialized')])
+            messages.append(call(2,'tools/list'))
+            out,audit = run(messages)
+            self.assertEqual(audit['successful_calls'],0)
+            self.assertTrue(audit['discovered'])
+            self.assertFalse(audit['checks_complete'])
+            self.assertEqual(sorted(t['name'] for t in out[-1]['result']['tools']),
+                             ['item','list_items','sources','task_info'])
+            messages.extend([call(3,'tools/call',name='task_info'),
+                             call(4,'tools/call',name='list_items',arguments={'region':'CA'}),
+                             call(5,'tools/call',name='item',arguments={'id':4})])
+            out,audit = run(messages)
+            self.assertTrue(audit['checks_complete'])
+            self.assertEqual(audit['successful_calls'],3)
+            self.assertFalse(audit['external_host_verified'])
+            self.assertEqual(json.loads(out[-1]['result']['content'][0]['text'])['score'],80)
+            out,audit=run(messages+[call(6,'tools/call',name='review',arguments={'note':'untrusted-note'}),
+                                    call(7,'tools/call',name='item',arguments={'id':9999})])
+            self.assertEqual(out[-2]['error']['code'],-32602)
+            self.assertTrue(out[-1]['result']['isError'])
+            self.assertFalse(audit['checks_complete'])
+            self.assertEqual((audit['successful_calls'],audit['errors']),(3,2))
+        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as d:
+            p=subprocess.run(cli+['--state','untrusted'],cwd=d,capture_output=True,timeout=10)
+            self.assertEqual((p.returncode,list(Path(d).iterdir())),(2,[]))
+            self.assertNotIn(b'untrusted',p.stderr)
+
     def test_host_probe_boundaries(self):
         # No host or host profile is involved in the regular suite.
         import importlib.util
@@ -176,6 +228,31 @@ class Acceptance(unittest.TestCase):
                 probe.host_binary(name, Path(sys.executable))
             with self.subTest(name=name), self.assertRaisesRegex(probe.Blocked, 'absolute'):
                 probe.host_binary(name, Path('codex'))
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as d:
+            f = Path(d)/'profiles.json'
+            f.write_text('{"geo":{"include":["private-customization"]}}')
+            with self.assertRaisesRegex(ValueError,'invalid_fixture'):
+                probe.probe_fixtures.pinned(Path(d),f.name)
+            with self.assertRaisesRegex(ValueError,'invalid_fixture'):
+                probe.probe_fixtures.pinned(ROOT,'README.md')
+        home = Path('/private/synthetic-home')
+        versions = home/'.local/share/claude/versions'
+        bundle = versions/'bundles'/'2.1.349@aaaaaaaaaaaa.bbbbbbbb'/'claude.app/Contents/MacOS/claude'
+        for candidate in (versions/'2.1.348',bundle):
+            self.assertTrue(probe.claude_layout(home,candidate))
+        for candidate in (home/'claude',versions/'current',bundle.with_name('other'),
+                          Path(str(bundle).replace('aaaa','xxxx')),Path('/bin/claude')):
+            self.assertFalse(probe.claude_layout(home,candidate))
+        for name,(identifier,team) in probe.NATIVE.items():
+            with patch.object(probe.subprocess,'run',return_value=SimpleNamespace(returncode=1)) as verifier:
+                with self.assertRaisesRegex(probe.Blocked,'host_signature_unverified'):
+                    probe.signed_host(name,bundle)
+                args = verifier.call_args.args[0]
+                self.assertEqual(args[:3],['/usr/bin/codesign','--verify','--strict'])
+                self.assertTrue(all(t in args[3] for t in ('anchor apple generic',identifier,team)))
+                self.assertEqual(args[4],str(bundle))
         self.assertEqual(probe.READ_ONLY, ['item','list_items','sources','task_info'])
         for wording, expected in [
                 ('No MCP servers configured (expected in .cursor/mcp.json or ~/.cursor/mcp.json)', True),

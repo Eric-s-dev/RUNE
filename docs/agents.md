@@ -74,7 +74,7 @@
 
 ## 腾讯产品与版本对照
 
-**2026-12-17 KST 核对公开文档，未在宿主实测。** [腾讯云更名公告](https://cloud.tencent.com/announce/detail/2609)自北京时间 2026-12-16 起生效。Tencent CodeBuddy 改名为 Tencent WorkBuddy Code，终端逐步更名。CLI [v2.191.3 发布记录](https://www.workbuddy.ai/docs/zh/cli/release-notes/v2.191.3)仍写 CodeBuddy Code CLI。这里的版本号只标识那次发布。无法由该公告推导桌面版、CLI 和 IDE 共用配置，也无法确定本机版本。
+**2026-12-18 KST 核对公开文档，未在宿主实测。** [腾讯云更名公告](https://cloud.tencent.com/announce/detail/2609)自北京时间 2026-12-16 起生效。Tencent CodeBuddy 改名为 Tencent WorkBuddy Code，终端逐步更名。CLI [v2.191.3 发布记录](https://www.workbuddy.ai/docs/zh/cli/release-notes/v2.191.3)仍写 CodeBuddy Code CLI。这里的版本号只标识那次发布。无法由该公告推导桌面版、CLI 和 IDE 共用配置，也无法确定本机版本。
 
 1. **编程 CLI。** [WorkBuddy 域名下的 MCP 指南](https://www.workbuddy.ai/docs/zh/cli/mcp)与 [CodeBuddy 域名下的同页](https://www.codebuddy.cn/docs/cli/mcp)描述 CLI。`user` 推荐 `~/.codebuddy/.mcp.json`，`project` 推荐项目根目录的 `.mcp.json`。`local` 按工作区记录在 `~/.codebuddy.json#/projects/<workspace_path>`。其中 `#` 后面的是文档中的 JSON 定位符。同名服务优先级为 `local > project > user`。同一作用域按优先级读取首个已有文件。交互模式下，**项目级**服务器首次连接要审批。离线检查遇到审批提示时，停止并记录。[首次运行状态](https://www.workbuddy.ai/docs/zh/cli/mcp-first-run-status)的 `mcp_status` 是加载进度，不能证明审批或工具调用成功。
 

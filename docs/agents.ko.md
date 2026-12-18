@@ -74,7 +74,7 @@
 
 ## 텐센트 제품 및 버전 구분
 
-**2026-12-17 KST 기준 공개 문서만 확인했습니다. 실제 호스트 테스트는 하지 않았습니다.** [텐센트 클라우드 공지](https://cloud.tencent.com/announce/detail/2609)에 따라 베이징 시간 2026-12-16부터 Tencent CodeBuddy 명칭이 Tencent WorkBuddy Code로 바뀌며 클라이언트에는 순차 반영됩니다. [v2.191.3 릴리스 기록](https://www.workbuddy.ai/docs/zh/cli/release-notes/v2.191.3)에는 CodeBuddy Code CLI 명칭이 남아 있습니다. 버전은 해당 릴리스만 가리킵니다. 공지만으로는 데스크톱, CLI와 IDE의 설정 공유 여부나 설치된 버전을 알 수 없습니다.
+**2026-12-18 KST 기준 공개 문서만 확인했습니다. 실제 호스트 테스트는 하지 않았습니다.** [텐센트 클라우드 공지](https://cloud.tencent.com/announce/detail/2609)에 따라 베이징 시간 2026-12-16부터 Tencent CodeBuddy 명칭이 Tencent WorkBuddy Code로 바뀌며 클라이언트에는 순차 반영됩니다. [v2.191.3 릴리스 기록](https://www.workbuddy.ai/docs/zh/cli/release-notes/v2.191.3)에는 CodeBuddy Code CLI 명칭이 남아 있습니다. 버전은 해당 릴리스만 가리킵니다. 공지만으로는 데스크톱, CLI와 IDE의 설정 공유 여부나 설치된 버전을 알 수 없습니다.
 
 1. **코딩 CLI.** [MCP 가이드](https://www.workbuddy.ai/docs/zh/cli/mcp)와 [CodeBuddy 도메인의 안내](https://www.codebuddy.cn/docs/cli/mcp)는 CLI 문서입니다. `user`의 권장 위치는 `~/.codebuddy/.mcp.json`이며 `project`는 프로젝트 최상위의 `.mcp.json`입니다. `local` 설정은 작업 공간별로 `~/.codebuddy.json#/projects/<workspace_path>`에 기록합니다. `#` 뒤는 문서에서 쓰는 JSON 포인터입니다. 같은 이름은 `local > project > user` 순으로 우선합니다. 같은 범위에서는 우선순위에 따라 존재하는 첫 파일을 읽습니다. 대화형 환경에서 **프로젝트 범위** 서버는 처음 연결할 때 승인이 필요합니다. 오프라인 검토 중 승인 요청이 뜨면 중단하고 기록하세요. [최초 실행 상태](https://www.workbuddy.ai/docs/zh/cli/mcp-first-run-status)의 `mcp_status`는 로딩 진행을 표시하며 승인이나 도구 호출 성공을 보증하지 않습니다.
 

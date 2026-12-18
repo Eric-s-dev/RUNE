@@ -22,7 +22,7 @@ python3 -I -S -B tests/guides.py
 | Suite | Tests | Result |
 | --- | ---: | --- |
 | [check.py](../tests/check.py) | 35 | OK |
-| [offline.py](../tests/offline.py) | 16 | OK |
+| [offline.py](../tests/offline.py) | 17 | OK |
 | [contracts.py](../tests/contracts.py) | 27 | OK |
 | [browser.py](../tests/browser.py) | 38 | OK |
 | [sources.py](../tests/sources.py) | 16 | OK |
@@ -32,7 +32,7 @@ python3 -I -S -B tests/guides.py
 | [lifecycle.py](../tests/lifecycle.py) | 16 | OK |
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [guides.py](../tests/guides.py) | 26 | OK |
-| **Total** | **262** | **OK** |
+| **Total** | **263** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录

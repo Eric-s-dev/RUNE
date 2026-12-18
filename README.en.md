@@ -232,6 +232,8 @@ The [operator guide](docs/guide.en.md) covers custom profiles, CSV and JSON, sel
 
 Start with a [local self-check](docs/host-tests.en.md#doctor). A temporary synthetic task compares the CLI with two MCP protocol versions and verifies that review writes are refused. Expect `ok` and `unchanged` to be true and `external_hosts_tested` to be false.
 
+The [client call exercise](docs/host-tests.en.md#observe) separates listing tools from reading synthetic evidence. No external client has completed this exercise yet.
+
 <!-- example: doctor -->
 ```sh
 python3 -I -S -B run.py doctor
@@ -249,13 +251,13 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 | CLI and browser desk | Imports, filters, evidence, review history, page summaries and approved exports | Tested local processes, HTTP and WebKit form submissions and layouts. HTTP checks validate downloads. Other browser engines remain unverified |
 | MCP stdio | One task per process, read-only by default with separate selection, review and export permissions | [Three CLIs tested](docs/host-tests.en.md). Cursor Agent discovered four read-only tools. Host tool execution and billing remain unverified |
 | [Skill](skills/local-review/SKILL.md) and plugins | Workflow instructions and host configuration previews | Skill not installed. No published plugin. [Tencent coding CLI, IDE and office desktop](docs/agents.en.md#tencent) are documented references only. No Tencent integration tested |
-| Sources | Local files and permitted excerpts explicitly selected by the user | No platform connections, online fetching, live monitoring, account sign-in, automated engagement or messaging |
+| Sources | Local files and permitted excerpts explicitly selected by the user | The main program has no social connections, live fetching, monitoring, sign-in, automated engagement or messaging |
 
 See the [offline MCP check](docs/guide.en.md#mcp) and [host configuration matrix](docs/agents.en.md). A host may pass tool results to a model. Use the CLI or browser desk for local-only review.
 
 ## Verification and troubleshooting
 
-**Start with a quick check.** From the source root run the command below. It covers 50 tests across eleven suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+**Start with a quick check.** From the source root run the command below. It covers 51 tests across eleven suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
 
 <!-- example: quickCheck -->
 ```sh

@@ -17,6 +17,32 @@ On success, `ok` is true, `records` is 5 and `ca_score` is 80. The [per-request 
 
 Use `--host workbuddy` to check just one generated fragment. `previews_only` covers static configuration checks. `external_hosts_tested` stays false. No registration, host, network or model call occurs. On `doctor_write_boundary` or `doctor_mismatch`, pause setup and check versions, permissions and test results.
 
+<a name="observe"></a>
+## Follow-up on 2026-12-18 KST
+
+- Both native CLIs passed checks for Apple signature, team and program identifier. The sandbox denied external marker reads and writes, binding and loopback connections. The synthetic task held 5 items. The current harness also pins the profile and fixture file digests. Customized copies cannot seed a host check.
+
+- Codex `0.178.0` recognized the process configuration and initialized. `mcpServerStatus/list` returned `-32603` during managed preference synchronization. The documented `mcpServer/tool/call` requires a configured server on a thread. No thread, weaker isolation or tool call followed.
+
+- The Claude Code `2.1.349` application bundle was checked separately. It recognized the disposable project and stopped at `pending_approval`. No approval or sign-in. The current script accepts this signed bundle layout too. Cursor Agent remains at the earlier discovery stage. Its JavaScript bundle was not independently authenticated, so it was not run again. Node’s signature covers the runtime only.
+
+- For [Google Antigravity CLI](https://antigravity.google/docs/cli/mcp/) `1.5.32` the isolated probe checked version and local help only. `agy mcp` listed management operations and showed no direct business tool command. It did not load RUNE.
+
+## Check client calls with synthetic data
+
+1. First run this self-test. Project tests act as clients for two protocols. They exercise discovery without calls, valid reads, invalid input, unauthorized writes and an empty work directory. These checks cannot establish that an external host completed the calls.
+
+<!-- example: observedCalls -->
+```sh
+python3 -I -S -B tests/offline.py -k read_only_host_session
+```
+
+2. In a separately authorized, network-denied client sandbox only, point a verified client temporarily at [the test server](../tests/host_session.py). Use an absolute Python executable with separate arguments `-I`, `-S`, `-B` and the absolute path to `tests/host_session.py`. No state directory. Additional arguments are refused. The in-memory database becomes read-only after seeding. Stop on trust, login, billing or persistent connection prompts.
+
+3. Discover the four read-only tools, then call `task_info {}`, `list_items {"region":"CA"}` and `item {"id":4}` from the client. Expect five pending records, one regional result and item 4 with evidence `g4` scoring 80. Normal stdin EOF emits only counters and checks to stderr. Check `checks_complete=true`, `errors=0` and `successful_calls=3` alongside results visible in the client. Forced termination may leave no receipt.
+
+4. `external_host_verified=false` is intentional. Client names are self-declared. A receipt shows only that the server handled the expected calls. For independent acceptance verify client version, launch isolation, returned values and both sides of the exchange. Keep local paths and conversations private.
+
 ## Previous checks on installed clients
 
 2026-12-17 KST · macOS arm64 · Python 3.9.6 · [Configuration matrix](agents.en.md) · [Local protocol check](guide.en.md#mcp) · [Probe](../tests/probe_macos.py)

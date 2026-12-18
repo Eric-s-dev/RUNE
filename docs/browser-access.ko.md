@@ -42,6 +42,14 @@
 | [Coder Agents](https://coder.com/docs/coder-agents/tools) · [MCP](https://coder.com/docs/coder-agents/bring-your-own-mcp-servers) | Qoder와 별개의 제품입니다. 작업공간 도구와 사용자 MCP 연동은 문서화되어 있으나 일반 브라우저 선택문 연결은 확인하지 못했습니다. |
 | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/browser-use.zh.md) | 공식 저장소에서 `dsh-browser-use`와 명시적으로 활성화하는 실험용 제공자를 설명합니다. 초기 엔진은 Chromium입니다. 설치 및 실제 환경 검증은 하지 않았습니다. |
 
+## 백그라운드 브라우저 후보와 출처
+
+- [Aside](https://docs.aside.com/help/how-aside-works)는 백그라운드 작업과 활동 확인을 설명합니다. [개발자 인터페이스](https://docs.aside.com/help/developers)는 CLI, MCP와 REPL입니다. 이전 서명 CLI와 로컬 스킬의 관계는 정적으로 확인했습니다. 원본 다운로드 경로와 해당 버전 배포본의 체크섬을 검증하지 못해 실행하지 않았습니다. 기존 세션에 로그인 정보가 남을 수 있습니다. 비어 있는 격리 환경과 출처별 허가가 필요합니다.
+
+- [ego(lite)](https://lite.ego.app/)는 발음이 유사한 후보입니다. [Space](https://www.egolite.ai/document/en/docs/space)는 작업 탭을 분리하지만 로그인 상태를 공유할 수 있습니다. macOS 버전은 화면이 있는 브라우저입니다. 로컬 설치, 헤드리스 실행, 덮개를 닫은 상태의 실행과 RUNE 연동은 미확인입니다.
+
+- [별도 WebKit 제목 확인](title-bridge.ko.md)은 EU 조달 공고 영구 링크에 한정됩니다. 2026-12-18 KST의 익명 조회 한 번은 실패했고 가져온 자료가 없습니다. 위 소셜 플랫폼 11곳에서 자동화 시험은 진행하지 않았습니다.
+
 ## 브라우저 검증 범위
 
 로컬 WebKit에서 선택문과 고정 가상 HTML을 검증했습니다. 선택 사항인 확장은 Chrome의 [contextMenus](https://developer.chrome.com/docs/extensions/reference/api/contextMenus), [tabs](https://developer.chrome.com/docs/extensions/reference/api/tabs), [메시지 전달](https://developer.chrome.com/docs/extensions/develop/concepts/messaging), [워커 수명](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle) 문서를 참고합니다. JavaScriptCore에서 가상 이벤트로 시험했습니다. Chrome 권한 창과 메뉴 동작, 워커 종료 시점, 대상 플랫폼 호환성은 미검증입니다.

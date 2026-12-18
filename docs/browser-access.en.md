@@ -42,6 +42,14 @@ These are documented capabilities. No external browser agent read a live page. [
 | [Coder Agents](https://coder.com/docs/coder-agents/tools) · [MCP](https://coder.com/docs/coder-agents/bring-your-own-mcp-servers) | This is distinct from Qoder. The docs cover workspace tools and bring-your-own MCP. No general selection bridge was confirmed. |
 | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/browser-use.zh.md) | The project documents `dsh-browser-use` with explicitly enabled experimental providers targeting Chromium initially. Neither installation nor runtime was verified. |
 
+## Background browser candidates and provenance
+
+- [Aside](https://docs.aside.com/help/how-aside-works) describes background tasks and observable activity. [Developer interfaces](https://docs.aside.com/help/developers) include CLI, MCP and REPL. Static checks linked an older signed CLI to the local skill. Its original download channel and corresponding historical artifact checksum were not verified, so it was not launched. Existing sessions can expose signed-in state. Require an isolated fresh environment and specific source permissions.
+
+- [ego(lite)](https://lite.ego.app/) is a possible name match. A [Space](https://www.egolite.ai/document/en/docs/space) can separate task tabs but may share login state. The macOS product uses a visible browser. Local installation, headless operation, closed-lid execution and RUNE integration are unverified.
+
+- The [standalone WebKit check](title-bridge.en.md) is limited to a permanent EU procurement link. The single anonymous attempt on 2026-12-18 KST failed and no data was imported. No automation tests were made against the 11 social platforms.
+
 ## What was tested in the browser
 
 Local WebKit exercised manual selection and fixed synthetic HTML. The optional extension follows Chrome documentation for [contextMenus](https://developer.chrome.com/docs/extensions/reference/api/contextMenus), [tabs](https://developer.chrome.com/docs/extensions/reference/api/tabs), [messaging](https://developer.chrome.com/docs/extensions/develop/concepts/messaging) and [worker lifetime](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle). JavaScriptCore tests used synthetic events. Chrome permission prompts, menu behavior, worker shutdown timing and target platform compatibility remain unverified.
