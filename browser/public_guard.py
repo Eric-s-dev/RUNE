@@ -1,5 +1,6 @@
 """Operator journals. Both EU readers always share one file."""
 from contextlib import contextmanager
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import re
@@ -15,9 +16,26 @@ STOP_END = {'validation_failed','scope_changed','challenge','access_denied','red
             'tls_error','not_found','http_forbidden','http_unauthorized','http_unavailable'}
 
 
-def prior(log, digest, now):
+PLATFORM_END = STOP_END | {'invalid_credential','unsupported_parameter','permission_denied',
+                           'application_restricted','upstream_error'}
+SHORT_FAILURES = {'invalid_credential','http_unauthorized','unsupported_parameter','validation_failed',
+                  'timeout','network_error','tls_error','http_unavailable','response_type','too_large'}
+
+
+def available(at,status,streak,platform):
+    short=status in SAFE_END or (platform and status in SHORT_FAILURES and streak<3)
+    return at+(60 if short else 86400)
+
+
+def timestamp(at):
+    return datetime.fromtimestamp(at,timezone.utc).astimezone().isoformat()
+
+
+def prior(log, digest, now, *, platform=False):
     """Fail closed on an interrupted or damaged ledger. Do not rotate automatically."""
     newest = None
+    streak = 0
+    valid = SAFE_END | (PLATFORM_END if platform else STOP_END)
     raw = log.read(2_000_001)
     core.require(len(raw) < 1_999_000,'guard_full')
     for index,line in enumerate(raw.splitlines(keepends=True)):
@@ -31,14 +49,20 @@ def prior(log, digest, now):
         if index%2==0:
             core.require(row['status']=='started','invalid_guard')
         else:
-            core.require(row['status'] in SAFE_END|STOP_END and row['scope']==newest['scope']
+            core.require(row['status'] in valid and row['scope']==newest['scope']
                          and row['operator']==newest['operator'],'invalid_guard')
+            streak = streak+1 if row['status'] in SHORT_FAILURES else 0
         newest = row
         core.require(row['scope']!=digest,'already_attempted')
     if newest:
         core.require(newest['status']!='started','interrupted_read')
-        interval = 60 if newest['status'] in SAFE_END else 86400
-        core.require(now-newest['at']>=interval,'cooldown')
+        until=available(newest['at'],newest['status'],streak,platform)
+        if now<until:
+            error=core.Problem('cooldown')
+            if platform:
+                error.next_allowed_at=timestamp(until)
+            raise error
+    return streak
 
 
 @contextmanager
@@ -48,7 +72,7 @@ def reserve(folder, actor, report, *, clock=time.time):
 
 
 @contextmanager
-def journal(folder, actor, report, name, *, clock=time.time):
+def journal(folder, actor, report, name, *, clock=time.time, prepare=None):
     """Single operator-owned journal. A reservation is durable before DNS or navigation."""
     core.require(name in ('eu-title','instagram','youtube'),'invalid_journal')
     import fcntl
@@ -73,17 +97,31 @@ def journal(folder, actor, report, name, *, clock=time.time):
             raise core.Problem('busy') from None
         log.seek(0)
         scope = report['scope_digest']
-        prior(log,scope,int(clock()))
+        platform=name!='eu-title'
+        streak=prior(log,scope,int(clock()),platform=platform)
+        # Check cooldown under the file lock before any credential prompt.
+        prepared=prepare() if prepare else None
 
         def record(status):
             row = dict(operator=actor,scope=scope,at=int(clock()),status=status)
             log.write((core.dumps(row)+'\n').encode('ascii'))
             log.flush()
             os.fsync(fd)
+            return row['at']
 
         record('started')
+        failure=None
         try:
-            yield
+            yield prepared
+        except core.Problem as problem:
+            failure=problem
+            raise
         finally:
-            outcome = report['status']
-            record(outcome if outcome in SAFE_END|STOP_END else 'host_error')
+            valid=SAFE_END | (PLATFORM_END if platform else STOP_END)
+            outcome=report['status'] if report['status'] in valid else 'host_error'
+            end=record(outcome)
+            if platform:
+                until=timestamp(available(end,outcome,streak+1,True))
+                report['next_allowed_at']=until
+                if failure is not None:
+                    failure.next_allowed_at=until

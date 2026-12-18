@@ -23,6 +23,10 @@ def parse_http(reply):
             raise core.Problem('redirect')
         codes = {401:'http_unauthorized',403:'http_forbidden',404:'not_found',429:'rate_limited'}
         raise core.Problem(codes.get(status,'http_unavailable' if status>=500 else 'http_error'))
+    return json_body(reply)
+
+
+def json_body(reply):
     media = reply.getheader('Content-Type','').lower()
     require(re.fullmatch(r'application/json(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?',media),'response_type')
     require(reply.getheader('Content-Encoding','identity').lower()=='identity','encoding_denied')

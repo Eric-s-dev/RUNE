@@ -17,11 +17,13 @@ import lifecycle
 import owned_comments as ig
 import platform_read
 import public_guard
+import provider_errors
 import storage
 
 AUTH=('save','status','delete')
 GUARD=Path.home()/'.rune-reads'
-SAFE=public_guard.STOP_END | {
+SAFE=public_guard.PLATFORM_END | {
+    'unexpected_fields','keychain_disabled',
     'invalid_arguments','tty_required','macos_required','keychain_failed','invalid_credential',
     'isolated_posix_python_required','missing_database','unknown_task','private_state_required',
     'set_retention_first','invalid_media','invalid_video','invalid_guard','busy','cooldown',
@@ -94,10 +96,12 @@ def confirm(plan):
 
 def execute(args, plan):
     report=dict(scope_digest=plan['scope_digest'],status='started')
-    secret=credentials.obtain(args.platform,args.keychain)
-    get=platform_read.reader(args.platform,secret,plan['max_requests'])
+    def prepare():
+        secret=credentials.obtain(args.platform,args.keychain)
+        return platform_read.reader(args.platform,secret,plan['max_requests'])
+
     GUARD.mkdir(mode=0o700,exist_ok=True)
-    with public_guard.journal(GUARD,'local',report,args.platform):
+    with public_guard.journal(GUARD,'local',report,args.platform,prepare=prepare) as get:
         try:
             if args.platform=='instagram':
                 result=ig.read(get,args.media)
@@ -106,13 +110,12 @@ def execute(args, plan):
                 require(payload=={'items':[{'status':{'privacyStatus':'public'}}]},'not_public')
                 result=dict(youtube='public_video_check_passed')
             report['status']='verified'
-            return result
         except core.Problem as error:
             code=str(error)
-            mapped={'authorization_required':'login_required','permission_denied':'access_denied',
-                    'application_disabled':'access_denied','upstream_error':'http_error'}.get(code,code)
-            report['status']=mapped if mapped in public_guard.STOP_END else 'validation_failed'
+            report['status']=code if code in public_guard.PLATFORM_END else 'validation_failed'
             raise
+    print(core.dumps(dict(next_allowed_at=report['next_allowed_at'])),file=sys.stderr)
+    return result
 
 
 def main(argv):
@@ -165,7 +168,12 @@ def cli(argv):
         return 130
     except Exception as exc:
         code=str(exc) if isinstance(exc,core.Problem) and str(exc) in SAFE else 'local_error'
-        print(core.dumps(dict(error=code)),file=sys.stderr)
+        receipt=dict(error=code)
+        if isinstance(exc,provider_errors.Failure):
+            receipt.update(exc.details)
+        if isinstance(exc,core.Problem) and hasattr(exc,'next_allowed_at'):
+            receipt['next_allowed_at']=exc.next_allowed_at
+        print(core.dumps(receipt),file=sys.stderr)
         return 2
 
 

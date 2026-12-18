@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 
 import core
 from core import require
-import re
+import provider_errors
 import read_https
 
 HOSTS={'instagram':'graph.instagram.com','youtube':'youtube.googleapis.com'}
@@ -26,7 +26,7 @@ def exchange(channel, platform, path, params, secret):
     channel.sendall(request.encode('ascii'))
     with http.client.HTTPResponse(channel,method='GET') as reply:
         reply.begin()
-        data=read_https.parse_http(reply)
+        data=provider_errors.response(reply,platform,secret)
     # Paging URLs can contain credentials. Retain only the presence of next.
     require(isinstance(data,dict),'invalid_response')
     if platform=='instagram' and isinstance(data.get('paging'),dict):

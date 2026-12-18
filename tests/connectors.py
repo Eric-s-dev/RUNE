@@ -242,7 +242,8 @@ class Live(unittest.TestCase):
                 ig.read(platform_read.reader('instagram',self.secret,5),choice)
         self.feed(dict(error=dict(message=self.secret)))
         self.assertIn('unsafe_response',self.run_cli('instagram','media','--run')[2])
-        with patch.object(credentials,'obtain',side_effect=core.Problem(self.secret)):
+        with patch.object(connect,'GUARD',self.root/'other'), \
+                patch.object(credentials,'obtain',side_effect=core.Problem(self.secret)):
             self.assertIn('local_error',self.run_cli('instagram','media','--run')[2])
 
     def test_keychain_acl_and_no_secret_arguments(self):
@@ -365,6 +366,7 @@ class Live(unittest.TestCase):
         first=json.loads(self.run_cli('instagram','media','--run')[2])
         second=json.loads(self.run_cli('instagram','media','--run')[2])
         self.assertEqual(second['error'],'cooldown')
+        credentials.getpass.getpass.assert_called_once()
         self.assertEqual(first['next_allowed_at'],second['next_allowed_at'])
         end=json.loads((connect.GUARD/'instagram.jsonl').read_text().splitlines()[-1])
         self.assertEqual(datetime.fromisoformat(first['next_allowed_at']).timestamp(),end['at']+60)
