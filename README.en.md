@@ -103,6 +103,13 @@ Filtering runs before deduplication within a task. These counts describe only th
 <a name="channels"></a>
 ## Explore 11 channels offline
 
+[Form and support rehearsals](docs/channels.en.md#rehearse) cover two businesses and seven synthetic routes. Expect `business_runs=14`. Check repeated deliveries, review, withdrawal, erasure and replay without connecting to any platform.
+
+<!-- example: rehearse -->
+```sh
+python3 -I -S -B run.py rehearse all
+```
+
 <!-- example: channelDemo -->
 ```sh
 python3 -I -S -B run.py demo geo --channel all
@@ -266,7 +273,7 @@ See the [offline MCP check](docs/guide.en.md#mcp) and [host configuration matrix
 
 ## Verification and troubleshooting
 
-**Start with a quick check.** From the source root run the command below. It covers 60 tests across twelve suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+**Start with a quick check.** From the source root run the command below. It covers 64 tests across twelve suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
 
 <!-- example: quickCheck -->
 ```sh

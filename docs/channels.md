@@ -60,6 +60,24 @@ python3 -I -S -B run.py contract tiktok --capability authorized_videos --trace
 - 9 个读取契约由[请求编码器](../app/adapters/wire.py)限定域名、路径、参数、方法与分页字段。6 个事件契约只检查已解码载荷。`dispatched` 为 `false`。命令不接收账号和密钥。MCP 只返回内置汇总，外部输入不能通过它进入契约测试。
 - [合成回环测试](../tests/sources.py)把 17 页的路径、请求头和正文仅送到临时本机端口，校验 JSON 编码、大小、字符集、跳转、授权和配额错误。此测试只证明本机协议处理。扩展 HTTP 契约时须更新 `READS` 和逐页回归用例。遇到 `endpoint_changed`、`request_scope_changed` 或 `unexpected_content_type` 时停下核对官方文档。
 
+<a name="rehearse"></a>
+### 从合成事件到撤回
+
+用 `rehearse` 测试内置样例在两个业务中的完整流程。只打开内存库，忽略 `--state`，不读取标准输入、用户文件或账户。需要原版业务配置。通过 CLI 或 MCP 的 `sources` 查看 `local_checks`。这些诊断只能由本地操作者启动，MCP 无调用权限。
+
+<!-- example: rehearsal -->
+```sh
+python3 -I -S -B run.py rehearse all
+python3 -I -S -B run.py rehearse wechat --capability mini_program_inbox --business geo
+python3 -I -S -B run.py rehearse facebook --business logistics
+python3 -I -S -B run.py rehearse douyin
+```
+
+1. 首条应返回 `rune.rehearsal.v1`、`contracts=15`、`business_runs=14`。快手、TikTok 映射表和 Facebook 走表单，小红书及微信三条入口走客服。每个唯一客服事件生成一张合成单轮工单。不同渠道使用独立编号。每条路径各测 GEO 与物流。微信和 Facebook 示例各返回一组。抖音示例只验证协议，`contract_only` 路径共八条，`runs` 为空。
+2. 核对 `added=1` 和 `points`。同批次重投不再写入，新批次同编号同正文不再新增。通过后导出一条，撤回后当前列表与后续导出均为空，旧编号无法读取。仅在本次内存库中清除样例后，再次投递仍被阻止。最后撤销合成授权。查看 `committed_windows=3`、`visible_after_hold=0` 和 `replay_after_erasure_blocked=true`。
+3. [演练程序](../app/rehearsal.py)固定校验完整样例摘要和每条允许的编号。它在模拟时钟下验证应用、资源、地区、用途、字段、有效期和预算。每个窗口只接收完整内置批次。锁内复核与进度、审计、入库共用一次事务。写入或审计失败时回滚。这里的进度只在进程内有效，不代表真实上游游标或回调确认。
+4. `fixture_changed` 时核对原始配置和样例，`grant_expired` 或 `grant_revoked` 时停止，`delivery_gap` 或 `checkpoint_conflict` 时核对顺序与内容。不要替换为实际投递。所有结果保持 `authorization_verified=false`、`network=false`、`persisted=false`。
+
 <a name="callbacks"></a>
 ### 核对授权缺口和回调条件
 

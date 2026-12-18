@@ -5,6 +5,8 @@
 
 ## 0.2.0 · 未发布
 
+- [入站演练](docs/channels.md#rehearse)用 3 条表单路径和 4 条客服路径分别跑 GEO 和物流。14 组内存演练均验证审批、导出、撤回、清除和重放。其余 8 条只检查契约。
+
 - [请求范围与回调检查](docs/channels.md#callbacks)核对 9 条读取和 6 类事件，增加合成地址校验、时间窗口、重放与正文冲突测试。未开通线上回调。
 
 - [调用回执核对](docs/host-tests.md#pair)覆盖 5 个协议版本的 15 次本机读取。`host-check` 检测混用回执、调用乱序、额外工具和超时。外部宿主的业务调用仍为 0。
@@ -39,6 +41,8 @@
 
 ## 0.2.0 · Unreleased
 
+- [Intake rehearsals](docs/channels.en.md#rehearse) cover three form routes and four support routes for both GEO and logistics. All 14 in-memory runs check approval, export, withdrawal, erasure and replay. Eight other routes stop at contract validation.
+
 - [Request and callback checks](docs/channels.en.md#callbacks) cover nine reads and six event types with synthetic challenge, time-window, replay and payload conflict tests. No live callbacks are enabled.
 
 - [Paired receipts](docs/host-tests.en.md#pair) cover 15 local reads across five protocol versions. `host-check` detects mixed receipts, calls out of order, extra tools and timeouts. External host business calls remain at zero.
@@ -72,6 +76,8 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 # RUNE 변경 기록
 
 ## 0.2.0 · 미배포
+
+- [수신 실습](docs/channels.ko.md#rehearse)에서 양식 3개와 상담 4개 경로에 GEO와 물류를 각각 적용했습니다. 메모리 실습 14건 모두 승인, 내보내기, 철회, 삭제, 재전송을 검사했습니다. 나머지 8개는 계약만 확인합니다.
 
 - [요청 범위와 콜백 검사](docs/channels.ko.md#callbacks)에서 읽기 9개와 이벤트 6개를 확인했습니다. 가상 주소 검증, 시간 범위, 재전송, 본문 충돌 테스트를 추가했습니다. 실제 콜백은 연결하지 않았습니다.
 

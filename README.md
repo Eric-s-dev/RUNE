@@ -103,6 +103,13 @@ python3 -I -S -B run.py demo logistics
 <a name="channels"></a>
 ## 离线体验 11 个渠道
 
+[表单与客服演练](docs/channels.md#rehearse)使用两个业务和 7 条合成入口。预期 `business_runs=14`。验证同一批次重投、审核、撤回、清除和再次投递，未连接平台。
+
+<!-- example: rehearse -->
+```sh
+python3 -I -S -B run.py rehearse all
+```
+
 <!-- example: channelDemo -->
 ```sh
 python3 -I -S -B run.py demo geo --channel all
@@ -266,7 +273,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 验证与排错
 
-**先做快速自检。** 在源码根目录运行下面的命令，十二组共 60 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
+**先做快速自检。** 在源码根目录运行下面的命令，十二组共 64 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
 
 <!-- example: quickCheck -->
 ```sh

@@ -60,6 +60,24 @@ python3 -I -S -B run.py contract tiktok --capability authorized_videos --trace
 - The [request encoder](../app/adapters/wire.py) restricts the nine read contracts by host, path, parameter, method and cursor. Six event contracts check decoded payloads only. `dispatched` is `false`. The commands accept no account or secret. MCP returns only bundled summaries and accepts no external contract data.
 - [Synthetic loopback tests](../tests/sources.py) send the path, headers and body for 17 pages only to a temporary local port. They check encoding, size, charset, redirects, authorization and quota errors. This verifies local protocol handling only. Update `READS` and page-level tests for new HTTP contracts. Stop and recheck the documentation on `endpoint_changed`, `request_scope_changed` or `unexpected_content_type`.
 
+<a name="rehearse"></a>
+### From a synthetic delivery to withdrawal
+
+Use `rehearse` with the original profiles and bundled fixtures. It uses memory only, ignores `--state` and reads no stdin, user files or accounts. Inspect `local_checks` via CLI or MCP `sources`. Only a local operator can launch the diagnostics. MCP cannot call them.
+
+<!-- example: rehearsal -->
+```sh
+python3 -I -S -B run.py rehearse all
+python3 -I -S -B run.py rehearse wechat --capability mini_program_inbox --business geo
+python3 -I -S -B run.py rehearse facebook --business logistics
+python3 -I -S -B run.py rehearse douyin
+```
+
+1. Expect `rune.rehearsal.v1`, `contracts=15` and `business_runs=14` from the first command. Kuaishou, mapped TikTok sheets and Facebook exercise forms. Xiaohongshu and three WeChat routes exercise support. Each unique inquiry becomes a standalone synthetic one-turn ticket with a channel-specific reference. Each route runs GEO and logistics. The WeChat and Facebook examples each return one run. Douyin checks only the protocol. Eight `contract_only` routes have empty `runs`.
+2. Check `added=1` and `points`. A repeated delivery skips the write. Identical records in a new delivery add nothing. Local approval yields one export. After withdrawal, the list and subsequent exports are empty and the old ID is inaccessible. Replay remains blocked after erasing the synthetic row in memory. Finally the exercise revokes its synthetic grant. Look for `committed_windows=3`, `visible_after_hold=0` and `replay_after_erasure_blocked=true`.
+3. The [exercise](../app/rehearsal.py) pins full fixture digests and each permitted reference. A test clock controls application, resource, region, purpose, fields, validity and budgets. A window accepts only a complete bundled batch. The in-lock check, checkpoint, audit and intake share one transaction. Storage or audit failure rolls everything back. The checkpoint lasts only for this exercise and establishes no upstream cursor or delivery acknowledgement.
+4. On `fixture_changed`, check the original profiles and samples. Stop on `grant_expired` or `grant_revoked`. Check order and content on `delivery_gap` or `checkpoint_conflict`. Never substitute live events. All results retain `authorization_verified=false`, `network=false` and `persisted=false`.
+
 <a name="callbacks"></a>
 ### Check missing permissions and callback conditions
 

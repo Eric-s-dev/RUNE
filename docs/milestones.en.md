@@ -24,6 +24,8 @@ For the next trial, confirm scope and data flow for the exact version. With owne
 
 ## 3　Synthetic channel tests complete, zero live connections
 
+[Intake rehearsals](channels.en.md#rehearse) cover three form routes and four support routes for both GEO and logistics. All 14 in-memory runs check approval, export, withdrawal, erasure and replay. Eight other routes stop at contract validation.
+
 [Request and callback checks](channels.en.md#callbacks) cover nine reads and six event types with synthetic challenge, time-window, replay and payload conflict tests. No live callbacks are enabled.
 
 Start with [browser inputs](browser.en.md) and [site restrictions](browser-access.en.md). People may submit non-personal excerpts they have permission to store. A single-page handoff requires explicit automation rights, a separate grant, rate limits, cancellation and audit. The handoff exercise used synthetic pages only. External browser agents remain unverified. One independent [public WebKit title check](title-bridge.en.md) stopped on refusal. The [TED category search](ted-search.en.md) used synthetic responses and loopback HTTP only. Social site automation is off. Stop on login, challenge, throttling or denial. Accounts may still face restrictions.

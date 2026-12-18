@@ -14,8 +14,10 @@ sys.path.insert(0, str(ROOT / "app"))
 import adapters
 import core
 import feeds
+import ledger
 import mcp
 import ports
+import rehearsal
 from adapters import CONTRACTS, demo_rows, example, lookup, report
 
 CLI = [sys.executable, "-I", "-S", "-B", str(ROOT / "run.py")]
@@ -36,6 +38,188 @@ def body(data, i=0):
 def parsed(platform, data):
     a = lookup(platform, data["capability"])
     return adapters._replay(a, data)[1]
+
+
+class Rehearsal(unittest.TestCase):
+    def setUp(self):
+        for name in ('socket.getaddrinfo','socket.create_connection','socket.socket'):
+            guard = patch(name,side_effect=AssertionError('unexpected_network'))
+            guard.start()
+            self.addCleanup(guard.stop)
+
+    def exercise(self, platform='wechat', capability=None, business='geo'):
+        lab = rehearsal.Exercise(lookup(platform,capability),business)
+        self.addCleanup(lab.close)
+        return lab
+
+    def assert_empty(self,lab):
+        self.assertFalse(lab.db.in_transaction)
+        self.assertFalse(lab.db.execute('SELECT * FROM checkpoints').fetchall())
+        self.assertEqual(core.details(lab.db,rehearsal.TASK)['total'],0)
+        self.assertEqual([row['action'] for row in ledger.events(lab.db,rehearsal.TASK)],['create'])
+
+    def test_all_routes_end_to_end_and_separate_permissions(self):
+        with patch('subprocess.Popen',side_effect=AssertionError('external_process')):
+            summary = rehearsal.rehearse()
+        self.assertEqual(summary['schema'],'rune.rehearsal.v1')
+        self.assertEqual((summary['contracts'],summary['business_runs']),(15,14))
+        self.assertTrue(summary['synthetic'])
+        for k in ('network','connected','persisted','authorization_verified','outreach','external_hosts_tested'):
+            self.assertFalse(summary[k])
+        self.assertEqual({(r['platform'],r['capability']) for r in summary['routes']},set(adapters.INDEX))
+        self.assertEqual({(r['platform'],r['capability']) for r in summary['routes'] if r['runs']},
+                         set(rehearsal.PINNED))
+        for row in summary['routes']:
+            a = lookup(row['platform'],row['capability'])
+            if a.kind not in ('form','inquiry') or a.isolated:
+                self.assertEqual((row['path'],row['runs']),('contract_only',[]))
+                with self.assertRaisesRegex(core.Problem,'contract_only'):
+                    rehearsal.Exercise(a,'geo')
+                continue
+            self.assertEqual([b['business'] for b in row['runs']],['geo','logistics'])
+            for run in row['runs']:
+                self.assertEqual(run['score'],sum(run['points'].values()))
+                self.assertEqual(run['score'],50 if a.platform=='kuaishou' else 100)
+                self.assertEqual((run['added'],run['approved_before_hold'],run['visible_after_hold'],
+                                  run['erased_in_memory'],run['committed_windows']),(1,1,0,1,3))
+                self.assertTrue(run['duplicate_delivery_skipped'] and run['duplicate_record_skipped'])
+                self.assertTrue(run['replay_after_erasure_blocked'] and run['revoked_grant_blocked'])
+                self.assertFalse(run['external_host_verified'])
+        for private in ('fixture-service','demo-operator','service_request','demo-0',
+                        'fixture-owner','looking for','报价','https://','fixture-sheet'):
+            self.assertNotIn(private,core.dumps(summary).lower())
+
+    def test_grant_binds_all_dimensions_and_rules(self):
+        from dataclasses import replace
+        lab = self.exercise('facebook')
+        changes = dict(route=('tiktok','mapped_form_sheet'),resource='other',business='logistics',
+                       fields=('all',), records=('601',), permissions=(), app='other',
+                       owner='another',region='KR',purpose='outreach')
+        for key,value in changes.items():
+            lab.grant.scope = replace(lab.scope,**{key:value})
+            with self.subTest(field=key),self.assertRaisesRegex(core.Problem,'grant_mismatch'):
+                lab.deliver(1)
+            self.assert_empty(lab)
+        lab.grant.scope = lab.scope
+        with lab.db:
+            lab.db.execute("UPDATE tasks SET config='{}'")
+        with self.assertRaisesRegex(core.Problem,'grant_mismatch'):
+            lab.deliver(1)
+        self.assert_empty(lab)
+
+    def test_expiry_and_revocation_are_rechecked_under_write_lock(self):
+        for platform in ('wechat','tiktok'):
+            for reason in ('grant_expired','grant_revoked','fixture_budget_exhausted'):
+                lab = self.exercise(platform)
+                def under_lock():
+                    if lab.db.in_transaction:
+                        if reason=='grant_revoked':
+                            lab.grant.revoked=True
+                        elif reason=='fixture_budget_exhausted':
+                            lab.grant.item_budget=1
+                        else:
+                            return lab.grant.expires
+                    return lab.grant.issued
+                lab.clock=under_lock
+                with self.subTest(platform=platform,reason=reason),self.assertRaisesRegex(core.Problem,reason):
+                    lab.deliver(1)
+                self.assert_empty(lab)
+
+    def test_budget_gaps_duplicate_ack_and_checkpoint_conflict(self):
+        lab = self.exercise('facebook')
+        with self.assertRaisesRegex(core.Problem,'delivery_gap'):
+            lab.deliver(2)
+        with self.assertRaisesRegex(core.Problem,'invalid_delivery'):
+            lab.deliver(True)
+        self.assert_empty(lab)
+        lab.grant.page_budget=2
+        lab.deliver(1)
+        audit = ledger.events(lab.db,rehearsal.TASK)
+        self.assertEqual(lab.deliver(1),{'replayed':True,'added':0})
+        self.assertEqual(ledger.events(lab.db,rehearsal.TASK),audit)
+        with self.assertRaisesRegex(core.Problem,'fixture_budget_exhausted'):
+            lab.deliver(2)
+        with lab.db:
+            lab.db.execute("UPDATE checkpoints SET digest='different'")
+        with self.assertRaisesRegex(core.Problem,'checkpoint_conflict'):
+            lab.deliver(1)
+        self.assertEqual(len(lab.db.execute('SELECT * FROM checkpoints').fetchall()),1)
+        self.assertEqual(core.details(lab.db,rehearsal.TASK)['total'],1)
+
+    def test_checkpoint_rolls_back_with_storage_and_audit_failures(self):
+        for platform in ('xiaohongshu','kuaishou','facebook','wechat'):
+            lab = self.exercise(platform)
+            real = rehearsal.intake._apply
+            def fail_after_rows(*args,**kwargs):
+                real(*args,**kwargs)
+                self.assertTrue(lab.db.in_transaction)
+                self.assertTrue(lab.db.execute("SELECT * FROM leads").fetchone())
+                self.assertTrue(lab.db.execute("SELECT * FROM checkpoints").fetchone())
+                raise core.Problem('simulated_write_failure')
+            with patch.object(rehearsal.intake,'_apply',side_effect=fail_after_rows), \
+                    self.assertRaisesRegex(core.Problem,'simulated_write_failure'):
+                lab.deliver(1)
+            self.assert_empty(lab)
+            with patch.object(ledger,'log',side_effect=core.Problem('audit_unavailable')), \
+                    self.assertRaisesRegex(core.Problem,'audit_unavailable'):
+                lab.deliver(1)
+            self.assert_empty(lab)
+            self.assertEqual(lab.deliver(1)['added'],1)
+            self.assertEqual(lab.db.execute("SELECT count(*) FROM checkpoints").fetchone()[0],1)
+
+    def test_unreviewed_or_incomplete_inputs_stop_before_checkpoint(self):
+        lab = self.exercise('facebook')
+        data = example(lab.adapter)
+        data['pages'][1]['body']['data'][0]['field_data'][0]['values']=['different request']
+        with patch.object(adapters,'example',return_value=data),self.assertRaisesRegex(core.Problem,'fixture_changed'):
+            lab.deliver(1)
+        result,items = adapters._replay(lab.adapter,example(lab.adapter))
+        with self.assertRaisesRegex(core.Problem,'permission_missing'):
+            rehearsal.project(lab.scope,items[:1])
+        for change in [dict(continuation=True),dict(skipped=1)]:
+            with patch.object(adapters,'_replay',return_value=(dict(result,**change),items)), \
+                    self.assertRaisesRegex(core.Problem,'incomplete_window'):
+                lab.deliver(1)
+        self.assert_empty(lab)
+
+    def test_distinct_wechat_routes_and_local_hold_after_revocation(self):
+        refs,sources=set(),set()
+        for cap in ('wechat_customer_service','official_account_inbox','mini_program_inbox'):
+            lab = self.exercise('wechat',cap)
+            lab.deliver(1)
+            evidence = lab.reader.invoke('item',dict(id=1))['evidence']
+            ref = evidence['source_id']
+            refs.add(ref)
+            sources.add(evidence['platform'])
+            core.review(lab.db,rehearsal.TASK,[1],'approved')
+            lab.grant.revoked = True
+            with self.assertRaisesRegex(core.Problem,'grant_revoked'):
+                lab.deliver(2)
+            self.assertEqual(lab.withdraw(ref)['approved_hidden'],1)
+            lab._empty(1)
+        self.assertEqual((len(refs),len(sources)),(3,3))
+
+    def test_cli_never_opens_existing_state_and_mcp_has_no_rehearsal_write(self):
+        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as folder:
+            root=Path(folder)
+            marker=root/'private-state'
+            marker.write_bytes(b'untouched')
+            args=CLI+['--state',str(marker),'rehearse']
+            for extra in [[],['wechat','--capability','official_account_inbox','--business','geo'],
+                          ['instagram'],['tiktok','--capability','authorized_videos']]:
+                child=subprocess.run(args+extra,capture_output=True,timeout=20,check=True,cwd=root,
+                                     input=b'untrusted-marker',env={'HOME':folder,'TMPDIR':folder,'PATH':'/usr/bin:/bin'})
+                self.assertFalse(child.stderr)
+                self.assertNotIn(b'untrusted-marker',child.stdout)
+                self.assertNotIn(str(ROOT).encode(),child.stdout)
+                report=json.loads(child.stdout)
+                self.assertEqual(report['business_runs'],14 if not extra else int(extra[0]=='wechat'))
+            for extra in [['unknown'],['all','--capability','own_mentions'],['wechat','--capability','personal'],
+                          ['facebook','--synthetic-json','-'],['xiaohongshu','--live']]:
+                child=subprocess.run(args+extra,capture_output=True,timeout=10,cwd=root,stdin=subprocess.DEVNULL)
+                self.assertEqual((child.returncode,child.stdout),(2,b''))
+            self.assertEqual((list(root.iterdir()),marker.read_bytes()),([marker],b'untouched'))
+        self.assertNotIn('rehearse',mcp.catalog(True,True,True))
 
 
 class Contracts(unittest.TestCase):

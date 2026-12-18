@@ -60,6 +60,24 @@ python3 -I -S -B run.py contract tiktok --capability authorized_videos --trace
 - [요청 인코더](../app/adapters/wire.py)는 조회 규격 9개의 호스트, 경로, 인자, 메서드, 페이지 필드를 제한합니다. 이벤트 6개는 디코딩된 데이터만 검사합니다. `dispatched` 는 `false` 입니다. 명령은 계정이나 비밀값을 받지 않습니다. MCP는 내장 요약만 반환하며 연동 검사에 외부 데이터를 받지 않습니다.
 - [가상 루프백 테스트](../tests/sources.py)는 17페이지의 경로, 헤더, 본문을 로컬 임시 포트에만 보냅니다. 인코딩, 크기, 문자 집합, 리디렉션, 권한, 한도 오류를 검사합니다. 로컬 프로토콜 처리만 검증합니다. HTTP 규격을 추가할 때 `READS` 와 페이지별 테스트를 갱신하세요. `endpoint_changed`, `request_scope_changed` 또는 `unexpected_content_type` 이면 중지하고 공식 문서를 다시 확인하세요.
 
+<a name="rehearse"></a>
+### 가상 수신부터 철회까지
+
+기본 프로필과 내장 예시로 `rehearse`를 실행합니다. 메모리만 사용하고 `--state`를 무시합니다. 표준 입력, 사용자 파일, 계정은 읽지 않습니다. CLI 또는 MCP의 `sources`에서 `local_checks`를 확인하세요. 로컬 운영자만 진단을 시작할 수 있으며 MCP에는 실행 권한이 없습니다.
+
+<!-- example: rehearsal -->
+```sh
+python3 -I -S -B run.py rehearse all
+python3 -I -S -B run.py rehearse wechat --capability mini_program_inbox --business geo
+python3 -I -S -B run.py rehearse facebook --business logistics
+python3 -I -S -B run.py rehearse douyin
+```
+
+1. 첫 명령은 `rune.rehearsal.v1`, `contracts=15`, `business_runs=14`를 반환합니다. 콰이쇼우, TikTok 매핑 시트와 Facebook은 양식으로, 샤오훙수와 세 가지 WeChat 경로는 상담으로 처리합니다. 고유한 문의별로 채널 전용 번호가 있는 단일 발화 가상 티켓을 만듭니다. 각 경로에서 GEO와 물류를 모두 검사합니다. WeChat과 Facebook 예시는 각각 한 번 실행합니다. 더우인은 프로토콜만 확인합니다. `contract_only` 경로 8개의 `runs`는 비어 있습니다.
+2. `added=1`과 `points`를 확인하세요. 같은 배치 재전송은 쓰기를 건너뛰고 다른 배치의 동일 기록은 추가하지 않습니다. 로컬 승인 후 1건을 내보냅니다. 철회하면 목록과 이후 내보내기가 비고 기존 번호로 조회할 수 없습니다. 메모리에서 가상 행을 삭제한 뒤에도 재전송을 막고 마지막에 가상 권한을 취소합니다. `committed_windows=3`, `visible_after_hold=0`, `replay_after_erasure_blocked=true`를 확인합니다.
+3. [실습 프로그램](../app/rehearsal.py)은 전체 예시의 해시와 허용된 개별 번호를 고정합니다. 가상 시간에 따라 앱, 리소스, 지역, 목적, 필드, 기한, 한도를 확인합니다. 각 처리 단위는 완전한 내장 배치만 받습니다. 잠금 후 재확인, 처리 위치, 감사 기록, 저장을 한 트랜잭션에서 수행합니다. 저장이나 감사 기록에 실패하면 전체를 롤백합니다. 처리 위치는 실습 중에만 유효하며 외부 커서나 실제 수신 확인을 증명하지 않습니다.
+4. `fixture_changed`가 발생하면 원본 설정과 예시를 확인합니다. `grant_expired` 또는 `grant_revoked`가 나오면 중지합니다. `delivery_gap` 또는 `checkpoint_conflict`가 나오면 순서와 내용을 확인합니다. 실제 이벤트로 바꾸지 마세요. 모든 결과는 `authorization_verified=false`, `network=false`, `persisted=false`입니다.
+
 <a name="callbacks"></a>
 ### 필요한 권한과 콜백 조건 확인
 

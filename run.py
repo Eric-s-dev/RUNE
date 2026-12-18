@@ -195,6 +195,11 @@ def parser():
     source = commands.add_parser('sources',help='Show free project access, offline contracts and unavailable live adapters')
     source.add_argument('platform', nargs='?')
     source.add_argument('--capability')
+    lab = commands.add_parser('rehearse', allow_abbrev=False,
+                              help='Check fixed channel fixtures and rehearse inbound review in memory')
+    lab.add_argument('platform', nargs='?', default='all')
+    lab.add_argument('--capability')
+    lab.add_argument('--business',choices=('both','geo','logistics'),default='both')
     contract = commands.add_parser('contract',help='Replay synthetic protocol fixtures without storage or network')
     contract.add_argument('platform', nargs='?', default='all')
     contract.add_argument('--capability')
@@ -421,6 +426,9 @@ def main():
         return
     if args.action == 'sources':
         return ports.sources(args.platform, args.capability)
+    if args.action == 'rehearse':
+        import rehearsal
+        return rehearsal.rehearse(args.platform, args.capability, args.business)
     if args.action == 'contract':
         if args.platform == 'all':
             core.require(not args.example and not args.trace and args.synthetic_json is None

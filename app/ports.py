@@ -71,6 +71,11 @@ def sources(platform=None, capability=None):
     data['local_lifecycle'] = dict(schema='rune.lifecycle.v1',write_interfaces=['cli'],
             retention_days=[1,3650],automatic_purge=False,preview_required=True,
             scopes=['id','withdrawn','expired'],mcp_purge=False,guide='docs/lifecycle.md')
+    # Local diagnostics are discoverable without letting a tool launch programs,
+    # set credentials or perform even synthetic review writes.
+    data['local_checks'] = dict(synthetic_only=True, mcp_callable=False, external_hosts_tested=False,
+            commands={'host-check':dict(schema='rune.host-call.v1',guide='docs/host-tests.md#pair'),
+                      'rehearse':dict(schema='rune.rehearsal.v1',guide='docs/channels.md#rehearse')})
     # One policy for the entire distribution, independent of vendor entitlements.
     data['access'] = dict(license=SPDX, project_fee=0, platform_paywall=False,
                           project_registration_required=False, offline_api_key_required=False,

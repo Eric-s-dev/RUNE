@@ -103,6 +103,13 @@ python3 -I -S -B run.py demo logistics
 <a name="channels"></a>
 ## 11개 채널 오프라인 체험
 
+[양식과 상담 실습](docs/channels.ko.md#rehearse)은 업종 두 가지와 가상 경로 7개를 사용합니다. 예상 결과는 `business_runs=14`입니다. 플랫폼 연결 없이 중복 수신, 검토, 철회, 삭제와 재전송을 확인합니다.
+
+<!-- example: rehearse -->
+```sh
+python3 -I -S -B run.py rehearse all
+```
+
 <!-- example: channelDemo -->
 ```sh
 python3 -I -S -B run.py demo geo --channel all
@@ -266,7 +273,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 검증 및 문제 해결
 
-**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 12개 묶음에서 60개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
+**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 12개 묶음에서 64개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
 
 <!-- example: quickCheck -->
 ```sh

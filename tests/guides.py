@@ -153,7 +153,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(blocks['quickCheck'], 'python3 -I -S -B verify.py')
         names = [Path(shlex.split(line)[-1]).stem for line in blocks['verify'].splitlines()]
         self.assertEqual(names, list(verify.QUICK))
-        self.assertEqual(sum(map(len, verify.QUICK.values())), 60)
+        self.assertEqual(sum(map(len, verify.QUICK.values())), 64)
         for name, cases in verify.QUICK.items():
             tree = ast.parse((ROOT/'tests'/(name+'.py')).read_text('utf-8'))
             methods = {f'{cls.name}.{m.name}' for cls in tree.body if isinstance(cls, ast.ClassDef)
@@ -346,6 +346,35 @@ class Documentation(unittest.TestCase):
         self.assertEqual(sources['local_lifecycle']['write_interfaces'],['cli'])
         self.assertFalse(sources['local_lifecycle']['automatic_purge'])
         self.assertNotIn('--confirm-erase',recipes('docs/lifecycle')['lifePreview'])
+
+    def test_check_recipes_are_offline_and_match_discovery(self):
+        inventory = run.ports.sources()['local_checks']
+        self.assertTrue(inventory['synthetic_only'])
+        self.assertFalse(inventory['external_hosts_tested'] or inventory['mcp_callable'])
+        self.assertTrue(set(inventory['commands']).isdisjoint(run.mcp.catalog(True,True,True)))
+        blocks = recipes('README')
+        prefix = 'python3 -I -S -B run.py '
+        self.assertEqual(blocks['pairedCalls'],prefix+'host-check')
+        self.assertEqual(blocks['rehearse'],prefix+'rehearse all')
+        cases = recipes('docs/channels')['rehearsal'].splitlines()
+        self.assertEqual(cases, [prefix+s for s in (
+            'rehearse all', 'rehearse wechat --capability mini_program_inbox --business geo',
+            'rehearse facebook --business logistics', 'rehearse douyin')])
+        self.assertEqual(recipes('docs/host-tests')['hostPair'].splitlines(),[
+            prefix+'host-check',prefix+'host-check --pair 2025-11-25 | '+prefix+'host-check --verify-pair',
+            prefix+'host-check --preview codex'])
+        self.assertEqual(recipes('docs/channels')['callbackChecks'].splitlines(),[
+            prefix+'contract xiaohongshu --trace',
+            prefix+'contract wechat --capability official_account_inbox --trace',
+            prefix+'sources facebook --capability form_leads'])
+        commands = [('all',), ('wechat','--capability','mini_program_inbox','--business','geo'),
+                    ('facebook','--business','logistics'), ('douyin',)]
+        for args,expected in zip(commands,[14,1,1,0]):
+            result = json.loads(subprocess.check_output(CLI+['rehearse',*args],timeout=20))
+            self.assertEqual((result['schema'],result['business_runs']),
+                             (inventory['commands']['rehearse']['schema'],expected))
+            for key in ('network','connected','persisted','outreach','authorization_verified'):
+                self.assertFalse(result[key])
 
 
 class Walkthrough(unittest.TestCase):
