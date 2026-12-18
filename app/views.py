@@ -393,6 +393,20 @@ def check_query(q, *, page_export=False):
             core.require(value.isascii() and value.isdigit() and len(value) <= 19)
 
 
+def review_return(db, task, raw, ids, expected):
+    if raw is None:
+        return {}
+    args = core.decode(raw)
+    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order'}
+    core.require(isinstance(args,dict) and set(args)==fields and
+                 all(type(v) is (int if k in NUMERIC else str) for k,v in args.items()))
+    page = core.search(db,task,**args)
+    selected = set(ids).intersection(item['id'] for item in page['items'])
+    if args['status'] == expected and page['total']-len(selected) <= args['offset']:
+        args['offset'] = max(0,args['offset']-args['limit'])
+    return args
+
+
 def render(db, task, q, token, basis, writable, demo=None, allow_stop=False, allow_export=False, *,
            guided=None, intake_enabled=False, intake_demo=False):
     # GuidedSample owns an isolated in-memory DB and its own preview transaction.
@@ -413,6 +427,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     result = core.search(db,task,**args)
     params = dict(args,ui=ui)
     csrf = hidden('csrf',token)+hidden('ui',ui)
+    review_fields = csrf + hidden('queue',core.dumps(args)) if writable else ''
     panel = q.get('panel','')
     browser = allow_stop or handoff.has_history(db, task)
     panels = {'':'evidence', 'rules':'rules', 'selection':'permitted', 'channels':'channels',
@@ -441,7 +456,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
         item = core.get(db,task,int(q['id']))
         content = evidence_panel(t,item)
         if writable and (guided is not None or (intake_enabled and item['status']=='pending')):
-            content += evidence_approval(t,item,csrf)
+            content += evidence_approval(t,item,review_fields)
 
     approved_link = ''
     if can_export and result['total']:
@@ -464,7 +479,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     grid = table(t,params,result,writable)
     if writable and result['items']:
         controls = review_controls(t, params['status'] or 'pending')
-        grid = f'<form method="post" action="./review">{csrf}{grid}{controls}</form>'
+        grid = f'<form method="post" action="./review">{review_fields}{grid}{controls}</form>'
     license_link = f'<a href="{href(params,panel="license")}">{t["license"]} · {notice.SPDX}</a>'
     body += grid + pager(t,params,result) + f'</section><footer>{t["notice"]} {license_link}</footer></main>'
     if content:
@@ -475,7 +490,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     return page(ui,t['title']+' · '+task,body), result
 
 
-def receipt(ui, result=None, error=None, *, guided=False):
+def receipt(ui, result=None, error=None, *, guided=False, queue=None):
     t = labels(ui)
     if guided and result and 'applied_plan' in result:
         skipped = sum(result['filtered'].values())
@@ -502,5 +517,5 @@ def receipt(ui, result=None, error=None, *, guided=False):
         if guided:
             next_link = f'<a class="btn" data-next href="{export_target(ui)}">{t["approved_export"]} →</a>'
     return page(ui,heading,f"""<main class="receipt">{MARK}<h1>{heading}</h1>{data}
-        <nav><a class="btn accent" autofocus href="{href({},ui=ui)}">← {t['back']}</a>{next_link}</nav>
+        <nav><a class="btn accent" autofocus href="{href(queue or {},ui=ui)}">← {t['back']}</a>{next_link}</nav>
         <footer>{t['notice']}</footer></main>""")

@@ -485,8 +485,8 @@ class Workflow(unittest.TestCase):
         for lang in ('zh','en','ko'):
             with self.desk(demo='geo',guided=False) as web:
                 params=dict(ui=lang,limit='1',offset='1',status='pending',order='arrival',minimum='50')
-                for pos in (1,4):
-                    params['offset']=str(pos if pos==1 else 3)
+                for pos in (1,3):
+                    params['offset']=str(pos)
                     target='?'+urlencode(params)
                     form=Download(web(target),'review').hidden
                     row=json.loads(web('export'+target))['items'][0]

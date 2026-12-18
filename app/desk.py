@@ -16,7 +16,7 @@ import intake_desk
 import intake_views
 
 from labels import LANGUAGES
-from views import render, receipt, check_query
+from views import render, receipt, check_query, review_return
 
 
 class GuidedSample:
@@ -113,6 +113,7 @@ class Page(BaseHTTPRequestHandler):
             return self.reply(403,'Forbidden')
         ui = 'zh'
         authenticated = False
+        queue = None
         try:
             core.require(len(self.headers.get_all('Content-Length',[])) == 1)
             length = self.headers['Content-Length']
@@ -180,12 +181,14 @@ class Page(BaseHTTPRequestHandler):
                 core.require(not ids and set(data) == {'run'})
                 result = handoff.operate(s.db, s.task, data['run'], 'stop')
             elif self.path == s.prefix+'/review' and s.writable:
-                core.require(set(data) <= {'expected','status','note'})
+                core.require(set(data) <= {'expected','status','note','queue'})
                 core.require(all(re.fullmatch('[1-9][0-9]{0,18}', value) for value in ids))
-                result = core.review(s.db,s.task,[int(x) for x in ids],data['status'],data.get('note',''),data['expected'])
+                ids = [int(x) for x in ids]
+                queue = review_return(s.db,s.task,data.get('queue'),ids,data['expected'])
+                result = core.review(s.db,s.task,ids,data['status'],data.get('note',''),data['expected'])
             else:
                 return self.reply(403,'Disabled')
-            self.reply(200,receipt(ui,result,guided=s.guided is not None))
+            self.reply(200,receipt(ui,result,guided=s.guided is not None,queue=queue))
         except (KeyError,ValueError,sqlite3.Error) as exc:
             if str(exc) == 'task_changed_reconnect':
                 return self.reply(409,receipt(ui,error='reconnect'))
