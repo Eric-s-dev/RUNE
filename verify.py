@@ -30,6 +30,10 @@ QUICK = {
                'Web.test_ticket_rechecked_after_obtaining_sqlite_write_lock',
                'Web.test_withdrawal_covers_queue_evidence_approval_and_download',
                'Cli.test_two_live_read_only_sessions_observe_a_later_withdrawal'),
+    'support': ('Tickets.test_both_industries_and_evidence',
+                'Tickets.test_approved_update_retires_old_version_and_requires_new_review',
+                'Tickets.test_rollback_and_stale_review_even_after_aba',
+                'Cli.test_full_flow_and_snapshot'),
     'guides': ('Documentation.test_local_links', 'Documentation.test_language_parity',
                'Walkthrough.test_quick_start'),
 }

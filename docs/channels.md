@@ -8,6 +8,8 @@
 
 **自有表单入口**　[`intake` 与撤回](intake.md#desk)处理人工提供、已获许可的非个人表格。`contract` 只检查合成平台响应，两个入口不能互相替代。`rune_form_web` 是操作者指定的本地来源，不计入已连接平台。渠道和宿主的离线检查分别见下文和[`doctor`](host-tests.md#doctor)。
 
+**客服摘要入口**　[工单导入](support.md#file)将人工整理的非个人多轮询问按版本合并，识别 `customer`、`staff` 与 `system`。接入前需在源端核实授权和角色，移除原始会话、附件与身份字段。没有在线收件箱、回调或发送功能。
+
 ## 1. 确认接入范围
 
 <!-- example: inventory -->

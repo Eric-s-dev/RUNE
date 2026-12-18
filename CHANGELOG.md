@@ -5,6 +5,7 @@
 
 ## 0.2.0 · 未发布
 
+- 新增[客服工单导入](docs/support.md)，`intake-demo --kind support` 可演练客户多轮询问、修订后重审、幂等重放和撤回。只处理本地资料，未新增平台连接。
 - 新增[三语表单工作台](docs/intake.md#desk)和 `intake-demo`。支持文件与粘贴、逐编号核对、预览取消和过期。旧版无法执行撤回限制，请勿降级打开含表单的库。
 
 - 支持自有表单的 CSV、TSV、JSON 映射，预览后确认，拒绝与撤回按来源和编号生效。
@@ -27,6 +28,7 @@
 
 ## 0.2.0 · Unreleased
 
+- Added [support ticket intake](docs/support.en.md). Use `intake-demo --kind support` for customer turns, fresh review after changes, idempotent replay and withdrawals. Local inputs only. No new platform connections.
 - Added the [three-language forms desk](docs/intake.en.md#desk) and `intake-demo`. Choose a file or paste, inspect affected references, cancel or let a preview expire. Older versions cannot enforce holds. Do not downgrade a store with form data.
 
 - Added CSV, TSV and JSON form mappings with preview, explicit confirmation and source-scoped refusals and withdrawals.
@@ -49,6 +51,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 
 ## 0.2.0 · 미배포
 
+- [고객 문의 티켓 가져오기](docs/support.ko.md)를 추가했습니다. `intake-demo --kind support`로 고객 발화, 수정 후 재검토, 중복 없는 재입력과 철회를 실습하세요. 로컬 입력만 사용하며 새 플랫폼 연결은 없습니다.
 - [3개 언어 양식 화면](docs/intake.ko.md#desk)과 `intake-demo`를 추가했습니다. 파일 또는 붙여넣기, 차단 영향 확인, 미리보기 취소와 만료를 지원합니다. 구버전은 차단을 적용하지 못하므로 양식이 있는 저장소를 이전 버전으로 열지 마세요.
 
 - CSV, TSV, JSON 양식 매핑과 미리보기, 확인, 출처별 거절 및 철회 처리를 추가했습니다.

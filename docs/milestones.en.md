@@ -10,6 +10,8 @@ Run `verify.py` and the GEO exercise in the [quick start](../README.en.md). Filt
 
 The [forms exercise](intake.en.md#desk) has a separate 13-row fixture. Confirm the refusal on row 7, approve `g2` and apply its withdrawal. Check that future exports and MCP queries exclude it.
 
+The [ticket exercise](support.en.md#demo) uses 15 synthetic rows with multiple turns. GEO and logistics each match 3 tickets. Revisions need fresh review and withdrawals leave 2 in each task. Only a local operator confirms ticket intake. MCP clients can inspect and review within their permissions.
+
 ## 2　Host compatibility partly verified
 
 The [built-in check](host-tests.en.md#doctor) compares RUNE CLI and MCP processes only. The following host probes were recorded separately in an earlier run.

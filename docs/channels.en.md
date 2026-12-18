@@ -8,6 +8,8 @@ Run from the repository root after checking Python in the [README](../README.en.
 
 **First-party forms**　[`intake` and withdrawals](intake.en.md#desk) handle manually provided, permitted non-personal tables. `contract` only checks synthetic platform responses. Keep these paths separate. `rune_form_web` identifies a local source chosen by the operator. It adds no connected platform. For offline checks see the channel instructions below and [`doctor`](host-tests.en.md#doctor).
 
+**Support extracts**　[Ticket intake](support.en.md#file) groups operator-curated non-personal turns by revision and recognizes `customer`, `staff` and `system`. Verify permissions and roles at the source and remove raw conversations, attachments and identifiers. No online inbox, callback or sending capability.
+
 ## 1. Inspect coverage
 
 <!-- example: inventory -->

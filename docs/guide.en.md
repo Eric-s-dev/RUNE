@@ -95,6 +95,8 @@ Expect this receipt for the import.
 
 When each row has a permission, refusal or withdrawal, follow the [form workflow](intake.en.md#file). Generic `import` does not process permission fields. Forms and ordinary imports have separate source identities. Keep them separate.
 
+For several turns in one ticket use [ticket upload or paste](support.en.md#file). Set `--intake-kind support` at `desk` startup or `--kind support` for `intake`. A session has one schema. Check ticket versions first. Approval does not transfer to revised content.
+
 These commands create a separate `inbox` task. The review state of `sales` stays intact.
 
 <a name="plan"></a>

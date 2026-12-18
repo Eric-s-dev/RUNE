@@ -27,6 +27,8 @@
 
 工作台的 `--intake-source` 和 `--intake-basis` 需成对使用，允许确认写入[表单与撤回](intake.md#file)。MCP 没有提交或撤回表单的工具。已打开的会话会在下次查询时排除被撤回记录，历史对话和缓存仍需单独处理。
 
+工作台加 `--intake-kind support` 可改用[工单摘要](support.md)。本地操作人确认导入、修订和撤回。MCP 的 `item` 结果附带 `support.revision` 和 `support.customer_turns`。新查询看不到失效版本。本项目用两个独立的 stdio 测试进程验证这一点，真实宿主未复测此流程。
+
 | 工具 | 输入 | 权限与输出 |
 | --- | --- | --- |
 | `sources` | 可选 `platform` 和 `capability` | 默认可用。`connected` 为空。无参数列出范围，指定平台仅[回放合成样例](channels.md)，不接受原始响应 |

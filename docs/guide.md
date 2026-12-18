@@ -95,6 +95,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 
 如果输入带逐行许可、拒绝或撤回，使用[专用表单流程](intake.md#file)。通用 `import` 不处理许可字段。表单和普通导入按来源独立，不能替换使用。
 
+多条发言属于同一工单时，使用[工单上传和粘贴](support.md#file)。在 `desk` 启动时加 `--intake-kind support`，或在 `intake` 使用 `--kind support`。一个会话处理一种结构。先核对工单版本，旧记录的审批不会转到修改后的新内容上。
+
 以下命令使用新任务 `inbox`，不会改变 `sales` 的审核状态。
 
 <a name="plan"></a>

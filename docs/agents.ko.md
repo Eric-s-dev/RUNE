@@ -27,6 +27,8 @@
 
 작업 화면에서 `--intake-source`와 `--intake-basis`를 함께 지정해야 [양식 입력과 철회](intake.ko.md#file)를 확인하고 적용할 수 있습니다. MCP에는 양식 제출 또는 철회 도구가 없습니다. 열린 세션도 다음 조회부터 차단 항목을 제외합니다. 기존 대화와 캐시는 별도로 관리하세요.
 
+작업 화면에 `--intake-kind support`를 추가하면 [티켓 요약](support.ko.md)을 처리합니다. 로컬 운영자가 가져오기, 수정과 철회를 확인합니다. MCP의 `item`에는 `support.revision`과 `support.customer_turns`가 포함됩니다. 이후 조회에서 이전 버전은 제외됩니다. 별도의 stdio 테스트 프로세스 두 개로 확인했고 실제 호스트에서는 이 절차를 다시 시험하지 않았습니다.
+
 | 도구 | 입력 | 권한 및 출력 |
 | --- | --- | --- |
 | `sources` | 선택 사항 `platform`, `capability` | 기본 제공. `connected`는 빈 목록입니다. 인자가 없으면 범위를 표시합니다. 플랫폼 지정 시 [내장 예시를 재생](channels.ko.md)하며 원본 응답 입력은 받지 않습니다 |

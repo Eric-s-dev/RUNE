@@ -10,7 +10,7 @@
 
 **[GPL-3.0-only](LICENSE)**　完整源码和所有适配器均免费。外部 API、模型和托管可能收费或需要批准，详见[费用与权限](docs/costs.md)。
 
-[快速开始](#快速开始) · [表单与撤回](#forms) · [浏览器路径](#browser) · [命令行实操](#命令行实操) · [操作手册](docs/guide.md) · [Agent 接入](#agent-接入) · [验证与排错](#验证与排错) · [贡献与许可](#贡献与许可) · [长期目标与发布条件](docs/milestones.md) · [功能状态与图片覆盖矩阵](docs/coverage.md)
+[快速开始](#快速开始) · [表单与撤回](#forms) · [客服工单](#tickets) · [浏览器路径](#browser) · [命令行实操](#命令行实操) · [操作手册](docs/guide.md) · [Agent 接入](#agent-接入) · [验证与排错](#验证与排错) · [贡献与许可](#贡献与许可) · [长期目标与发布条件](docs/milestones.md) · [功能状态与图片覆盖矩阵](docs/coverage.md)
 
 ## 快速开始
 
@@ -33,6 +33,16 @@ python3 -I -S -B run.py intake-demo
 ```
 
 打开终端显示的完整地址，预览「询问表单」。13 行中应新增 4 条、重复 1 条、过滤 8 条。确认第 7 行的拒绝后写入，在审核列表通过 `CA` 的 80 分记录。预览并确认「撤回清单」，队列应剩 3 条，已通过记录归零。`Ctrl+C` 退出并重置。参见[逐步截图](docs/intake.md#desk)和[本机文件与粘贴](docs/intake.md#file)。
+
+<a name="tickets"></a>
+### 工单更新后，谁还在已通过清单里？
+
+<!-- example: supportDemo -->
+```sh
+python3 -I -S -B run.py intake-demo --kind support
+```
+
+从「首次导入」开始。15 行归为 10 张工单，选中 3 张。查看并通过 #1，预览第二批。确认替换后，旧版退出，新版 #4 重新待审。通过 #4 后确认第三批撤回，列表剩 2 条，已通过清单归零。`Ctrl+C` 退出。见[完整操作、文件格式和故障排查](docs/support.md)。
 
 <a name="guided"></a>
 ### 从空列表开始
@@ -129,6 +139,8 @@ python3 -I -S -B run.py sources
 ## 命令行实操
 
 **自有表单**　将获准处理的非个人询问按[表单指南](docs/intake.md)映射成 CSV、TSV 或 JSON。`intake` 先预览每行的许可、去重和评分结果。操作人确认后才写入。撤回会屏蔽该来源和编号下的全部版本，SQLite 仍保留原文。
+
+**客服工单**　`intake --kind support` 处理[人工提供的完整工单摘要](docs/support.md#cli)。只有获准的客户发言参与评分。新版本如有变更，需要单独确认替换。旧版不再参与后续导出，SQLite 仍保留证据。
 
 下面创建一个与演示隔离的持久任务。请按顺序在**同一个终端**执行。`REVIEW_DIR` 指向项目下新建的私有目录。保存打印的路径，重开终端后可以恢复。`${REVIEW_DIR:?}` 在变量未设置时阻止命令继续。
 
@@ -235,7 +247,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 验证与排错
 
-**先做快速自检。** 在源码根目录运行下面的命令，八组共 29 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
+**先做快速自检。** 在源码根目录运行下面的命令，九组共 33 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
 
 <!-- example: quickCheck -->
 ```sh
@@ -253,10 +265,11 @@ python3 -I -S -B tests/browser.py
 python3 -I -S -B tests/sources.py
 python3 -I -S -B tests/exports.py
 python3 -I -S -B tests/intake.py
+python3 -I -S -B tests/support.py
 python3 -I -S -B tests/guides.py
 ```
 
-八组检查覆盖业务与协议、独立进程、渠道契约、浏览器、来源边界、导出、表单权限和文档示例。每组应以 `OK` 结束。非 macOS 系统会跳过部分原生测试。详见[验收记录](docs/acceptance.md#zh)。
+九组检查覆盖业务与协议、独立进程、渠道契约、浏览器、来源边界、导出、表单权限、工单修订和文档示例。每组应以 `OK` 结束。非 macOS 系统会跳过部分原生测试。详见[验收记录](docs/acceptance.md#zh)。
 
 | 现象 | 处理 |
 | --- | --- |

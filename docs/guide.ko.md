@@ -95,6 +95,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 
 각 행에 허가, 거절 또는 철회가 있으면 [전용 양식 절차](intake.ko.md#file)를 이용하세요. 일반 `import`는 허가 열을 처리하지 않습니다. 양식과 일반 입력은 별도 출처이므로 구분해 사용하세요.
 
+한 티켓에 발화가 여러 개라면 [티켓 업로드 또는 붙여넣기](support.ko.md#file)를 사용하세요. `desk` 시작 시 `--intake-kind support`를 추가하거나 `intake`에서 `--kind support`를 사용하세요. 세션별로 스키마는 하나입니다. 버전을 먼저 확인하세요. 수정된 내용에 기존 승인은 이어지지 않습니다.
+
 아래 명령은 별도 작업 `inbox`를 사용합니다. `sales`의 검토 상태에는 영향이 없습니다.
 
 <a name="plan"></a>

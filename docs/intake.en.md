@@ -4,6 +4,8 @@
 
 Turn a minimal export from your own form or incoming inquiry into a review queue. Verify the purpose and remove personal information, authentication data and extra columns before use. Use only permitted non-personal material. Permission flags are operator assertions. RUNE cannot verify entitlement. Approval never contacts anyone.
 
+For multiple customer turns or ordered revisions use the [ticket workflow](support.en.md#demo). The same reference is independent across these workflows. Apply a withdrawal under its original kind and source.
+
 <a name="desk"></a>
 
 ## Try the browser desk

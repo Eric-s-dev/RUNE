@@ -27,6 +27,8 @@ Only `create` initializes a local task store. Default `mcp` and `desk` sessions,
 
 The desk requires both `--intake-source` and `--intake-basis` to confirm [form imports and holds](intake.en.md#file). MCP exposes no form import or withdrawal tool. Subsequent queries in an open session exclude withheld records. Manage chat history and client caches separately.
 
+Add `--intake-kind support` to the desk for [ticket extracts](support.en.md). A local operator confirms imports, revisions and withdrawals. MCP `item` includes `support.revision` and `support.customer_turns`. Subsequent queries omit retired versions. Two separate stdio test processes exercised this path. This workflow has no new host-level results.
+
 | Tool | Input | Permission and output |
 | --- | --- | --- |
 | `sources` | Optional `platform` and `capability` | Available by default. `connected` stays empty. No arguments list coverage. Specifying a platform [replays a bundled sample](channels.en.md). No raw response inputs |

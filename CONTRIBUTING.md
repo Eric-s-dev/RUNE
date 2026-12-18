@@ -56,6 +56,7 @@ python3 -I -S -B tests/browser.py
 python3 -I -S -B tests/sources.py
 python3 -I -S -B tests/exports.py
 python3 -I -S -B tests/intake.py
+python3 -I -S -B tests/support.py
 python3 -I -S -B tests/guides.py
 git diff --check
 git diff --cached --check
@@ -67,6 +68,7 @@ git status --short
 | `profiles.json` · `app/core.py` | 词表、数据与审核 · rules, storage and review · 규칙, 저장, 검토 |
 | `app/exports.py` · `tests/exports.py` | 已通过记录导出与回放 · approved summaries and workflow checks · 승인 내역 내보내기 및 흐름 검증 |
 | `app/intake.py` · `app/intake_desk.py` · `app/intake_views.py` · `tests/intake.py` | [表单权限与撤回](docs/intake.md) · [Forms and withdrawals](docs/intake.en.md) · [양식과 철회](docs/intake.ko.md) |
+| `app/support.py` · `app/support_labels.py` · `tests/support.py` | [工单修订与重审](docs/support.md) · [Ticket revisions](docs/support.en.md) · [티켓 수정](docs/support.ko.md) |
 | `tests/desk.js` · `tests/loopback.js` | 合成页面布局和本机表单 · synthetic WebKit layouts and loopback forms · 가상 WebKit 화면 및 로컬 양식 |
 | `app/storage.py` | 私有目录与整库备份 · private storage and snapshots · 개인 디렉터리와 전체 백업 |
 | `run.py` · `app/desk.py` | 命令行与本机 HTTP · CLI and loopback HTTP · CLI와 로컬 HTTP |

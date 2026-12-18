@@ -25,7 +25,7 @@ import run
 LANGS = ('', '.en', '.ko')
 BASES = ('README', 'docs/guide', 'docs/agents', 'docs/channels', 'docs/browser',
          'docs/browser-access', 'docs/costs', 'docs/host-tests', 'docs/open-data',
-         'docs/milestones', 'docs/coverage', 'docs/intake')
+         'docs/milestones', 'docs/coverage', 'docs/intake', 'docs/support')
 BLOCK = re.compile(r'^<!-- example: (\w+) -->\n```(sh|json)\n(.*?)\n```$', re.M | re.S)
 CLI = [sys.executable, '-I', '-S', '-B', str(ROOT / 'run.py')]
 FILES = {'examples/' + f for f in ('items.csv', 'audit.json', 'selection.json',
@@ -152,7 +152,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(blocks['quickCheck'], 'python3 -I -S -B verify.py')
         names = [Path(shlex.split(line)[-1]).stem for line in blocks['verify'].splitlines()]
         self.assertEqual(names, list(verify.QUICK))
-        self.assertEqual(sum(map(len, verify.QUICK.values())), 29)
+        self.assertEqual(sum(map(len, verify.QUICK.values())), 33)
         for name, cases in verify.QUICK.items():
             tree = ast.parse((ROOT/'tests'/(name+'.py')).read_text('utf-8'))
             methods = {f'{cls.name}.{m.name}' for cls in tree.body if isinstance(cls, ast.ClassDef)
@@ -312,7 +312,8 @@ class Documentation(unittest.TestCase):
             self.assertIn(b'IDAT',seen)
 
         for lang, ui in zip(LANGS,('zh','en','ko')):
-            for base,view,prefix in [('README','desk','docs/'), ('docs/intake','intake','')]:
+            for base,view,prefix in [('README','desk','docs/'), ('docs/intake','intake',''),
+                                    ('docs/support','support','')]:
                 path = f'media/{view}-{ui}.png'
                 self.assertIn(']('+prefix+path+')',source(base,lang))
                 check_png((ROOT/'docs'/path).read_bytes())
@@ -325,7 +326,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(readme['fresh'].splitlines()[0],
                          'REVIEW_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"')
         self.assertEqual(readme['verify'].splitlines(), [
-            'python3 -I -S -B tests/'+name+'.py' for name in ('check','offline','contracts','browser','sources','exports','intake','guides')])
+            'python3 -I -S -B tests/'+name+'.py' for name in ('check','offline','contracts','browser','sources','exports','intake','support','guides')])
         steps = recipes('docs/open-data')['notice'].splitlines()
         self.assertEqual(steps[:2], readme['fresh'].replace('REVIEW_DIR','NOTICE_DIR').splitlines())
         base = 'python3 -I -S -B run.py --state "${NOTICE_DIR:?}" '
@@ -851,6 +852,77 @@ class Walkthrough(unittest.TestCase):
         run.core.create(db,'sales',run.core.task_config(json.loads((ROOT/'profiles.json').read_text()),'geo'))
         plan = Batch(samples[0][0],'tsv').run(db,'sales','web','synthetic')
         self.assertEqual(plan['rows'][0]['score'],100)
+
+    def test_ticket_recipes_and_verified_plan_ids(self):
+        # Compare the documented shell code with known recipes first. Execute
+        # fixed local arguments only. No shell evaluation of Markdown content.
+        guide = recipes('docs/support')
+        for lang in LANGS:
+            self.assertIn('](docs/support'+lang+'.md)',source('README',lang))
+            self.assertIn('](support'+lang+'.md#file)',source('docs/guide',lang))
+            self.assertIn('`--intake-kind support`',source('docs/agents',lang))
+        program='python3 -I -S -B run.py '
+        self.assertEqual(guide['supportDemo'],recipes('README')['supportDemo'])
+        self.assertEqual(guide['supportDemo'],program+'intake-demo --kind support')
+        self.assertEqual(guide['supportCargo'],program+'intake-demo logistics --kind support')
+        template=program+'--state "${TICKET_DIR:?}" '
+        init='TICKET_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"'
+        create='create sales geo'
+        def command(name):
+            return 'intake sales examples/'+name+'.csv --kind support --source web --basis synthetic'
+        a,b,c=map(command,('cases','case-updates','case-withdrawals'))
+        def preview(args,env):
+            return (env+'="$('+template+args+' | python3 -I -S -B -c \'import json,sys; '
+                    'd=json.load(sys.stdin); print(json.dumps(d,indent=2),file=sys.stderr); '
+                    'print(d["plan_id"])\')"')
+        def expected(key,*lines):
+            self.assertEqual(guide[key].splitlines(),[template+line for line in lines])
+        self.assertEqual(guide['supportStart'].splitlines(),[init,template+create,preview(a,'FIRST')])
+        expected('supportApply',a+' --apply "${FIRST:?}" --confirm-holds','show sales 1',
+                 'review sales approved 1','export sales')
+        self.assertEqual(guide['supportPreview'],preview(b,'NEXT'))
+        expected('supportUpdate',b+' --apply "${NEXT:?}" --confirm-updates','show sales 4',
+                 'export sales','review sales approved 4')
+        self.assertEqual(guide['supportStop'],preview(c,'STOP'))
+        expected('supportWithdraw',c+' --apply "${STOP:?}" --confirm-holds','list sales',
+                 'export sales','intake-log sales',a)
+        desk=('desk sales --intake-kind support --intake-source web --intake-basis synthetic '
+              '--allow-review --allow-export')
+        setup='\n'.join([init,template+create,template+desk]).replace('TICKET_DIR','DESK_DIR')
+        self.assertEqual(guide['supportDesk'],setup)
+        parsed=run.parser().parse_args(desk.split())
+        self.assertEqual(parsed.intake_kind,'support')
+        self.assertTrue(parsed.allow_review and parsed.allow_export)
+        def call(fixed,*args,stdin=b''):
+            argv=CLI+['--state',str(self.state),*fixed.split(),*args]
+            p=subprocess.run(argv,input=stdin,cwd=ROOT,capture_output=True,timeout=12)
+            self.assertEqual(p.returncode,0,p.stderr[:140])
+            self.assertFalse(p.stderr)
+            return json.loads(p.stdout)
+        call(create)
+        first=call(a)
+        self.assertEqual((first['input_rows'],first['received'],first['would_add']),(15,10,3))
+        self.assertEqual(call(a,'--apply',first['plan_id'],'--confirm-holds')['added'],3)
+        self.assertEqual(call('show sales 1')['support'],dict(revision=1,customer_turns=[1,3]))
+        call('review sales approved 1')
+        self.assertEqual(call('export sales')['total'],1)
+        change=call(b)
+        self.assertEqual(change['approved_to_replace'],1)
+        self.assertEqual(call(b,'--apply',change['plan_id'],'--confirm-updates')['replaced'],1)
+        self.assertEqual(call('show sales 4')['score'],100)
+        self.assertEqual(call('export sales')['total'],0)
+        call('review sales approved 4')
+        stop=call(c)
+        self.assertEqual((stop['new_holds'],stop['would_hide'],stop['approved_to_hide']),(2,1,1))
+        self.assertEqual(call(c,'--apply',stop['plan_id'],'--confirm-holds')['approved_hidden'],1)
+        self.assertEqual(call('list sales')['total'],2)
+        self.assertEqual(call('export sales')['total'],0)
+        self.assertEqual(len(call('intake-log sales')),3)
+        self.assertEqual(call(a)['would_add'],0)
+        payload=guide['supportPaste'].encode('utf-8')
+        pasted=call('intake sales - --kind support --source web --basis synthetic --format json',
+                    stdin=payload)
+        self.assertEqual((pasted['received'],pasted['rows'][0]['score']),(1,80))
 
     def test_guide(self):
         self.assertEqual(self.replay('seed')[-1], ['sales'])

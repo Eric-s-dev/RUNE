@@ -10,7 +10,7 @@
 
 **[GPL-3.0-only](LICENSE)**　The complete source and all adapters are free. External APIs, models and hosting may charge fees or require approval. See [costs and permissions](docs/costs.en.md).
 
-[Quick start](#quick-start) · [Forms and withdrawals](#forms) · [Browser paths](#browser) · [CLI walkthrough](#cli-walkthrough) · [Operator guide](docs/guide.en.md) · [Agent integration](#agent-integration) · [Verification and troubleshooting](#verification-and-troubleshooting) · [Contributing and license](#contributing-and-license) · [Milestones and release checks](docs/milestones.en.md) · [Features and image coverage](docs/coverage.en.md)
+[Quick start](#quick-start) · [Forms and withdrawals](#forms) · [Support tickets](#tickets) · [Browser paths](#browser) · [CLI walkthrough](#cli-walkthrough) · [Operator guide](docs/guide.en.md) · [Agent integration](#agent-integration) · [Verification and troubleshooting](#verification-and-troubleshooting) · [Contributing and license](#contributing-and-license) · [Milestones and release checks](docs/milestones.en.md) · [Features and image coverage](docs/coverage.en.md)
 
 ## Quick start
 
@@ -33,6 +33,16 @@ python3 -I -S -B run.py intake-demo
 ```
 
 Open the full address printed in the terminal and preview **Inquiry export**. Expect 13 rows, 4 new, 1 duplicate and 8 filtered. Acknowledge the refusal on row 7, save and approve the 80-point `CA` record. Preview and confirm **Withdrawal list**. The queue should now have 3 records and no approvals. `Ctrl+C` stops and resets the demo. See the [illustrated walkthrough](docs/intake.en.md#desk) and [file and paste guide](docs/intake.en.md#file).
+
+<a name="tickets"></a>
+### Who stays approved after a ticket changes?
+
+<!-- example: supportDemo -->
+```sh
+python3 -I -S -B run.py intake-demo --kind support
+```
+
+Start with **Initial tickets**. 15 rows form 10 tickets and 3 match. Inspect and approve #1. Preview the second batch. Confirm replacement to retire the old version and send #4 for fresh review. Approve #4 and confirm withdrawals in the third batch. Expect 2 records and no approvals. Exit with `Ctrl+C`. See [steps, formats and troubleshooting](docs/support.en.md).
 
 <a name="guided"></a>
 ### Start with an empty list
@@ -129,6 +139,8 @@ python3 -I -S -B run.py sources
 ## CLI walkthrough
 
 **Own form exports**　[Map permitted non-personal inquiries](docs/intake.en.md) from CSV, TSV or JSON. `intake` previews permission, duplicates and scores per row. A person must confirm the write. Withdrawal hides all versions for that source and reference. SQLite retains the original evidence.
+
+**Support tickets**　`intake --kind support` accepts [operator-provided full ticket extracts](docs/support.en.md#cli). Only permitted customer turns affect scores. Confirm replacements separately when a revision changes. Prior versions leave future exports. SQLite retains the evidence.
 
 Create a persistent task separate from the demo. Run all steps **in the same terminal**, in order. `REVIEW_DIR` points to a fresh private directory under the project. Keep the printed path to resume in another session. `${REVIEW_DIR:?}` stops the command if the variable is unset or empty.
 
@@ -235,7 +247,7 @@ See the [offline MCP check](docs/guide.en.md#mcp) and [host configuration matrix
 
 ## Verification and troubleshooting
 
-**Start with a quick check.** From the source root run the command below. It covers 29 tests across eight suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+**Start with a quick check.** From the source root run the command below. It covers 33 tests across nine suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
 
 <!-- example: quickCheck -->
 ```sh
@@ -253,10 +265,11 @@ python3 -I -S -B tests/browser.py
 python3 -I -S -B tests/sources.py
 python3 -I -S -B tests/exports.py
 python3 -I -S -B tests/intake.py
+python3 -I -S -B tests/support.py
 python3 -I -S -B tests/guides.py
 ```
 
-Eight suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports, form permissions and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](docs/acceptance.md#en).
+Nine suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports, form permissions, ticket revisions and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](docs/acceptance.md#en).
 
 | Symptom | Action |
 | --- | --- |
