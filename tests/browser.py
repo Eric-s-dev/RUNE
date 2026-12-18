@@ -3,6 +3,7 @@ import concurrent.futures
 from contextlib import closing
 import http.client
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -50,6 +51,7 @@ def meta():
 
 class State(unittest.TestCase):
     def setUp(self):
+        self.addCleanup(os.umask, os.umask(0o077))
         self.space = tempfile.TemporaryDirectory(prefix='.review.', dir=ROOT)
         self.addCleanup(self.space.cleanup)
         self.root = Path(self.space.name)

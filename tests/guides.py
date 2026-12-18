@@ -6,6 +6,7 @@ from html import unescape
 import hashlib
 import http.client
 import json
+import os
 from pathlib import Path
 import re
 import select
@@ -780,6 +781,7 @@ class Walkthrough(unittest.TestCase):
             args = run.parser().parse_args(['--state',str(self.state),*command])
             return closing(run.task_connection(args))
 
+        self.addCleanup(os.umask, os.umask(0o077))
         with connect('create','sample','geo') as db:
             run.core.create(db,'sample',run.core.task_config({'geo':dict(
                 topics=['GEO'],intent=['quote'],exclude=[])},'geo'))

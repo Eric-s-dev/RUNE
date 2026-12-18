@@ -1,6 +1,7 @@
 """Customer-authored, non-personal support snapshots. Fixtures and loopback only."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import select
 import sqlite3
@@ -414,6 +415,7 @@ class ReadConsistency(unittest.TestCase):
     def setUp(self):
         folder=tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(folder.cleanup)
+        self.addCleanup(os.umask, os.umask(0o077))
         self.writer=core.database(storage.database_path(Path(folder.name)))
         self.addCleanup(self.writer.close)
         # WAL is confined to this temporary fixture. A writer can commit while
