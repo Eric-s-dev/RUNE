@@ -12,6 +12,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parent
 # Fixed test selectors. Never execute commands taken from docs or input files.
 QUICK = {
+    'workspace': ('Numbers.test_import_warnings','Numbers.test_strict_channels','Numbers.test_readable_status'),
     'check': ('Review.test_profiles_and_evidence', 'Review.test_versions_and_review',
               'Review.test_intent_ignore_is_local_to_a_single_literal_span',
               'Protocol.test_modern', 'Cli.test_real_stdio', 'Feeds.test_feed'),

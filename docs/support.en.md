@@ -140,7 +140,7 @@ Open the printed URL. Select `examples/cases.csv` and CSV, or choose JSON and pa
 
 Use UTF-8, up to 1 MiB and 1–500 rows per batch. CSV, TSV, a JSON object or an array of objects are accepted. Every cell must be a string. `--format` sets the format. `--mapping` takes a JSON file mapping fields below to actual column names, one to one. Unknown columns fail validation.
 
-Forms and tickets cannot skip invalid rows. For parseable batches, correct all reported rows and preview again. Customers may discuss logins or verification codes and use list or formula prefixes. Long numbers in references and URLs are exempt from phone checks. Body and context retain checks with exceptions for explicit product codes such as HS and HTS up to ten digits. Remove personal information first.
+Forms and tickets cannot skip invalid rows. For parseable batches, correct all reported rows and preview again. Customers may discuss logins or verification codes and use list or formula prefixes. Long numbers in references and URLs are exempt from phone checks. Body and context retain checks with exceptions for explicit product codes such as HS and HTS up to ten digits. Remove personal information first. Forms, tickets and selections still reject suspected phones and unlabelled long numbers. Valid year-month-day dates, date ranges, dates with times and short ranges with units such as 1200-1500 kg are allowed.
 
 | Field | Rules |
 | --- | --- |

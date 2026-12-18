@@ -304,7 +304,7 @@ class Server:
                     err.details.update(field=key,expected=f"{spec['minimum']}..{spec['maximum']}")
                     break
                 if 'enum' in spec and value not in spec['enum']:
-                    err.details.update(field=key,expected=', '.join(spec['enum']))
+                    err.details.update(field=key,expected=', '.join(v or 'empty string (default list)' for v in spec['enum']))
                     break
         except sqlite3.OperationalError as err:
             message = str(err).lower()

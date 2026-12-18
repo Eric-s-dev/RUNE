@@ -168,7 +168,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info inbox
 
 普通 CSV 首行为字段名，JSON 可为对象或数组。可选字段的空字符串或 `null` 视为未填。每批 1–500 条，UTF-8 最多 1 MiB，可带 BOM。使用普通文件，标准输入用 `-`，CSV 加 `--format csv`。默认遇到无效行或多余列拒绝整批，重复列名和重复 JSON 键始终拒绝。
 
-普通导入会将平台名转为小写。需要时在预览和确认命令中都加 `--ignore-extra-columns` 或 `--skip-invalid-rows`，核对 `ignored_columns` 和 `skipped_rows`。错误按数据行从 1 计，含字段、原因和格式。正文长数字会被拦截，明确标注的商品编码如 HS 8471300000 最多 10 位。链接接受 UTF-8 百分号编码文字，拒绝控制字符、编码的路径分隔符、点段和账号路径。可省略链接，改填来源编号。
+普通导入会将平台名转为小写。需要时在预览和确认命令中都加 `--ignore-extra-columns` 或 `--skip-invalid-rows`，核对 `ignored_columns` 和 `skipped_rows`。错误按数据行从 1 计，含字段、原因和格式。普通导入允许长数字。预览和回执的 `possible_contact_rows` 只列出正文或上下文疑似含号码的数据行号。请清理后重新预览，提示不能替代人工检查。链接接受 UTF-8 百分号编码文字，拒绝控制字符、编码的路径分隔符、点段和账号路径。可省略链接，改填来源编号。
 
 `feed-file` 支持本地 RSS 2.0 的 title、description、pubDate 以及 Atom 1.0 的 title、summary、published。Atom 的 updated 不作发布时间。只读取文本字段，不展开链接或附件。每份 XML 最多 512 KiB、100 条、32 层、5000 个元素，每个元素最多 40 个属性。拒绝 DTD 和实体声明。条目需有 guid、id 或可用链接，作为标识的值最多 159 字符。给不同订阅源使用不同且稳定的名字，换名会改变去重键。`feed` 在线命令在本版固定拒绝。
 

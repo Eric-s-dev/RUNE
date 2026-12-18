@@ -42,7 +42,6 @@ HINTS = {
     'allow_export_required': 'Use --allow-export together with --allow-export-context.',
     'export_too_large': 'Page with limit and after_id (CLI --limit and --after-id), or narrow filters.',
     'export_item_too_large': 'One item exceeds the byte budget. Omit optional fields or use a local export.',
-
     'private_state_required': 'Use an existing directory you own, not a symlink. Run chmod 700 DIRECTORY.',
     'database_changed_reconnect': 'State was replaced. Reconnect to the current database.',
     'database_recovery_required': 'Restore owner write access to the private directory and database, then retry. Keep the journal intact.',
@@ -107,8 +106,29 @@ PRODUCT = re.compile(r'(?:(?<![a-z0-9])ht?s(?:[ -]?code)?|海关编码|税则号
                      r'\s*[:#]?\s*[0-9]{10}(?![ .()-]{0,3}\d)')
 
 
+DATE = re.compile(r'(?<!\d)([0-9]{4})([-./])([0-9]{1,2})\2([0-9]{1,2})(?!\d)')
+# Only exempt short range endpoints followed by a unit. Do not consume
+# the last two groups of a hyphenated phone or the end of a longer number.
+QUANTITY = re.compile(r'(?<![\d.-])(?:[0-9]{1,4} *[-~–] *[0-9]{1,4} +)*'
+                      r'[0-9]{1,4} *[-~–] *[0-9]{1,4} *(?:kg|kgs|lb|lbs|tons?|tonnes?|cbm|pcs|公斤|千克|吨|件|톤)(?![a-z])')
+
+
+def _calendar_date(match):
+    try:
+        datetime(int(match[1]),int(match[3]),int(match[4]))
+    except ValueError:
+        return match[0]
+    return ' / '
+
+
+def possible_number(text):
+    value = PRODUCT.sub(' / ',norm(text))
+    value = DATE.sub(_calendar_date,value)
+    return bool(PHONE.search(QUANTITY.sub(' / ',value)))
+
+
 def check_numbers(text):
-    require(not PHONE.search(PRODUCT.sub(' ',norm(text))), 'sensitive_or_markup')
+    require(not possible_number(text), 'sensitive_or_markup')
 
 
 def checked_path(path):
@@ -227,7 +247,7 @@ def reject_rows(errors):
         raise Problem(f"row_{first['row']}:{first['reason']}",rows=errors)
 
 
-def record(obj):
+def record(obj, *, warn_only=False):
     require(isinstance(obj,dict),'unknown_field')
     for key in obj:
         if key not in FIELDS:
@@ -239,7 +259,7 @@ def record(obj):
         size = 4000 if key=='text' else 1024 if key in ('context','url') else 200
         with validating(key,f'nonblank text, at most {size} characters without controls'):
             value = clean(input_lines({key:value})[key],size)
-            if key in ('text','context'):
+            if not warn_only and key in ('text','context'):
                 with validating(key,'remove phone numbers and unlabelled runs of 10+ digits'):
                     check_numbers(value)
             if key=='source_id':
@@ -584,7 +604,10 @@ def _assess(cfg, items, origin, basis, *, skip=False, ignore=False, strip=False,
                     obj,modified = _strip_provenance(obj)
                     if modified:
                         changed.add(i)
-            r = record(obj)
+            warn_only = origin in ('csv','json')
+            r = record(obj,warn_only=warn_only)
+            if warn_only and audit is not None and any(possible_number(r.get(k,'')) for k in ('text','context')):
+                audit.setdefault('possible_contact_rows',[]).append(i)
             if r['platform'].startswith(INTAKE_PREFIX):
                 require(origin == 'intake:'+r['platform'][len(INTAKE_PREFIX):], 'reserved_intake_source')
             if r['platform'].startswith(SUPPORT_PREFIX):

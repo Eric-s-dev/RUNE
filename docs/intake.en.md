@@ -101,7 +101,7 @@ The export now has 0 items, the queue has 3 and the log has 2 batches. `intake-l
 
 Use UTF-8 with up to 1 MiB and 500 records. Supply CSV, tab-separated TSV, a JSON object or an array of objects. Values must be strings. No nested fields, evaluation of formulas, attachments or URL retrieval. When an extension is missing, use `--format csv`, `--format tsv` or `--format json`. Use `-` and specify the format for stdin.
 
-Forms and tickets cannot skip invalid rows. For parseable batches, correct all reported rows and preview again. Customers may discuss logins or verification codes and use list or formula prefixes. Long numbers in references and URLs are exempt from phone checks. Body and context retain checks with exceptions for explicit product codes such as HS and HTS up to ten digits. Remove personal information first.
+Forms and tickets cannot skip invalid rows. For parseable batches, correct all reported rows and preview again. Customers may discuss logins or verification codes and use list or formula prefixes. Long numbers in references and URLs are exempt from phone checks. Body and context retain checks with exceptions for explicit product codes such as HS and HTS up to ten digits. Remove personal information first. Forms, tickets and selections still reject suspected phones and unlabelled long numbers. Valid year-month-day dates, date ranges, dates with times and short ranges with units such as 1200-1500 kg are allowed.
 
 | Field | Default column | Required |
 | --- | --- | --- |
