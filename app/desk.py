@@ -1,4 +1,6 @@
 """Single task, single process. No scripting, third-party assets or outbound calls."""
+import io
+from http.client import parse_headers, HTTPException
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import TCPServer
 import re
@@ -41,6 +43,12 @@ class GuidedSample:
 
 
 class Page(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        if self.server.buffered is not None:
+            self.rfile.close()
+            self.rfile = io.BytesIO(self.server.buffered)
+
     def log_message(self,*args):
         pass
 
@@ -212,9 +220,39 @@ class LoopbackServer(HTTPServer):
         self.server_name,self.server_port=self.server_address
 
 
+class Incoming:
+    """Buffer one bounded HTTP request. Never pass a live reader to the desk."""
+    def __init__(self, timeout):
+        self.deadline = time.monotonic()+timeout
+        self.data = bytearray()
+        self.size = None
+
+    def ready(self, client):
+        chunk = client.recv(65536)
+        if not chunk:
+            return True
+        self.data.extend(chunk)
+        if self.size is None:
+            end = re.search(rb'\r?\n\r?\n',self.data)
+            if not end:
+                return len(self.data) >= 131072
+            stream = io.BytesIO(self.data[:end.end()])
+            stream.readline()
+            try:
+                headers = parse_headers(stream)
+            except HTTPException:
+                return True
+            length = headers.get('Content-Length','0')
+            # Page validates framing, authorization and endpoint-specific limits.
+            if not re.fullmatch('[0-9]{1,7}',length) or int(length)>intake_desk.MAX_BODY:
+                return True
+            self.size = end.end()+int(length)
+        return len(self.data)>=self.size
+
+
 class Local(LoopbackServer):
-    # Browsers can open spare TCP connections without sending a request.
-    # Keep those separate until readable. Serve SQLite on its original thread.
+    # Read partial requests independently. SQLite stays on the serving thread.
+    buffered = None
     waiting = None
     max_waiting = 16
 
@@ -235,25 +273,42 @@ class Local(LoopbackServer):
             self.shutdown_request(request)
             return
         self.waiting.register(request, selectors.EVENT_READ,
-                              (client_address, time.monotonic() + request.gettimeout()))
+                              (client_address, Incoming(request.gettimeout())))
+        request.setblocking(False)
 
     def service_actions(self):
         if self.intake is not None:
             self.intake.expire()
         for key, _ in self.waiting.select(0):
             client = key.fileobj
-            self.waiting.unregister(client)
+            address, incoming = key.data
             try:
-                super().process_request(client, key.data[0])
+                if time.monotonic() < incoming.deadline and not incoming.ready(client):
+                    continue
+            except (OSError,ValueError):
+                self.waiting.unregister(client)
+                self.shutdown_request(client)
+                continue
+            self.waiting.unregister(client)
+            remaining = incoming.deadline-time.monotonic()
+            if remaining <= 0:
+                self.shutdown_request(client)
+                continue
+            try:
+                client.settimeout(remaining)
+                self.buffered = incoming.data
+                super().process_request(client, address)
             except Exception:
-                self.handle_error(client, key.data[0])
+                self.handle_error(client, address)
                 self.shutdown_request(client)
             except BaseException:
                 self.shutdown_request(client)
                 raise
+            finally:
+                self.buffered = None
         now = time.monotonic()
         for key in list(self.waiting.get_map().values()):
-            if now >= key.data[1]:
+            if now >= key.data[1].deadline:
                 self.waiting.unregister(key.fileobj)
                 self.shutdown_request(key.fileobj)
 

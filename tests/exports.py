@@ -502,16 +502,21 @@ class Workflow(unittest.TestCase):
         with self.desk(demo='geo',include_address=True) as (web,address):
             url=urlsplit(address)
             addr=(url.hostname,url.port)
-            with socket.create_connection(addr,timeout=6) as slow, socket.create_connection(addr) as idle:
+            with socket.create_connection(addr,timeout=6) as slow, socket.create_connection(addr), \
+                    socket.create_connection(addr,timeout=6) as partial:
                 slow.sendall(b'GET /')
+                partial.sendall(b'POST / HTTP/1.1\r\nContent-Length: 20\r\n\r\nfirst')
                 time.sleep(.2)
                 start=time.monotonic()
                 self.assertTrue(web())
                 self.assertLess(time.monotonic()-start,2)
                 # A second byte before the idle timeout cannot extend the absolute deadline.
+                time.sleep(1)
                 slow.sendall(b'x')
                 self.assertTrue(select.select([slow],[],[],5)[0])
                 self.assertEqual(slow.recv(1),b'')
+                self.assertLess(time.monotonic()-start,4.8)
+                self.assertEqual(partial.recv(1),b'')
 
     def test_preconnect_cannot_stall_the_desk(self):
         with self.desk(demo='geo', include_address=True) as (_,address):
