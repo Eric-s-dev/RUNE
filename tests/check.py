@@ -229,6 +229,49 @@ class Protocol(Db):
         self.assertEqual(self.rpc('ping')['result'], {})
         self.assertNotIn('resultType', self.rpc('tools/list')['result'])
 
+    def test_tool_metadata_by_protocol(self):
+        for version in [mcp.MODERN, *mcp.LEGACY]:
+            self.server = mcp.Server(self.db, 'one', 'synthetic', True, allow_export=True)
+            params = dict(_meta=self.meta)
+            if version in mcp.LEGACY:
+                self.rpc('initialize', clientInfo=dict(name='test',version='1'),
+                         capabilities={}, protocolVersion=version)
+                self.server.handle(b'{"jsonrpc":"2.0","method":"notifications/initialized"}')
+                params = {}
+            listing = self.rpc('tools/list', **params)['result']['tools']
+            for t in listing:
+                self.assertEqual('annotations' in t, version != '2024-11-05')
+            fields = {t['name']:t['inputSchema']['properties'] for t in listing}
+            self.assertEqual(fields['review']['expected']['enum'],list(core.STATES))
+            self.assertEqual(fields['review']['status']['enum'],list(core.STATES))
+            self.assertEqual(fields['list_items']['status']['enum'],['', *core.STATES])
+            self.assertCountEqual(fields['list_items']['order']['enum'], ['time','arrival','oldest','score'])
+            self.assertIn('douyin', fields['sources']['platform']['enum'])
+            self.assertTrue(fields['sources']['capability']['enum'])
+            for props in fields.values():
+                for k, prop in props.items():
+                    if prop['type'] == 'integer':
+                        self.assertEqual((prop['minimum'],prop['maximum']),core.BOUNDS[k])
+            self.assertIn('annotations', self.rpc('tools/list', _meta=self.meta)['result']['tools'][0])
+
+    def test_tool_side_effects_and_browser_enums(self):
+        tools = {**mcp.catalog(True,True,True), **mcp.handoff_catalog()}
+        for name, t in tools.items():
+            read = name in ('item','sources','task_info','list_items','export_approved')
+            self.assertEqual(t['annotations'],dict(readOnlyHint=read, openWorldHint=False,
+                destructiveHint=name not in ('add_selection',) and not read,
+                idempotentHint=name not in ('add_selection','browser_next','browser_submit','browser_check')), name)
+        submit = tools['browser_submit']['inputSchema']['properties']
+        self.assertEqual(submit['outcome']['enum'], ['visible', *mcp.handoff.STOPS])
+        self.assertEqual(submit['review']['enum'], ['permitted_nonpersonal'])
+        check = tools['browser_check']['inputSchema']['properties']
+        self.assertEqual(check['access']['enum'], ['public_no_login'])
+        for key in ('limit','offset','minimum','after_id'):
+            low, high = core.BOUNDS[key]
+            for bad in (low-1, high+1):
+                result = self.rpc('tools/call',name='list_items',arguments={key:bad},_meta=self.meta)
+                self.assertTrue(result['result']['isError'])
+
     def test_modern(self):
         self.assertIn(mcp.MODERN,self.rpc('server/discover',_meta=self.meta)['result']['supportedVersions'])
         self.assertIn('tools',self.rpc('tools/list',_meta=self.meta)['result'])
@@ -437,8 +480,10 @@ class Cli(unittest.TestCase):
             else:
                 config=json.loads(output)['mcpServers']['local_review']
                 self.assertEqual(config['args'][-2:],['mcp','one'])
-        self.assertEqual(self.cmd('preview','one','cursor').stdout.decode().strip(),
-                         hosts.preview('cursor','one',Path(self.state)))
+            if name not in ('workbuddy', *hosts.TENCENT_CODE):
+                result = self.cmd('preview','one',name)
+                self.assertEqual(result.stdout.decode(), output+'\n')
+                self.assertEqual(result.stderr, b'RUNE: untested configuration preview\n')
 
     def test_tencent_references_have_no_host_or_configuration_side_effects(self):
         import hosts

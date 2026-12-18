@@ -444,7 +444,10 @@ class Walkthrough(unittest.TestCase):
             result = subprocess.run(self.command(command),cwd=ROOT,timeout=10,capture_output=True,
                                     input=self.fixture(infile) if infile else raw)
             self.assertEqual(result.returncode,code,(block,index,result.stderr))
-            self.assertEqual(result.stdout if code else result.stderr,b'')
+            warning = (' preview ' in command and command.split()[-1] not in
+                       ('workbuddy', *run.hosts.TENCENT_CODE))
+            self.assertEqual(result.stdout if code else result.stderr,
+                             b'RUNE: untested configuration preview\n' if warning else b'')
             value = (result.stderr if code else result.stdout).decode('utf-8')
             if raw:
                 outputs.extend(json.loads(v) for v in value.splitlines())

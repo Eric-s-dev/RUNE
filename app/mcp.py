@@ -2,6 +2,8 @@
 import json
 import sys
 
+import adapters
+import core
 import handoff
 import exports
 import notice
@@ -17,14 +19,38 @@ CAPS = {"tools": {"listChanged": False}}
 MAX = 65536
 
 
-def schema(**fields):
-    return {k: {"type": "integer" if code.lstrip('!') == 'i' else "string"}
-            for k, code in fields.items()}
+ENUMS = {
+    "sources": dict(platform=adapters.NAMES, capability=sorted({a.capability for a in adapters.CONTRACTS})),
+    "list_items": dict(status=core.STATUS_FILTERS, order=core.SORTS),
+    "review": dict(status=core.STATES, expected=core.STATES),
+    "browser_check": dict(access=[handoff.ACCESS]),
+    "browser_submit": dict(outcome=[handoff.VISIBLE, *handoff.STOPS], review=[handoff.REVIEW]),
+}
+READ_ONLY = {"sources", "task_info", "list_items", "item", "export_approved"}
+
+
+def schema(name, **fields):
+    properties = {}
+    for key, code in fields.items():
+        if code.lstrip('!') == 'i':
+            low, high = core.BOUNDS[key]
+            properties[key] = dict(type="integer", minimum=low, maximum=high)
+        else:
+            properties[key] = dict(type="string")
+            if key in ENUMS.get(name, {}):
+                properties[key]["enum"] = list(ENUMS[name][key])
+    return properties
 
 
 def tool(name, description, **fields):
-    return dict(name=name, description=description, inputSchema={
-        "type": "object", "properties": schema(**fields),
+    # Even status and audit may expire a grant. Repeated selections append
+    # audit entries, and replaying a browser receipt can revoke the grant.
+    read = name in READ_ONLY
+    hints = dict(readOnlyHint=read, destructiveHint=not read and name != "add_selection",
+                 idempotentHint=read or name in {"review", "browser_status", "browser_audit", "browser_stop"},
+                 openWorldHint=False)
+    return dict(name=name, description=description, annotations=hints, inputSchema={
+        "type": "object", "properties": schema(name, **fields),
         "required": [k for k,v in fields.items() if v.startswith('!')],
         "additionalProperties": False})
 
@@ -99,6 +125,7 @@ class Server:
         else:
             self.tools = catalog(basis, writable, allow_export)
         self.phase = 'new'
+        self.legacy_version = None
 
     def invoke(self, name, a):
         db, task = self.db, self.task
@@ -171,7 +198,8 @@ class Server:
                   and all(isinstance(client.get(k),str) for k in ('name','version')))
             self.phase = 'starting'
             wanted = params['protocolVersion']
-            return dict(protocolVersion=wanted if wanted in LEGACY else LEGACY[0],
+            self.legacy_version = wanted if wanted in LEGACY else LEGACY[0]
+            return dict(protocolVersion=self.legacy_version,
                         capabilities=CAPS, serverInfo=INFO)
         elif PREFIX+'clientCapabilities' in meta or PREFIX+'clientInfo' in meta:
             raise Fault(-32602, 'Missing protocol version')
@@ -184,7 +212,11 @@ class Server:
         elif method == 'tools/list':
             valid(set(params) <= {'cursor','_meta'})
             valid(params.get('cursor') in (None,''))
-            result = dict(tools=list(self.tools.values()))
+            tools = list(self.tools.values())
+            if not modern and self.legacy_version == '2024-11-05':
+                # ToolAnnotations first appeared in 2025-03-26.
+                tools = [{k:v for k,v in t.items() if k != 'annotations'} for t in tools]
+            result = dict(tools=tools)
         elif method == 'tools/call':
             result = self.call(params)
         else:

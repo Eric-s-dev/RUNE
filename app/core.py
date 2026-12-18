@@ -109,6 +109,18 @@ def instant(s):
 FIELDS = {"platform", "source_id", "url", "text", "context", "region", "language",
           "published", "heat", "alias", "bio", "author_ref"}
 STATES = ("pending", "approved", "rejected")
+STATUS_FILTERS = ('', *STATES)
+SORTS = {"arrival":"id ASC", "score":"score DESC,id DESC", "time":"published_utc DESC,id DESC",
+         "oldest":"published_utc IS NULL,published_utc,id"}
+BOUNDS = dict(id=(1, 2**63-1), after_id=(0, 2**63-1), minimum=(0, 100),
+              limit=(1, 100), offset=(0, 2**31-1))
+
+
+def in_range(name, value):
+    low, high = BOUNDS[name]
+    return type(value) is int and low <= value <= high
+
+
 INTAKE_PREFIX = 'rune_form_'
 SUPPORT_PREFIX = 'rune_case_'
 
@@ -553,7 +565,7 @@ def checked_import(db, task, items, origin, basis, expected=None, *, strip_query
 
 @consistent_read
 def get(db, task, id):
-    require(type(id) is int and 0 < id < 2**63, "invalid_id")
+    require(in_range('id', id), "invalid_id")
     scope,params = ledger.visible(db,tag(task))
     row = db.execute("SELECT * FROM leads WHERE id=? AND task=? AND status!='withheld'"+scope,
                      [id,task]+params).fetchone()
@@ -577,7 +589,7 @@ def get(db, task, id):
 def review(db, task, ids, status, note='', expected='pending'):
     require(status in STATES and expected in STATES and status != expected, "invalid_transition")
     require(isinstance(ids, list) and 1 <= len(ids) <= 100 and
-            all(type(i) is int and 0 < i < 2**63 for i in ids) and len(set(ids)) == len(ids), "invalid_ids")
+            all(in_range('id', i) for i in ids) and len(set(ids)) == len(ids), "invalid_ids")
     clean(note, 300, True)
     with db:
         if not db.in_transaction:
@@ -596,9 +608,9 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
              since='', until='', minimum=0, work_url='', author_ref='', after_id=0):
     """A single definition of task scope and filters for the desk, MCP and exports."""
     config(db, task)
-    require(type(minimum) is int and 0 <= minimum <= 100, "invalid_range")
-    require(type(after_id) is int and 0 <= after_id < 2**63, 'invalid_cursor')
-    require(status in ('', *STATES), "invalid_filter")
+    require(in_range('minimum', minimum), "invalid_range")
+    require(in_range('after_id', after_id), 'invalid_cursor')
+    require(status in STATUS_FILTERS, "invalid_filter")
     scope,params = ledger.visible(db,task)
     conditions = ["task=?", "status!='withheld'"+scope, "score>=?"]
     bind = [task]+params+[minimum]
@@ -640,14 +652,12 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
 def search(db, task, status='', region='', platform='', query='', alias='', bio='',
            since='', until='', order='score', limit=20, offset=0, minimum=0,
            work_url='', author_ref='', after_id=0):
-    require(type(limit) is int and 1 <= limit <= 100 and type(offset) is int
-            and 0 <= offset < 2**31, "invalid_range")
-    require(order in ('score', 'time', 'oldest', 'arrival'), "invalid_filter")
+    require(in_range('limit', limit) and in_range('offset', offset), "invalid_range")
+    require(order in SORTS, "invalid_filter")
     where, bind = matching(db,task,status=status,region=region,platform=platform,query=query,
                            alias=alias,bio=bio,since=since,until=until,minimum=minimum,
                            work_url=work_url,author_ref=author_ref,after_id=after_id)
-    sort = {"arrival":"id ASC", "score":"score DESC,id DESC", "time":"published_utc DESC,id DESC",
-            "oldest":"published_utc IS NULL,published_utc,id"}[order]
+    sort = SORTS[order]
     total = db.execute("SELECT count(*)" + where, bind).fetchone()[0]
     rows = db.execute("SELECT id,status,score,evidence,reasons,observed" + where +
                       " ORDER BY " + sort + " LIMIT ? OFFSET ?", bind + [limit, offset])

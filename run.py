@@ -369,7 +369,7 @@ def main():
         return doctor.check(args.host)
     if args.action == 'host-check':
         if args.preview:
-            print(hosts.fixture_preview(args.preview))
+            hosts.print_preview(args.preview, hosts.fixture_preview(args.preview))
             return
         import hostcheck
         if args.verify_pair:
@@ -422,7 +422,7 @@ def main():
     if args.action == 'feed':
         raise core.Problem('offline_build')
     if args.action == 'preview':
-        print(hosts.preview(args.host,args.task,args.state))
+        hosts.print_preview(args.host, hosts.preview(args.host,args.task,args.state))
         return
     if args.action == 'sources':
         return ports.sources(args.platform, args.capability)

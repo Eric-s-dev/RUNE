@@ -122,7 +122,8 @@ class HostCheck(unittest.TestCase):
                                         PATH='/usr/bin:/bin',LANG='en_US.UTF-8'),
                                input=raw,capture_output=True,cwd=self.folder,timeout=30)
         self.assertEqual(child.returncode,0 if ok else 2,child.stderr)
-        self.assertFalse(child.stderr if ok else child.stdout)
+        expected = b'RUNE: untested configuration preview\n' if ok and args == ('--preview','codex') else b''
+        self.assertEqual(child.stderr if ok else child.stdout, expected)
         self.assertFalse(list(self.folder.iterdir()))
         return (child.stdout if ok else child.stderr).decode().strip()
 
@@ -323,14 +324,14 @@ class IsolatedFixture(unittest.TestCase):
                                 args=['-I','-S','-B',str(target.app/'tests/host_session.py')])
         preview = target.expected_config()+'\n'
         with patch.object(target,'guard'), patch.object(target,'run') as run:
-            run.side_effect = [(0,preview+'more','')]
+            run.side_effect = [(0,preview+'more',probe.PREVIEW_WARNING)]
             with self.assertRaisesRegex(probe.Blocked,'unexpected_preview'):
                 target.check()
             self.assertEqual(run.call_count,1)
-            run.side_effect = [(0,preview,''),(0,raw,'unexpected')]
+            run.side_effect = [(0,preview,probe.PREVIEW_WARNING),(0,raw,'unexpected')]
             with self.assertRaisesRegex(probe.Blocked,'fixture_exercise_failed'):
                 target.check()
-            run.side_effect = [(0,preview,''),(0,raw,'')]
+            run.side_effect = [(0,preview,probe.PREVIEW_WARNING),(0,raw,'')]
             report = target.check()
         self.assertEqual((report['fixture_calls'],report['calls']),(15,0))
         self.assertFalse(report['host_started'] or report['external_hosts_tested'])

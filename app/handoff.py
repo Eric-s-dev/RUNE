@@ -18,6 +18,9 @@ from site_policy import BLOCKED, excluded
 
 
 ACTIVE = ('ready', 'reserved', 'reading')
+ACCESS = 'public_no_login'
+VISIBLE = 'visible'
+REVIEW = 'permitted_nonpersonal'
 STOPS = ('login_required', 'access_denied', 'challenge', 'rate_limited', 'redirect',
          'scope_changed', 'missing', 'sensitive', 'revoked', 'cancelled', 'host_error')
 DAY = 86_400_000
@@ -191,7 +194,7 @@ def _receipt(db, r, p, now, action, args):
     _match(p, r, args)
     if action == 'check':
         require(r['state'] == 'reserved' and set(args) == {'ticket', 'url', 'section', 'access'}
-                and args['access'] == 'public_no_login', 'check_failed')
+                and args['access'] == ACCESS, 'check_failed')
         db.execute("UPDATE browser_runs SET state='reading' WHERE run=?", (r['run'],))
         r['state'] = 'reading'
         db.execute('UPDATE browser_rate SET next_ms=max(next_ms,?),last_ms=? WHERE host=?',
@@ -199,7 +202,7 @@ def _receipt(db, r, p, now, action, args):
         _log(db, r, now, 'checked')
         return dict(_status(r), action='read_visible_text_once', navigate=False, max_chars=MAX_CHARS)
     require(r['state'] == 'reading' and set(args) == {'ticket', 'url', 'section', 'outcome', 'text', 'review'}
-            and args['outcome'] == 'visible' and args['review'] == 'permitted_nonpersonal', 'bad_receipt')
+            and args['outcome'] == VISIBLE and args['review'] == REVIEW, 'bad_receipt')
     text = selection.excerpt(args['text'], MAX_CHARS)
     barrier = selection.barrier(text)
     if barrier:

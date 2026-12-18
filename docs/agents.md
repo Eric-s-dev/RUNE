@@ -50,6 +50,8 @@
 - [旧版生命周期](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)覆盖 2024-11-05、2025-03-26、2025-06-18、2025-11-25 的 `initialize` 与 `notifications/initialized`。另有 [2026-07-28 逐请求元数据](https://modelcontextprotocol.io/specification/2026-07-28/basic/index)及 [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover) 测试。同步工具子集不包含并行取消、资源、采样和长任务。未经过完整协议认证。
 - [`doctor` 自检](host-tests.md#doctor)在本机核对两条路径的工具清单、查询结果与拒写行为。新协议成功响应包含 `resultType` 为 `complete`，旧协议不添加这个字段。配置检查只按本项目预期模板比对，不会启动宿主。
 
+- 五版工具清单都列出固定选项和整数范围。从 [2025-03-26](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-03-26/schema.json) 起提供四项行为提示，[2024-11-05](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2024-11-05/schema.json) 省略注解。浏览器状态和审计也可能使过期授权失效。提示不能代替权限检查。可粘贴的预览会在标准错误流提示该配置未经实测，标准输出只含片段。
+
 ## 宿主配置矩阵
 
 下表按官方资料整理。预览参数必须使用左栏标识。另见[三款 CLI 的隔离实测](host-tests.md)，其中 Cursor Agent 在一次性用户目录发现四个工具，Claude Code 等待批准，Codex 在工具发现前报告托管偏好错误。未测试模型会话或真实业务调用。
@@ -62,7 +64,7 @@
 | `trae` | [TRAE 中国版 IDE](https://docs.trae.cn/ide_add-mcp-servers) 的项目级 `.trae/mcp.json` 和 stdio | 需启用项目级功能，不外推到海外版或 TraeWork |
 | `qoder` | [Qoder IDE](https://docs.qoder.com/user-guide/chat/model-context-protocol) 的 MCP JSON 和 [Qoder CLI](https://docs.qoder.com/cli/mcp-servers) 的项目 `.mcp.json` | 分开验收 IDE 与 CLI |
 | `coder` | [Coder Agents](https://coder.com/docs/coder-agents/bring-your-own-mcp-servers) 读取模板指定工作目录的 `.mcp.json` | 与 Qoder 不同，路径要在执行环境可见，不要上传本机数据库 |
-| `deepseek` | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.zh.md) 的 `dsh-mcp-client` 使用 `serverName`、`transport`、`command` 和 `args` | YAML 片段。检查临时探测和实际进程两次启动 |
+| `deepseek` | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.md) 的 `@deepseek-ai/dsh-mcp-client` 使用 `serverName`、`transport`、`command` 和 `args` | YAML 片段。检查临时探测和实际进程两次启动 |
 | `codebuddy-cli` | [WorkBuddy Code CLI（旧称 CodeBuddy）](https://www.workbuddy.ai/docs/zh/cli/mcp) · 本机 `stdio`，远程 `sse` / `http` | 本项目仅预览本机命令。项目级首次审批未实测 |
 | `workbuddy-code-ide` | [WorkBuddy Code IDE 5.0+](https://www.codebuddy.cn/docs/ide/User-guide/MCP) · 独立的用户配置 | 未验证窗口环境、插件覆盖及启动 |
 | `workbuddy` | [WorkBuddy 桌面版](https://www.workbuddy.ai/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Connector) · 自定义 MCP 连接器 | `transport_unverified`。未验证桌面入口能否直接启动本地 Python |

@@ -9,6 +9,14 @@ TENCENT_CODE = ('codebuddy-cli', 'workbuddy-code-ide')
 HOSTS = ['codex','claude','cursor','trae','qoder','coder','deepseek','workbuddy',*TENCENT_CODE,'generic']
 
 
+def print_preview(host, fragment):
+    # Keep copyable fragments clean. The three manual references already
+    # carry their unverified status inside their non-importable envelopes.
+    if host not in ('workbuddy', *TENCENT_CODE):
+        print('RUNE: untested configuration preview', file=sys.stderr)
+    print(fragment)
+
+
 def preview(host, task, state):
     task = tag(task)
     args = ['-I','-S','-B',str(Path(__file__).resolve().parents[1]/'run.py'),

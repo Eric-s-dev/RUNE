@@ -71,6 +71,9 @@ assert inside.read_bytes() == b'ok'
 print("isolated")
 """
 
+PREVIEW_WARNING = 'RUNE: untested configuration preview\n'
+
+
 class Blocked(Exception):
     pass
 
@@ -259,7 +262,7 @@ class Probe:
             require(code == 0 and not err, 'synthetic_setup_failed')
         require(json.loads(output).get('added') == 5, 'unexpected_demo_count')
         code, output, err = self.run(command + ['preview', 'smoke', self.name])
-        require(code == 0 and not err, 'preview_failed')
+        require(code == 0 and err == PREVIEW_WARNING, 'preview_failed')
         self.config = output.strip()
         self.transport = dict(command=str(PY), args=command[1:] + ['mcp','smoke'])
         require(self.config == self.expected_config(), 'unexpected_preview')
@@ -278,7 +281,7 @@ class Probe:
         command = [str(PY), '-I', '-S', '-B', str(self.app/'run.py'), 'host-check']
         code, config, err = self.run(command + ['--preview',self.name])
         self.transport = dict(command=str(PY), args=command[1:4]+[str(self.app/'tests/host_session.py')])
-        require(code == 0 and not err and config == self.expected_config()+'\n', 'unexpected_preview')
+        require(code == 0 and err == PREVIEW_WARNING and config == self.expected_config()+'\n', 'unexpected_preview')
         code, output, err = self.run(command, timeout=75)
         require(code == 0 and not err and not self.state.exists(), 'fixture_exercise_failed')
         sessions, calls = verify_fixture_report(output)

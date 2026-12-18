@@ -50,6 +50,8 @@
 - [기존 초기화 절차](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)에서 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25의 `initialize`와 `notifications/initialized`를 검사합니다. [2026-07-28 요청별 메타데이터](https://modelcontextprotocol.io/specification/2026-07-28/basic/index) 및 [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)도 검사합니다. 동기식 도구 일부만 구현했으며 동시 취소, 리소스, 샘플링, 장시간 작업은 제공하지 않습니다. 전체 프로토콜 인증을 받지 않았습니다.
 - [`doctor` 자체 검사](host-tests.ko.md#doctor)에서 두 방식의 도구 목록, 조회 결과, 쓰기 거절을 로컬로 확인합니다. 새 규약의 성공 응답은 `resultType` 값이 `complete`이고 기존 규약에서는 이 필드를 생략합니다. 호스트를 시작하지 않고 프로젝트 템플릿과 비교합니다.
 
+- 다섯 버전 모두 도구 목록에 선택값과 정수 범위를 표시합니다. [2025-03-26](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-03-26/schema.json)부터 네 가지 동작 힌트를 제공하며 [2024-11-05](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2024-11-05/schema.json)에서는 생략합니다. 브라우저 상태와 감사 조회도 만료된 권한을 종료할 수 있습니다. 힌트와 별도로 권한을 확인하세요. 복사 가능한 설정은 미검증 경고를 표준 오류에 표시하고 표준 출력에는 설정만 보냅니다.
+
 ## 호스트별 설정표
 
 공개 공식 문서에 따른 후보입니다. 첫 열의 식별자를 그대로 사용하세요. [CLI 3종 격리 테스트](host-tests.ko.md)에서 Cursor Agent는 임시 홈에서 도구 4개를 발견했고 Claude Code는 승인 대기, Codex는 도구 검색 중 관리 환경설정 오류가 발생했습니다. 모델 대화와 실제 업무 도구 호출은 시험하지 않았습니다.
@@ -62,7 +64,7 @@
 | `trae` | [TRAE 중국판 IDE](https://docs.trae.cn/ide_add-mcp-servers) 프로젝트의 `.trae/mcp.json`과 stdio | 프로젝트 설정 활성화 필요. 해외판과 TraeWork는 별도 확인 |
 | `qoder` | [Qoder IDE](https://docs.qoder.com/user-guide/chat/model-context-protocol)의 MCP JSON과 [Qoder CLI](https://docs.qoder.com/cli/mcp-servers)의 프로젝트 `.mcp.json` | IDE와 CLI 각각 확인 |
 | `coder` | [Coder Agents](https://coder.com/docs/coder-agents/bring-your-own-mcp-servers)는 템플릿이 지정한 작업 디렉터리의 `.mcp.json`을 읽음 | Qoder와 다른 제품. 실행 환경에서 경로 접근을 확인하고 로컬 데이터베이스는 업로드하지 않음 |
-| `deepseek` | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.zh.md)의 `dsh-mcp-client`는 `serverName`, `transport`, `command`, `args`를 사용 | YAML 일부를 출력. 사전 확인 프로세스와 실제 실행을 각각 점검 |
+| `deepseek` | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.md)의 `@deepseek-ai/dsh-mcp-client`는 `serverName`, `transport`, `command`, `args`를 사용 | YAML 일부를 출력. 사전 확인 프로세스와 실제 실행을 각각 점검 |
 | `codebuddy-cli` | [WorkBuddy Code CLI(이전 CodeBuddy)](https://www.workbuddy.ai/docs/zh/cli/mcp) · 로컬 `stdio`, 원격 `sse` / `http` | 이 프로젝트는 로컬 명령만 미리 표시합니다. 프로젝트 최초 승인 미검증 |
 | `workbuddy-code-ide` | [WorkBuddy Code IDE 5.0+](https://www.codebuddy.cn/docs/ide/User-guide/MCP) · 별도 사용자 설정 | 창의 실행 환경, 플러그인 우선순위와 실행 미검증 |
 | `workbuddy` | [WorkBuddy 데스크톱](https://www.workbuddy.ai/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Connector) · 사용자 지정 MCP 커넥터 | `transport_unverified`. 데스크톱 화면에서 로컬 Python을 직접 실행할 수 있는지 미확인 |
