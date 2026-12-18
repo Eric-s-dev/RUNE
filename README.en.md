@@ -112,7 +112,9 @@ Open the new loopback URL and choose **Channel samples**. The panel shows **11 p
 
 Xiaohongshu, WeChat, Douyin, Kuaishou, TikTok, Facebook, Instagram and Threads have reviewable synthetic samples. YouTube, X, Reddit and both video catalogs run only in isolation. Use `contract` to check synthetic responses and `sources` to inspect coverage via CLI or MCP. No live permissions or business outcomes have been verified. See the [walkthrough and extension guide](docs/channels.en.md) and [permissions, regions and quotas in Chinese](docs/roadmap.md).
 
-**Organizational demand**　[Import a TED procurement title offline](docs/open-data.en.md), inspect its publication ID, date and classification, then review it against the business rules. Only synthetic XML has been tested. No live notice was queried.
+**Organizational demand**　[Import a TED procurement title offline](docs/open-data.en.md), inspect its publication ID, date and classification, then review it against the business rules. The XML path has only been verified with synthetic files.
+
+**[Restricted public title check](docs/title-bridge.en.md)**　Optional macOS utility. One anonymous attempt returned `access_denied` with zero imports. Only synthetic loopback cases succeeded.
 
 <a name="browser"></a>
 ## Browser excerpts and the permission demo
@@ -253,7 +255,7 @@ See the [offline MCP check](docs/guide.en.md#mcp) and [host configuration matrix
 
 ## Verification and troubleshooting
 
-**Start with a quick check.** From the source root run the command below. It covers 46 tests across ten suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+**Start with a quick check.** From the source root run the command below. It covers 50 tests across eleven suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
 
 <!-- example: quickCheck -->
 ```sh
@@ -273,10 +275,11 @@ python3 -I -S -B tests/exports.py
 python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/support.py
 python3 -I -S -B tests/lifecycle.py
+python3 -I -S -B tests/titlehost.py
 python3 -I -S -B tests/guides.py
 ```
 
-Ten suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports, form permissions, ticket revisions, retention and erasure, and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](docs/acceptance.md#en).
+Eleven suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports, form permissions, ticket revisions, retention and erasure, public title safeguards, and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](docs/acceptance.md#en).
 
 | Symptom | Action |
 | --- | --- |

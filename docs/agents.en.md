@@ -2,6 +2,8 @@
 
 # Coding agents and browsers
 
+**Memory mode**　Append `--ephemeral geo` or `--ephemeral logistics` after `mcp TASK`. The process ignores `--state` and rejects `--browser-run`. The task expires on exit. See [local selection verification](title-bridge.en.md).
+
 ## Choose an interface
 
 | Interface | Purpose | Current state |

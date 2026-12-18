@@ -409,5 +409,33 @@ class Lifecycle(unittest.TestCase):
                 db.close()
 
 
+    def test_ephemeral_mcp_session_never_opens_user_state(self):
+        requests = [dict(jsonrpc='2.0',id=1,method='initialize',params=dict(
+                        protocolVersion='2025-11-25',capabilities={},clientInfo=dict(name='test',version='1'))),
+                    dict(jsonrpc='2.0',method='notifications/initialized')]
+        selected = dict(platform='fixture',url='https://example.invalid/title',text='GEO quote')
+        for rid,(name,args) in enumerate([('add_selection',selected),('list_items',{}),('item',dict(id=1))],2):
+            requests.append(dict(jsonrpc='2.0',id=rid,method='tools/call',params=dict(name=name,arguments=args)))
+        def launch(folder,entries,extra=()):
+            return subprocess.run([*CLI,'--state',folder,'mcp','trial','--ephemeral','geo',
+                                  '--selection-basis','synthetic',*extra],capture_output=True,
+                                  input=''.join(core.dumps(r)+'\n' for r in entries),text=True)
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory)/'must-not-exist'
+            p = launch(missing,requests)
+            self.assertEqual(p.returncode,0,p.stderr)
+            def content(line):
+                return core.decode(core.decode(line)['result']['content'][0]['text'])
+            lines = p.stdout.splitlines()
+            self.assertEqual(content(lines[1])['added'],1)
+            self.assertEqual(content(lines[2])['total'],1)
+            self.assertEqual(content(lines[3])['score'],100)
+            second = launch(missing,requests[:2]+[requests[3]])
+            self.assertEqual(content(second.stdout.splitlines()[-1])['total'],0)
+            bad = launch(missing,(),['--browser-run','synthetic'])
+            self.assertEqual(core.decode(bad.stderr)['error'],'ephemeral_grant_conflict')
+            self.assertFalse(missing.exists())
+
+
 if __name__ == '__main__':
     unittest.main()

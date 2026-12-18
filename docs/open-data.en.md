@@ -4,7 +4,9 @@
 
 [Local parser](../app/eforms.py) · [Synthetic example](../examples/notice.xml) · [Checks](../tests/sources.py) · [General imports](guide.en.md#setup)
 
-`notice-file` matches the procedure title from one operator-cleared eForms file against a task. Verification used hand-written synthetic excerpts only. No real notice was queried or tender material downloaded. A notice is an organizational opportunity. Eligibility, deadlines, contacts and permission to contact remain separate questions.
+`notice-file` matches the procedure title from one operator-cleared eForms file against a task. Verification used hand-written synthetic excerpts only. No tender material was downloaded. A notice is an organizational opportunity. Eligibility, deadlines, contacts and permission to contact remain separate questions.
+
+**[Restricted public title check](title-bridge.en.md)**　Optional macOS utility. One anonymous attempt returned `access_denied` with zero imports. Only synthetic loopback cases succeeded.
 
 ## Reproduce locally
 

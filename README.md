@@ -112,7 +112,9 @@ python3 -I -S -B run.py demo geo --channel all
 
 小红书、微信、抖音、快手、TikTok、Facebook、Instagram、Threads 有可审核的合成样例。YouTube、X、Reddit 及两种作品目录只做隔离校验。`contract` 可验证自制的合成响应，`sources` 可在 CLI 和 MCP 中查询。没有授权或线上效果验证。详见[逐项复现与扩展](docs/channels.md)和[权限、地区与配额](docs/roadmap.md)。
 
-**组织级需求**　另可[离线导入 TED 采购公告标题](docs/open-data.md)，核对公告号、日期和分类，并按业务规则审核。只用合成 XML 测试，未查询线上公告。
+**组织级需求**　另可[离线导入 TED 采购公告标题](docs/open-data.md)，核对公告号、日期和分类，并按业务规则审核。XML 路径只验证过合成文件。
+
+**[受限公开标题核对](docs/title-bridge.md)**　可选的 macOS 工具。一次匿名实测返回 `access_denied`，0 条导入。只有回环合成样本成功。
 
 <a name="browser"></a>
 ## 浏览器选文和授权演练
@@ -253,7 +255,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 验证与排错
 
-**先做快速自检。** 在源码根目录运行下面的命令，十组共 46 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
+**先做快速自检。** 在源码根目录运行下面的命令，十一组共 50 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
 
 <!-- example: quickCheck -->
 ```sh
@@ -273,10 +275,11 @@ python3 -I -S -B tests/exports.py
 python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/support.py
 python3 -I -S -B tests/lifecycle.py
+python3 -I -S -B tests/titlehost.py
 python3 -I -S -B tests/guides.py
 ```
 
-十组检查覆盖业务与协议、独立进程、渠道契约、浏览器、来源边界、导出、表单权限、工单修订、保留与删除和文档示例。每组应以 `OK` 结束。非 macOS 系统会跳过部分原生测试。详见[验收记录](docs/acceptance.md#zh)。
+十一组检查覆盖业务与协议、独立进程、渠道契约、浏览器、来源边界、导出、表单权限、工单修订、保留与删除、公开标题读取限制和文档示例。每组应以 `OK` 结束。非 macOS 系统会跳过部分原生测试。详见[验收记录](docs/acceptance.md#zh)。
 
 | 现象 | 处理 |
 | --- | --- |

@@ -15,6 +15,7 @@ python3 -I -S -B tests/exports.py
 python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/support.py
 python3 -I -S -B tests/lifecycle.py
+python3 -I -S -B tests/titlehost.py
 python3 -I -S -B tests/guides.py
 ```
 
@@ -28,12 +29,15 @@ python3 -I -S -B tests/guides.py
 | [exports.py](../tests/exports.py) | 20 | OK |
 | [intake.py](../tests/intake.py) | 29 | OK |
 | [support.py](../tests/support.py) | 31 | OK |
-| [lifecycle.py](../tests/lifecycle.py) | 15 | OK |
+| [lifecycle.py](../tests/lifecycle.py) | 16 | OK |
+| [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [guides.py](../tests/guides.py) | 26 | OK |
-| **Total** | **253** | **OK** |
+| **Total** | **262** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
+
+- **[标题读取](title-bridge.md)**　限定回环合成页面和临时日志，验证导航限制、限速、重放、错误分类与内存 MCP。单次公网试验单独报告，不计入通过项。
 
 - **容量和并发**　独立构造 500 条合成记录完成导入、重放、审核、撤回和再次重放。地区筛选的 207 条分页为 50、50、50、50、7。确认写入前在事务内再查预览版本和期限。两条持续连接的本机 MCP 会话在撤回后均无法再次读取该条目。旧版同名未关联来源报 `source_conflict`。
 
@@ -70,6 +74,8 @@ python3 -I -S -B tests/guides.py
 <a name="en"></a>
 ## English record
 
+- **[Title reader](title-bridge.en.md)**　Synthetic loopback pages and temporary journals cover navigation, rate limits, replay, failure classes and in-memory MCP. The separate public attempt is outside the passing tests.
+
 - **Capacity and concurrency**　A separate synthetic batch of 500 is imported, replayed, approved, withdrawn and replayed again. Region filtering returns 207 items across pages of 50, 50, 50, 50 and 7. The desk checks database version and expiry again inside the write transaction. Two persistent local MCP sessions lose access to a withdrawn item. An untracked legacy source name collision returns `source_conflict`.
 
 - **[Form intake and withdrawals](intake.en.md#desk)**　Separate 13-row fixture. GEO adds 4, with 1 duplicate and 8 filtered. Logistics adds 3, with 1 duplicate and 9 filtered. Withdrawing an approved reference excludes it from lists, evidence, MCP and future downloads. Tests cover concurrent writers, stale forms, replay, atomic rollback and loopback validation. System WebKit constructs a file in memory, uploads CSV, pastes TSV and submits the forms. Another 54 checks cover 6 states, 3 languages and 3 widths. The OS file picker was not exercised.
@@ -104,6 +110,8 @@ Run the commands above from the project root. The suites use synthetic inputs, t
 
 <a name="ko"></a>
 ## 한국어 검증 기록
+
+- **[제목 확인](title-bridge.ko.md)**　루프백 가상 페이지와 임시 로그로 탐색 제한, 속도 제한, 재실행, 오류 분류 및 메모리 MCP를 확인합니다. 별도 공개 조회는 통과 수에 포함하지 않습니다.
 
 - **용량과 동시성**　별도 가상 자료 500건을 가져와 재입력, 승인, 철회, 재입력했습니다. 지역 필터의 207건은 50, 50, 50, 50, 7건으로 나뉩니다. 쓰기 트랜잭션 안에서 DB 버전과 만료 시간을 다시 확인합니다. 열린 로컬 MCP 세션 두 개 모두 철회 후 해당 항목을 다시 읽을 수 없었습니다. 예전 미연결 출처와 이름이 같으면 `source_conflict`가 발생합니다.
 

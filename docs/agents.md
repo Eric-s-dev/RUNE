@@ -2,6 +2,8 @@
 
 # Coding agent 与浏览器接入
 
+**内存模式**　在 `mcp TASK` 后加 `--ephemeral geo` 或 `--ephemeral logistics`。仅本次进程有效，忽略 `--state`，不能与 `--browser-run` 同用。参见[本地选文验证](title-bridge.md)。
+
 ## 选择入口
 
 | 入口 | 用途 | 本版状态 |

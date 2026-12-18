@@ -176,6 +176,8 @@ def parser():
         s.add_argument('--allow-export',action='store_true',
                        help='Allow filtered approved summaries, without server-side file paths')
         if mode == 'mcp':
+            s.add_argument('--ephemeral',choices=('geo','logistics'),
+                           help='Start one empty in-memory task. Ignore --state. Discard on exit')
             s.add_argument('--browser-run',help='Expose only a single authorized browser handoff')
         else:
             s.add_argument('--intake-kind',choices=('form','support'),help='Schema for this session, default form')
@@ -340,6 +342,16 @@ def main():
     os.umask(0o077)
     args = parser().parse_args()
     ledger.operator(args.operator)
+    if args.action=='mcp' and args.ephemeral:
+        core.require(args.browser_run is None,'ephemeral_grant_conflict')
+        db = core.database(':memory:')
+        try:
+            ledger.bind(db,args.operator,'mcp')
+            profiles = core.decode(read(ROOT/'profiles.json'))
+            core.create(db,args.task,core.task_config(profiles,args.ephemeral))
+            return execute(db,args)
+        finally:
+            db.close()
     if args.action == 'doctor':
         import doctor
         return doctor.check(args.host)

@@ -25,7 +25,8 @@ import run
 LANGS = ('', '.en', '.ko')
 BASES = ('README', 'docs/guide', 'docs/agents', 'docs/channels', 'docs/browser',
          'docs/browser-access', 'docs/costs', 'docs/host-tests', 'docs/open-data',
-         'docs/milestones', 'docs/coverage', 'docs/intake', 'docs/support', 'docs/lifecycle')
+         'docs/milestones', 'docs/coverage', 'docs/intake', 'docs/support', 'docs/lifecycle',
+         'docs/title-bridge')
 BLOCK = re.compile(r'^<!-- example: (\w+) -->\n```(sh|json)\n(.*?)\n```$', re.M | re.S)
 CLI = [sys.executable, '-I', '-S', '-B', str(ROOT / 'run.py')]
 FILES = {'examples/' + f for f in ('items.csv', 'audit.json', 'selection.json',
@@ -152,7 +153,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(blocks['quickCheck'], 'python3 -I -S -B verify.py')
         names = [Path(shlex.split(line)[-1]).stem for line in blocks['verify'].splitlines()]
         self.assertEqual(names, list(verify.QUICK))
-        self.assertEqual(sum(map(len, verify.QUICK.values())), 46)
+        self.assertEqual(sum(map(len, verify.QUICK.values())), 50)
         for name, cases in verify.QUICK.items():
             tree = ast.parse((ROOT/'tests'/(name+'.py')).read_text('utf-8'))
             methods = {f'{cls.name}.{m.name}' for cls in tree.body if isinstance(cls, ast.ClassDef)
@@ -326,7 +327,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(readme['fresh'].splitlines()[0],
                          'REVIEW_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"')
         self.assertEqual(readme['verify'].splitlines(), [
-            'python3 -I -S -B tests/'+name+'.py' for name in ('check','offline','contracts','browser','sources','exports','intake','support','lifecycle','guides')])
+            'python3 -I -S -B tests/'+name+'.py' for name in ('check','offline','contracts','browser','sources','exports','intake','support','lifecycle','titlehost','guides')])
         steps = recipes('docs/open-data')['notice'].splitlines()
         self.assertEqual(steps[:2], readme['fresh'].replace('REVIEW_DIR','NOTICE_DIR').splitlines())
         base = 'python3 -I -S -B run.py --state "${NOTICE_DIR:?}" '

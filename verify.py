@@ -46,7 +46,11 @@ QUICK = {
                   'Lifecycle.test_manual_case_erase_covers_retired_revisions_and_stops_restore',
                   'Lifecycle.test_minimal_evidence_surfaces_and_private_operator_notes',
                   'Lifecycle.test_unknown_regions_are_explicit_and_opt_in_without_guessing',
-                  'Lifecycle.test_query_cleanup_is_opt_in_bounded_and_plan_bound'),
+                  'Lifecycle.test_query_cleanup_is_opt_in_bounded_and_plan_bound',
+                  'Lifecycle.test_ephemeral_mcp_session_never_opens_user_state'),
+    'titlehost': ('TitleScope.test_no_default_network_or_scope_expansion',
+                  'TitleScope.test_operator_replay_success_interval_and_stop_cooldown',
+                  'TitleScope.test_selection_crosses_real_stdio_with_no_echo_or_state'),
     'guides': ('Documentation.test_local_links', 'Documentation.test_language_parity',
                'Walkthrough.test_quick_start'),
 }

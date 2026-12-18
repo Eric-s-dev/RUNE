@@ -18,6 +18,8 @@ This build was checked with synthetic inputs on a local machine. Start with the 
 | **Unconnected** | [Social platforms](channels.en.md) | 11 platforms, 15 offline contracts and 0 live connections. Requests and responses are tested with synthetic data locally. Live permissions, regions, quotas, fees, availability and enforcement remain unverified. |
 | **Unavailable** | Outreach and monitoring | No account sign-in, multi-account execution, scheduled collection, notifications, likes, follows, comments, direct messages, friend requests, appointments or marketing sends. Review grants none of these permissions. |
 
+**[Restricted public title check](title-bridge.en.md)**　Optional macOS utility. One anonymous attempt returned `access_denied` with zero imports. Only synthetic loopback cases succeeded.
+
 ## Reference scenarios
 
 These 12 scenarios follow the order of the reference images. The table separates requested capabilities from verified results. Original images, private conversations, quotes and accounts are excluded. Screen totals cannot establish unique customer counts.

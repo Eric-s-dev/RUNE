@@ -112,7 +112,9 @@ python3 -I -S -B run.py demo geo --channel all
 
 샤오홍슈, 위챗, 더우인, 콰이쇼우, TikTok, Facebook, Instagram, Threads는 가상 예시를 검토할 수 있습니다. YouTube, X, Reddit과 두 동영상 목록은 격리 검증만 합니다. `contract`로 직접 만든 가상 응답을 검사하고 CLI나 MCP에서 `sources`로 지원 범위를 확인하세요. 실제 권한이나 영업 성과는 검증하지 않았습니다. [재현과 확장 안내](docs/channels.ko.md), [권한·지역·할당량 자료(중국어)](docs/roadmap.md)를 참고하세요.
 
-**기관 구매 수요**　[TED 조달 공고 제목을 오프라인으로 가져와](docs/open-data.ko.md) 공고 번호, 날짜, 분류를 확인하고 업무 규칙에 따라 검토할 수 있습니다. 가상 XML만 시험했으며 실제 공고를 조회하지 않았습니다.
+**기관 구매 수요**　[TED 조달 공고 제목을 오프라인으로 가져와](docs/open-data.ko.md) 공고 번호, 날짜, 분류를 확인하고 업무 규칙에 따라 검토할 수 있습니다. XML 경로는 가상 파일로만 확인했습니다.
+
+**[제한된 공개 제목 확인](docs/title-bridge.ko.md)**　선택형 macOS 도구입니다. 익명 조회 한 번에서 `access_denied`가 반환되어 가져온 항목이 없었습니다. 루프백 가상 자료만 성공했습니다.
 
 <a name="browser"></a>
 ## 브라우저 선택문과 권한 실습
@@ -253,7 +255,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 검증 및 문제 해결
 
-**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 10개 묶음에서 46개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
+**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 11개 묶음에서 50개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
 
 <!-- example: quickCheck -->
 ```sh
@@ -273,10 +275,11 @@ python3 -I -S -B tests/exports.py
 python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/support.py
 python3 -I -S -B tests/lifecycle.py
+python3 -I -S -B tests/titlehost.py
 python3 -I -S -B tests/guides.py
 ```
 
-열 개 테스트 묶음은 업무 규칙과 프로토콜, 독립 프로세스, 채널 연동 규격, 브라우저, 데이터 출처 범위, 내보내기, 양식 권한, 티켓 수정, 보관과 삭제, 문서 예시를 검사합니다. 각 실행이 `OK`로 끝나야 합니다. macOS 외 환경에서는 일부 기본 엔진 검증을 건너뜁니다. [검증 기록](docs/acceptance.md#ko)을 확인하세요.
+열한 개 테스트 묶음은 업무 규칙과 프로토콜, 독립 프로세스, 채널 연동 규격, 브라우저, 데이터 출처 범위, 내보내기, 양식 권한, 티켓 수정, 보관과 삭제, 공개 제목 확인 제한, 문서 예시를 검사합니다. 각 실행이 `OK`로 끝나야 합니다. macOS 외 환경에서는 일부 기본 엔진 검증을 건너뜁니다. [검증 기록](docs/acceptance.md#ko)을 확인하세요.
 
 | 증상 | 해결 방법 |
 | --- | --- |
