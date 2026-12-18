@@ -1,4 +1,5 @@
 {
+  "metadata": {"description": "Offline review tools from Eric-s-dev."},
   "name": "rune-local",
   "owner": {
     "name": "Eric-s-dev"

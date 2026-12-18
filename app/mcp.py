@@ -529,6 +529,16 @@ class Workspace(Server):
 
 class PluginWorkspace(Workspace):
     """Grants are fixed before connecting. Give instructions only for known options."""
+    def request(self, method, params):
+        result = super().request(method, params)
+        if method == 'server/discover':
+            # Codex 0.178 rejects this discovery result but handles method-not-found
+            # by negotiating 2025-06-18. Client metadata never affects permissions.
+            client = params['_meta'].get(PREFIX+'clientInfo', {})
+            if client.get('name') == 'codex-mcp-client' and client.get('version') == '0.178.0':
+                raise Fault(-32601, 'Method not found')
+        return result
+
     def call(self, params):
         name = params.get('name')
         if isinstance(name,str):
