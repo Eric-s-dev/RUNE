@@ -143,8 +143,23 @@ def no_project_servers(text):
                             '(expected in .cursor/mcp.json or ~/.cursor/mcp.json)')
 
 
+def verify_fixture_report(raw):
+    """Match the complete, redacted host-check result, including value types."""
+    versions = ('2026-07-28','2025-11-25','2025-06-18','2025-03-26','2024-11-05')
+    schema = 'rune.host-call.v1'
+    sessions = [dict(protocol=v, schema=schema, paired=True, successful_calls=3, synthetic=True,
+                     live_connections=0, external_host_verified=False) for v in versions]
+    expected = dict(sessions=sessions, schema=schema, ok=True, synthetic=True, successful_calls=15,
+                    live_connections=0, external_hosts_tested=False)
+    require(raw == json.dumps(expected, sort_keys=True)+'\n', 'unexpected_fixture_report')
+    return len(sessions), expected['successful_calls']
+
+
 class Probe:
-    def __init__(self, base, name, entry):
+    def __init__(self, base, name, entry, *, fixture_only=False):
+        require(not fixture_only or name in NATIVE, 'native_signature_required')
+        host, args = host_binary(name, entry)
+        self.fixture_only = fixture_only
         self.name = name
         self.work = base / 'synthetic project'
         self.work.mkdir(mode=0o700)
@@ -152,13 +167,14 @@ class Probe:
                            native_signature_checked=name in NATIVE)
         self.state = self.work / 'state'
         self.app = self.work / 'demo'
-        host, args = host_binary(name, entry)
-        self.argv = [str(host)] + args
+        # In fixture-only mode the installed executable is only a signature
+        # target. Do not even grant it sandbox read or execution privileges.
+        self.argv = None if fixture_only else [str(host)] + args
         framework = PY.parents[1]
         require(str(framework).startswith('/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/')
                 and PY.parent.name == 'bin', 'unsupported_python_layout')
         params = dict(PY=PY, PYAPP=framework / 'Resources/Python.app/Contents/MacOS/Python',
-                      FRAMEWORK=framework, WORK=self.work, HOST=host,
+                      FRAMEWORK=framework, WORK=self.work, HOST=PY if fixture_only else host,
                       BUNDLE=host.parent if name == 'cursor' else self.work)
         self.prefix = [SANDBOX]
         for key, value in params.items():
@@ -176,6 +192,12 @@ class Probe:
 
     @contextmanager
     def child(self, argv):
+        if self.fixture_only:
+            check = [str(PY), '-I', '-S', '-B', str(self.app/'run.py'), 'host-check']
+            guard = [str(PY), '-I', '-S', '-B', '-c', GUARD, str(self.work.parent/'marker')]
+            require(argv in (check, check+['--preview',self.name]) or
+                    (argv[:-1] == guard and re.fullmatch('[0-9]{1,5}',argv[-1])),
+                    'fixture_command_required')
         process = subprocess.Popen(self.prefix + argv, cwd=self.work, env=self.env,
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, start_new_session=True)
@@ -207,14 +229,16 @@ class Probe:
         require(code == 0 and output.strip() == 'isolated' and not err, 'isolation_failed')
         self.report['guard'] = 'passed'
 
-    def setup(self):
+    def stage(self):
         self.guard()
         modules = ('browser_client browser_demo core desk eforms exports feeds handoff hosts labels local_webkit '
                    'intake intake_desk intake_views ledger lifecycle mcp notice ports selection site_policy storage support support_labels views '
                    'adapters/__init__ adapters/callbacks adapters/china '
                    'adapters/common adapters/forms adapters/meta adapters/other adapters/readiness '
                    'adapters/samples adapters/wire')
+        extra = ('app/doctor.py','app/hostcheck.py','tests/host_session.py','tests/probe_fixtures.py')
         for path in [ROOT/'run.py', ROOT/'profiles.json', ROOT/'app/desk.css', ROOT/'examples/demo.json',
+                     *(ROOT/name for name in extra if self.fixture_only),
                      *(ROOT/'app'/(module + '.py') for module in modules.split())]:
             require(path.resolve() == path and path.is_file(), 'unexpected_source')
             destination = self.app / path.relative_to(ROOT)
@@ -224,6 +248,9 @@ class Probe:
                 destination.write_bytes(probe_fixtures.pinned(ROOT,relative))
             else:
                 shutil.copyfile(path, destination)
+
+    def setup(self):
+        self.stage()
         command = [str(PY), '-I', '-S', '-B', str(self.app/'run.py'), '--state', str(self.state)]
         self.cli = command
         for args in (['create', 'smoke', 'geo'],
@@ -245,8 +272,24 @@ class Probe:
                     + '\nargs = ' + encode(self.transport['args']))
         return encode(dict(mcpServers={'local_review': self.transport}))
 
+    def check_fixture(self):
+        require(self.fixture_only and self.argv is None, 'fixture_command_required')
+        self.stage()
+        command = [str(PY), '-I', '-S', '-B', str(self.app/'run.py'), 'host-check']
+        code, config, err = self.run(command + ['--preview',self.name])
+        self.transport = dict(command=str(PY), args=command[1:4]+[str(self.app/'tests/host_session.py')])
+        require(code == 0 and not err and config == self.expected_config()+'\n', 'unexpected_preview')
+        code, output, err = self.run(command, timeout=75)
+        require(code == 0 and not err and not self.state.exists(), 'fixture_exercise_failed')
+        sessions, calls = verify_fixture_report(output)
+        self.report.update(status='fixture_only', host_started=False, calls=0,
+                           fixture_sessions=sessions, fixture_calls=calls, preview_checked=True,
+                           external_hosts_tested=False)
+        return self.report
 
     def check(self):
+        if self.fixture_only:
+            return self.check_fixture()
         self.setup()
         code, version, _ = self.run(self.argv + ['--version'])
         require(code == 0 and re.fullmatch(r'[a-zA-Z0-9.() -]{1,72}', version.strip()),
@@ -368,22 +411,24 @@ class AppServer:
         raise Blocked('host_timeout')
 
 
-def run_probe(name, entry):
+def run_probe(name, entry, *, fixture_only=False):
     require(sys.platform == 'darwin' and Path(SANDBOX).is_file(), 'macos_sandbox_required')
     require(sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode,
             'use_python_isolation_flags')
     with tempfile.TemporaryDirectory(prefix='.review.', dir=ROOT) as folder:
-        return Probe(Path(folder), name, entry).check()
+        return Probe(Path(folder), name, entry, fixture_only=fixture_only).check()
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument('--fixture-only', action='store_true',
+                        help='Verify a native signature and exercise only the RUNE fixture. Never launch the host.')
     parser.add_argument('host', choices=('codex', 'claude', 'cursor'))
     parser.add_argument('program', type=Path, help='Absolute path of the trusted installed CLI')
     opts = parser.parse_args()
     os.umask(0o077)
     try:
-        print(json.dumps(run_probe(opts.host, opts.program), sort_keys=True))
+        print(json.dumps(run_probe(opts.host, opts.program, fixture_only=opts.fixture_only), sort_keys=True))
     except (Blocked, OSError, ValueError, IndexError, KeyError, TypeError,
             RuntimeError, AttributeError, subprocess.SubprocessError) as exc:
         print(json.dumps({'host': opts.host, 'status': 'stopped',

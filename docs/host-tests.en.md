@@ -33,6 +33,21 @@ python3 -I -S -B run.py host-check --preview codex
 - Run `--pair 2025-11-25` separately for an example. For a separately authorized client test, fill in `client` from actual responses. Use sorted tool names, the negotiated version and observed counts. Put each `probe_mark` in call order into `marks`. Copy the single stderr receipt from normal shutdown into `server`. Omit logs, paths, text and settings. Pass the pair via stdin to `--verify-pair`, up to 4096 bytes.
 - `rune.host-call.v1` checks consistency only. The synthetic server alone adds random markers. A digest detects mixed sessions. An entire pair can be replayed or fabricated and cannot prove origin, freshness or identity. Missing stderr leaves the result unverified. On `server_receipt_mismatch`, `client_observation_mismatch` or `host_check_timeout`, stop and check scope, order and shutdown.
 
+<a name="isolation"></a>
+## Check signatures and isolation on macOS
+
+Optional. You need a trusted native executable, the system `sandbox-exec` and an existing Xcode Python. Check the path first. Run only the line for a program you already have and keep `--fixture-only`. This mode does not launch a host, read accounts, write settings or send requests. Skip if no trusted build is available. This mode does not verify the Cursor JavaScript bundle.
+
+<!-- example: macFixture -->
+```sh
+/usr/bin/python3 -I -S -B tests/probe_macos.py --fixture-only codex "$(command -v codex)"
+/usr/bin/python3 -I -S -B tests/probe_macos.py --fixture-only claude "$(command -v claude)"
+```
+
+1. The probe checks the absolute path, package layout, Apple signature, team and identifier. The sandbox permits execution of Python and its launcher only, with networking denied. The parent opens a temporary loopback listener to verify that the child cannot bind, connect or read or write a synthetic marker outside its directory. The host executable receives no execution permission in this policy.
+2. The private temporary directory contains a launch preview check restricted to the test target `tests/host_session.py`. RUNE’s own client and server compare five sessions and receipts over pipes. On 2026-12-18 both local programs yielded `guard=passed`, `status=fixture_only`, `fixture_sessions=5`, `fixture_calls=15`, `host_started=false` and `calls=0`. A signature check cannot establish product version or connection permissions.
+3. Stop on `host_signature_unverified`, `isolation_failed`, `unexpected_preview` or `unexpected_fixture_report`. Never retry by removing the flag. The client launch procedure below requires separate permission.
+
 <a name="observe"></a>
 ## Follow-up on 2026-12-18 KST
 
@@ -90,4 +105,4 @@ The regular suite runs project code only. These optional commands launch the sel
 
 ## Remaining owner checks
 
-If you later decide to enable a host, check data flow, costs, approvals and revocation first. Use a separate empty test environment and synthetic task only. After verifying the four read-only tools, decide whether to allow `task_info` and `list_items`. Filtering with `region=CA` should yield one 80-point record. Record version, scope and an actual call receipt. An external agent may send inputs to a model provider. These steps remain outside current authorization. Never commit logs containing paths, excerpts or credentials.
+If you later decide to enable a host, check data flow, costs, approvals and revocation first. Use a separate empty test environment and synthetic task only. With approval for one call only, check the four read-only tools, call `task_info` once and end the session. Expect `checks_complete=false` and record only a single call. A full exercise requires separate approval and a fresh session starting with discovery, followed by `task_info`, `list_items` and `item` in order. Filtering with `region=CA` should yield one 80-point record. Record version, scope and an actual call receipt. An external agent may send inputs to a model provider. These steps remain outside current authorization. Never commit logs containing paths, excerpts or credentials.

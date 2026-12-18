@@ -78,6 +78,8 @@ python3 -I -S -B run.py rehearse douyin
 3. [演练程序](../app/rehearsal.py)固定校验完整样例摘要和每条允许的编号。它在模拟时钟下验证应用、资源、地区、用途、字段、有效期和预算。每个窗口只接收完整内置批次。锁内复核与进度、审计、入库共用一次事务。写入或审计失败时回滚。这里的进度只在进程内有效，不代表真实上游游标或回调确认。
 4. `fixture_changed` 时核对原始配置和样例，`grant_expired` 或 `grant_revoked` 时停止，`delivery_gap` 或 `checkpoint_conflict` 时核对顺序与内容。不要替换为实际投递。所有结果保持 `authorization_verified=false`、`network=false`、`persisted=false`。
 
+**如何看数量**　`rehearse all` 逐项验证 A 类的 7 条路径，包括微信的三个入口。`demo geo --channel all` 则从 A、B 两类中按平台选默认样例，共 8 项，其中微信只选一个入口，另有抖音、Instagram 和 Threads 的合成互动。两项指标不能相加。
+
 <a name="callbacks"></a>
 ### 核对授权缺口和回调条件
 

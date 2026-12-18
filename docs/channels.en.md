@@ -78,6 +78,8 @@ python3 -I -S -B run.py rehearse douyin
 3. The [exercise](../app/rehearsal.py) pins full fixture digests and each permitted reference. A test clock controls application, resource, region, purpose, fields, validity and budgets. A window accepts only a complete bundled batch. The in-lock check, checkpoint, audit and intake share one transaction. Storage or audit failure rolls everything back. The checkpoint lasts only for this exercise and establishes no upstream cursor or delivery acknowledgement.
 4. On `fixture_changed`, check the original profiles and samples. Stop on `grant_expired` or `grant_revoked`. Check order and content on `delivery_gap` or `checkpoint_conflict`. Never substitute live events. All results retain `authorization_verified=false`, `network=false` and `persisted=false`.
 
+**Reading the counts**　`rehearse all` covers all seven class A routes, including three WeChat variants. `demo geo --channel all` picks one default per platform across A and B. Its eight examples use just one WeChat variant and include synthetic interactions from Douyin, Instagram and Threads. Do not add the two counts.
+
 <a name="callbacks"></a>
 ### Check missing permissions and callback conditions
 

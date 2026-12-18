@@ -153,7 +153,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(blocks['quickCheck'], 'python3 -I -S -B verify.py')
         names = [Path(shlex.split(line)[-1]).stem for line in blocks['verify'].splitlines()]
         self.assertEqual(names, list(verify.QUICK))
-        self.assertEqual(sum(map(len, verify.QUICK.values())), 64)
+        self.assertEqual(sum(map(len, verify.QUICK.values())), 66)
         for name, cases in verify.QUICK.items():
             tree = ast.parse((ROOT/'tests'/(name+'.py')).read_text('utf-8'))
             methods = {f'{cls.name}.{m.name}' for cls in tree.body if isinstance(cls, ast.ClassDef)
@@ -363,6 +363,9 @@ class Documentation(unittest.TestCase):
         self.assertEqual(recipes('docs/host-tests')['hostPair'].splitlines(),[
             prefix+'host-check',prefix+'host-check --pair 2025-11-25 | '+prefix+'host-check --verify-pair',
             prefix+'host-check --preview codex'])
+        self.assertEqual(recipes('docs/host-tests')['macFixture'].splitlines(),[
+            f'/usr/bin/python3 -I -S -B tests/probe_macos.py --fixture-only {name} "$(command -v {name})"'
+            for name in ('codex','claude')])
         self.assertEqual(recipes('docs/channels')['callbackChecks'].splitlines(),[
             prefix+'contract xiaohongshu --trace',
             prefix+'contract wechat --capability official_account_inbox --trace',

@@ -5,6 +5,8 @@
 
 ## 0.2.0 · 未发布
 
+- [macOS 隔离预检](docs/host-tests.md#isolation)用 `--fixture-only` 核对本机 Codex 和 Claude Code 的签名与对应的合成配置片段。两次各通过 15 次项目内调用，均未启动宿主。需要真实宿主授权的步骤仍待验收。
+
 - [入站演练](docs/channels.md#rehearse)用 3 条表单路径和 4 条客服路径分别跑 GEO 和物流。14 组内存演练均验证审批、导出、撤回、清除和重放。其余 8 条只检查契约。
 
 - [请求范围与回调检查](docs/channels.md#callbacks)核对 9 条读取和 6 类事件，增加合成地址校验、时间窗口、重放与正文冲突测试。未开通线上回调。
@@ -41,6 +43,8 @@
 
 ## 0.2.0 · Unreleased
 
+- The [macOS isolation check](docs/host-tests.en.md#isolation) used `--fixture-only` to check local Codex and Claude Code signatures and the corresponding synthetic launch previews. Each run passed 15 internal calls without launching a host. Checks requiring host approval are pending.
+
 - [Intake rehearsals](docs/channels.en.md#rehearse) cover three form routes and four support routes for both GEO and logistics. All 14 in-memory runs check approval, export, withdrawal, erasure and replay. Eight other routes stop at contract validation.
 
 - [Request and callback checks](docs/channels.en.md#callbacks) cover nine reads and six event types with synthetic challenge, time-window, replay and payload conflict tests. No live callbacks are enabled.
@@ -76,6 +80,8 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 # RUNE 변경 기록
 
 ## 0.2.0 · 미배포
+
+- [macOS 격리 사전 검사](docs/host-tests.ko.md#isolation)에서 `--fixture-only`로 로컬 Codex와 Claude Code의 서명과 합성 테스트용 설정 미리보기를 확인했습니다. 두 검사에서 각각 내부 호출 15건이 통과했고 호스트는 실행하지 않았습니다. 호스트 승인이 필요한 검증은 남아 있습니다.
 
 - [수신 실습](docs/channels.ko.md#rehearse)에서 양식 3개와 상담 4개 경로에 GEO와 물류를 각각 적용했습니다. 메모리 실습 14건 모두 승인, 내보내기, 철회, 삭제, 재전송을 검사했습니다. 나머지 8개는 계약만 확인합니다.
 

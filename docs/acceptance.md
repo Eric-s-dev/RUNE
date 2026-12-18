@@ -23,7 +23,7 @@ python3 -I -S -B tests/guides.py
 | Suite | Tests | Result |
 | --- | ---: | --- |
 | [check.py](../tests/check.py) | 35 | OK |
-| [offline.py](../tests/offline.py) | 23 | OK |
+| [offline.py](../tests/offline.py) | 26 | OK |
 | [contracts.py](../tests/contracts.py) | 35 | OK |
 | [browser.py](../tests/browser.py) | 38 | OK |
 | [sources.py](../tests/sources.py) | 20 | OK |
@@ -34,10 +34,12 @@ python3 -I -S -B tests/guides.py
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [ted.py](../tests/ted.py) | 10 | OK |
 | [guides.py](../tests/guides.py) | 27 | OK |
-| **Total** | **292** | **OK** |
+| **Total** | **295** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
+
+- [macOS 隔离预检](host-tests.md#isolation)用 `--fixture-only` 核对本机 Codex 和 Claude Code 的签名与对应的合成配置片段。两次各通过 15 次项目内调用，均未启动宿主。需要真实宿主授权的步骤仍待验收。
 
 - [入站演练](channels.md#rehearse)用 3 条表单路径和 4 条客服路径分别跑 GEO 和物流。14 组内存演练均验证审批、导出、撤回、清除和重放。其余 8 条只检查契约。
 
@@ -83,6 +85,8 @@ python3 -I -S -B tests/guides.py
 <a name="en"></a>
 ## English record
 
+- The [macOS isolation check](host-tests.en.md#isolation) used `--fixture-only` to check local Codex and Claude Code signatures and the corresponding synthetic launch previews. Each run passed 15 internal calls without launching a host. Checks requiring host approval are pending.
+
 - [Intake rehearsals](channels.en.md#rehearse) cover three form routes and four support routes for both GEO and logistics. All 14 in-memory runs check approval, export, withdrawal, erasure and replay. Eight other routes stop at contract validation.
 
 - [Request and callback checks](channels.en.md#callbacks) cover nine reads and six event types with synthetic challenge, time-window, replay and payload conflict tests. No live callbacks are enabled.
@@ -126,6 +130,8 @@ Run the commands above from the project root. The suites use synthetic inputs, t
 
 <a name="ko"></a>
 ## 한국어 검증 기록
+
+- [macOS 격리 사전 검사](host-tests.ko.md#isolation)에서 `--fixture-only`로 로컬 Codex와 Claude Code의 서명과 합성 테스트용 설정 미리보기를 확인했습니다. 두 검사에서 각각 내부 호출 15건이 통과했고 호스트는 실행하지 않았습니다. 호스트 승인이 필요한 검증은 남아 있습니다.
 
 - [수신 실습](channels.ko.md#rehearse)에서 양식 3개와 상담 4개 경로에 GEO와 물류를 각각 적용했습니다. 메모리 실습 14건 모두 승인, 내보내기, 철회, 삭제, 재전송을 검사했습니다. 나머지 8개는 계약만 확인합니다.
 

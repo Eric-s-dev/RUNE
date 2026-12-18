@@ -33,6 +33,21 @@ python3 -I -S -B run.py host-check --preview codex
 - 单独运行 `--pair 2025-11-25` 查看样例。另行获准实测时，按客户端实际结果填写 `client`，保留排序后的工具名、协议版本和计数。将三个结果的 `probe_mark` 依次填入 `marks`，正常关闭后的单条标准错误回执填入 `server`。不要粘贴完整日志、路径、正文或配置。通过标准输入交给 `--verify-pair`，最多 4096 字节。
 - `rune.host-call.v1` 只核对记录是否一致。随机标记仅用于合成测试，摘要能发现会话混用。整对回执可以重放或伪造，无法证明来源、时效或账户身份。缺失回执时记为未核验。遇到 `server_receipt_mismatch`、`client_observation_mismatch` 或 `host_check_timeout` 时停止，核对作用域、顺序和退出方式。
 
+<a name="isolation"></a>
+## 在 macOS 上检查签名和隔离环境
+
+可选步骤，需要已信任的原生程序、系统 `sandbox-exec` 和现有 Xcode Python。先检查路径，只选已安装的一行，保留 `--fixture-only`。不会启动宿主、读取账号、写入配置或发送请求。没有可信安装包时直接跳过。Cursor 的 JavaScript 包没有在此模式下验证。
+
+<!-- example: macFixture -->
+```sh
+/usr/bin/python3 -I -S -B tests/probe_macos.py --fixture-only codex "$(command -v codex)"
+/usr/bin/python3 -I -S -B tests/probe_macos.py --fixture-only claude "$(command -v claude)"
+```
+
+1. 首先检查程序的绝对路径、包布局、Apple 签名、团队和标识。隔离策略仅允许执行 Python 及其启动程序，禁止网络。外层仅打开一个临时回环监听，验证子进程无法绑定、连接或读写目录外的合成标记。未放行宿主程序。
+2. 在一次性私有目录中核对项目生成的启动片段，只允许指向 `tests/host_session.py` 的测试配置。RUNE 自己的客户端与服务端通过管道核对五组调用及回执。2026-12-18 在本机检查上述两个程序，两份结果均为 `guard=passed`、`status=fixture_only`、`fixture_sessions=5`、`fixture_calls=15`、`host_started=false`、`calls=0`。签名检查不验证产品版本和连接权限。
+3. `host_signature_unverified`、`isolation_failed`、`unexpected_preview` 或 `unexpected_fixture_report` 均须停止。不要删去参数重试。下面的客户端启动流程另需授权。
+
 <a name="observe"></a>
 ## 2026-12-18 KST 复核
 
@@ -90,4 +105,4 @@ python3 -I -S -B tests/offline.py -k read_only_host_session
 
 ## 仍需本人验收
 
-可信使用者日后决定启用某宿主时，先确认数据流向、费用、审批及撤销办法，另建空白测试环境。仅用合成任务，核对四个只读工具后，再自行决定是否允许调用 `task_info` 和 `list_items`。用 `region=CA` 应得到一条 80 分的记录。记录版本、会话范围和真实调用回执。外部代理可能把输入交给模型提供商。当前未授权这些步骤，不要提交含路径、原文或凭据的日志。
+可信使用者日后决定启用某宿主时，先确认数据流向、费用、审批及撤销办法，另建空白测试环境。仅用合成任务，如果仅获准试调一次，核对四个只读工具后只调用 `task_info`，随后关闭会话。此时 `checks_complete=false` 符合预期，只记录单次调用。只有另获完整验收许可，才新开会话，从发现工具开始，依次核对 `task_info`、`list_items` 和 `item`。用 `region=CA` 应得到一条 80 分的记录。记录版本、会话范围和真实调用回执。外部代理可能把输入交给模型提供商。当前未授权这些步骤，不要提交含路径、原文或凭据的日志。

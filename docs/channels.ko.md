@@ -78,6 +78,8 @@ python3 -I -S -B run.py rehearse douyin
 3. [실습 프로그램](../app/rehearsal.py)은 전체 예시의 해시와 허용된 개별 번호를 고정합니다. 가상 시간에 따라 앱, 리소스, 지역, 목적, 필드, 기한, 한도를 확인합니다. 각 처리 단위는 완전한 내장 배치만 받습니다. 잠금 후 재확인, 처리 위치, 감사 기록, 저장을 한 트랜잭션에서 수행합니다. 저장이나 감사 기록에 실패하면 전체를 롤백합니다. 처리 위치는 실습 중에만 유효하며 외부 커서나 실제 수신 확인을 증명하지 않습니다.
 4. `fixture_changed`가 발생하면 원본 설정과 예시를 확인합니다. `grant_expired` 또는 `grant_revoked`가 나오면 중지합니다. `delivery_gap` 또는 `checkpoint_conflict`가 나오면 순서와 내용을 확인합니다. 실제 이벤트로 바꾸지 마세요. 모든 결과는 `authorization_verified=false`, `network=false`, `persisted=false`입니다.
 
+**건수 해석**　`rehearse all`은 WeChat의 세 가지 경로를 포함해 A 유형 7개 경로를 모두 검사합니다. `demo geo --channel all`은 A와 B 유형에서 플랫폼마다 기본 예시 하나를 선택합니다. 총 8개 예시에 WeChat 경로 하나와 더우인, Instagram, Threads의 가상 상호작용이 포함됩니다. 두 수치를 합산하지 마세요.
+
 <a name="callbacks"></a>
 ### 필요한 권한과 콜백 조건 확인
 

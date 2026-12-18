@@ -242,6 +242,103 @@ class HostCheck(unittest.TestCase):
             self.check.exercise(self.folder,'2025-11-25')
 
 
+class IsolatedFixture(unittest.TestCase):
+    """Portable checks on the macOS command boundary. Never invoke a host or sandbox here."""
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('probe_fixture', ROOT/'tests/probe_macos.py')
+        cls.probe = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.probe)
+
+    def setUp(self):
+        from unittest.mock import patch
+        tmp = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        self.entry = self.base/'client'
+        runtime = Path('/Applications/Xcode.app/Contents/Developer/Library/Frameworks/'
+                       'Python3.framework/Versions/test/bin/python3')
+        for replacement in (patch.object(self.probe,'PY',runtime),
+                            patch.object(self.probe,'host_binary',return_value=(self.entry,[]))):
+            replacement.start()
+            self.addCleanup(replacement.stop)
+
+    def fixture(self,name='codex'):
+        return self.probe.Probe(self.base,name,self.entry,fixture_only=True)
+
+    def test_no_host_in_sandbox_and_only_exact_fixture_commands(self):
+        from unittest.mock import patch
+        probe = self.probe
+        target = self.fixture()
+        self.assertIsNone(target.argv)
+        self.assertNotIn(str(self.entry),' '.join(target.prefix))
+        self.assertIn('HOST='+str(probe.PY),target.prefix)
+        self.assertIn('(deny network*)',probe.PROFILE)
+        self.assertTrue(all(str(target.work) in target.env[k] for k in
+                            ('TMPDIR','CODEX_HOME','CLAUDE_CONFIG_DIR','HOME')))
+        py = [str(probe.PY),'-I','-S','-B']
+        check = py+[str(target.app/'run.py'),'host-check']
+        with patch.object(probe.subprocess,'Popen') as launch:
+            for args in [[str(self.entry),'--version'], py+['-c','pass'], py+['untrusted.py'],
+                         check+['--preview','claude'], check+['--state','untrusted'],
+                         py+['-c',probe.GUARD,'outside','12345']]:
+                with self.assertRaisesRegex(probe.Blocked,'fixture_command_required'), target.child(args):
+                    self.fail('unexpected process')
+            launch.assert_not_called()
+
+    def test_signature_and_isolation_stops_are_final(self):
+        from unittest.mock import patch
+        probe = self.probe
+        with self.assertRaisesRegex(probe.Blocked,'native_signature_required'):
+            self.fixture('cursor')
+        probe.host_binary.assert_not_called()
+        probe.host_binary.side_effect = probe.Blocked('host_signature_unverified')
+        with patch.object(probe.subprocess,'Popen') as launch:
+            with self.assertRaisesRegex(probe.Blocked,'host_signature_unverified'):
+                self.fixture()
+            launch.assert_not_called()
+        probe.host_binary.side_effect = None
+        self.assertFalse(list(self.base.iterdir()))
+        target = self.fixture('claude')
+        with patch.object(target,'run',return_value=(1,'','')) as attempt:
+            with self.assertRaisesRegex(probe.Blocked,'isolation_failed'):
+                target.check()
+        self.assertEqual(attempt.call_count,1)
+        self.assertEqual(attempt.call_args.args[0][4:6],['-c',probe.GUARD])
+        self.assertFalse(target.app.exists())
+
+    def test_only_a_complete_offline_report_can_pass(self):
+        from unittest.mock import patch
+        probe = self.probe
+        raw = subprocess.check_output(CMD+['host-check'],timeout=75,text=True)
+        self.assertEqual(probe.verify_fixture_report(raw),(5,15))
+        for change in [dict(external_hosts_tested=0),dict(live_connections=1),dict(ok=1),
+                       dict(sessions=json.loads(raw)['sessions'][:-1]),dict(extra='redacted')]:
+            invalid = json.dumps(dict(json.loads(raw),**change),sort_keys=True)+'\n'
+            with self.assertRaisesRegex(probe.Blocked,'unexpected_fixture_report'):
+                probe.verify_fixture_report(invalid)
+        target = self.fixture('claude')
+        target.transport = dict(command=str(probe.PY),
+                                args=['-I','-S','-B',str(target.app/'tests/host_session.py')])
+        preview = target.expected_config()+'\n'
+        with patch.object(target,'guard'), patch.object(target,'run') as run:
+            run.side_effect = [(0,preview+'more','')]
+            with self.assertRaisesRegex(probe.Blocked,'unexpected_preview'):
+                target.check()
+            self.assertEqual(run.call_count,1)
+            run.side_effect = [(0,preview,''),(0,raw,'unexpected')]
+            with self.assertRaisesRegex(probe.Blocked,'fixture_exercise_failed'):
+                target.check()
+            run.side_effect = [(0,preview,''),(0,raw,'')]
+            report = target.check()
+        self.assertEqual((report['fixture_calls'],report['calls']),(15,0))
+        self.assertFalse(report['host_started'] or report['external_hosts_tested'])
+        self.assertNotIn(str(self.base),json.dumps(report))
+        self.assertTrue((target.app/'tests/host_session.py').is_file())
+        self.assertFalse(target.state.exists())
+
+
 class Acceptance(unittest.TestCase):
     def exercise(self,business,expected,*options):
         with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:

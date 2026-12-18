@@ -14,13 +14,15 @@ The [ticket exercise](support.en.md#demo) uses 15 synthetic rows with multiple t
 
 ## 2　Host compatibility partly verified
 
+The [macOS isolation check](host-tests.en.md#isolation) used `--fixture-only` to check local Codex and Claude Code signatures and the corresponding synthetic launch previews. Each run passed 15 internal calls without launching a host. Checks requiring host approval are pending.
+
 [Paired receipts](host-tests.en.md#pair) cover 15 local reads across five protocol versions. `host-check` detects mixed receipts, calls out of order, extra tools and timeouts. External host business calls remain at zero.
 
 The [built-in check](host-tests.en.md#doctor) compares RUNE CLI and MCP processes only. The following host probes were recorded separately in an earlier run.
 
 In [isolated checks](host-tests.en.md), Cursor Agent discovered four read-only tools in a temporary home. Claude Code stopped for approval. Codex stopped at managed preference synchronization. None called a business tool. Other clients have [configuration references](agents.en.md) only. Test versions, deployment modes and subscriptions separately.
 
-For the next trial, confirm scope and data flow for the exact version. With owner approval, inspect the tool list in isolation and call `task_info` once on a synthetic task. Compare the CLI result, verify absence of extra write permissions and test deactivation. Stop before account access, charges or changes to host settings.
+For the next trial, confirm scope and data flow for the exact version. With owner approval, inspect the tool list in isolation and call `task_info` once on a synthetic task. Compare the CLI result, verify absence of extra write permissions and test deactivation. This verifies one read. The [full three-call check](host-tests.en.md#pair) requires separate approval and a fresh session. Stop before account access, charges or changes to host settings.
 
 ## 3　Synthetic channel tests complete, zero live connections
 

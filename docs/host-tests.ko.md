@@ -33,6 +33,21 @@ python3 -I -S -B run.py host-check --preview codex
 - `--pair 2025-11-25`를 따로 실행하면 예시를 볼 수 있습니다. 별도 승인을 받은 시험에서는 클라이언트가 실제로 받은 결과로만 `client`를 채우세요. 도구 이름을 정렬하고 협상한 버전과 관찰한 수치를 적습니다. 각 결과의 `probe_mark`를 호출 순서대로 `marks`에 넣고 정상 종료 시 표준 오류에 나온 단일 기록을 `server`에 넣습니다. 로그, 경로, 원문, 설정은 제외합니다. 표준 입력으로 `--verify-pair`에 최대 4096바이트를 전달합니다.
 - `rune.host-call.v1`은 두 기록의 일치 여부만 검사합니다. 가상 서버만 임의 표식을 추가하며 요약값으로 세션 혼합을 감지합니다. 기록 쌍 전체는 재사용하거나 위조할 수 있어 출처, 최신성, 신원을 입증하지 못합니다. 기록이 없으면 미검증으로 표시합니다. `server_receipt_mismatch`, `client_observation_mismatch`, `host_check_timeout` 발생 시 중단하고 범위, 순서, 종료 방식을 확인하세요.
 
+<a name="isolation"></a>
+## macOS에서 서명과 격리 환경 확인
+
+선택 사항입니다. 신뢰하는 네이티브 실행 파일, 시스템 `sandbox-exec`, 이미 설치된 Xcode Python이 필요합니다. 경로를 먼저 확인하고 설치된 프로그램에 해당하는 한 줄만 `--fixture-only` 옵션과 함께 실행하세요. 호스트 실행, 계정 읽기, 설정 쓰기, 요청 전송은 하지 않습니다. 신뢰할 수 있는 설치본이 없으면 건너뛰세요. 이 모드에서는 Cursor의 JavaScript 패키지를 검증하지 않습니다.
+
+<!-- example: macFixture -->
+```sh
+/usr/bin/python3 -I -S -B tests/probe_macos.py --fixture-only codex "$(command -v codex)"
+/usr/bin/python3 -I -S -B tests/probe_macos.py --fixture-only claude "$(command -v claude)"
+```
+
+1. 절대 경로, 패키지 구조, Apple 서명, 팀과 식별자를 확인합니다. 격리 정책은 Python과 해당 실행기만 실행할 수 있도록 하고 네트워크를 차단합니다. 부모 프로세스는 임시 루프백 수신 포트를 열어 자식 프로세스가 포트 바인딩, 연결 및 작업 디렉터리 밖 합성 표식의 읽기와 쓰기를 할 수 없는지 확인합니다. 호스트 실행은 허용하지 않습니다.
+2. 임시 비공개 디렉터리에서 프로젝트의 실행 설정 미리보기가 테스트 대상 `tests/host_session.py`만 가리키는지 확인합니다. RUNE 자체 클라이언트와 서버가 파이프로 5개 세션과 확인 기록을 대조합니다. 2026-12-18 로컬에서 두 프로그램 모두 `guard=passed`, `status=fixture_only`, `fixture_sessions=5`, `fixture_calls=15`, `host_started=false`, `calls=0`을 확인했습니다. 서명 검사만으로 제품 버전이나 연결 권한을 확인할 수 없습니다.
+3. `host_signature_unverified`, `isolation_failed`, `unexpected_preview`, `unexpected_fixture_report` 중 하나라도 나오면 중단하세요. 옵션을 빼고 재시도하지 마세요. 아래 클라이언트 실행 절차는 별도 승인이 필요합니다.
+
 <a name="observe"></a>
 ## 2026-12-18 KST 재검증
 
@@ -90,4 +105,4 @@ python3 -I -S -B tests/offline.py -k read_only_host_session
 
 ## 사용자가 직접 확인할 항목
 
-나중에 호스트를 사용하기로 결정하면 데이터 흐름, 비용, 승인 및 해제 방법을 확인한 뒤 별도의 빈 테스트 환경에서 가상 작업만 사용하세요. 읽기 전용 도구 4개를 확인하고 `task_info` 와 `list_items` 호출 허용 여부를 직접 결정하세요. `region=CA` 로 필터링하면 80점 1건이 보여야 합니다. 버전, 범위, 실제 호출 결과를 기록하세요. 외부 에이전트는 모델 공급자에 입력을 보낼 수 있습니다. 이 단계는 현재 승인 범위 밖입니다. 경로, 원문, 인증 정보가 든 로그를 커밋하지 마세요.
+나중에 호스트를 사용하기로 결정하면 데이터 흐름, 비용, 승인 및 해제 방법을 확인한 뒤 별도의 빈 테스트 환경에서 가상 작업만 사용하세요. 한 번만 허용된 경우 읽기 전용 도구 4개를 확인하고 `task_info`를 한 번만 호출한 후 세션을 종료하세요. 이때 `checks_complete=false`가 정상이며 단일 호출만 기록하세요. 전체 검증은 별도 승인 후 새 세션에서 도구 목록 확인부터 시작해 `task_info`, `list_items`, `item` 순으로 호출합니다. `region=CA`로 필터링하면 80점 1건이 보여야 합니다. 버전, 범위, 실제 호출 결과를 기록하세요. 외부 에이전트는 모델 공급자에 입력을 보낼 수 있습니다. 이 단계는 현재 승인 범위 밖입니다. 경로, 원문, 인증 정보가 든 로그를 커밋하지 마세요.
