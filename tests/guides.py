@@ -153,7 +153,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(blocks['quickCheck'], 'python3 -I -S -B verify.py')
         names = [Path(shlex.split(line)[-1]).stem for line in blocks['verify'].splitlines()]
         self.assertEqual(names, list(verify.QUICK))
-        self.assertEqual(sum(map(len, verify.QUICK.values())), 54)
+        self.assertEqual(sum(map(len, verify.QUICK.values())), 56)
         for name, cases in verify.QUICK.items():
             tree = ast.parse((ROOT/'tests'/(name+'.py')).read_text('utf-8'))
             methods = {f'{cls.name}.{m.name}' for cls in tree.body if isinstance(cls, ast.ClassDef)
@@ -262,8 +262,8 @@ class Documentation(unittest.TestCase):
             readme = source('README', lang)
             self.assertIn(product, readme)
             self.assertIn('src="docs/media/rune.svg"', readme)
-            self.assertEqual(recipes('README')['clone'], f'git clone {repo}.git\ncd RUNE')
-            self.assertIn(repo + '/archive/refs/heads/main.zip', readme)
+            self.assertEqual(recipes('README')['clone'], f'git clone --branch work/offline-intake --single-branch {repo}.git\ncd RUNE')
+            self.assertIn(repo + '/archive/refs/heads/work/offline-intake.zip', readme)
             self.assertIn('python3 -I -S -B run.py --version', readme)
         version_check = subprocess.run([*CLI, '--version'], check=True, text=True,
                                        capture_output=True, timeout=15)

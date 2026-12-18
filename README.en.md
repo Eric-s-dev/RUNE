@@ -14,9 +14,9 @@
 
 ## Quick start
 
-Use Python 3.9 or later with SQLite on a POSIX system. Tested on macOS. [Download the source ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/main.zip) and enter the extracted folder, or clone into a new directory. The demo runs without network access or dependency installation.
+Use Python 3.9 or later with SQLite on a POSIX system. Tested on macOS. [Download the source ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/work/offline-intake.zip) and enter the extracted folder, or clone into a new directory. The demo runs without network access or dependency installation.
 
-**Version note**　The clone and download point to the public branch. The `intake-demo` and `doctor` commands below require the 0.2.0 development sources. Check with `python3 -I -S -B run.py --version`.
+**Version note**　The commands and download here use `work/offline-intake`. The default branch still holds the older version. The `intake-demo` and `doctor` commands below require the 0.2.0 development sources. Check with `python3 -I -S -B run.py --version`.
 
 Several development snapshots share `0.2.0`. Before opening a ticket store, run `python3 -I -S -B run.py intake --help` and look for `--kind {form,support}`. Then run `python3 -I -S -B run.py sources` and check `local_intake.schema` equals `rune.intake.v1`. If either check fails, stop. Keep the store and backups intact and use source containing both features.
 
@@ -24,7 +24,7 @@ Several development snapshots share `0.2.0`. Before opening a ticket store, run 
 
 <!-- example: clone -->
 ```sh
-git clone https://github.com/Eric-s-dev/RUNE.git
+git clone --branch work/offline-intake --single-branch https://github.com/Eric-s-dev/RUNE.git
 cd RUNE
 ```
 
@@ -236,6 +236,13 @@ Start with a [local self-check](docs/host-tests.en.md#doctor). A temporary synth
 
 The [client call exercise](docs/host-tests.en.md#observe) separates listing tools from reading synthetic evidence. No external client has completed this exercise yet.
 
+Use [paired checks](docs/host-tests.en.md#pair) for 15 read-only calls across five protocol versions. Both processes belong to RUNE. Expect `external_hosts_tested=false`.
+
+<!-- example: pairedCalls -->
+```sh
+python3 -I -S -B run.py host-check
+```
+
 <!-- example: doctor -->
 ```sh
 python3 -I -S -B run.py doctor
@@ -259,7 +266,7 @@ See the [offline MCP check](docs/guide.en.md#mcp) and [host configuration matrix
 
 ## Verification and troubleshooting
 
-**Start with a quick check.** From the source root run the command below. It covers 54 tests across twelve suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+**Start with a quick check.** From the source root run the command below. It covers 56 tests across twelve suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
 
 <!-- example: quickCheck -->
 ```sh

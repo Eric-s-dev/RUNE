@@ -14,9 +14,9 @@
 
 ## 빠른 시작
 
-SQLite가 포함된 Python 3.9 이상과 POSIX 환경이 필요합니다. macOS에서 검증했습니다. [소스 ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/main.zip)을 받아 압축을 푼 폴더로 이동하거나 새 디렉터리에 복제하세요. 데모는 네트워크 연결이나 의존성 설치 없이 실행됩니다.
+SQLite가 포함된 Python 3.9 이상과 POSIX 환경이 필요합니다. macOS에서 검증했습니다. [소스 ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/work/offline-intake.zip)을 받아 압축을 푼 폴더로 이동하거나 새 디렉터리에 복제하세요. 데모는 네트워크 연결이나 의존성 설치 없이 실행됩니다.
 
-**버전 안내**　복제와 다운로드는 공개 브랜치 기준입니다. 아래 `intake-demo`와 `doctor` 명령은 0.2.0 개발 소스에서 실행하세요. `python3 -I -S -B run.py --version`으로 확인할 수 있습니다.
+**버전 안내**　아래 복제 명령과 다운로드는 `work/offline-intake`를 가리킵니다. 기본 브랜치에는 이전 버전이 있습니다. 아래 `intake-demo`와 `doctor` 명령은 0.2.0 개발 소스에서 실행하세요. `python3 -I -S -B run.py --version`으로 확인할 수 있습니다.
 
 여러 개발 스냅샷이 `0.2.0`을 공유합니다. 티켓 DB를 열기 전에 `python3 -I -S -B run.py intake --help`에서 `--kind {form,support}`가 있는지 확인하세요. `python3 -I -S -B run.py sources`를 실행해 `local_intake.schema`가 `rune.intake.v1`인지 확인하세요. 하나라도 없으면 중지하고 저장소와 백업을 보존한 뒤 두 기능이 모두 있는 소스를 사용하세요.
 
@@ -24,7 +24,7 @@ SQLite가 포함된 Python 3.9 이상과 POSIX 환경이 필요합니다. macOS�
 
 <!-- example: clone -->
 ```sh
-git clone https://github.com/Eric-s-dev/RUNE.git
+git clone --branch work/offline-intake --single-branch https://github.com/Eric-s-dev/RUNE.git
 cd RUNE
 ```
 
@@ -236,6 +236,13 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-export
 
 [호스트 호출 검사](docs/host-tests.ko.md#observe)로 도구 목록 조회와 가상 근거 조회를 구별할 수 있습니다. 전체 검사를 완료한 외부 호스트는 아직 없습니다.
 
+[양쪽 결과 대조](docs/host-tests.ko.md#pair)로 프로토콜 5개 버전에서 읽기 전용 호출 15건을 확인합니다. 두 프로세스 모두 RUNE에 포함되어 있어 `external_hosts_tested=false`가 정상입니다.
+
+<!-- example: pairedCalls -->
+```sh
+python3 -I -S -B run.py host-check
+```
+
 <!-- example: doctor -->
 ```sh
 python3 -I -S -B run.py doctor
@@ -259,7 +266,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 검증 및 문제 해결
 
-**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 12개 묶음에서 54개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
+**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 12개 묶음에서 56개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
 
 <!-- example: quickCheck -->
 ```sh

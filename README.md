@@ -14,9 +14,9 @@
 
 ## 快速开始
 
-使用包含 SQLite 的 Python 3.9 或更高版本，在 macOS 或其他 POSIX 环境中运行。macOS 已实测。先[下载源码 ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/main.zip) 并进入解压目录，或在空闲位置克隆。运行演示无需联网，也无需安装依赖。
+使用包含 SQLite 的 Python 3.9 或更高版本，在 macOS 或其他 POSIX 环境中运行。macOS 已实测。先[下载源码 ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/work/offline-intake.zip) 并进入解压目录，或在空闲位置克隆。运行演示无需联网，也无需安装依赖。
 
-**版本提示**　克隆和上述下载获取公开分支。下方的 `intake-demo` 和 `doctor` 需要包含它们的 0.2.0 开发源码。先用 `python3 -I -S -B run.py --version` 核对。
+**版本提示**　以下命令和下载链接指向 `work/offline-intake`。默认分支暂时保留旧版。下方的 `intake-demo` 和 `doctor` 需要包含它们的 0.2.0 开发源码。先用 `python3 -I -S -B run.py --version` 核对。
 
 多个开发快照共用 `0.2.0`。打开工单库前，运行 `python3 -I -S -B run.py intake --help` 确认有 `--kind {form,support}`，再用 `python3 -I -S -B run.py sources` 确认 `local_intake.schema` 为 `rune.intake.v1`。缺少任一项时请停止，保留原库和备份，换用包含这两项的源码。
 
@@ -24,7 +24,7 @@
 
 <!-- example: clone -->
 ```sh
-git clone https://github.com/Eric-s-dev/RUNE.git
+git clone --branch work/offline-intake --single-branch https://github.com/Eric-s-dev/RUNE.git
 cd RUNE
 ```
 
@@ -236,6 +236,13 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-export
 
 [宿主调用验收](docs/host-tests.md#observe)可以区分仅列出工具与成功读取合成证据。尚未在外部宿主中完成整套调用。
 
+用[双向核对](docs/host-tests.md#pair)验证 5 个协议版本下的 15 次只读调用。客户端和服务端均来自本项目，`external_hosts_tested=false`。
+
+<!-- example: pairedCalls -->
+```sh
+python3 -I -S -B run.py host-check
+```
+
 <!-- example: doctor -->
 ```sh
 python3 -I -S -B run.py doctor
@@ -259,7 +266,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 验证与排错
 
-**先做快速自检。** 在源码根目录运行下面的命令，十二组共 54 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
+**先做快速自检。** 在源码根目录运行下面的命令，十二组共 56 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
 
 <!-- example: quickCheck -->
 ```sh

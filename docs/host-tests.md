@@ -17,6 +17,22 @@ python3 -I -S -B run.py doctor
 
 `--host workbuddy` 可只检查一个配置片段。`previews_only` 是静态配置检查，`external_hosts_tested` 始终为假。无宿主调用、注册、网络或模型调用。若遇 `doctor_write_boundary` 或 `doctor_mismatch`，暂停接入，检查源码版本、权限和测试结果。
 
+<a name="pair"></a>
+## 核对本机调用的两端
+
+在源码根目录执行。项目客户端会启动[合成测试服务](../tests/host_session.py)，无需业务库。第一条命令使用五个新进程，分别检查[逐请求发现](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)和四版[初始化握手](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)。逐次读取工具清单和下方第 3 步的三项结果，关闭输入并等待正常退出。每次会话限时 12 秒。
+
+<!-- example: hostPair -->
+```sh
+python3 -I -S -B run.py host-check
+python3 -I -S -B run.py host-check --pair 2025-11-25 | python3 -I -S -B run.py host-check --verify-pair
+python3 -I -S -B run.py host-check --preview codex
+```
+
+- 第一条应返回 `successful_calls=15`、`external_hosts_tested=false`，第二条应返回 `paired=true`。第三条仅显示含绝对路径的私有片段，勿公开。把 `codex` 换成[配置矩阵](agents.md)中的标识即可预览其他格式。程序不会执行或注册片段。
+- 单独运行 `--pair 2025-11-25` 查看样例。另行获准实测时，按客户端实际结果填写 `client`，保留排序后的工具名、协议版本和计数。将三个结果的 `probe_mark` 依次填入 `marks`，正常关闭后的单条标准错误回执填入 `server`。不要粘贴完整日志、路径、正文或配置。通过标准输入交给 `--verify-pair`，最多 4096 字节。
+- `rune.host-call.v1` 只核对记录是否一致。随机标记仅用于合成测试，摘要能发现会话混用。整对回执可以重放或伪造，无法证明来源、时效或账户身份。缺失回执时记为未核验。遇到 `server_receipt_mismatch`、`client_observation_mismatch` 或 `host_check_timeout` 时停止，核对作用域、顺序和退出方式。
+
 <a name="observe"></a>
 ## 2026-12-18 KST 复核
 
@@ -39,7 +55,7 @@ python3 -I -S -B tests/offline.py -k read_only_host_session
 
 2. 只有在独立获准、隔离、禁网的宿主测试环境中，才可让已核验的客户端暂时启动[测试服务](../tests/host_session.py)。使用 Python 绝对路径和独立参数 `-I`、`-S`、`-B`、`tests/host_session.py` 的绝对路径。无需状态目录。拒绝额外参数，数据库只在内存中，播种后切换为只读。遇信任、登录、付费或持久连接提示就停止。
 
-3. 先列出四个只读工具，再通过客户端分别调用 `task_info {}`、`list_items {"region":"CA"}` 和 `item {"id":4}`。期望待审 5 条、地区命中 1 条、4 号证据 `g4` 得 80 分。正常关闭标准输入后，标准错误流只输出统计。检查 `checks_complete=true`、`errors=0`、`successful_calls=3` 和客户端可见结果。中断进程可能没有回执。
+3. 先列出四个只读工具，再通过客户端分别调用 `task_info {}`、`list_items {"region":"CA"}` 和 `item {"id":4}`。期望待审 5 条、地区命中 1 条、4 号证据 `g4` 得 80 分。正常关闭标准输入后，标准错误流只输出计数、检查结果与摘要。检查 `checks_complete=true`、`errors=0`、`successful_calls=3` 和客户端可见结果。中断进程可能没有回执。
 
 4. `external_host_verified=false` 始终保留。客户端自报名称可伪造，服务侧回执只能证明收到符合预期的调用。独立验收需同时核对客户端版本、实际启动环境、收到的返回值和内外两侧的记录，不公开私有路径或对话内容。
 

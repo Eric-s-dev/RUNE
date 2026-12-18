@@ -50,6 +50,13 @@ def parser():
     commands = p.add_subparsers(dest='action', required=True)
     doctor = commands.add_parser('doctor', help='Test our CLI and read-only MCP locally with synthetic data')
     doctor.add_argument('--host', choices=hosts.HOSTS, help='Check one generated preview only. No external host starts')
+    probe = commands.add_parser('host-check', allow_abbrev=False,
+                                help='Exercise the synthetic stdio target. No host, account or settings access')
+    mode = probe.add_mutually_exclusive_group()
+    mode.add_argument('--preview', choices=hosts.HOSTS, help='Print a private, inert fixture-only launch fragment')
+    mode.add_argument('--pair', choices=[mcp.MODERN, *mcp.LEGACY],
+                      help='Emit one synthetic client observation and server receipt')
+    mode.add_argument('--verify-pair', action='store_true', help='Compare a redacted pair from stdin (4 KiB)')
     commands.add_parser('license', help='Print local copyright and GPLv3 terms without creating a database')
 
     def command(name, help):
@@ -355,6 +362,14 @@ def main():
     if args.action == 'doctor':
         import doctor
         return doctor.check(args.host)
+    if args.action == 'host-check':
+        if args.preview:
+            print(hosts.fixture_preview(args.preview))
+            return
+        import hostcheck
+        if args.verify_pair:
+            return hostcheck.inspect_pair(sys.stdin.buffer.read(4097))
+        return hostcheck.check(args.pair)
     if args.action == 'license':
         sys.stdout.buffer.write(notice.terms().encode("utf-8"))
         return

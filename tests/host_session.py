@@ -2,6 +2,7 @@
 from contextlib import closing
 import os
 from pathlib import Path
+import secrets
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -9,6 +10,7 @@ sys.path.insert(0,str(ROOT/'app'))
 sys.path.insert(0,str(ROOT/'tests'))
 import probe_fixtures
 import core
+import hostcheck
 import mcp
 from desk import GuidedSample
 from doctor import TOOLS, TASK
@@ -25,6 +27,9 @@ class Observer(mcp.Server):
         self.discovered = False
         self.seen = set()
         self.calls = self.failures = 0
+        self.protocol = None
+        self.marks = []
+        self.ordered = True
 
     def handle(self,raw):
         response = super().handle(raw)
@@ -35,14 +40,29 @@ class Observer(mcp.Server):
             if 'error' in response or (result and result.get('isError')):
                 self.failures += 1
             return response
+        params = core.decode(raw).get('params', {})
+        version = params.get('_meta', {}).get(mcp.PREFIX+'protocolVersion',
+                                              result.get('protocolVersion', self.protocol))
+        if version is not None:
+            if self.protocol is not None and version != self.protocol:
+                self.ordered = False
+            self.protocol = version
         if 'tools' in result:
             self.discovered = sorted(t['name'] for t in result['tools'])==TOOLS
         if 'content' in result:
             # Only successfully validated calls can reach here. Never log client
             # metadata, IDs, input parameters, evidence, paths, stderr from a host, or URLs.
-            params = core.decode(raw)['params']
             name, args = params['name'], params.get('arguments',{})
             value = core.decode(result['content'][0]['text'])
+            if (not self.discovered or self.calls >= len(hostcheck.CALLS)
+                    or (name,args) != hostcheck.CALLS[self.calls]):
+                self.ordered = False
+            if self.ordered:
+                # Fresh, non-secret markers only on this synthetic target. No marker
+                # reaches the real server or the server-side receipt in clear text.
+                self.marks.append(secrets.token_hex(8))
+                value['probe_mark'] = self.marks[-1]
+                result['content'][0]['text'] = core.dumps(value)
             self.calls += 1
             if name=='task_info' and value['total']==value['counts']['pending']==5:
                 self.seen.add('task')
@@ -55,8 +75,11 @@ class Observer(mcp.Server):
         return response
 
     def receipt(self):
-        complete = self.discovered and self.seen=={'task','region','evidence'} and self.failures==0
-        return dict(synthetic=True,external_host_verified=False,discovered=self.discovered,
+        complete = (self.discovered and self.ordered and self.protocol in hostcheck.VERSIONS
+                    and self.calls==3 and self.seen=={'task','region','evidence'} and self.failures==0)
+        digest = core.digest(hostcheck.observation(self.protocol, self.marks)) if complete else None
+        return dict(schema=hostcheck.SCHEMA,protocol=self.protocol,observation_sha256=digest,
+                    synthetic=True,external_host_verified=False,discovered=self.discovered,
                     checks_complete=complete,successful_calls=self.calls,
                     checks=sorted(self.seen),errors=self.failures)
 

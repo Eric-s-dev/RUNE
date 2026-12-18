@@ -23,7 +23,7 @@ python3 -I -S -B tests/guides.py
 | Suite | Tests | Result |
 | --- | ---: | --- |
 | [check.py](../tests/check.py) | 35 | OK |
-| [offline.py](../tests/offline.py) | 17 | OK |
+| [offline.py](../tests/offline.py) | 23 | OK |
 | [contracts.py](../tests/contracts.py) | 27 | OK |
 | [browser.py](../tests/browser.py) | 38 | OK |
 | [sources.py](../tests/sources.py) | 16 | OK |
@@ -34,10 +34,12 @@ python3 -I -S -B tests/guides.py
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [ted.py](../tests/ted.py) | 10 | OK |
 | [guides.py](../tests/guides.py) | 26 | OK |
-| **Total** | **273** | **OK** |
+| **Total** | **279** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
+
+- [调用回执核对](host-tests.md#pair)覆盖 5 个协议版本的 15 次本机读取。`host-check` 检测混用回执、调用乱序、额外工具和超时。外部宿主的业务调用仍为 0。
 
 - **[标题读取](title-bridge.md)**　限定回环合成页面和临时日志，验证导航限制、限速、重放、错误分类与内存 MCP。单次公网试验单独报告，不计入通过项。
 - [TED 公告分类检索](ted-search.md)提供独立请求预览与合成演示。线上查询未执行。默认主程序不联网，独立工具仅在另行确认后请求一个公开结果。
@@ -77,6 +79,8 @@ python3 -I -S -B tests/guides.py
 <a name="en"></a>
 ## English record
 
+- [Paired receipts](host-tests.en.md#pair) cover 15 local reads across five protocol versions. `host-check` detects mixed receipts, calls out of order, extra tools and timeouts. External host business calls remain at zero.
+
 - **[Title reader](title-bridge.en.md)**　Synthetic loopback pages and temporary journals cover navigation, rate limits, replay, failure classes and in-memory MCP. The separate public attempt is outside the passing tests.
 - The separate [TED category search](ted-search.en.md) provides a request preview and synthetic demo. No production search was run. The main program stays offline. The utility requires separate confirmation for a single public result.
 
@@ -114,6 +118,8 @@ Run the commands above from the project root. The suites use synthetic inputs, t
 
 <a name="ko"></a>
 ## 한국어 검증 기록
+
+- [호출 기록 대조](host-tests.ko.md#pair)로 프로토콜 5개 버전에서 로컬 읽기 15건을 확인했습니다. `host-check`는 기록 혼합, 순서 오류, 추가 도구, 시간 초과를 감지합니다. 외부 호스트의 업무 도구 호출은 여전히 0건입니다.
 
 - **[제목 확인](title-bridge.ko.md)**　루프백 가상 페이지와 임시 로그로 탐색 제한, 속도 제한, 재실행, 오류 분류 및 메모리 MCP를 확인합니다. 별도 공개 조회는 통과 수에 포함하지 않습니다.
 - 별도의 [TED 분류 검색](ted-search.ko.md)에서 요청 미리보기와 가상 실습을 제공합니다. 실제 검색은 진행하지 않았습니다. 기본 프로그램은 오프라인이며 별도 확인 후 공개 결과 한 건만 요청할 수 있습니다.

@@ -11,10 +11,27 @@ HOSTS = ['codex','claude','cursor','trae','qoder','coder','deepseek','workbuddy'
 
 def preview(host, task, state):
     task = tag(task)
-    require(host in HOSTS, "unknown_host")
-    command = sys.executable
     args = ['-I','-S','-B',str(Path(__file__).resolve().parents[1]/'run.py'),
             '--state',str(state.absolute()),'mcp',task]
+    return _render(host, args)
+
+
+def fixture_args():
+    """A separate, non-configurable test target. Never open a workspace database."""
+    folder = Path(__file__).resolve().parents[1] / 'tests'
+    script = folder / 'host_session.py'
+    for path in (script, folder / 'probe_fixtures.py'):
+        require(path.resolve() == path and path.is_file(), 'host_fixture_unavailable')
+    return ['-I', '-S', '-B', str(script)]
+
+
+def fixture_preview(host):
+    return _render(host, fixture_args())
+
+
+def _render(host, args):
+    require(host in HOSTS, "unknown_host")
+    command = sys.executable
     # Some clients expand placeholder syntax even within argument strings.
     require(all('${' not in part and part.isprintable() for part in (command, *args)),
             'unsafe_preview_path')

@@ -105,6 +105,143 @@ class Doctor(unittest.TestCase):
                 doctor._session(ROOT, '2025-11-25', {}, {})
 
 
+class HostCheck(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, str(ROOT/'app'))
+        self.addCleanup(sys.path.pop, 0)
+        import core
+        import hostcheck
+        self.core, self.check = core, hostcheck
+        home = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        self.addCleanup(home.cleanup)
+        self.folder = Path(home.name)
+
+    def cli(self, *args, raw=b'', ok=True):
+        child = subprocess.run(CMD+['--state',str(self.folder/'unused'),'host-check',*args],
+                               env=dict(HOME=str(self.folder),TMPDIR=str(self.folder),
+                                        PATH='/usr/bin:/bin',LANG='en_US.UTF-8'),
+                               input=raw,capture_output=True,cwd=self.folder,timeout=30)
+        self.assertEqual(child.returncode,0 if ok else 2,child.stderr)
+        self.assertFalse(child.stderr if ok else child.stdout)
+        self.assertFalse(list(self.folder.iterdir()))
+        return (child.stdout if ok else child.stderr).decode().strip()
+
+    def test_five_sessions_and_three_paired_calls_per_session(self):
+        result = self.cli()
+        self.assertNotIn(str(ROOT),result)
+        self.assertNotIn('marks',result)
+        summary = json.loads(result)
+        self.assertTrue(summary['ok'])
+        self.assertEqual(summary['successful_calls'],15)
+        self.assertFalse(summary['live_connections'] or summary['external_hosts_tested'])
+        self.assertEqual([r['protocol'] for r in summary['sessions']],list(self.check.VERSIONS))
+        for row in summary['sessions']:
+            self.assertTrue(row['paired'] and row['synthetic'])
+            self.assertEqual(row['successful_calls'],3)
+            self.assertFalse(row['external_host_verified'])
+
+    def test_one_pair_rejects_mixed_sessions_missing_fields_and_extra_logs(self):
+        import copy
+        a = self.cli('--pair', '2025-11-25')
+        b = self.cli('--pair', '2025-11-25')
+        self.assertNotEqual(a,b)
+        for private in (str(ROOT),'pending review','Could we','https://','observed','clientInfo'):
+            self.assertNotIn(private,a)
+        checked = json.loads(self.cli('--verify-pair',raw=a.encode()))
+        self.assertTrue(checked['paired'])
+        self.assertFalse(checked['external_host_verified'])
+        first = json.loads(a)
+        for key, change in [
+                ('server',{'observation_sha256': json.loads(b)['server']['observation_sha256']}),
+                ('client',{'marks':list(reversed(first['client']['marks']))}),
+                ('client',{'marks':['a'*16]*3}),('client',{'id':4.0}),('client',{'region_count':True}),
+                ('client',{'score':81}),('client',{'source_id':'different'}),
+                ('client',{'tools':self.check.TOOLS+['review']}),
+                ('server',{'protocol':'2026-07-28'}),('server',{'successful_calls':4}),
+                ('server',{'external_host_verified':True}),('server',{'errors':False}),
+                ('server',{'checks_complete':False}),('client',{'extra':'private-log'})]:
+            pair = copy.deepcopy(first)
+            pair[key].update(change)
+            with self.subTest(key=key,fields=list(change)), self.assertRaises(self.core.Problem):
+                self.check.paired(pair)
+        for omitted in list(first['client']):
+            broken = copy.deepcopy(first)
+            del broken['client'][omitted]
+            with self.assertRaises(self.core.Problem):
+                self.check.paired(broken)
+        for raw in [b'{"private-log":0}',b'{"server":0,"server":1}',b'x'*4097,b'\xff',b'',a.encode()*2]:
+            out = self.cli('--verify-pair',raw=raw,ok=False)
+            self.assertNotIn('private-log',out)
+            self.assertEqual(set(json.loads(out)),{'error'})
+
+    def test_fixed_preview_never_opens_a_task_or_changes_settings(self):
+        from unittest.mock import patch
+        import hosts
+        for name in hosts.HOSTS:
+            original = hosts.preview(name,'smoke',self.folder)
+            fragment = hosts.fixture_preview(name)
+            self.assertIn('tests/host_session.py',fragment)
+            self.assertNotIn(str(self.folder),fragment)
+            self.assertNotIn('--state',fragment)
+            self.assertNotIn('run.py',fragment)
+            self.assertEqual(fragment, original.replace(
+                self.core.dumps(['-I','-S','-B',str(ROOT/'run.py'),'--state',str(self.folder),'mcp','smoke']),
+                self.core.dumps(hosts.fixture_args())))
+        self.assertEqual(self.cli('--preview','codex'),hosts.fixture_preview('codex'))
+        with patch.object(hosts,'__file__',str(self.folder/'app/hosts.py')):
+            with self.assertRaisesRegex(self.core.Problem,'host_fixture_unavailable'):
+                hosts.fixture_preview('generic')
+
+    def test_bad_client_order_or_extra_call_never_completes(self):
+        script = [*CMD[:-1],str(ROOT/'tests/host_session.py')]
+        meta = {'io.modelcontextprotocol/protocolVersion':'2026-07-28',
+                'io.modelcontextprotocol/clientCapabilities':{}}
+        def req(number, method, **params):
+            params['_meta'] = meta
+            return dict(id=number,method=method,params=params,jsonrpc='2.0')
+        discover = req(1,'tools/list')
+        calls = [req(i,'tools/call',name=n,arguments=args)
+                 for i,(n,args) in enumerate(self.check.CALLS,2)]
+        for packets in [[*calls,discover],[discover,calls[1],calls[0],calls[2]],
+                        [discover,*calls,req(5,'tools/call',name='sources')],
+                        [discover,calls[0],calls[0],*calls[1:]]]:
+            p = subprocess.run(script,input=''.join(json.dumps(m)+'\n' for m in packets).encode(),
+                               cwd=self.folder,capture_output=True,timeout=15,check=True)
+            receipt = json.loads(p.stderr)
+            self.assertFalse(receipt['checks_complete'] or receipt['external_host_verified'])
+            self.assertIsNone(receipt['observation_sha256'])
+            self.assertNotIn('probe_mark',receipt)
+        self.assertFalse(list(self.folder.iterdir()))
+
+    def test_invalid_pipes_stop_before_any_tools_are_called(self):
+        import io
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        for bad,code in [
+                (dict(id=True,jsonrpc='2.0',result={}), 'host_check_framing'),
+                (dict(id=1,jsonrpc='2.0',result={},error={}), 'host_check_framing'),
+                (dict(id=1,jsonrpc='2.0',result={'resultType':'input_required'}),'host_check_protocol'),
+                (dict(id=1,jsonrpc='2.0',method='approve'),'host_check_framing')]:
+            pipe = SimpleNamespace(stdin=io.BytesIO())
+            client = self.check.Client(pipe,'2026-07-28')
+            with patch.object(client,'read_line',return_value=bad), self.assertRaisesRegex(self.core.Problem,code):
+                client.session()
+            self.assertNotIn(b'tools/call',pipe.stdin.getvalue())
+
+    def test_timeout_and_file_changes_stop_the_probe(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        with patch.object(self.check.select,'select',return_value=([],[],[])):
+            with self.assertRaisesRegex(self.core.Problem,'host_check_timeout'):
+                self.check.Client(SimpleNamespace(stdout=None),'2025-11-25').read_line()
+        with patch.object(self.check.Client, 'session', side_effect=OSError('private-log')), \
+                self.assertRaisesRegex(self.core.Problem,'^host_check_stopped$'):
+            self.check.check('2025-11-25')
+        (self.folder/'unexpected').write_text('marker')
+        with self.assertRaisesRegex(self.core.Problem,'host_check_files'):
+            self.check.exercise(self.folder,'2025-11-25')
+
+
 class Acceptance(unittest.TestCase):
     def exercise(self,business,expected,*options):
         with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:

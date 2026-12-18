@@ -17,6 +17,22 @@ python3 -I -S -B run.py doctor
 
 `--host workbuddy`로 설정 예시 하나를 검사할 수 있습니다. `previews_only`는 정적 설정 검사이며 `external_hosts_tested`는 항상 거짓입니다. 등록, 호스트, 네트워크 또는 모델 호출은 없습니다. `doctor_write_boundary` 또는 `doctor_mismatch`가 나타나면 연동을 멈추고 버전, 권한, 테스트 결과를 확인하세요.
 
+<a name="pair"></a>
+## 로컬 호출 양쪽의 기록 대조
+
+소스 루트에서 실행합니다. 내장 클라이언트가 업무 DB 없이 [가상 서버](../tests/host_session.py)를 시작합니다. 첫 명령은 [요청별 탐색](https://modelcontextprotocol.io/specification/2026-07-28/server/discover) 한 버전과 [초기화 협상](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) 네 버전을 새 프로세스 다섯 개로 확인합니다. 도구 목록을 확인하고 아래 3단계의 세 요청을 하나씩 보내 응답을 받습니다. 입력을 닫고 정상 종료를 기다립니다. 세션마다 제한 시간은 12초입니다.
+
+<!-- example: hostPair -->
+```sh
+python3 -I -S -B run.py host-check
+python3 -I -S -B run.py host-check --pair 2025-11-25 | python3 -I -S -B run.py host-check --verify-pair
+python3 -I -S -B run.py host-check --preview codex
+```
+
+- 첫 명령은 `successful_calls=15`, `external_hosts_tested=false`를, 두 번째는 `paired=true`를 반환합니다. 세 번째는 절대 경로가 담긴 개인용 설정 예시를 출력합니다. `codex`를 다른 [호스트 식별자](agents.ko.md)로 바꾸어 해당 형식을 확인할 수 있습니다. 설정 실행이나 등록은 하지 않습니다.
+- `--pair 2025-11-25`를 따로 실행하면 예시를 볼 수 있습니다. 별도 승인을 받은 시험에서는 클라이언트가 실제로 받은 결과로만 `client`를 채우세요. 도구 이름을 정렬하고 협상한 버전과 관찰한 수치를 적습니다. 각 결과의 `probe_mark`를 호출 순서대로 `marks`에 넣고 정상 종료 시 표준 오류에 나온 단일 기록을 `server`에 넣습니다. 로그, 경로, 원문, 설정은 제외합니다. 표준 입력으로 `--verify-pair`에 최대 4096바이트를 전달합니다.
+- `rune.host-call.v1`은 두 기록의 일치 여부만 검사합니다. 가상 서버만 임의 표식을 추가하며 요약값으로 세션 혼합을 감지합니다. 기록 쌍 전체는 재사용하거나 위조할 수 있어 출처, 최신성, 신원을 입증하지 못합니다. 기록이 없으면 미검증으로 표시합니다. `server_receipt_mismatch`, `client_observation_mismatch`, `host_check_timeout` 발생 시 중단하고 범위, 순서, 종료 방식을 확인하세요.
+
 <a name="observe"></a>
 ## 2026-12-18 KST 재검증
 
@@ -39,7 +55,7 @@ python3 -I -S -B tests/offline.py -k read_only_host_session
 
 2. 별도로 승인된 네트워크 차단 격리 환경에서만 검증한 클라이언트로 [테스트 서버](../tests/host_session.py)를 임시 실행하세요. Python 절대 경로와 개별 인자 `-I`, `-S`, `-B` 및 `tests/host_session.py`의 절대 경로를 사용합니다. 상태 폴더는 필요 없고 추가 인자는 거부합니다. 메모리 데이터베이스는 예시 입력 후 읽기 전용이 됩니다. 신뢰, 로그인, 결제나 영구 연결 요청이 뜨면 중단하세요.
 
-3. 읽기 전용 도구 네 개를 확인한 후 클라이언트에서 `task_info {}`, `list_items {"region":"CA"}`, `item {"id":4}`를 호출합니다. 대기 5건, 지역 일치 1건, 4번 근거 `g4`의 점수 80을 확인하세요. 표준 입력을 정상 종료하면 표준 오류로 집계와 검증 결과만 출력합니다. `checks_complete=true`, `errors=0`, `successful_calls=3`과 클라이언트 화면을 대조하세요. 강제 종료하면 결과가 남지 않을 수 있습니다.
+3. 읽기 전용 도구 네 개를 확인한 후 클라이언트에서 `task_info {}`, `list_items {"region":"CA"}`, `item {"id":4}`를 호출합니다. 대기 5건, 지역 일치 1건, 4번 근거 `g4`의 점수 80을 확인하세요. 표준 입력을 정상 종료하면 표준 오류로 집계, 검증 결과와 요약값만 출력합니다. `checks_complete=true`, `errors=0`, `successful_calls=3`과 클라이언트 화면을 대조하세요. 강제 종료하면 결과가 남지 않을 수 있습니다.
 
 4. `external_host_verified=false`는 고정됩니다. 클라이언트 이름은 자체 신고 값입니다. 수신 기록은 서버가 예상한 호출을 처리했음만 보여 줍니다. 독립 검증에서는 클라이언트 버전, 격리 환경, 반환값과 양쪽 기록을 함께 확인하세요. 로컬 경로나 대화 내용은 공개하지 마세요.
 

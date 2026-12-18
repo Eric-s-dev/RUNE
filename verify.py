@@ -15,6 +15,8 @@ QUICK = {
               'Review.test_intent_ignore_is_local_to_a_single_literal_span',
               'Protocol.test_modern', 'Cli.test_real_stdio', 'Feeds.test_feed'),
     'offline': ('Acceptance.test_geo', 'Acceptance.test_logistics',
+                'HostCheck.test_five_sessions_and_three_paired_calls_per_session',
+                'HostCheck.test_one_pair_rejects_mixed_sessions_missing_fields_and_extra_logs',
                 'Doctor.test_real_subprocess_both_protocols_and_clean_state',
                 'Acceptance.test_read_only_host_session_observes_calls_without_trusting_client_identity'),
     'contracts': ('Contracts.test_registry_is_offline_and_all_samples_are_executable',

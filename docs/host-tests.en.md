@@ -17,6 +17,22 @@ On success, `ok` is true, `records` is 5 and `ca_score` is 80. The [per-request 
 
 Use `--host workbuddy` to check just one generated fragment. `previews_only` covers static configuration checks. `external_hosts_tested` stays false. No registration, host, network or model call occurs. On `doctor_write_boundary` or `doctor_mismatch`, pause setup and check versions, permissions and test results.
 
+<a name="pair"></a>
+## Compare both sides of local calls
+
+Run from the source root. The bundled client starts the [synthetic server](../tests/host_session.py) without a business database. The first command starts five fresh processes, one for [per-request discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover) and four for [legacy initialization](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle). Each session checks the tool list, waits for each of the three responses in step 3 below, closes stdin and waits for a clean exit within 12 seconds.
+
+<!-- example: hostPair -->
+```sh
+python3 -I -S -B run.py host-check
+python3 -I -S -B run.py host-check --pair 2025-11-25 | python3 -I -S -B run.py host-check --verify-pair
+python3 -I -S -B run.py host-check --preview codex
+```
+
+- Expect `successful_calls=15` and `external_hosts_tested=false` from the first command and `paired=true` from the second. The third prints a private fragment containing absolute paths. Replace `codex` with any [host identifier](agents.en.md) to see its format. No fragment is executed or registered.
+- Run `--pair 2025-11-25` separately for an example. For a separately authorized client test, fill in `client` from actual responses. Use sorted tool names, the negotiated version and observed counts. Put each `probe_mark` in call order into `marks`. Copy the single stderr receipt from normal shutdown into `server`. Omit logs, paths, text and settings. Pass the pair via stdin to `--verify-pair`, up to 4096 bytes.
+- `rune.host-call.v1` checks consistency only. The synthetic server alone adds random markers. A digest detects mixed sessions. An entire pair can be replayed or fabricated and cannot prove origin, freshness or identity. Missing stderr leaves the result unverified. On `server_receipt_mismatch`, `client_observation_mismatch` or `host_check_timeout`, stop and check scope, order and shutdown.
+
 <a name="observe"></a>
 ## Follow-up on 2026-12-18 KST
 
@@ -39,7 +55,7 @@ python3 -I -S -B tests/offline.py -k read_only_host_session
 
 2. In a separately authorized, network-denied client sandbox only, point a verified client temporarily at [the test server](../tests/host_session.py). Use an absolute Python executable with separate arguments `-I`, `-S`, `-B` and the absolute path to `tests/host_session.py`. No state directory. Additional arguments are refused. The in-memory database becomes read-only after seeding. Stop on trust, login, billing or persistent connection prompts.
 
-3. Discover the four read-only tools, then call `task_info {}`, `list_items {"region":"CA"}` and `item {"id":4}` from the client. Expect five pending records, one regional result and item 4 with evidence `g4` scoring 80. Normal stdin EOF emits only counters and checks to stderr. Check `checks_complete=true`, `errors=0` and `successful_calls=3` alongside results visible in the client. Forced termination may leave no receipt.
+3. Discover the four read-only tools, then call `task_info {}`, `list_items {"region":"CA"}` and `item {"id":4}` from the client. Expect five pending records, one regional result and item 4 with evidence `g4` scoring 80. Normal stdin EOF emits only counters, checks and a digest to stderr. Check `checks_complete=true`, `errors=0` and `successful_calls=3` alongside results visible in the client. Forced termination may leave no receipt.
 
 4. `external_host_verified=false` is intentional. Client names are self-declared. A receipt shows only that the server handled the expected calls. For independent acceptance verify client version, launch isolation, returned values and both sides of the exchange. Keep local paths and conversations private.
 
