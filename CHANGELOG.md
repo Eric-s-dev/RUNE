@@ -5,6 +5,8 @@
 
 ## 0.2.0 · 未发布
 
+- [请求范围与回调检查](docs/channels.md#callbacks)核对 9 条读取和 6 类事件，增加合成地址校验、时间窗口、重放与正文冲突测试。未开通线上回调。
+
 - [调用回执核对](docs/host-tests.md#pair)覆盖 5 个协议版本的 15 次本机读取。`host-check` 检测混用回执、调用乱序、额外工具和超时。外部宿主的业务调用仍为 0。
 
 - 新增仅存于进程内的 `mcp TASK --ephemeral geo`。 **[受限公开标题核对](docs/title-bridge.md)**　可选的 macOS 工具。一次匿名实测返回 `access_denied`，0 条导入。只有回环合成样本成功。
@@ -37,6 +39,8 @@
 
 ## 0.2.0 · Unreleased
 
+- [Request and callback checks](docs/channels.en.md#callbacks) cover nine reads and six event types with synthetic challenge, time-window, replay and payload conflict tests. No live callbacks are enabled.
+
 - [Paired receipts](docs/host-tests.en.md#pair) cover 15 local reads across five protocol versions. `host-check` detects mixed receipts, calls out of order, extra tools and timeouts. External host business calls remain at zero.
 
 - Added process-local `mcp TASK --ephemeral geo`. **[Restricted public title check](docs/title-bridge.en.md)**　Optional macOS utility. One anonymous attempt returned `access_denied` with zero imports. Only synthetic loopback cases succeeded.
@@ -68,6 +72,8 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 # RUNE 변경 기록
 
 ## 0.2.0 · 미배포
+
+- [요청 범위와 콜백 검사](docs/channels.ko.md#callbacks)에서 읽기 9개와 이벤트 6개를 확인했습니다. 가상 주소 검증, 시간 범위, 재전송, 본문 충돌 테스트를 추가했습니다. 실제 콜백은 연결하지 않았습니다.
 
 - [호출 기록 대조](docs/host-tests.ko.md#pair)로 프로토콜 5개 버전에서 로컬 읽기 15건을 확인했습니다. `host-check`는 기록 혼합, 순서 오류, 추가 도구, 시간 초과를 감지합니다. 외부 호스트의 업무 도구 호출은 여전히 0건입니다.
 

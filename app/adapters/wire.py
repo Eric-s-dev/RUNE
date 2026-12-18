@@ -21,7 +21,32 @@ READS = {
     ('youtube', 'comment_view'): ('youtube.googleapis.com', '/youtube/v3/commentThreads', 'pageToken'),
     ('x', 'own_mentions'): ('api.x.com', '/2/users/90004/mentions', 'pagination_token'),
 }
+# Check the *first* page independently of the request builder as well. Reusing
+# build(..., None) for the baseline would accept widened fields on every page.
+# Bind test resources too, even on paths where they are absent from the URL.
+SCOPES = {
+    ('douyin', 'authorized_video_comments'): ('@fixture+/=', dict(
+        item_id='@fixture+/=', open_id='fixture-owner', count=20, cursor=0)),
+    ('kuaishou', 'authorized_videos'): ('fixture-app', dict(app_id='fixture-app', count=20)),
+    ('tiktok', 'mapped_form_sheet'): ('fixture-sheet', dict(
+        majorDimension='ROWS', valueRenderOption='FORMATTED_VALUE')),
+    ('tiktok', 'authorized_videos'): ('fixture-owner', dict(fields='id,create_time')),
+    ('facebook', 'form_leads'): ('90001', dict(fields='created_time,id,form_id,field_data', limit=20)),
+    ('instagram', 'owned_media_comments'): ('90002', dict(fields='id,text,timestamp', limit=20)),
+    ('threads', 'owned_post_replies'): ('90003', dict(
+        fields='id,text,timestamp,root_post,replied_to,is_reply,is_reply_owned_by_me',
+        limit=20, reverse='false')),
+    ('youtube', 'comment_view'): ('fixture0000', dict(
+        part='snippet', videoId='fixture0000', textFormat='plainText', maxResults=20)),
+    ('x', 'own_mentions'): ('90004', {'max_results':20, 'tweet.fields':'created_at'}),
+}
 MAX_RESPONSE = 512 * 1024
+
+
+def _exact(actual, fixed):
+    # JSON booleans and floats can compare equal to integer pagination values.
+    return (type(actual) is dict and actual.keys() == fixed.keys()
+            and all(type(actual[k]) is type(v) and actual[k] == v for k, v in fixed.items()))
 
 
 @dataclass(frozen=True)
@@ -39,10 +64,13 @@ class Prepared:
                     authentication=False, dispatched=False)
 
 
-def prepare(adapter, cursor=None):
+def checked_plan(adapter, cursor=None):
     key = (adapter.platform, adapter.capability)
     require(not adapter.event and key in READS, 'not_http_contract')
     host, path, field = READS[key]
+    require(key in SCOPES and adapter.resource == SCOPES[key][0]
+            and type(adapter.page_size) is int and adapter.page_size == 20,
+            'request_scope_changed')
     post = key == ('tiktok', 'authorized_videos')
     if cursor is not None:
         require(field, 'invalid_pagination')
@@ -56,24 +84,27 @@ def prepare(adapter, cursor=None):
     method = 'POST' if post else 'GET'
     require(request.method == adapter.method == method, 'unexpected_method')
     require(request.route == 'https://' + host + path, 'endpoint_changed')
-    first = adapter.build(adapter.resource, None)
-    query, body = dict(first.query), dict(first.body)
+    query, body = dict(SCOPES[key][1]), {'max_count':20} if post else {}
     if cursor is not None:
         (body if post else query)[field] = cursor
-    require(request.query == query and request.body == body
-            and request.json_content == first.json_content, 'request_scope_changed')
-    require(set(query) <= {'fields', 'count', 'item_id', 'open_id', 'app_id', 'cursor', 'after',
-                           'limit', 'reverse', 'part', 'videoId', 'textFormat', 'maxResults',
-                           'pageToken', 'max_results', 'tweet.fields', 'pagination_token',
-                           'majorDimension', 'valueRenderOption'}, 'unexpected_parameter')
-    require(set(body) <= ({'max_count', 'cursor'} if post else set()), 'unexpected_body')
+    require(type(request.query) is dict and request.query.keys() <= query.keys(), 'unexpected_parameter')
+    require(type(request.body) is dict and request.body.keys() <= body.keys(), 'unexpected_body')
+    require(_exact(request.query, query) and _exact(request.body, body)
+            and request.json_content is (post or adapter.platform == 'douyin'), 'request_scope_changed')
+    return request
+
+
+def prepare(adapter, cursor=None):
+    request = checked_plan(adapter, cursor)
+    host, path, _ = READS[adapter.platform, adapter.capability]
+    method, query, body = request.method, request.query, request.body
     target = path + ('?' + urlencode(query) if query else '')
     require(target.isascii() and len(target) <= 4096, 'oversized_target')
     headers = [('Accept', 'application/json')]
     if request.json_content:
         headers.append(('Content-Type', 'application/json'))
     payload = b''
-    if post:
+    if method == 'POST':
         require(request.json_content and body.get('max_count') == adapter.page_size, 'unexpected_body')
         payload = json.dumps(body, separators=(',', ':'), allow_nan=False).encode('utf-8')
         headers.append(('Content-Length', str(len(payload))))

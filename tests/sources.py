@@ -262,6 +262,116 @@ class LocalHTTP(unittest.TestCase):
 
 
 class ChannelPaths(unittest.TestCase):
+    def test_independent_first_page_scope_and_continuations(self):
+        self.assertEqual(set(wire.SCOPES), set(wire.READS))
+        for a in adapters.CONTRACTS:
+            if a.event:
+                continue
+            with self.subTest(route=a.capability):
+                original = a.build(a.resource, None)
+                for alternate in (replace(a,resource='elsewhere'),replace(a,page_size=200)):
+                    with self.assertRaisesRegex(core.Problem,'request_scope_changed'):
+                        wire.prepare(alternate)
+                for field in original.query:
+                    def changed(resource,cursor):
+                        plan = a.build(resource,cursor)
+                        value = plan.query[field]
+                        altered = value+',username' if type(value) is str else float(value)
+                        return replace(plan,query=dict(plan.query,**{field:altered}))
+                    with self.assertRaisesRegex(core.Problem,'request_scope_changed'):
+                        wire.prepare(replace(a,build=changed))
+                def drift(resource,cursor):
+                    return replace(a.build(resource,cursor), json_content=not original.json_content)
+                with self.assertRaisesRegex(core.Problem,'request_scope_changed'):
+                    wire.prepare(replace(a,build=drift))
+        a = adapters.lookup('instagram')
+        def extra(resource,cursor):
+            r = a.build(resource,cursor)
+            return replace(r,query=dict(r.query,fields='id,text,timestamp,username'))
+        for cursor in (None,'after'):
+            with self.assertRaisesRegex(core.Problem,'request_scope_changed'):
+                wire.prepare(replace(a,build=extra),cursor)
+        a = adapters.lookup('tiktok','authorized_videos')
+        with self.assertRaisesRegex(core.Problem,'request_scope_changed'):
+            wire.prepare(replace(a,build=lambda r,c:replace(a.build(r,c),body={'max_count':20.0})))
+
+    def test_each_fixed_event_has_an_independent_binding(self):
+        from adapters import readiness
+        self.assertEqual(set(readiness.ROUTES),set(adapters.INDEX))
+        self.assertEqual(set(readiness.EVENTS),set(adapters.INDEX)-set(wire.READS))
+        for a in adapters.CONTRACTS:
+            prep = ports.sources(a.platform,a.capability)['contract']['preparation']
+            self.assertTrue(prep['required_checks'])
+            self.assertIn('withdrawal_and_erasure',prep['production_checks'])
+            self.assertEqual(prep['fallback'],'stop')
+            self.assertFalse(prep['live_ready'] or prep['authorization_verified'] or prep['live_transport'])
+            if a.isolated or a.kind not in ('form','inquiry'):
+                self.assertEqual(prep['offline_path'],'contract_only')
+            if not a.event:
+                continue
+            original = a.build(a.resource,None)
+            for change in [dict(resource='other'),dict(context=(('unexpected','context'),)),
+                           dict(page_size=True),dict(build=lambda *_: replace(original,route='other')),
+                           dict(build=lambda *_: replace(original,body={'fields':'additional'}))]:
+                with self.assertRaisesRegex(core.Problem,'event_scope_changed'):
+                    adapters.describe(replace(a,**change))
+        with self.assertRaisesRegex(core.Problem,'unreviewed_route'):
+            adapters.describe(replace(adapters.lookup('wechat'),capability='new_route'))
+
+    def test_challenge_vector_is_not_an_encrypted_message(self):
+        from adapters import callbacks
+        result = adapters.builtin_trace('xiaohongshu')['callback_check']
+        self.assertTrue(result['matched'])
+        self.assertEqual(result['stage'],'get_challenge_only')
+        for field in ('trusted_delivery_verified','decrypted','dispatched','body_authenticated','post_verified'):
+            self.assertIs(result[field],False)
+        self.assertNotIn('demo-challenge',core.dumps(result))
+        for key,value in [('nonce','other'),('timestamp',123),('timestamp','1767225601'),
+                          ('signature','a'*40),('echostr','changed'),('unexpected','ignored')]:
+            with self.assertRaises(core.Problem):
+                callbacks.challenge(dict(callbacks.XHS_GET,**{key:value}))
+        for key in callbacks.XHS_GET:
+            with self.assertRaises(core.Problem):
+                callbacks.challenge({k:v for k,v in callbacks.XHS_GET.items() if k!=key})
+
+    def test_tccc_time_window_delivery_and_body_binding(self):
+        from adapters import callbacks
+        from copy import deepcopy
+        for a in [x for x in adapters.CONTRACTS if x.platform=='wechat']:
+            pages = adapters.example(a)['pages']
+            report = adapters.builtin_trace(a.platform,a.capability)['callback_check']
+            self.assertEqual((report['checked'],report['unique_requests'],report['repeated_requests']),(3,2,1))
+            self.assertFalse(report['trusted_delivery_verified'] or report['body_authenticated'])
+            seen = {}
+            def check(idx=0,delta=0,**change):
+                return callbacks.message_check(a,dict(callbacks.TCCC_QUERY,**change),pages[idx],
+                                               callbacks.EPOCH+delta,seen)
+            for shift in [-61,61]:
+                with self.assertRaisesRegex(core.Problem,'outside_callback_window'):
+                    check(delta=shift)
+            for key,val in [('Sign','b'*64),('RequestTime','1767225601'),('RequestID','other'),
+                            ('RequestTime','not-seconds'),('SdkAppid','123'),('CallbackCommand','other')]:
+                with self.assertRaises(core.Problem):
+                    check(**{key:val})
+            with self.assertRaisesRegex(core.Problem,'unknown_callback_fixture'):
+                check(1)
+            self.assertEqual(seen,{})
+            self.assertTrue(check(0,-60))
+            self.assertFalse(check(2,60))
+            with self.assertRaisesRegex(core.Problem,'delivery_conflict'):
+                check(1)
+            with self.assertRaisesRegex(core.Problem,'outside_callback_window'):
+                check(2,61)
+            self.assertTrue(check(1,RequestID='demo-request-b'))
+            self.assertEqual(len(seen),2)
+            changed = deepcopy(pages[0])
+            changed['body']['MsgBody'][0]['MsgContent']['Text']='unrelated'
+            with self.assertRaisesRegex(core.Problem,'unknown_callback_fixture'):
+                callbacks.message_check(a,callbacks.TCCC_QUERY,changed,callbacks.EPOCH,{})
+            for private in ('demo-request-',callbacks.TCCC_QUERY['Sign'],callbacks.MATERIAL,
+                            'fixture-service','MsgBody'):
+                self.assertNotIn(private,core.dumps([report,list(seen.values())]))
+
     def test_each_path_has_a_source_and_a_stop_rule(self):
         self.assertEqual(set(ports.CHANNELS), set(adapters.NAMES))
         inventory = ports.sources()['unavailable']

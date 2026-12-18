@@ -266,7 +266,7 @@ See the [offline MCP check](docs/guide.en.md#mcp) and [host configuration matrix
 
 ## Verification and troubleshooting
 
-**Start with a quick check.** From the source root run the command below. It covers 56 tests across twelve suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+**Start with a quick check.** From the source root run the command below. It covers 60 tests across twelve suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
 
 <!-- example: quickCheck -->
 ```sh

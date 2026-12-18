@@ -1,6 +1,6 @@
 # 渠道证据、权限与接入路线
 
-**核对日期 2026-12-16** · [中文操作](channels.md) · [English](channels.en.md) · [한국어](channels.ko.md) · [验收](acceptance.md#zh)
+**基线 2026-12-16 · 2026-12-18 复核小红书、微信回调和三条表单路径** · [中文操作](channels.md) · [English](channels.en.md) · [한국어](channels.ko.md) · [验收](acceptance.md#zh)
 
 11 个平台，15 条本地契约，线上连接 **0**。本页解释每条路径从哪里取得数据，哪些条件仍未满足。只有平台公开说明和合成响应可供核对。没有登录后台、申请权限、验证配额、读取真实记录或开启投放。页面没有列出地区或限额时，按未知处理。平台对客户所在地区、开发者注册地、广告投放地和数据存放地可能有不同要求。
 
@@ -21,7 +21,7 @@
 <a name="xiaohongshu"></a>
 ### 小红书
 
-- **可核实的入口**　用户在自有小程序中向商家客服发消息。[接收消息与发送消息](https://miniapp.xiaohongshu.com/doc/DC897608)和[消息推送](https://miniapp.xiaohongshu.com/doc/DC577113)说明商家配置服务器、校验参数和加解密的前提。已核对接收消息正文，消息推送部分沿用官方索引信息。回复超时 5 秒可触发重试，文档写明总共重试三次。入站事件每分钟额度未知。
+- **可核实的入口**　用户在自有小程序中向商家客服发消息。[接收消息与发送消息](https://miniapp.xiaohongshu.com/doc/DC897608)和[消息推送](https://miniapp.xiaohongshu.com/doc/DC577113)说明商家配置服务器、校验参数和加解密的前提。本次核对两篇全文。回调地址的 GET 挑战与加密的 POST 事件分开。[加解密链接](https://miniapp.xiaohongshu.com/doc/DC591932)描述基于用户会话密钥的开放数据，无法直接证明客服推送的完整解密流程。只用固定非秘密样例练习地址校验。回复超时 5 秒可触发重试，文档写明总共重试三次。入站事件每分钟额度未知。
 - **地区与主体**　[认证规范](https://miniapp.xiaohongshu.com/doc/DC356986)索引列有中国境内主体条件，也出现境外签字要求。[开发者协议](https://miniapp.xiaohongshu.com/doc/DC638403)索引另提境外签约主体。境外企业能否开通特定行业小程序与客服推送仍待平台确认。
 - **本地**　`inbound_consultation` 解析明文阶段的 `MsgType=text`，核对 `ToAppId`，按 `MsgId` 去重，按秒处理 `CreateTime`。只提取 `Content`，不保存发送者编号。拒绝密文、图片、错商家和冲突重投。没有运行回调服务器。
 - **待接入**　[聚光投放资料](https://ad.xiaohongshu.com/next_help/docs/7ca75785819462dc4e37003f69bd837c)提供另一条自有投放方向，`inbound_form` 所需权限和线索响应未核清。未核到任意笔记、全站评论搜索或主动私信的获客许可。
@@ -38,7 +38,7 @@
 ### 微信
 
 - **经授权的中间服务**　腾讯云联络中心（TCCC）的[微信客服接入](https://cloud.tencent.com/document/product/679/88892)需要企业微信管理员授权，授权可能改变原有客服管理方式。[公众号或小程序接入](https://cloud.tencent.com/document/product/679/76165)需要对应管理员授权。[会话事件回调](https://cloud.tencent.com/document/product/679/116644)限智能客服高级版或有效期内的相应试用，需配置回调并核对应用身份。未查到统一国家清单、回调日限额或每秒限额。
-- **本地**　`wechat_customer_service`、`official_account_inbox`、`mini_program_inbox` 分开绑定渠道。校验合成的 `SdkAppid`、`CallbackCommand`、客服号与渠道。仅接受 `ChatBot.UserSendMsg` 和 `Human.UserSendMsg` 的 `TIMTextElem`，时间按毫秒。其他事件、主动联系或无法确认方向时拒绝。按 `MsgKey` 去重。真实回调还需审核签名、时间窗与 `RequestID` 重放保护。
+- **本地**　`wechat_customer_service`、`official_account_inbox`、`mini_program_inbox` 分开绑定渠道。校验合成的 `SdkAppid`、`CallbackCommand`、客服号与渠道。仅接受 `ChatBot.UserSendMsg` 和 `Human.UserSendMsg` 的 `TIMTextElem`，时间按毫秒。其他事件、主动联系或无法确认方向时拒绝。按 `MsgKey` 去重。[IM 安全说明](https://cloud.tencent.com/document/product/269/1522)的签名输入是令牌和秒级时间，不能单独确认正文或编号。已用合成数据演练 60 秒时间窗与 `RequestID` 冲突。真实回调的通道身份、完整性、重试语义和持久去重尚未验证。
 - **未验证**　[公众号直连接收](https://developers.weixin.qq.com/doc/offiaccount/Message_Management/Receiving_standard_messages.html)和[企业微信客服读取](https://developer.work.weixin.qq.com/document/path/94670)本次未能读取原文，TCCC 证据只适用于该中间服务。个人号、群聊、朋友圈、会话存档、自动好友申请和发送均未接入。
 
 <a name="kuaishou"></a>
@@ -116,7 +116,7 @@
 
 1. **先审业务场景**　优先验证用户主动提交的自有表单和客服询问，分别核实业务目的、授权文案、行业、注册地、数据流向和撤回方式。为 GEO 和物流分别保留有效、模糊、重复与明确拒绝样本。不得用询价词代替用户同意。已有[本机表单导入与撤回练习](intake.md#desk)和[客服工单修订与重审](support.md#demo)，逐次确认后写入，限制仅在当前库的任务、输入类型、来源和编号范围内生效。同编号的表单和工单须分别撤回。尚未接收线上回调，未验证实际授权、撤销传递或数据删除。
 2. **再审生产读取**　获准后才设计真实传输。授权记录要绑定平台、应用、受控账户、资源、字段、有效期、地区、用途和配额，支持失效与撤销。密钥与模型隔离。回调校验来源、签名、时间窗、重放和解密。就地最小化数据，原始返回不入日志。仅在存储成功后推进游标。上线前验证隔离、删除、到期清理、速率预算及错误停机。不得在受限时切换网页采集。
-3. **单独评估组织采购需求**　[欧盟 TED 公告搜索](https://docs.ted.europa.eu/api/latest/search.html)另有公开再利用说明。已实现[离线 eForms 标题导入](open-data.md)，仅用自制合成 XML 验证。在线交互文档遇人机验证即停止，未实现线上查询。
+3. **单独评估组织采购需求**　[欧盟 TED 公告搜索](https://docs.ted.europa.eu/api/latest/search.html)另有公开再利用说明。已实现[离线 eForms 标题导入](open-data.md)，仅用自制合成 XML 验证。在线交互文档遇人机验证即停止。独立的[分类查询工具](ted-search.md)只在合成数据和本机回环中通过，未执行线上查询。
 4. **保留人工边界**　当期不进行账户登录、购买额度、真实查询、SDK 安装、投放、发送或发布。对任何主动联系另行审查，审核通过只代表本地业务判断。不得承诺无风控、无封禁、分钟级发现或成交效果。
 
 ## RSS / Atom 工程预留
@@ -125,6 +125,6 @@
 
 ## 已停止的步骤
 
-首个公开源码版本 [v0.1.0](https://github.com/Eric-s-dev/RUNE/tree/v0.1.0) 已发布。当前 `0.2.0` 为本地开发版。未安装 REA、插件或 SDK。此前[本机三个 CLI 的隔离检查](host-tests.md)与本轮自有子进程验证分开记录。未改宿主设置、登录平台、索取凭据、收集真实线索、投放或发送消息。生产读取和下一版本的发布仍待独立审查及明确授权。
+首个公开源码版本 [v0.1.0](https://github.com/Eric-s-dev/RUNE/tree/v0.1.0) 已发布。当前 `0.2.0` 在 `work/offline-intake` 分支开发，未发布新版。未安装 REA、插件或 SDK。此前[本机三个 CLI 的隔离检查](host-tests.md)与本轮自有子进程验证分开记录。未改宿主设置、登录平台、索取凭据、收集真实线索、投放或发送消息。生产读取和下一版本的发布仍待独立审查及明确授权。
 
 浏览器接入单独见[平台条款与宿主证据](browser-access.md)。现有 [选文与单页授权](browser.md) 不提升任何平台的接通状态，也不会在接口权限不足时回退到自动浏览。

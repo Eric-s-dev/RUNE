@@ -60,6 +60,23 @@ python3 -I -S -B run.py contract tiktok --capability authorized_videos --trace
 - 9 个读取契约由[请求编码器](../app/adapters/wire.py)限定域名、路径、参数、方法与分页字段。6 个事件契约只检查已解码载荷。`dispatched` 为 `false`。命令不接收账号和密钥。MCP 只返回内置汇总，外部输入不能通过它进入契约测试。
 - [合成回环测试](../tests/sources.py)把 17 页的路径、请求头和正文仅送到临时本机端口，校验 JSON 编码、大小、字符集、跳转、授权和配额错误。此测试只证明本机协议处理。扩展 HTTP 契约时须更新 `READS` 和逐页回归用例。遇到 `endpoint_changed`、`request_scope_changed` 或 `unexpected_content_type` 时停下核对官方文档。
 
+<a name="callbacks"></a>
+### 核对授权缺口和回调条件
+
+<!-- example: callbackChecks -->
+```sh
+python3 -I -S -B run.py contract xiaohongshu --trace
+python3 -I -S -B run.py contract wechat --capability official_account_inbox --trace
+python3 -I -S -B run.py sources facebook --capability form_leads
+```
+
+每项契约的 `preparation` 给出本地路径 `offline_path`、专项条件 `required_checks` 和通用条件 `production_checks`。与 `requirements` 和 `auth_unimplemented` 一起检查。所有路径均为 `live_ready=false`。9 条读取逐页核对独立的资源和字段清单，6 类事件校验固定渠道与上下文。新增端点须同步审查 [SCOPES](../app/adapters/wire.py) 和 [ROUTES](../app/adapters/readiness.py)。
+
+`callback_check` 只对内置测试值计算摘要，不接收令牌或真实回调，也不响应平台请求。
+
+- [小红书地址验证](https://miniapp.xiaohongshu.com/doc/DC577113)只练习 `get_challenge_only`。校验固定的排序摘要，拒绝替换挑战值。加密消息的签名、解密及商家配置仍待独立核实，`post_verified=false`。
+- [腾讯云会话事件](https://cloud.tencent.com/document/product/679/116644)与 [IM 安全说明](https://cloud.tencent.com/document/product/269/1522)对应 `tccc_query_only`。秒级时间允许前后 60 秒，本地按渠道和 `RequestID` 验证 3 次投递、2 条唯一请求、1 次重复。相同编号改正文会停止。时间签名未覆盖正文，另用固定样例做对照。无持久回调防重放，`body_authenticated=false`、`trusted_delivery_verified=false`。
+
 ## 2. 检查筛选与去重
 
 <!-- example: channelDemo -->

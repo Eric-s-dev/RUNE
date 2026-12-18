@@ -211,8 +211,9 @@ class Probe:
         self.guard()
         modules = ('browser_client browser_demo core desk eforms exports feeds handoff hosts labels local_webkit '
                    'intake intake_desk intake_views ledger lifecycle mcp notice ports selection site_policy storage support support_labels views '
-                   'adapters/__init__ adapters/china '
-                   'adapters/common adapters/forms adapters/meta adapters/other adapters/samples adapters/wire')
+                   'adapters/__init__ adapters/callbacks adapters/china '
+                   'adapters/common adapters/forms adapters/meta adapters/other adapters/readiness '
+                   'adapters/samples adapters/wire')
         for path in [ROOT/'run.py', ROOT/'profiles.json', ROOT/'app/desk.css', ROOT/'examples/demo.json',
                      *(ROOT/'app'/(module + '.py') for module in modules.split())]:
             require(path.resolve() == path and path.is_file(), 'unexpected_source')

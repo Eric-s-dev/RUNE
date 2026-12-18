@@ -92,7 +92,9 @@ class Contracts(unittest.TestCase):
             data = example(a)
             data["pages"][0]["headers"] = {}
             self.denied(data, "unexpected_exchange", a.platform, a.capability)
-            for field in ("access-token", "Cookie", "Authorization", "headers", "client_secret", "api_key"):
+            for field in ("access-token", "Cookie", "Authorization", "headers", "client_secret", "api_key",
+                          "EncodingAESKey", "appSecret", "Sign", "msg_signature", "ＡＰＩ‐ＫＥＹ",
+                          "encrypted_data", "SessionKey", "x.api-key", "access token"):
                 data = example(a)
                 body(data)["extra_field"] = [dict(nested={field: "ignored"})]
                 self.denied(data, "credential_field", a.platform, a.capability)

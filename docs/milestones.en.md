@@ -24,6 +24,8 @@ For the next trial, confirm scope and data flow for the exact version. With owne
 
 ## 3　Synthetic channel tests complete, zero live connections
 
+[Request and callback checks](channels.en.md#callbacks) cover nine reads and six event types with synthetic challenge, time-window, replay and payload conflict tests. No live callbacks are enabled.
+
 Start with [browser inputs](browser.en.md) and [site restrictions](browser-access.en.md). People may submit non-personal excerpts they have permission to store. A single-page handoff requires explicit automation rights, a separate grant, rate limits, cancellation and audit. The handoff exercise used synthetic pages only. External browser agents remain unverified. One independent [public WebKit title check](title-bridge.en.md) stopped on refusal. The [TED category search](ted-search.en.md) used synthetic responses and loopback HTTP only. Social site automation is off. Stop on login, challenge, throttling or denial. Accounts may still face restrictions.
 
 The [channel lab](channels.en.md) covers 15 contracts across 11 platforms. Nine fixed read paths and six event formats were exercised with synthetic data only. Recheck purpose, territory, scopes, resource ownership, quotas, cost, retention and deletion against the [evidence register](roadmap.md). Prioritize cleared form exports, inbound inquiries and [non-personal procurement notices](open-data.en.md). Applications and live tests require separate approval. Keep outbound actions disabled.

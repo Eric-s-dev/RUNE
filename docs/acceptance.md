@@ -26,7 +26,7 @@ python3 -I -S -B tests/guides.py
 | [offline.py](../tests/offline.py) | 23 | OK |
 | [contracts.py](../tests/contracts.py) | 27 | OK |
 | [browser.py](../tests/browser.py) | 38 | OK |
-| [sources.py](../tests/sources.py) | 16 | OK |
+| [sources.py](../tests/sources.py) | 20 | OK |
 | [exports.py](../tests/exports.py) | 20 | OK |
 | [intake.py](../tests/intake.py) | 29 | OK |
 | [support.py](../tests/support.py) | 31 | OK |
@@ -34,10 +34,12 @@ python3 -I -S -B tests/guides.py
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [ted.py](../tests/ted.py) | 10 | OK |
 | [guides.py](../tests/guides.py) | 26 | OK |
-| **Total** | **279** | **OK** |
+| **Total** | **283** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
+
+- [请求范围与回调检查](channels.md#callbacks)核对 9 条读取和 6 类事件，增加合成地址校验、时间窗口、重放与正文冲突测试。未开通线上回调。
 
 - [调用回执核对](host-tests.md#pair)覆盖 5 个协议版本的 15 次本机读取。`host-check` 检测混用回执、调用乱序、额外工具和超时。外部宿主的业务调用仍为 0。
 
@@ -79,6 +81,8 @@ python3 -I -S -B tests/guides.py
 <a name="en"></a>
 ## English record
 
+- [Request and callback checks](channels.en.md#callbacks) cover nine reads and six event types with synthetic challenge, time-window, replay and payload conflict tests. No live callbacks are enabled.
+
 - [Paired receipts](host-tests.en.md#pair) cover 15 local reads across five protocol versions. `host-check` detects mixed receipts, calls out of order, extra tools and timeouts. External host business calls remain at zero.
 
 - **[Title reader](title-bridge.en.md)**　Synthetic loopback pages and temporary journals cover navigation, rate limits, replay, failure classes and in-memory MCP. The separate public attempt is outside the passing tests.
@@ -118,6 +122,8 @@ Run the commands above from the project root. The suites use synthetic inputs, t
 
 <a name="ko"></a>
 ## 한국어 검증 기록
+
+- [요청 범위와 콜백 검사](channels.ko.md#callbacks)에서 읽기 9개와 이벤트 6개를 확인했습니다. 가상 주소 검증, 시간 범위, 재전송, 본문 충돌 테스트를 추가했습니다. 실제 콜백은 연결하지 않았습니다.
 
 - [호출 기록 대조](host-tests.ko.md#pair)로 프로토콜 5개 버전에서 로컬 읽기 15건을 확인했습니다. `host-check`는 기록 혼합, 순서 오류, 추가 도구, 시간 초과를 감지합니다. 외부 호스트의 업무 도구 호출은 여전히 0건입니다.
 

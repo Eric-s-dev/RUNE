@@ -60,6 +60,23 @@ python3 -I -S -B run.py contract tiktok --capability authorized_videos --trace
 - The [request encoder](../app/adapters/wire.py) restricts the nine read contracts by host, path, parameter, method and cursor. Six event contracts check decoded payloads only. `dispatched` is `false`. The commands accept no account or secret. MCP returns only bundled summaries and accepts no external contract data.
 - [Synthetic loopback tests](../tests/sources.py) send the path, headers and body for 17 pages only to a temporary local port. They check encoding, size, charset, redirects, authorization and quota errors. This verifies local protocol handling only. Update `READS` and page-level tests for new HTTP contracts. Stop and recheck the documentation on `endpoint_changed`, `request_scope_changed` or `unexpected_content_type`.
 
+<a name="callbacks"></a>
+### Check missing permissions and callback conditions
+
+<!-- example: callbackChecks -->
+```sh
+python3 -I -S -B run.py contract xiaohongshu --trace
+python3 -I -S -B run.py contract wechat --capability official_account_inbox --trace
+python3 -I -S -B run.py sources facebook --capability form_leads
+```
+
+Each contract's `preparation` lists an `offline_path`, route-specific `required_checks` and shared `production_checks`. Read these alongside `requirements` and `auth_unimplemented`. Every route reports `live_ready=false`. Nine reads check an independent list of resources and fields on every page. Six event types check channel and context. Review [SCOPES](../app/adapters/wire.py) and [ROUTES](../app/adapters/readiness.py) together when adding endpoints.
+
+`callback_check` uses fixed, public test values only. It takes no credentials or live callbacks and sends no response.
+
+- [Xiaohongshu address verification](https://miniapp.xiaohongshu.com/doc/DC577113) exercises `get_challenge_only`. It checks the digest of sorted inputs and rejects a replaced challenge. Encrypted event signatures, decryption and merchant configuration remain unverified. Expect `post_verified=false`.
+- [Tencent Cloud events](https://cloud.tencent.com/document/product/679/116644) and [IM security](https://cloud.tencent.com/document/product/269/1522) inform `tccc_query_only`. The test allows 60 seconds of clock skew in either direction. Channel and `RequestID` distinguish two unique deliveries and one retry among three attempts. Changing the payload under the same ID stops the check. The timestamp digest does not cover the body. A fixed sample is checked separately. There is no durable callback replay defense. Expect `body_authenticated=false` and `trusted_delivery_verified=false`.
+
 ## 2. Check filtering and deduplication
 
 <!-- example: channelDemo -->

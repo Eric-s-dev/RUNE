@@ -60,6 +60,23 @@ python3 -I -S -B run.py contract tiktok --capability authorized_videos --trace
 - [요청 인코더](../app/adapters/wire.py)는 조회 규격 9개의 호스트, 경로, 인자, 메서드, 페이지 필드를 제한합니다. 이벤트 6개는 디코딩된 데이터만 검사합니다. `dispatched` 는 `false` 입니다. 명령은 계정이나 비밀값을 받지 않습니다. MCP는 내장 요약만 반환하며 연동 검사에 외부 데이터를 받지 않습니다.
 - [가상 루프백 테스트](../tests/sources.py)는 17페이지의 경로, 헤더, 본문을 로컬 임시 포트에만 보냅니다. 인코딩, 크기, 문자 집합, 리디렉션, 권한, 한도 오류를 검사합니다. 로컬 프로토콜 처리만 검증합니다. HTTP 규격을 추가할 때 `READS` 와 페이지별 테스트를 갱신하세요. `endpoint_changed`, `request_scope_changed` 또는 `unexpected_content_type` 이면 중지하고 공식 문서를 다시 확인하세요.
 
+<a name="callbacks"></a>
+### 필요한 권한과 콜백 조건 확인
+
+<!-- example: callbackChecks -->
+```sh
+python3 -I -S -B run.py contract xiaohongshu --trace
+python3 -I -S -B run.py contract wechat --capability official_account_inbox --trace
+python3 -I -S -B run.py sources facebook --capability form_leads
+```
+
+각 계약의 `preparation`에 로컬 경로 `offline_path`, 경로별 조건 `required_checks`, 공통 조건 `production_checks`가 표시됩니다. `requirements`, `auth_unimplemented`와 함께 확인하세요. 모든 경로는 `live_ready=false`입니다. 읽기 경로 9개는 각 페이지의 리소스와 필드를 별도 목록과 대조하고 이벤트 6개는 채널과 맥락을 확인합니다. 엔드포인트를 추가할 때 [SCOPES](../app/adapters/wire.py)와 [ROUTES](../app/adapters/readiness.py)를 함께 검토하세요.
+
+`callback_check`는 공개된 내장 시험값만 사용합니다. 인증 정보와 실제 콜백은 받지 않으며 응답도 보내지 않습니다.
+
+- [샤오훙수 주소 검증](https://miniapp.xiaohongshu.com/doc/DC577113)은 `get_challenge_only`만 실습합니다. 정렬한 입력값의 해시를 확인하고 검증값 교체를 거부합니다. 암호화된 이벤트의 서명, 복호화, 판매자 설정은 미검증이며 `post_verified=false`입니다.
+- [텐센트 클라우드 이벤트](https://cloud.tencent.com/document/product/679/116644)와 [IM 보안 안내](https://cloud.tencent.com/document/product/269/1522)에 따라 `tccc_query_only`를 실습합니다. 초 단위 시각은 앞뒤 60초까지 허용합니다. 채널과 `RequestID`를 기준으로 3회 중 고유 요청 2건과 재전송 1건을 확인하고 같은 번호의 본문이 바뀌면 중단합니다. 시간 서명에는 본문이 포함되지 않아 고정 예시로 따로 확인합니다. 영구 재전송 방지는 제공하지 않으며 `body_authenticated=false`, `trusted_delivery_verified=false`입니다.
+
 ## 2. 필터와 중복 제거 확인
 
 <!-- example: channelDemo -->

@@ -1,6 +1,8 @@
 """Offline adapters. There is deliberately no network transport or credential API."""
+import unicodedata
+
 from core import Problem, digest, require
-from . import china, forms, meta, other, wire
+from . import china, forms, meta, other, readiness, wire
 from .common import MAX_ITEMS, MAX_PAGES, array, obj, status_error
 from .samples import example
 
@@ -28,7 +30,7 @@ def describe(a):
                 input_stage='decoded_event' if a.event else 'unsigned_request',
                 permitted_output='validation_only' if a.isolated else 'bundled_demo_only',
                 live_region=None, live_quota=None, reviewed_reference='docs/roadmap.md#'+a.platform,
-                first_plan=a.build(a.resource, None).public())
+                preparation=readiness.preparation(a), first_plan=readiness.checked_plan(a).public())
 
 
 def validate_envelope(a, fixture):
@@ -53,10 +55,13 @@ def inspect_keys(value, depth=0):
     require(depth <= 20, "payload_too_deep")
     if isinstance(value, dict):
         for key, child in value.items():
-            require(key.casefold().replace("-", "_") not in {
-                "access_token", "accesstoken", "refresh_token", "refreshtoken",
-                "authorization", "headers", "cookie", "set_cookie", "password",
-                "api_key", "apikey", "client_secret", "signature", "encrypt", "token",
+            require(isinstance(key,str), 'invalid_payload')
+            name = ''.join(c for c in unicodedata.normalize('NFKC',key).casefold() if c.isalnum())
+            require(name not in {
+                "accesstoken", "refreshtoken", "authorization", "headers", "cookie",
+                "setcookie", "password", "apikey", "clientsecret", "signature", "encrypt", "token",
+                "sign", "msgsignature", "encodingaeskey", "sessionkey", "appsecret", "encrypteddata",
+                "idtoken", "bearer", "privatekey", "accesskey", "secretkey", "xapikey",
             }, "credential_field")
             inspect_keys(child, depth+1)
     elif isinstance(value, list):
@@ -84,6 +89,7 @@ def parse_exchange(a, exchange):
 
 
 def _replay(a, fixture, *, trace=None):
+    description = describe(a)
     pages = validate_envelope(a, fixture)
     unique, cursors = {}, set()
     cursor = None
@@ -91,18 +97,15 @@ def _replay(a, fixture, *, trace=None):
     for index, exchange in enumerate(pages):
         require(a.event or not index or cursor is not None, "unexpected_page")
         if a.event:
-            plan = a.build(a.resource, None)
-            require(plan.method == a.method == 'EVENT', 'unexpected_method')
             if trace is not None:
-                trace.append(dict(method='EVENT', event=plan.route, dispatched=False,
+                trace.append(dict(method='EVENT', event=description['first_plan']['route'], dispatched=False,
                                   trusted_delivery_verified=False))
         else:
             request = wire.prepare(a, cursor)
             if trace is not None:
                 trace.append(request.example())
-            plan = a.build(a.resource, cursor)
             # Include a default first-page cursor (e.g. Douyin's zero) in loop detection.
-            start = plan.query.get("cursor", cursor)
+            start = 0 if a.platform == 'douyin' and cursor is None else cursor
             if start is not None:
                 cursors.add(start)
         page = parse_exchange(a, exchange)
@@ -118,7 +121,7 @@ def _replay(a, fixture, *, trace=None):
                 duplicates += 1
             else:
                 unique[item.key] = item
-    summary = dict(describe(a), pages=len(pages), received=received,
+    summary = dict(description, pages=len(pages), received=received,
                    unique=len(unique), duplicates=duplicates, skipped=skipped,
                    continuation=cursor is not None, network=False, persisted=False,
                    coverage="supplied_fixture_only",
@@ -137,6 +140,9 @@ def builtin_trace(platform, capability=None):
     a = lookup(platform, capability)
     steps = []
     summary, _ = _replay(a, example(a), trace=steps)
+    if a.platform in ('xiaohongshu', 'wechat'):
+        from . import callbacks
+        summary['callback_check'] = callbacks.exercise(a)
     return dict(summary, steps=steps)
 
 
