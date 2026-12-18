@@ -18,9 +18,8 @@ def print_preview(host, fragment):
 
 
 def preview(host, task, state, *, name='local_review', options=()):
-    task = tag(task)
     args = ['-I','-S','-B',str(Path(__file__).resolve().parents[1]/'run.py'),
-            '--state',str(state.absolute()),'mcp',task,*options]
+            '--state',str(state.absolute()),'mcp',*([tag(task)] if task is not None else []),*options]
     return _render(host, args, tag(name))
 
 

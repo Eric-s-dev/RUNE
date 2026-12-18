@@ -61,7 +61,7 @@ def parser():
 
     def command(name, help):
         sub = commands.add_parser(name, help=help, allow_abbrev=False)
-        sub.add_argument('task')
+        sub.add_argument('task',nargs='?' if name in ('mcp','preview') else None)
         return sub
     demo = commands.add_parser('demo',help='Offline, temporary synthetic review workspace', allow_abbrev=False)
     demo.add_argument('--guided',action='store_true',
@@ -183,12 +183,14 @@ def parser():
     rev.add_argument('--expected',default='pending',choices=core.STATES)
     rev.add_argument('--note',default='')
     for mode in ('mcp','desk','preview'):
-        s = preview if mode=='preview' else command(mode, 'Start '+mode+' bound to one task, read-only by default')
+        s = preview if mode=='preview' else command(mode, 'Start '+mode+' read-only by default. Omit TASK for MCP workspace mode')
         s.add_argument('--selection-basis',default='', help='Enable permitted selections for this session')
         s.add_argument('--allow-review',action='store_true')
         s.add_argument('--allow-export',action='store_true',
                        help='Allow filtered approved summaries, without server-side file paths')
         if mode in ('mcp','preview'):
+            s.add_argument('--allow-create',action='store_true',help='Workspace only. Enable creation with bundled profiles')
+            s.add_argument('--import-basis',default='',help='Workspace only. Enable two-step inline imports on this operator basis')
             s.add_argument('--allow-export-context',action='store_true',help='Permit include_context with --allow-export')
         if mode == 'mcp':
             s.add_argument('--ephemeral',choices=('geo','logistics'),
@@ -365,6 +367,24 @@ def main():
     os.umask(0o077)
     args = parser().parse_args()
     ledger.operator(args.operator)
+    if args.action in ('mcp','preview'):
+        core.require(args.task is None or not (args.allow_create or args.import_basis),'workspace_only')
+        if args.import_basis:
+            selection.excerpt(args.import_basis,240)
+            core.require(not args.import_basis.startswith('-'),'invalid_import_basis')
+        if args.task is None and args.selection_basis:
+            selection.excerpt(args.selection_basis,240)
+    if args.action=='mcp' and args.task is None:
+        core.require(not args.ephemeral and args.browser_run is None,'task_required')
+        profiles = core.decode(read(ROOT/'profiles.json')) if args.allow_create else None
+        session = mcp.Workspace(args.state,args.operator,profiles,allow_create=args.allow_create,
+                                import_basis=args.import_basis,selection_basis=args.selection_basis,
+                                allow_review=args.allow_review,allow_export=args.allow_export,
+                                allow_export_context=args.allow_export_context)
+        try:
+            return session.serve()
+        finally:
+            session.close()
     if args.action=='mcp' and args.ephemeral:
         core.require(args.browser_run is None,'ephemeral_grant_conflict')
         db = core.database(':memory:')
@@ -445,13 +465,23 @@ def main():
             selection.excerpt(args.selection_basis,240)
             core.require(not args.selection_basis.startswith('-'),'invalid_selection_basis')
             options.extend(['--selection-basis',args.selection_basis])
-        db = storage.open_existing(args.state,readonly=True)
+        if args.allow_create:
+            options.append('--allow-create')
+        if args.import_basis:
+            options.extend(['--import-basis',args.import_basis])
         try:
-            core.details(db,args.task)
-            if args.allow_review or args.selection_basis:
-                storage.require_writable(Path(db.path))
-        finally:
-            db.close()
+            db = storage.open_existing(args.state,readonly=True)
+        except core.Problem as exc:
+            if args.task is not None or str(exc)!='missing_database':
+                raise
+        else:
+            try:
+                if args.task is not None:
+                    core.details(db,args.task)
+                if args.allow_review or args.selection_basis or args.allow_create or args.import_basis:
+                    storage.require_writable(Path(db.path))
+            finally:
+                db.close()
         fragment = hosts.preview(args.host,args.task,args.state,name=args.name,options=options)
         if options:
             print('RUNE: extra permissions enabled: '+' '.join(x for x in options if x.startswith('--')),file=sys.stderr)

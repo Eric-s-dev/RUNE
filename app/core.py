@@ -559,12 +559,14 @@ def config(db, task):
     return decode(_task_row(db, task)[0])
 
 
-def create(db, task, cfg):
+def create(db, task, cfg, *, pin=False):
     with db:
         require(db.execute("INSERT OR IGNORE INTO tasks VALUES(?,?,?)",
                            (tag(task), dumps(cfg), stamp())).rowcount, "task_exists")
         ledger.log(db,task,'create',receipt=secrets.token_hex(16))
-    return details(db, task)
+        if pin:
+            task = SessionTask(db,task)
+        return details(db,task)
 
 
 @consistent_read
