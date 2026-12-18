@@ -51,6 +51,8 @@ python3 -I -S -B run.py host-check --preview codex
 <a name="observe"></a>
 ## Codex CLI 实测
 
+2026-12-19 在隔离的 `CODEX_HOME` 用 Codex 0.178.0 的 `mcpServerStatus/list` 检查正式入口。默认 `mcp` 列出 5 个工具，`mcp TASK` 4 个，`plugin` 6 个。只查发现结果，未运行模型或调用业务工具。修复了 RUNE 在 [2026-07-28 规范](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2026-07-28/schema.ts)中漏发的 `ttlMs`、`cacheScope`，已删除客户端特判。以下三次调用经转发程序连接 `tests/host_session.py`，走 `initialize`，不能证明正式入口可用。
+
 2026-12-18 KST，Codex CLI `0.178.0` 在一次临时模型会话中自行完成了 3 次合成数据只读调用。 模型通过现有登录联网，命令沙箱为只读。仅用进程参数指向内存测试服务。工具发现后按顺序执行 `task_info {}`、`list_items {"region":"CA"}`、`item {"id":4}`，返回待审 5 条、CA 1 条、4 号 `g4` 得 80 分。
 
 协议为 `2025-06-18`。客户端 JSON 事件和正常关闭回执经 `--verify-pair` 核对，`paired=true`、`successful_calls=3`、`errors=0`。退出后配置哈希不变，未留下注册。未验证业务库、其他版本、其他宿主、IDE 或云端集成。线上来源连接仍为 0。以下为此前的禁网检查。

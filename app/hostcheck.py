@@ -95,6 +95,11 @@ class Client:
                 and reply['id'] == self.sequence and type(reply['result']) is dict,
                 'host_check_framing')
         result = reply['result']
+        if modern and method in ('server/discover', 'tools/list'):
+            require(type(result.get('ttlMs')) in (int, float) and result['ttlMs'] == 0
+                    and result.get('cacheScope') == 'private', 'host_check_protocol')
+        else:
+            require('ttlMs' not in result and 'cacheScope' not in result, 'host_check_protocol')
         if modern:
             require(result.get('resultType') == 'complete'
                     and result.get('_meta') == {mcp.PREFIX+'serverInfo': mcp.INFO},

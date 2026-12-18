@@ -219,6 +219,12 @@ class Protocol(Db):
                              ('tools/call', dict(name='task_info')),
                              ('tools/call', dict(name='item', arguments={'id': -1}))]:
             result = self.rpc(method, _meta=self.meta, **args)['result']
+            if method in ('server/discover', 'tools/list'):
+                self.assertIn(type(result.get('ttlMs')), (int, float))
+                self.assertEqual(result['ttlMs'], 0)
+                self.assertEqual(result.get('cacheScope'), 'private')
+            else:
+                self.assertTrue({'ttlMs', 'cacheScope'}.isdisjoint(result))
             self.assertEqual(result.get('resultType'), 'complete', method)
             self.assertEqual(result['_meta'][mcp.PREFIX+'serverInfo'], mcp.INFO)
         for bad in (None, {}, [], {'name':'rune'}, {'version':5,'name':'x'}):
@@ -229,7 +235,8 @@ class Protocol(Db):
         self.assertNotIn('resultType', legacy['result'])
         self.server.handle(b'{"jsonrpc":"2.0","method":"notifications/initialized"}')
         self.assertEqual(self.rpc('ping')['result'], {})
-        self.assertNotIn('resultType', self.rpc('tools/list')['result'])
+        for response in (legacy['result'], self.rpc('tools/list')['result']):
+            self.assertTrue({'resultType','ttlMs','cacheScope'}.isdisjoint(response))
 
     def test_tool_metadata_by_protocol(self):
         for version in [mcp.MODERN, *mcp.LEGACY]:
@@ -280,7 +287,10 @@ class Protocol(Db):
         self.assertIn('error',self.rpc('tools/list'))
         self.assertEqual(self.rpc('tools/list',_meta={mcp.PREFIX+'protocolVersion':mcp.MODERN})['error']['code'],-32602)
         self.meta[mcp.PREFIX+'protocolVersion']='unknown'
-        self.assertEqual(self.rpc('tools/list',_meta=self.meta)['error']['code'],-32022)
+        error = self.rpc('tools/list',_meta=self.meta)['error']
+        self.assertEqual(error['code'], -32022)
+        self.assertEqual(error['data'], dict(supported=[mcp.MODERN], requested='unknown'))
+        self.assertNotIn('id', self.server.handle(b'['))
 
     def test_actionable_redacted_params(self):
         for name,args,key,hint in [('item',{},'id','required'),('item',{'id':None},'id','integer'),
@@ -639,12 +649,13 @@ os.kill(os.getpid(),9)
                 b'{"id":0,"method":"ping","params":"' + b'x'*100000 + b'"}',
                 b'{"id":1,"params":'+nested+b',"id":2}',b'{"jsonrpc":"2.0","id":3,"method":"ping"}']
         replies = [json.loads(v) for v in self.cmd('mcp','one',data=b'\n'.join(rows)).stdout.splitlines()]
-        self.assertEqual([r['id'] for r in replies],[42,'last',0,None,3])
+        self.assertEqual([r.get('id') for r in replies],[42,'last',0,None,3])
+        self.assertNotIn('id', replies[3])
         for row in replies[:4]:
             self.assertEqual(row['error']['message'],'Request too large')
         self.assertIn('result',replies[-1])
         ambiguous = b'{"id":1 2,"params":'+nested+b'}'
-        self.assertIsNone(json.loads(self.cmd('mcp','one',data=ambiguous).stdout)['id'])
+        self.assertNotIn('id', json.loads(self.cmd('mcp','one',data=ambiguous).stdout))
 
     def test_scoped_previews(self):
         self.assertIn(b'create',self.cmd('preview','missing','codex',code=2).stderr)
@@ -766,7 +777,8 @@ os.kill(os.getpid(),9)
                  b'{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"task_info"}}']
         proc = self.cmd('mcp','one',data=b'\n'.join(lines)+b'\n')
         out = [json.loads(line) for line in proc.stdout.splitlines()]
-        self.assertEqual([o['id'] for o in out],[None,'a',2,3])
+        self.assertEqual([o.get('id') for o in out],[None,'a',2,3])
+        self.assertNotIn('id', out[0])
         self.assertEqual(len(out[2]['result']['tools']),4)
         self.assertEqual(proc.stderr,b'')
 

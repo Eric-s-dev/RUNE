@@ -572,21 +572,6 @@ class Plugin(unittest.TestCase):
             self.assertEqual(first('list_tasks'),second('list_tasks'))
             self.assertEqual(len(first('list_tasks')['tasks']),9)
 
-    def test_codex_negotiation(self):
-        session=mcp.PluginWorkspace(self.folder,None,PROFILES,allow_create=True)
-        self.addCleanup(session.close)
-        client=dict(name='codex-mcp-client',version='0.178.0')
-        meta={mcp.PREFIX+'protocolVersion':mcp.MODERN,mcp.PREFIX+'clientInfo':client,
-              mcp.PREFIX+'clientCapabilities':{}}
-        def rpc(method,**params):
-            return session.handle(json.dumps(dict(jsonrpc='2.0',id=0,method=method,params=params)).encode())
-        self.assertEqual(rpc('server/discover',_meta=meta)['error']['code'],-32601)
-        rpc('initialize',protocolVersion='2025-06-18',clientInfo=client,capabilities={})['result']
-        session.handle(b'{"jsonrpc":"2.0","method":"notifications/initialized"}')
-        self.assertEqual(len(rpc('tools/list')['result']['tools']),6)
-        client['version']='other'
-        self.assertIn(mcp.MODERN,rpc('server/discover',_meta=meta)['result']['supportedVersions'])
-
     def test_bootstrap(self):
         import ast
         path=ROOT/'plugin.py'

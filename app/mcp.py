@@ -342,7 +342,7 @@ class Server:
                 valid(isinstance(identity, dict) and
                       all(isinstance(identity.get(k), str) for k in ('name', 'version')))
             if version != MODERN:
-                raise Fault(-32022, "Unsupported protocol version", dict(supported=[MODERN]))
+                raise Fault(-32022, "Unsupported protocol version", dict(supported=[MODERN], requested=version))
         elif method == 'initialize':
             client = params.get('clientInfo')
             valid(self.phase=='new' and isinstance(params.get('protocolVersion'),str)
@@ -374,6 +374,8 @@ class Server:
         else:
             raise Fault(-32601, "Method not found")
         if modern:
+            if method in ('server/discover', 'tools/list'):
+                result.update(ttlMs=0, cacheScope='private')
             result['resultType'] = 'complete'
             result['_meta'] = {PREFIX+'serverInfo': INFO}
         return result
@@ -403,7 +405,14 @@ class Server:
             error = e.error
         except Exception:
             error = dict(code=-32603, message="Internal error")
-        return dict(jsonrpc="2.0", id=rid, error=error)
+        return self.error_response(rid, error)
+
+    def error_response(self, rid, error):
+        # 2026-07-28 permits an absent id, never null. Preserve negotiated legacy framing.
+        reply = dict(jsonrpc="2.0", error=error)
+        if rid is not None or self.legacy_version:
+            reply['id'] = rid
+        return reply
 
     def serve(self):
         while True:
@@ -412,8 +421,8 @@ class Server:
                 break
             if len(raw) > MAX:
                 rid = oversized_id(raw,sys.stdin.buffer)
-                reply = dict(jsonrpc='2.0',id=rid,error=dict(code=-32001,message='Request too large',
-                                                             data=dict(max_bytes=MAX)))
+                reply = self.error_response(rid, dict(code=-32001, message='Request too large',
+                                                      data=dict(max_bytes=MAX)))
             else:
                 reply = self.handle(raw)
             if reply is not None:
@@ -529,16 +538,6 @@ class Workspace(Server):
 
 class PluginWorkspace(Workspace):
     """Grants are fixed before connecting. Give instructions only for known options."""
-    def request(self, method, params):
-        result = super().request(method, params)
-        if method == 'server/discover':
-            # Codex 0.178 rejects this discovery result but handles method-not-found
-            # by negotiating 2025-06-18. Client metadata never affects permissions.
-            client = params['_meta'].get(PREFIX+'clientInfo', {})
-            if client.get('name') == 'codex-mcp-client' and client.get('version') == '0.178.0':
-                raise Fault(-32601, 'Method not found')
-        return result
-
     def call(self, params):
         name = params.get('name')
         if isinstance(name,str):

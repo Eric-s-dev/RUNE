@@ -48,7 +48,7 @@
 )
 ```
 
-호스트를 재시작하고 신뢰 및 서버 승인을 직접 확인한 뒤 `list_tasks`만 요청하세요. 빈 목록이라도 응답이 오면 연결된 것입니다. 제거 후 등록 여부를 다시 확인하세요. 2026-12-19에 격리 설정, 추적 파일 아카이브와 모의 상위 버전으로 확인했습니다. 로그인, 모델 실행, GitHub 다운로드 검증은 하지 않았습니다. Claude Code 2.1.349는 `plugin:rune:rune`을 등록했고 미신뢰 폴더에서 `Not checked`를 표시했습니다. [호스트 정리 정책](https://code.claude.com/docs/en/plugins/loading)에 따라 `.orphaned_at` 캐시는 최소 14일, 마지막 플러그인 삭제 후에는 더 오래 남을 수 있습니다. Codex 0.178.0은 호환 방식으로 연결해 `mcpServerStatus/list`에서 도구 6개를 찾았습니다. 제거 후 마켓 캐시 폴더만 비어 있었습니다. 둘 다 로컬 Git 테스트 저장소에서 업그레이드했습니다. Antigravity 1.6.0은 엄격한 검증, 설치, 교체, 제거에 성공했습니다. 플러그인 목록에는 스킬과 서버가 하나씩 있었지만 `agy mcp list`에는 없어 연결은 미확인입니다. Cursor 플러그인은 제공하지 않습니다. 문서가 리디렉션되었고 `agent --plugin-dir`과 `mcp list`에서 서버가 보이지 않았습니다.
+호스트를 재시작하고 신뢰 및 서버 승인을 직접 확인한 뒤 `list_tasks`만 요청하세요. 빈 목록이라도 응답이 오면 연결된 것입니다. 제거 후 등록 여부를 다시 확인하세요. 2026-12-19에 격리 설정, 추적 파일 아카이브와 모의 상위 버전으로 확인했습니다. 로그인, 모델 실행, GitHub 다운로드 검증은 하지 않았습니다. Claude Code 2.1.349는 `plugin:rune:rune`을 등록했고 미신뢰 폴더에서 `Not checked`를 표시했습니다. [호스트 정리 정책](https://code.claude.com/docs/en/plugins/loading)에 따라 `.orphaned_at` 캐시는 최소 14일, 마지막 플러그인 삭제 후에는 더 오래 남을 수 있습니다. Codex 0.178.0은 `mcpServerStatus/list`에서 도구 6개를 찾았습니다. 제거 후 마켓 캐시 폴더만 비어 있었습니다. 둘 다 로컬 Git 테스트 저장소에서 업그레이드했습니다. Antigravity 1.6.0은 엄격한 검증, 설치, 교체, 제거에 성공했습니다. 플러그인 목록에는 스킬과 서버가 하나씩 있었지만 `agy mcp list`에는 없어 연결은 미확인입니다. Cursor 플러그인은 제공하지 않습니다. 문서가 리디렉션되었고 `agent --plugin-dir`과 `mcp list`에서 서버가 보이지 않았습니다.
 
 **작업 폴더를 설치하지 마세요.** 세 호스트 모두 가상 `private/` 파일을 복사했습니다. 개발 시 `pkg=$(mktemp -d) && git archive HEAD | tar -x -C "$pkg"`처럼 깨끗한 아카이브를 사용하세요. 로컬 마켓에서는 저장소 대신 `"$pkg"`를 지정하고 제거할 때까지 유지하세요. Codex 디렉터리 원본을 갱신하면 설치를 다시 실행하세요. Git 기반 Codex 캐시에는 호스트가 생성한 `.git`이 포함될 수 있습니다.
 
@@ -133,7 +133,7 @@ python3 -I -S -B run.py grant set --import-basis "${IMPORT_REF:?}" --selection-b
 - 줄당 UTF-8 JSON-RPC 2.0 메시지 하나를 보냅니다. 입력 한 줄은 줄바꿈 포함 최대 65536바이트입니다. 응답은 더 길 수 있습니다. stdout에는 응답만 기록합니다. 업무 오류에는 `isError`와 `content[0].text`의 JSON을 사용하고 프로토콜 오류에는 `error`를 사용합니다. 알 수 없는 도구나 잘못된 인자는 `-32602`를 반환할 수 있습니다.
 
 - `export_approved`는 페이지 크기 없이 한도를 넘으면 거부합니다. `limit`(1–100)을 지정하고 `next_after_id`를 다음 `after_id`로 전달해 `null`까지 조회하세요. 페이지당 최대 64 KiB이며 승인이 바뀌면 다시 확인하세요. 내보내기 권한과 함께 `--allow-export-context`로 시작해야 `include_context=true`를 사용할 수 있습니다. 검토 메모는 반환하지 않습니다.
-- 선택 인수의 `null`은 생략으로 처리합니다. 필수 값은 입력해야 합니다. `error.data` 또는 업무 오류의 `field`와 `expected`를 확인하세요. 입력 한도를 넘으면 `-32001`을 반환하며 요청 번호를 확정할 수 없을 때만 번호를 비웁니다.
+- 선택 인수의 `null`은 생략으로 처리합니다. 필수 값은 입력해야 합니다. `error.data` 또는 업무 오류의 `field`와 `expected`를 확인하세요. 입력 한도를 넘으면 `-32001`을 반환하며 요청 번호를 모르면 생략합니다. 기존 방식으로 초기화한 뒤에는 널 값을 씁니다.
 - [기존 초기화 절차](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)에서 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25의 `initialize`와 `notifications/initialized`를 검사합니다. [2026-07-28 요청별 메타데이터](https://modelcontextprotocol.io/specification/2026-07-28/basic/index) 및 [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)도 검사합니다. 동기식 도구 일부만 구현했으며 동시 취소, 리소스, 샘플링, 장시간 작업은 제공하지 않습니다. 전체 프로토콜 인증을 받지 않았습니다.
 - [`doctor` 자체 검사](host-tests.ko.md#doctor)에서 두 방식의 도구 목록, 조회 결과, 쓰기 거절을 로컬로 확인합니다. 새 규약의 성공 응답은 `resultType` 값이 `complete`이고 기존 규약에서는 이 필드를 생략합니다. 호스트를 시작하지 않고 프로젝트 템플릿과 비교합니다.
 

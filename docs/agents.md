@@ -48,7 +48,7 @@
 )
 ```
 
-重启宿主，自己检查信任与服务审批，再让它只调用 `list_tasks`。返回任务列表（可为空）才确认可用。卸载后重跑查看命令，确认注册消失。2026-12-19 使用隔离配置、跟踪文件归档和模拟高版本，未登录、未运行模型、未验证 GitHub 下载。Claude Code 2.1.349 注册了 `plugin:rune:rune`，未信任目录显示 `Not checked`。[宿主清理规则](https://code.claude.com/docs/en/plugins/loading)允许旧缓存带 `.orphaned_at` 保留至少 14 天，最后一个插件卸载后可能更久。Codex 0.178.0 的 `mcpServerStatus/list` 实际发现六个工具，使用兼容握手。卸载留下空市场缓存目录。两者从本机 Git 测试源升级成功。Antigravity 1.6.0 严格校验、安装、覆盖升级和卸载成功，列表有一个技能和一个服务，`agy mcp list` 未列出它，连接未证实。Cursor 暂未提供插件。文档重定向，`agent --plugin-dir` 配合 `mcp list` 没有发现服务。
+重启宿主，自己检查信任与服务审批，再让它只调用 `list_tasks`。返回任务列表（可为空）才确认可用。卸载后重跑查看命令，确认注册消失。2026-12-19 使用隔离配置、跟踪文件归档和模拟高版本，未登录、未运行模型、未验证 GitHub 下载。Claude Code 2.1.349 注册了 `plugin:rune:rune`，未信任目录显示 `Not checked`。[宿主清理规则](https://code.claude.com/docs/en/plugins/loading)允许旧缓存带 `.orphaned_at` 保留至少 14 天，最后一个插件卸载后可能更久。Codex 0.178.0 的 `mcpServerStatus/list` 实际发现六个工具。卸载留下空市场缓存目录。两者从本机 Git 测试源升级成功。Antigravity 1.6.0 严格校验、安装、覆盖升级和卸载成功，列表有一个技能和一个服务，`agy mcp list` 未列出它，连接未证实。Cursor 暂未提供插件。文档重定向，`agent --plugin-dir` 配合 `mcp list` 没有发现服务。
 
 **不要安装工作目录。** 三个宿主都复制了测试用的 `private/` 文件。开发者只能用干净归档，如 `pkg=$(mktemp -d) && git archive HEAD | tar -x -C "$pkg"`。本地市场用 `"$pkg"` 替代仓库参数，保留目录到卸载。Codex 目录市场更新后直接重跑安装。Git 来源的 Codex 缓存可能含宿主生成的 `.git`。
 
@@ -133,7 +133,7 @@ python3 -I -S -B run.py grant set --import-basis "${IMPORT_REF:?}" --selection-b
 - 每行一条 UTF-8 JSON-RPC 2.0 消息，输入行含换行最多 65536 字节。响应行可能更长。stdout 只返回响应。业务错误通过 `isError` 和 `content[0].text` 中的 JSON 返回，协议错误使用 `error`。未知工具或参数不合法可返回 `-32602`。
 
 - `export_approved` 不传页长时超限即拒绝。传 `limit`（1–100）后把 `next_after_id` 作为下次的 `after_id`，直到返回 `null`。每页最多 64 KiB，期间若审批变化请重查。除导出权限外还须启动时加 `--allow-export-context`，才能传 `include_context=true`。不返回审核备注。
-- 可选参数的 `null` 等同省略。必填项仍需给值。查看 `error.data` 或业务错误的 `field` 和 `expected`。超长输入返回 `-32001`，无法可靠确定请求编号时使用空编号。
+- 可选参数的 `null` 等同省略。必填项仍需给值。查看 `error.data` 或业务错误的 `field` 和 `expected`。超长输入返回 `-32001`，无法确定编号时新协议省略编号，旧协议初始化后使用空编号。
 - [旧版生命周期](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)覆盖 2024-11-05、2025-03-26、2025-06-18、2025-11-25 的 `initialize` 与 `notifications/initialized`。另有 [2026-07-28 逐请求元数据](https://modelcontextprotocol.io/specification/2026-07-28/basic/index)及 [server/discover](https://modelcontextprotocol.io/specification/2026-07-28/server/discover) 测试。同步工具子集不包含并行取消、资源、采样和长任务。未经过完整协议认证。
 - [`doctor` 自检](host-tests.md#doctor)在本机核对两条路径的工具清单、查询结果与拒写行为。新协议成功响应包含 `resultType` 为 `complete`，旧协议不添加这个字段。配置检查只按本项目预期模板比对，不会启动宿主。
 

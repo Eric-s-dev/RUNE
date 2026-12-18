@@ -97,6 +97,11 @@ def _session(folder, version, expected, page):
             continue
         result = packet.get('result')
         core.require('error' not in packet and isinstance(result, dict), 'doctor_response')
+        if modern and i in (1, 2):
+            core.require(type(result.get('ttlMs')) in (int, float) and result['ttlMs'] == 0
+                    and result.get('cacheScope') == 'private', 'doctor_protocol')
+        else:
+            core.require('ttlMs' not in result and 'cacheScope' not in result, 'doctor_protocol')
         if modern:
             core.require(result.get('resultType') == 'complete'
                          and result.get('_meta', {}).get(mcp.PREFIX+'serverInfo') == mcp.INFO,

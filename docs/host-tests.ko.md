@@ -51,6 +51,8 @@ python3 -I -S -B run.py host-check --preview codex
 <a name="observe"></a>
 ## Codex CLI 실행 검증
 
+2026-12-19에 별도 `CODEX_HOME`에서 Codex 0.178.0의 `mcpServerStatus/list`로 실제 실행 경로를 확인했습니다. 기본 `mcp`에서 도구 5개, `mcp TASK`에서 4개, `plugin`에서 6개가 보였습니다. 모델 실행이나 업무 도구 호출은 없었습니다. RUNE이 [2026-07-28 규격](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2026-07-28/schema.ts)의 필수 값 `ttlMs`와 `cacheScope`를 보내도록 수정하고 클라이언트별 예외를 없앴습니다. 아래 3회 호출은 중계 프로그램을 거쳐 `tests/host_session.py`에 `initialize`로 연결한 별도 시험입니다.
+
 2026-12-18 KST에 Codex CLI `0.178.0`가 임시 모델 세션 한 번에서 합성 데이터만으로 읽기 전용 도구를 직접 3회 호출했습니다. 기존 로그인으로 모델에 연결했고 명령 샌드박스는 읽기 전용이었습니다. 프로세스 인자로 메모리 테스트 서버를 지정했습니다. 도구 검색 후 `task_info {}`, `list_items {"region":"CA"}`, `item {"id":4}` 순으로 호출해 대기 5건, CA 1건, 4번 `g4` 80점을 확인했습니다.
 
 프로토콜은 `2025-06-18`입니다. 클라이언트 JSON 이벤트와 종료 기록을 `--verify-pair`로 대조해 `paired=true`, `successful_calls=3`, `errors=0`을 확인했습니다. 설정 해시가 같았고 등록도 남지 않았습니다. 업무 저장소, 다른 버전과 호스트, IDE 및 클라우드 연동은 미검증입니다. 실제 자료원 연결은 0건입니다. 아래는 앞서 진행한 네트워크 차단 검사입니다.

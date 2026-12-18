@@ -51,6 +51,8 @@ Optional. You need a trusted native executable, the system `sandbox-exec` and an
 <a name="observe"></a>
 ## Codex CLI field check
 
+On 2026-12-19 we queried Codex 0.178.0 via `mcpServerStatus/list` in an isolated `CODEX_HOME`. The standard entry points exposed 5 tools for `mcp`, 4 for `mcp TASK` and 6 for `plugin`. Discovery only, with no model or business calls. RUNE now sends `ttlMs` and `cacheScope` as required by the [2026-07-28 schema](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2026-07-28/schema.ts) and has no client workaround. The three calls below used `initialize` through a relay to `tests/host_session.py`. They establish only the synthetic server’s behavior.
+
 On 2026-12-18 KST, Codex CLI `0.178.0` made three read-only calls itself in one ephemeral model session using synthetic data only. The model used the existing login online with a read-only command sandbox. A process override selected the in-memory fixture. After discovery it ran `task_info {}`, `list_items {"region":"CA"}`, then `item {"id":4}`. Five pending, one CA match, item 4 `g4` scored 80.
 
 Protocol `2025-06-18`. Client JSON events and the shutdown receipt matched via `--verify-pair`, with `paired=true`, `successful_calls=3` and `errors=0`. The config hash stayed unchanged and no registration remained. Business stores, other versions, other hosts, IDEs and cloud integrations remain untested. Live source connections remain at zero. The network-denied checks below predate this run.
