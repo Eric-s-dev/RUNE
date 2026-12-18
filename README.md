@@ -2,7 +2,7 @@
 
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
 
-**开发版 0.2.0-dev.20261218，尚未发布。** 以下新增功能需要当前源码。公开版 `v0.1.0` 不包含本轮改动。
+**开发版 0.2.0-dev.20261219，尚未发布。** 以下新增功能需要当前源码。公开版 `v0.1.0` 不包含本轮改动。
 
 **一个本地线索审核工作台，提供浏览器界面、CLI 和 MCP。** 把获准使用的询问导入一次，RUNE 会标出重复项和匹配原因。审核人可以回看原文，决定哪些记录能进入导出文件。
 
@@ -16,7 +16,7 @@
 
 使用包含 SQLite 的 Python 3.9 或更高版本，在 macOS 或其他 POSIX 环境中运行。macOS 已实测。先[下载源码 ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/work/offline-intake.zip) 并进入解压目录，或在空闲位置克隆。运行演示无需联网，也无需安装依赖。
 
-**版本提示**　以下命令和下载链接指向 `work/offline-intake`。默认分支暂时保留旧版。下方的 `intake-demo` 和 `doctor` 需要包含它们的 0.2.0-dev.20261218 开发源码。先用 `python3 -I -S -B run.py --version` 核对。
+**版本提示**　以下命令和下载链接指向 `work/offline-intake`。默认分支暂时保留旧版。下方的 `intake-demo` 和 `doctor` 需要包含它们的 0.2.0-dev.20261219 开发源码。先用 `python3 -I -S -B run.py --version` 核对。
 
 多个早期开发快照曾共用 `0.2.0`。打开工单库前，运行 `python3 -I -S -B run.py intake --help` 确认有 `--kind {form,support}`，再用 `python3 -I -S -B run.py sources` 确认 `local_intake.schema` 为 `rune.intake.v1`。缺少任一项时请停止，保留原库和备份，换用包含这两项的源码。
 

@@ -3,7 +3,7 @@
 <a name="zh"></a>
 # RUNE 版本记录
 
-## 0.2.0-dev.20261218 · 未发布
+## 0.2.0-dev.20261219 · 未发布
 
 - CLI 和 MCP 改用带日期的开发版本号。工具清单补充行为提示、枚举和数值范围。新增 Linux 和 macOS 全量 CI，日志列出跳过数，首轮 Linux 通过，macOS 工作台测试失败，去除反向解析后待远端复验。
 
@@ -47,7 +47,7 @@
 <a name="en"></a>
 # RUNE changelog
 
-## 0.2.0-dev.20261218 · Unreleased
+## 0.2.0-dev.20261219 · Unreleased
 
 - The CLI and MCP now report a dated development version. Tool lists include hints, enums and numeric bounds. Full Linux and macOS CI reports skips. Linux passed initially. The macOS desk tests failed. The reverse DNS change awaits remote verification.
 
@@ -91,7 +91,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 <a name="ko"></a>
 # RUNE 변경 기록
 
-## 0.2.0-dev.20261218 · 미배포
+## 0.2.0-dev.20261219 · 미배포
 
 - CLI와 MCP에 날짜가 포함된 개발 버전을 표시합니다. 도구 목록에 동작 힌트, 선택값, 숫자 범위를 추가했습니다. Linux와 macOS 전체 CI에서 건너뛴 수를 표시합니다. 첫 실행에서 Linux는 통과했으나 macOS 작업대 테스트는 실패했습니다. 역방향 DNS 제거 후 원격 재검증을 기다립니다.
 

@@ -2,7 +2,7 @@
 
 # 离线验收 · Offline checks · 오프라인 검증
 
-2026-12-19 KST · macOS · Python 3.9.6 / SQLite 3.51.0 · Python 3.12.13 / SQLite 3.50.4 · 0.2.0-dev.20261218 development
+2026-12-19 KST · macOS · Python 3.9.6 / SQLite 3.51.0 · Python 3.12.13 / SQLite 3.50.4 · 0.2.0-dev.20261219 development
 
 <!-- example: verify -->
 ```sh
@@ -24,7 +24,7 @@ python3 -I -S -B tests/guides.py
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
-| [workspace.py](../tests/workspace.py) | 20 | OK |
+| [workspace.py](../tests/workspace.py) | 23 | OK |
 | [check.py](../tests/check.py) | 53 | OK |
 | [offline.py](../tests/offline.py) | 27 | OK |
 | [contracts.py](../tests/contracts.py) | 35 | OK |
@@ -38,7 +38,7 @@ python3 -I -S -B tests/guides.py
 | [ted.py](../tests/ted.py) | 11 | OK |
 | [connectors.py](../tests/connectors.py) | 15 | OK |
 | [guides.py](../tests/guides.py) | 29 | OK |
-| **Total** | **364** | **OK** |
+| **Total** | **367** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录

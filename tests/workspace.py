@@ -1,5 +1,7 @@
 """Synthetic regression cases for contact warnings, workspace stdio and unmatched review."""
 from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
+import shutil
 import csv
 import json
 import select
@@ -503,6 +505,81 @@ class Plugin(unittest.TestCase):
             self.assertEqual(tools,self.BASE)
         self.cli('grant','revoke')
         self.assertTrue(target.is_file())
+
+
+    def package(self,name):
+        root = self.home/name
+        root.mkdir()
+        for path in ('plugin.py','run.py','profiles.json','plugin.json','mcp.json','mcp_config.json'):
+            shutil.copyfile(ROOT/path,root/path)
+        for directory in ('app','.claude-plugin','.agents/plugins','skills'):
+            shutil.copytree(ROOT/directory,root/directory,ignore=shutil.ignore_patterns('__pycache__'))
+        return root
+
+    def launch(self,root,path):
+        server = json.loads((root/path).read_text())['mcpServers']['rune']
+        var = '${CLAUDE_PLUGIN_ROOT}' if path.startswith('.claude') else '${PLUGIN_ROOT}'
+        self.assertEqual(server['command'],'python3')
+        self.assertEqual(server['args'],['-I','-S','-B',var+'/plugin.py','plugin'])
+        return [server['command']]+[a.replace(var,str(root)) for a in server['args']]
+
+    def test_manifests(self):
+        import notice
+        root=self.package('安装 版本')
+        for path in ('plugin.json','.claude-plugin/plugin.json'):
+            manifest=json.loads((root/path).read_text())
+            self.assertEqual(manifest['version'],notice.VERSION)
+            self.assertEqual(manifest['license'],notice.SPDX)
+            self.assertEqual(manifest['name'],'rune')
+            self.assertNotIn('hooks',manifest)
+            self.assertEqual(manifest['author'],dict(name='Eric-s-dev'))
+        for path in ('.claude-plugin/marketplace.json','.agents/plugins/marketplace.json'):
+            market=json.loads((root/path).read_text())
+            self.assertEqual(market['name'],'rune-local')
+            entry,=market['plugins']
+            self.assertEqual(entry['name'],'rune')
+            self.assertEqual(entry['source'],'./' if path.startswith('.claude') else dict(source='local',path='./'))
+        self.assertTrue((root/'skills/local-review/SKILL.md').is_file())
+        for i,path in enumerate(('.claude-plugin/plugin.json','mcp.json','mcp_config.json')):
+            with self.session(self.launch(root,path)) as (tools,call):
+                self.assertEqual(tools,self.BASE|{'create_task'})
+                self.assertEqual(len(call('list_tasks')['tasks']),i)
+                call('create_task',task='test'+str(i),business='geo')
+        upgrade=self.package('升级 版本')
+        shutil.rmtree(root)
+        with self.session(self.launch(upgrade,'mcp.json')) as (_,call):
+            self.assertEqual(call('list_tasks')['tasks'],['test0','test1','test2'])
+        shutil.rmtree(upgrade)
+        self.assertEqual(len(self.cli('--user-state','tasks')),3)
+
+    def test_parallel_hosts(self):
+        root=self.package('并发 测试')
+        with self.session(self.launch(root,'mcp.json')) as (_,first), \
+                self.session(self.launch(root,'.claude-plugin/plugin.json')) as (_,second):
+            first('create_task',task='start',business='geo')
+            self.assertEqual(second('list_tasks')['tasks'],['start'])
+            def write(call,name):
+                for i in range(4):
+                    task=name+str(i)
+                    call('create_task',task=task,business='geo')
+                    self.assertIn(task,call('list_tasks')['tasks'])
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                list(pool.map(write,[first,second],['a','b']))
+            self.assertEqual(first('list_tasks'),second('list_tasks'))
+            self.assertEqual(len(first('list_tasks')['tasks']),9)
+
+    def test_bootstrap(self):
+        import ast
+        path=ROOT/'plugin.py'
+        ast.parse(path.read_text(),feature_version=(3,6))
+        for patch,expected in [('sys.version_info=(3,8)',b'Python 3.9'),
+                               ("sys.modules['sqlite3']=None",b'SQLite')]:
+            result=subprocess.run([sys.executable,'-ISB','-c',
+                'import sys,runpy;'+patch+';runpy.run_path(sys.argv[1])',str(path)],
+                cwd=self.home,env=self.env,capture_output=True,timeout=8)
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn(expected,result.stderr)
+            self.assertNotIn(b'Traceback',result.stderr)
 
 
 def sample_counts():

@@ -2,7 +2,7 @@
 
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
 
-**Unreleased 0.2.0-dev.20261218 development version.** New features below need this source tree. The public `v0.1.0` tag predates these changes.
+**Unreleased 0.2.0-dev.20261219 development version.** New features below need this source tree. The public `v0.1.0` tag predates these changes.
 
 **An offline lead review desk for browsers, the CLI and MCP.** Import permitted inquiries once. RUNE flags duplicates, explains each match and keeps the evidence with every human decision. Export only the records you approve.
 
@@ -16,7 +16,7 @@
 
 Use Python 3.9 or later with SQLite on a POSIX system. Tested on macOS. [Download the source ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/work/offline-intake.zip) and enter the extracted folder, or clone into a new directory. The demo runs without network access or dependency installation.
 
-**Version note**　The commands and download here use `work/offline-intake`. The default branch still holds the older version. The `intake-demo` and `doctor` commands below require the 0.2.0-dev.20261218 development sources. Check with `python3 -I -S -B run.py --version`.
+**Version note**　The commands and download here use `work/offline-intake`. The default branch still holds the older version. The `intake-demo` and `doctor` commands below require the 0.2.0-dev.20261219 development sources. Check with `python3 -I -S -B run.py --version`.
 
 Several earlier development snapshots reported `0.2.0`. Before opening a ticket store, run `python3 -I -S -B run.py intake --help` and look for `--kind {form,support}`. Then run `python3 -I -S -B run.py sources` and check `local_intake.schema` equals `rune.intake.v1`. If either check fails, stop. Keep the store and backups intact and use source containing both features.
 

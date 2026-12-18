@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "rune": {
+      "command": "python3",
+      "args": [
+        "-I",
+        "-S",
+        "-B",
+        "${PLUGIN_ROOT}/plugin.py",
+        "plugin"
+      ]
+    }
+  }
+}

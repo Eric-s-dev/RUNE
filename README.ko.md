@@ -2,7 +2,7 @@
 
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
 
-**개발 버전 0.2.0-dev.20261218, 아직 미배포.** 아래의 새 기능에는 이 소스가 필요합니다. 공개 `v0.1.0` 태그에는 이번 변경이 없습니다.
+**개발 버전 0.2.0-dev.20261219, 아직 미배포.** 아래의 새 기능에는 이 소스가 필요합니다. 공개 `v0.1.0` 태그에는 이번 변경이 없습니다.
 
 **브라우저, CLI, MCP로 사용하는 로컬 문의 검토 도구입니다.** 사용 허가를 받은 문의를 가져오면 RUNE이 중복과 일치 이유를 표시합니다. 원문을 확인하고 검토 후 승인한 항목을 내보낼 수 있습니다.
 
@@ -16,7 +16,7 @@
 
 SQLite가 포함된 Python 3.9 이상과 POSIX 환경이 필요합니다. macOS에서 검증했습니다. [소스 ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/work/offline-intake.zip)을 받아 압축을 푼 폴더로 이동하거나 새 디렉터리에 복제하세요. 데모는 네트워크 연결이나 의존성 설치 없이 실행됩니다.
 
-**버전 안내**　아래 복제 명령과 다운로드는 `work/offline-intake`를 가리킵니다. 기본 브랜치에는 이전 버전이 있습니다. 아래 `intake-demo`와 `doctor` 명령은 0.2.0-dev.20261218 개발 소스에서 실행하세요. `python3 -I -S -B run.py --version`으로 확인할 수 있습니다.
+**버전 안내**　아래 복제 명령과 다운로드는 `work/offline-intake`를 가리킵니다. 기본 브랜치에는 이전 버전이 있습니다. 아래 `intake-demo`와 `doctor` 명령은 0.2.0-dev.20261219 개발 소스에서 실행하세요. `python3 -I -S -B run.py --version`으로 확인할 수 있습니다.
 
 이전 개발 스냅샷 여러 개가 `0.2.0`을 공유합니다. 티켓 DB를 열기 전에 `python3 -I -S -B run.py intake --help`에서 `--kind {form,support}`가 있는지 확인하세요. `python3 -I -S -B run.py sources`를 실행해 `local_intake.schema`가 `rune.intake.v1`인지 확인하세요. 하나라도 없으면 중지하고 저장소와 백업을 보존한 뒤 두 기능이 모두 있는 소스를 사용하세요.
 
