@@ -232,12 +232,16 @@ def _summary(t, result, queue, back):
     <div class="confirm-row"><a class="btn" href="{back}">{t['again']}</a>{queue}</div></section>"""
 
 
-def _error(t, code, back):
+def _error(t, error, back):
+    code = str(error)
+    rows = error.details.get('rows',()) if isinstance(error,core.Problem) else ()
+    issues = ''.join(f'<p>#{r["row"]} · {h(r["field"])} · {h(r["reason"])} · {h(r["expected"])}</p>'
+                     for r in rows)
     key = {'source_conflict':'old_source','plan_changed':'stale_plan','confirm_holds_required':'requires_hold',
            'confirm_updates_required':'requires_update','revision_conflict':'version_issue',
            'invalid_encoding':'bad_encoding','choose_one_input':'one_input'}.get(code, 'check_input')
     public = code if re.fullmatch(r'(?:row_\d+:)?[a-z_0-9]{1,48}',code) else 'invalid_form'
-    return (f'<section class="panel" role="alert"><h2>{t[key]}</h2><p><code>{h(public)}</code></p>'
+    return (f'<section class="panel" role="alert"><h2>{t[key]}</h2><p><code>{h(public)}</code></p>{issues}'
             f'<a class="btn" href="{back}">← {t["again"]}</a></section>')
 
 

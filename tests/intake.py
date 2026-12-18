@@ -892,6 +892,12 @@ class Web(unittest.TestCase):
         self.assertFalse(intake.log(memory,'sales'))
 
     def test_flat_upload_parser_and_validation(self):
+        data = [dict(ONE,published='SECRET'),dict(ONE,service_request='13812345678')]
+        output = self.request('/intake-preview',self.form(upload=core.dumps(data)),status=400)
+        for key in ('published','service_request','invalid_time','sensitive_or_markup','UTC'):
+            self.assertIn(key,output)
+        self.assertNotIn('SECRET',output)
+        self.assertNotIn('13812345678',output)
         good = self.form()
         self.assertEqual(intake_desk.form(good[:-2],self.mime)['upload'],[core.dumps(ONE).encode()])
         for data in [good+b'\r\n',good[:-4],b'a'+good,good.replace(b'\r\n',b'\n'),

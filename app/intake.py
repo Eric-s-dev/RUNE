@@ -136,7 +136,7 @@ def _prepare(raw, fmt, mapping):
         for n,(permission,row) in zip(lines,rows):
             if permission=='allowed' and row['source_id'] not in refusals.keys() | undecided:
                 try:
-                    _validate(row,core.INTAKE_PREFIX+'check')
+                    _validate(row,core.INTAKE_PREFIX+'check',customer=True)
                 except Problem as exc:
                     errors.append(_issue(n,exc,mapping))
         core.reject_rows(errors)
@@ -149,7 +149,13 @@ def _prepare(raw, fmt, mapping):
     return rows, refusals, undecided
 
 
-def _validate(row, platform):
+def _safe_prefix(value):
+    first = next((ch for ch in unicodedata.normalize('NFKC',value)
+                  if not ch.isspace() and unicodedata.category(ch)!='Cf'),'')
+    require(first and first not in '=+-@','unsafe_cell')
+
+
+def _validate(row, platform, *, customer=False):
     with core.validating('text','nonblank customer message up to 4000 characters'):
         require(row.get('text'), 'missing_text')
     for key, value in row.items():
@@ -159,6 +165,12 @@ def _validate(row, platform):
             size = 4000 if key=='text' else 1024
             with core.validating(key,f'plain text up to {size} characters, without contacts, secrets or markup'):
                 selection.excerpt(core.input_lines({key:value})[key],size)
+                if not customer:
+                    # Non-form consumers retain the existing page safeguards.
+                    reason = selection.barrier(value)
+                    if reason:
+                        raise Problem(reason)
+                    _safe_prefix(value)
             continue
         if key == 'url':
             with core.validating(key,core.URL_FORMAT):
@@ -168,9 +180,7 @@ def _validate(row, platform):
         with core.validating(key,'printable label up to 64 characters without surrounding spaces or formula prefix'):
             require(value.isprintable() and value.strip()==value and len(value)<=64, 'invalid_label')
             selection.excerpt(value,64)
-            first = next((ch for ch in unicodedata.normalize('NFKC', value)
-                          if not ch.isspace() and unicodedata.category(ch) != 'Cf'), '')
-            require(first and first not in '=+-@', 'unsafe_cell')
+            _safe_prefix(value)
     return core.record(dict(row, platform=platform))
 
 
@@ -336,7 +346,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                 reason = 'unknown'
             else:
                 try:
-                    record = _validate(input_row,platform)
+                    record = _validate(input_row,platform,customer=True)
                 except Problem as err:
                     errors.append(_issue(n,err,batch.mapping))
                     continue

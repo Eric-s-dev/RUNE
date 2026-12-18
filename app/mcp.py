@@ -162,7 +162,8 @@ def oversized_id(chunk, stream):
     """
     envelope = bytearray()
     stack = []
-    quoted = escaped = invalid_frame = False
+    quoted = escaped = invalid_frame = discarding = False
+    value_start = None
     while chunk:
         if not invalid_frame:
             for byte in chunk:
@@ -170,14 +171,20 @@ def oversized_id(chunk, stream):
                     invalid_frame = True
                     break
                 if quoted:
-                    if len(stack) <= 1:
-                        envelope.append(byte)
+                    if len(stack) <= 1 and not discarding:
+                        if value_start is not None and len(envelope)-value_start > 8192:
+                            # Never truncate an ID into a different ID. A very
+                            # long top-level string value becomes JSON null.
+                            envelope[value_start:] = b'null'
+                            discarding = True
+                        else:
+                            envelope.append(byte)
                     if escaped:
                         escaped = False
                     elif byte == 92:
                         escaped = True
                     elif byte == 34:
-                        quoted = False
+                        quoted = discarding = False
                 elif byte in (123,91):
                     if not stack:
                         envelope.append(byte)
@@ -192,6 +199,8 @@ def oversized_id(chunk, stream):
                         envelope.append(byte)
                 else:
                     quoted = byte==34
+                    if quoted:
+                        value_start = len(envelope) if envelope.endswith(b':') else None
                     if len(stack)<=1 and byte not in b' \r\n\t':
                         envelope.append(byte)
         if chunk.endswith(b'\n'):

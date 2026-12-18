@@ -85,7 +85,7 @@ def _snapshot(group,platform,errors,mapping):
                 turn = _number(fields.get('turn'),'invalid_turn')
             data = {k:fields[k] for k in ('region','language','published','url') if fields.get(k)}
             data.update(source_id=fields['ticket_ref'],text=fields.get('message',''))
-            record = intake._validate(data,platform)
+            record = intake._validate(data,platform,customer=True)
             with core.validating('turn','unique turn number or identical duplicate'):
                 require(turn not in turns or turns[turn]==record,'turn_conflict')
             turns[turn] = record

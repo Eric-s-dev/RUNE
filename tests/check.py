@@ -635,10 +635,11 @@ os.kill(os.getpid(),9)
         nested = b'{"id":"decoy","data":"' + b'x'*200000 + b'"}'
         rows = [b'{"jsonrpc":"2.0","id":42,"method":"ping","params":'+nested+b'}',
                 b'{"jsonrpc":"2.0","method":"ping","params":'+nested+b',"id":"last"}',
+                b'{"id":0,"method":"ping","params":"' + b'x'*100000 + b'"}',
                 b'{"id":1,"params":'+nested+b',"id":2}',b'{"jsonrpc":"2.0","id":3,"method":"ping"}']
         replies = [json.loads(v) for v in self.cmd('mcp','one',data=b'\n'.join(rows)).stdout.splitlines()]
-        self.assertEqual([r['id'] for r in replies],[42,'last',None,3])
-        for row in replies[:3]:
+        self.assertEqual([r['id'] for r in replies],[42,'last',0,None,3])
+        for row in replies[:4]:
             self.assertEqual(row['error']['message'],'Request too large')
         self.assertIn('result',replies[-1])
 

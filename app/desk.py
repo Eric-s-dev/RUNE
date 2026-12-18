@@ -219,7 +219,7 @@ class Page(BaseHTTPRequestHandler):
                 code = str(exc) if isinstance(exc,core.Problem) else 'invalid_input_or_storage'
                 status = 409 if code=='plan_changed' else 413 if code=='size_limit' else 400
                 try:
-                    page = intake_views.render(s.intake,ui,s.token,error=code)
+                    page = intake_views.render(s.intake,ui,s.token,error=exc if isinstance(exc,core.Problem) else code)
                 except (ValueError,sqlite3.Error):
                     return self.reply(503,'Could not read local state. Check intake-log before retrying.')
                 return self.reply(status, page)
