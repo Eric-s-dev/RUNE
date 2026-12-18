@@ -25,7 +25,7 @@ import run
 LANGS = ('', '.en', '.ko')
 BASES = ('README', 'docs/guide', 'docs/agents', 'docs/channels', 'docs/browser',
          'docs/browser-access', 'docs/costs', 'docs/host-tests', 'docs/open-data',
-         'docs/milestones', 'docs/coverage', 'docs/intake', 'docs/support')
+         'docs/milestones', 'docs/coverage', 'docs/intake', 'docs/support', 'docs/lifecycle')
 BLOCK = re.compile(r'^<!-- example: (\w+) -->\n```(sh|json)\n(.*?)\n```$', re.M | re.S)
 CLI = [sys.executable, '-I', '-S', '-B', str(ROOT / 'run.py')]
 FILES = {'examples/' + f for f in ('items.csv', 'audit.json', 'selection.json',
@@ -152,7 +152,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(blocks['quickCheck'], 'python3 -I -S -B verify.py')
         names = [Path(shlex.split(line)[-1]).stem for line in blocks['verify'].splitlines()]
         self.assertEqual(names, list(verify.QUICK))
-        self.assertEqual(sum(map(len, verify.QUICK.values())), 39)
+        self.assertEqual(sum(map(len, verify.QUICK.values())), 43)
         for name, cases in verify.QUICK.items():
             tree = ast.parse((ROOT/'tests'/(name+'.py')).read_text('utf-8'))
             methods = {f'{cls.name}.{m.name}' for cls in tree.body if isinstance(cls, ast.ClassDef)
@@ -326,7 +326,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(readme['fresh'].splitlines()[0],
                          'REVIEW_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"')
         self.assertEqual(readme['verify'].splitlines(), [
-            'python3 -I -S -B tests/'+name+'.py' for name in ('check','offline','contracts','browser','sources','exports','intake','support','guides')])
+            'python3 -I -S -B tests/'+name+'.py' for name in ('check','offline','contracts','browser','sources','exports','intake','support','lifecycle','guides')])
         steps = recipes('docs/open-data')['notice'].splitlines()
         self.assertEqual(steps[:2], readme['fresh'].replace('REVIEW_DIR','NOTICE_DIR').splitlines())
         base = 'python3 -I -S -B run.py --state "${NOTICE_DIR:?}" '
@@ -341,6 +341,10 @@ class Documentation(unittest.TestCase):
         self.assertIn('mcp', subprocess.check_output(CLI+['--help'],text=True))
         sources = json.loads(subprocess.check_output(CLI+['sources']))
         self.assertEqual((sources['network'], sources['connected']), (False, []))
+        self.assertEqual(sources['local_lifecycle']['schema'],'rune.lifecycle.v1')
+        self.assertEqual(sources['local_lifecycle']['write_interfaces'],['cli'])
+        self.assertFalse(sources['local_lifecycle']['automatic_purge'])
+        self.assertNotIn('--confirm-erase',recipes('docs/lifecycle')['lifePreview'])
 
 
 class Walkthrough(unittest.TestCase):
@@ -739,6 +743,8 @@ class Walkthrough(unittest.TestCase):
         original = store.read_bytes()
         for args in [('tasks',), ('show','sample','1'), ('info','sample'), ('list','sample'),
                      ('selection-log','sample'), ('desk','sample'), ('mcp','sample'),
+                     ('audit','sample'), ('retention','sample'), ('retention','sample','--days','30'),
+                     ('purge','sample','--id','1'), ('purge','sample','--withdrawn'),
                      ('export','sample'), ('desk','sample','--allow-export'),
                      ('mcp','sample','--allow-export'),
                      ('import','sample','-','--dry-run','--basis','synthetic')]:
@@ -748,14 +754,16 @@ class Walkthrough(unittest.TestCase):
                 db.execute('PRAGMA query_only=OFF')
                 # Even removing the SQLite session flag cannot bypass mode=ro.
                 with self.assertRaises(sqlite3.OperationalError):
-                    db.execute('DELETE FROM tasks')
+                    db.execute("UPDATE tasks SET created='write-probe'")
         for args in [('desk','sample','--allow-browser-stop'), ('desk','sample','--allow-review'),
                      ('mcp','sample','--selection-basis','synthetic'), ('mcp','sample','--allow-review'),
                      ('mcp','sample','--browser-run','test'), ('browser-runs','sample')]:
             with self.subTest(args=args), connect(*args) as db:
                 self.assertEqual(db.execute('PRAGMA query_only').fetchone()[0],0)
                 db.execute('BEGIN IMMEDIATE')
-                db.execute('DELETE FROM tasks')
+                # Task creation now has a referenced audit event. Probe an actual
+                # update and roll it back without violating referential integrity.
+                self.assertEqual(db.execute("UPDATE tasks SET created='write-probe'").rowcount,1)
                 db.rollback()
         self.assertEqual(store.read_bytes(),original)
 

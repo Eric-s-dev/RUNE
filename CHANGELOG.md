@@ -5,6 +5,8 @@
 
 ## 0.2.0 · 未发布
 
+- 增加本地操作者审计、按任务设置保留期限、预览和确认删除，以及防重放记录。详见[生命周期](docs/lifecycle.md)。
+
 - 新增[客服工单导入](docs/support.md)，`intake-demo --kind support` 可演练客户多轮询问、修订后重审、幂等重放和撤回。只处理本地资料，未新增平台连接。
 - 详情、历史和列表在单次读取中保持一致，撤回时核验编号关联。物流新增明确的中文询价表达，已建任务的规则不变。
 - 可选的 `intent_ignore` 支持逐处忽略需求词，保留同句中的新询问，详情说明例外短语。
@@ -30,6 +32,8 @@
 
 ## 0.2.0 · Unreleased
 
+- Added local operator receipts, task retention periods, confirmed erasure previews and replay protection. See [data lifecycle](docs/lifecycle.en.md).
+
 - Added [support ticket intake](docs/support.en.md). Use `intake-demo --kind support` for customer turns, fresh review after changes, idempotent replay and withdrawals. Local inputs only. No new platform connections.
 - Kept each read consistent across details, history and lists. Check reference links on withdrawal. New logistics tasks recognize additional Chinese quote requests. Saved rules stay unchanged.
 - Optional `intent_ignore` handles each occurrence separately. New questions still count in the same sentence. Details show the exception phrases.
@@ -54,6 +58,8 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 # RUNE 변경 기록
 
 ## 0.2.0 · 미배포
+
+- 로컬 작업자 감사, 작업별 보관 기간, 삭제 미리보기와 확인, 재입력 방지를 추가했습니다. [데이터 관리](docs/lifecycle.ko.md)를 참고하세요.
 
 - [고객 문의 티켓 가져오기](docs/support.ko.md)를 추가했습니다. `intake-demo --kind support`로 고객 발화, 수정 후 재검토, 중복 없는 재입력과 철회를 실습하세요. 로컬 입력만 사용하며 새 플랫폼 연결은 없습니다.
 - 한 번의 조회에서 상세 정보, 이력과 목록의 일관성을 유지하고 철회 시 번호 연결을 검사합니다. 새 물류 작업은 중국어 견적 요청 표현을 추가로 인식하며 기존 규칙은 유지합니다.

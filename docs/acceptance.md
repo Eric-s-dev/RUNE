@@ -14,6 +14,7 @@ python3 -I -S -B tests/sources.py
 python3 -I -S -B tests/exports.py
 python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/support.py
+python3 -I -S -B tests/lifecycle.py
 python3 -I -S -B tests/guides.py
 ```
 
@@ -27,8 +28,9 @@ python3 -I -S -B tests/guides.py
 | [exports.py](../tests/exports.py) | 20 | OK |
 | [intake.py](../tests/intake.py) | 29 | OK |
 | [support.py](../tests/support.py) | 31 | OK |
+| [lifecycle.py](../tests/lifecycle.py) | 10 | OK |
 | [guides.py](../tests/guides.py) | 26 | OK |
-| **Total** | **238** | **OK** |
+| **Total** | **248** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录

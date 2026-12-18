@@ -9,6 +9,8 @@ import sys
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / 'app'))
 import core
+import ledger
+import lifecycle
 import browser_demo
 import handoff
 import selection
@@ -44,6 +46,7 @@ def parser():
                    version=f'RUNE {notice.VERSION} · {notice.SPDX}')
     p.add_argument('--state', type=Path, default=ROOT/'.state',
                    help='Private state directory for persistent tasks (default: .state beside run.py)')
+    p.add_argument('--operator',help='Local operator code, never a name, credential or contact detail')
     commands = p.add_subparsers(dest='action', required=True)
     doctor = commands.add_parser('doctor', help='Test our CLI and read-only MCP locally with synthetic data')
     doctor.add_argument('--host', choices=hosts.HOSTS, help='Check one generated preview only. No external host starts')
@@ -71,6 +74,19 @@ def parser():
     preview = command('preview','Print a read-only host configuration fragment, without installation')
     preview.add_argument('host',choices=hosts.HOSTS)
     command('info','Show rules and review counts')
+    audit = command('audit','Page through local operation receipts without excerpts or notes')
+    audit.add_argument('--after',type=int,default=0)
+    audit.add_argument('--limit',type=int,default=100)
+    retention = command('retention','Show a policy or preview a shorter ingestion-based retention period')
+    retention.add_argument('--days',type=int,help='1–3650 days. Requires --operator before the command')
+    retention.add_argument('--apply',metavar='PLAN_ID',help='Activate the reviewed period. Does not delete rows')
+    purge = command('purge','Preview erasure of local records. Requires --operator before the command')
+    scope = purge.add_mutually_exclusive_group(required=True)
+    scope.add_argument('--id',type=int,help='One id, including every version of the same form or ticket')
+    scope.add_argument('--expired',action='store_true',help='Up to 500 expired records')
+    scope.add_argument('--withdrawn',action='store_true',help='Up to 500 records with permission holds')
+    purge.add_argument('--apply',metavar='PLAN_ID',help='Bind to an unchanged preview')
+    purge.add_argument('--confirm-erase',action='store_true',help='Confirm permanent local record deletion')
     commands.add_parser('tasks',help="List tasks")
     snap = commands.add_parser('snapshot', help='Back up all tasks, evidence and review history locally')
     snap.add_argument('destination', type=Path, help='Existing empty private directory for the copy')
@@ -189,6 +205,16 @@ def execute(db, args):
         profiles = core.decode(read(args.profiles))
         cfg = core.task_config(profiles, args.business, args.region, args.trigger, args.block, args.alias_block)
         return core.create(db, t, cfg)
+    if op == 'audit':
+        return ledger.events(db,t,after=args.after,limit=args.limit)
+    if op == 'retention':
+        if args.days is None:
+            core.require(args.apply is None,'days_required')
+            return lifecycle.policy(db,t)
+        return lifecycle.retention(db,t,days=args.days,expected=args.apply)
+    if op == 'purge':
+        mode = 'id' if args.id is not None else 'expired' if args.expired else 'withdrawn'
+        return lifecycle.purge(db,t,mode,ident=args.id,expected=args.apply,confirm=args.confirm_erase)
     if op == 'info':
         return core.details(db, t)
     if op == 'import':
@@ -265,7 +291,7 @@ def execute(db, args):
     if op == 'show':
         return core.get(db,t,args.id)
     if op == 'list':
-        return core.search(db,t,**{k:v for k,v in vars(args).items() if k not in ('state','action','task')})
+        return core.search(db,t,**{k:v for k,v in vars(args).items() if k not in ('state','action','task','operator')})
     if op == 'review':
         return core.review(db,t,args.ids,args.status,args.note,args.expected)
     if args.selection_basis:
@@ -288,9 +314,11 @@ def task_connection(args):
     """Only create may bootstrap a store. Default agent and desk sessions are read-only."""
     if args.action == 'create':
         return core.database(storage.database_path(args.state))
-    readonly = args.action in ('info', 'tasks', 'list', 'show', 'selection-log', 'export')
+    readonly = args.action in ('info', 'tasks', 'list', 'show', 'selection-log', 'export', 'audit')
     if args.action == 'import':
         readonly = args.dry_run
+    if args.action in ('purge','retention'):
+        readonly = args.apply is None
     if args.action in ('intake','intake-log'):
         readonly = args.action == 'intake-log' or args.apply is None
     if args.action in ('desk', 'mcp'):
@@ -305,6 +333,7 @@ def task_connection(args):
 def main():
     os.umask(0o077)
     args = parser().parse_args()
+    ledger.operator(args.operator)
     if args.action == 'doctor':
         import doctor
         return doctor.check(args.host)
@@ -317,6 +346,7 @@ def main():
         from intake_desk import Session
         db = core.database(':memory:')
         try:
+            ledger.bind(db,args.operator,'desk')
             task = ('cases-' if args.kind=='support' else 'forms-')+args.business
             core.create(db,task,core.task_config(core.decode(read(ROOT/'profiles.json')),args.business))
             intake_session = Session(db,task,'web','synthetic',synthetic=True,kind=args.kind)
@@ -328,6 +358,7 @@ def main():
                      'guided_sample_only')
         db = core.database(':memory:')
         try:
+            ledger.bind(db,args.operator,'desk')
             t = 'demo-'+args.business
             core.create(db,t,core.task_config(core.decode(read(ROOT/'profiles.json')),args.business))
             if not args.channel:
@@ -378,6 +409,7 @@ def main():
         return storage.snapshot(args.state, args.destination)
     db = task_connection(args)
     try:
+        ledger.bind(db,args.operator,args.action if args.action in ('desk','mcp') else 'cli')
         return execute(db,args)
     finally:
         db.close()

@@ -20,6 +20,8 @@ SQLite가 포함된 Python 3.9 이상과 POSIX 환경이 필요합니다. macOS�
 
 여러 개발 스냅샷이 `0.2.0`을 공유합니다. 티켓 DB를 열기 전에 `python3 -I -S -B run.py intake --help`에서 `--kind {form,support}`가 있는지 확인하세요. `python3 -I -S -B run.py sources`를 실행해 `local_intake.schema`가 `rune.intake.v1`인지 확인하세요. 하나라도 없으면 중지하고 저장소와 백업을 보존한 뒤 두 기능이 모두 있는 소스를 사용하세요.
 
+**데이터 관리**　`local_lifecycle.schema`가 `rune.lifecycle.v1`인지 확인하세요. [작업자, 감사, 만료 및 삭제](docs/lifecycle.ko.md)에는 읽기 전용 미리보기가 있습니다. 철회해도 원문은 남으며 삭제에는 별도 확인이 필요합니다.
+
 <!-- example: clone -->
 ```sh
 git clone https://github.com/Eric-s-dev/RUNE.git
@@ -251,7 +253,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 검증 및 문제 해결
 
-**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 9개 묶음에서 39개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
+**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 10개 묶음에서 43개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
 
 <!-- example: quickCheck -->
 ```sh
@@ -270,10 +272,11 @@ python3 -I -S -B tests/sources.py
 python3 -I -S -B tests/exports.py
 python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/support.py
+python3 -I -S -B tests/lifecycle.py
 python3 -I -S -B tests/guides.py
 ```
 
-아홉 테스트 묶음은 업무 규칙과 프로토콜, 독립 프로세스, 채널 연동 규격, 브라우저, 데이터 출처 범위, 내보내기, 양식 권한, 티켓 수정과 문서 예시를 검사합니다. 각 실행이 `OK`로 끝나야 합니다. macOS 외 환경에서는 일부 기본 엔진 검증을 건너뜁니다. [검증 기록](docs/acceptance.md#ko)을 확인하세요.
+열 개 테스트 묶음은 업무 규칙과 프로토콜, 독립 프로세스, 채널 연동 규격, 브라우저, 데이터 출처 범위, 내보내기, 양식 권한, 티켓 수정, 보관과 삭제, 문서 예시를 검사합니다. 각 실행이 `OK`로 끝나야 합니다. macOS 외 환경에서는 일부 기본 엔진 검증을 건너뜁니다. [검증 기록](docs/acceptance.md#ko)을 확인하세요.
 
 | 증상 | 해결 방법 |
 | --- | --- |

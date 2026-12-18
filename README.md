@@ -20,6 +20,8 @@
 
 多个开发快照共用 `0.2.0`。打开工单库前，运行 `python3 -I -S -B run.py intake --help` 确认有 `--kind {form,support}`，再用 `python3 -I -S -B run.py sources` 确认 `local_intake.schema` 为 `rune.intake.v1`。缺少任一项时请停止，保留原库和备份，换用包含这两项的源码。
 
+**数据管理**　先确认 `local_lifecycle.schema` 为 `rune.lifecycle.v1`。[操作代号、审计、到期与删除](docs/lifecycle.md)提供只读预览。撤回本身保留原文，清除需要单独确认。
+
 <!-- example: clone -->
 ```sh
 git clone https://github.com/Eric-s-dev/RUNE.git
@@ -251,7 +253,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 验证与排错
 
-**先做快速自检。** 在源码根目录运行下面的命令，九组共 39 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
+**先做快速自检。** 在源码根目录运行下面的命令，十组共 43 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
 
 <!-- example: quickCheck -->
 ```sh
@@ -270,10 +272,11 @@ python3 -I -S -B tests/sources.py
 python3 -I -S -B tests/exports.py
 python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/support.py
+python3 -I -S -B tests/lifecycle.py
 python3 -I -S -B tests/guides.py
 ```
 
-九组检查覆盖业务与协议、独立进程、渠道契约、浏览器、来源边界、导出、表单权限、工单修订和文档示例。每组应以 `OK` 结束。非 macOS 系统会跳过部分原生测试。详见[验收记录](docs/acceptance.md#zh)。
+十组检查覆盖业务与协议、独立进程、渠道契约、浏览器、来源边界、导出、表单权限、工单修订、保留与删除和文档示例。每组应以 `OK` 结束。非 macOS 系统会跳过部分原生测试。详见[验收记录](docs/acceptance.md#zh)。
 
 | 现象 | 处理 |
 | --- | --- |

@@ -40,6 +40,10 @@ QUICK = {
                 'Tickets.test_ignored_phrase_is_explained_but_never_listed_as_a_positive_match',
                 'ReadConsistency.test_review_history_matches_status',
                 'Cli.test_logistics_revision_and_snapshot'),
+    'lifecycle': ('Lifecycle.test_audit_is_transactional_minimal_and_task_bound',
+                  'Lifecycle.test_withdrawal_purges_all_versions_without_erasing_the_hold',
+                  'Lifecycle.test_retention_gates_all_readers_and_reviews_before_explicit_cleanup',
+                  'Lifecycle.test_manual_case_erase_covers_retired_revisions_and_stops_restore'),
     'guides': ('Documentation.test_local_links', 'Documentation.test_language_parity',
                'Walkthrough.test_quick_start'),
 }

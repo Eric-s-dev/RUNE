@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from functools import wraps
 from urllib.parse import urlsplit
 
+import ledger
+
 
 class Problem(ValueError):
     pass
@@ -220,7 +222,7 @@ def score(r, cfg):
 
 
 def database(path):
-    db = sqlite3.connect(str(path), timeout=3)
+    db = sqlite3.connect(str(path), timeout=3, factory=ledger.Connection)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     db.executescript("""
@@ -356,6 +358,7 @@ def create(db, task, cfg):
     with db:
         require(db.execute("INSERT OR IGNORE INTO tasks VALUES(?,?,?)",
                            (tag(task), dumps(cfg), stamp())).rowcount, "task_exists")
+        ledger.log(db,task,'create')
     return details(db, task)
 
 
@@ -363,7 +366,9 @@ def create(db, task, cfg):
 def details(db, task):
     cfg = config(db, task)
     counts = dict.fromkeys(STATES, 0)
-    counts.update(dict(db.execute("SELECT status,count(*) FROM leads WHERE task=? AND status!='withheld' GROUP BY status", (task,))))
+    scope,params = ledger.visible(db,task)
+    counts.update(dict(db.execute("SELECT status,count(*) FROM leads WHERE task=? AND status!='withheld'"
+                                  + scope + " GROUP BY status", [task]+params)))
     return dict(task=task, config=cfg, counts=counts, total=sum(counts.values()))
 
 
@@ -399,18 +404,28 @@ def _assess(cfg, items, origin, basis):
 
 
 def _insert(db, task, assessed, origin, basis):
+    if not db.in_transaction:
+        db.execute("BEGIN IMMEDIATE")
+    # A SQLite INTEGER PRIMARY KEY alone would reuse the last deleted number.
+    next_id = ("(SELECT 1+max(coalesce((SELECT max(id) FROM leads),0),"
+               "coalesce((SELECT max(id) FROM erased_leads),0)))"
+               if ledger.exists(db,'erased_leads') else "NULL")
     result = dict(task=task, received=len(assessed), added=0, duplicates=0, filtered={})
     for r, scored, key in assessed:
+        if key is not None and ledger.erased(db,task,key):
+            scored = 'erased'
         if isinstance(scored, str):
             result["filtered"][scored] = result["filtered"].get(scored, 0) + 1
             continue
         points, why = scored
-        count = db.execute("""INSERT INTO leads(task,fingerprint,origin,basis,observed,
-            published_utc,evidence,score,reasons) VALUES(?,?,?,?,?,?,?,?,?)
+        change = db.execute(f"""INSERT INTO leads(id,task,fingerprint,origin,basis,observed,
+            published_utc,evidence,score,reasons) VALUES({next_id},?,?,?,?,?,?,?,?,?)
             ON CONFLICT(task,fingerprint) DO NOTHING""",
             (task, key, origin, basis, stamp(), instant(r['published']) if 'published' in r else None,
-             dumps(r), points, dumps(why))).rowcount
-        result['added' if count else 'duplicates'] += 1
+             dumps(r), points, dumps(why)))
+        if change.rowcount:
+            ledger.log(db,task,'add',lead=change.lastrowid,current='pending')
+        result['added' if change.rowcount else 'duplicates'] += 1
     return result
 
 
@@ -435,6 +450,8 @@ def checked_import(db, task, items, origin, basis, expected=None):
         first = {}
         for i, (_, scored, key) in enumerate(assessed, 1):
             row = dict(row=i)
+            if key is not None and ledger.erased(db,task,key):
+                scored = 'erased'
             if isinstance(scored, str):
                 report['filtered'][scored] = report['filtered'].get(scored, 0) + 1
                 row.update(outcome='filtered', reason=scored)
@@ -463,7 +480,9 @@ def checked_import(db, task, items, origin, basis, expected=None):
 @consistent_read
 def get(db, task, id):
     require(type(id) is int and 0 < id < 2**63, "invalid_id")
-    row = db.execute("SELECT * FROM leads WHERE id=? AND task=? AND status!='withheld'", (id, tag(task))).fetchone()
+    scope,params = ledger.visible(db,tag(task))
+    row = db.execute("SELECT * FROM leads WHERE id=? AND task=? AND status!='withheld'"+scope,
+                     [id,task]+params).fetchone()
     require(row, "not_found")
     check_intake_links(db,task,[id])
     item = dict(row)
@@ -486,10 +505,14 @@ def review(db, task, ids, status, note='', expected='pending'):
             all(type(i) is int and 0 < i < 2**63 for i in ids) and len(set(ids)) == len(ids), "invalid_ids")
     clean(note, 300, True)
     with db:
+        if not db.in_transaction:
+            db.execute('BEGIN IMMEDIATE')
+        scope,params = ledger.visible(db,tag(task))
         for id in ids:
-            require(db.execute("UPDATE leads SET status=? WHERE task=? AND id=? AND status=?",
-                               (status, tag(task), id, expected)).rowcount, "missing_or_stale")
+            require(db.execute("UPDATE leads SET status=? WHERE task=? AND id=? AND status=?"+scope,
+                               [status,task,id,expected]+params).rowcount, "missing_or_stale")
             db.execute("INSERT INTO history VALUES(?,?,?,?,?)", (id, expected, status, stamp(), note))
+            ledger.log(db,task,'review',lead=id,previous=expected,current=status)
         check_intake_links(db,task,ids)
     return dict(updated=len(ids), status=status)
 
@@ -501,8 +524,9 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
     require(type(minimum) is int and 0 <= minimum <= 100, "invalid_range")
     require(type(after_id) is int and 0 <= after_id < 2**63, 'invalid_cursor')
     require(status in ('', *STATES), "invalid_filter")
-    conditions = ["task=?", "status!='withheld'", "score>=?"]
-    bind = [task, minimum]
+    scope,params = ledger.visible(db,task)
+    conditions = ["task=?", "status!='withheld'"+scope, "score>=?"]
+    bind = [task]+params+[minimum]
     conditions.append("id>?")
     bind.append(after_id)
     if work_url:

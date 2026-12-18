@@ -7,6 +7,7 @@ import tempfile
 import time
 
 from core import Problem, require
+import ledger
 from handoff import freeze_copy
 
 
@@ -38,7 +39,7 @@ def open_existing(folder, *, readonly):
     """Open an existing task store without creating a schema or an empty file."""
     path = database_path(folder, existing=True).resolve(strict=True)
     mode = 'ro' if readonly else 'rw'
-    db = sqlite3.connect(path.as_uri()+'?mode='+mode, uri=True, timeout=3)
+    db = sqlite3.connect(path.as_uri()+'?mode='+mode, uri=True, timeout=3, factory=ledger.Connection)
     try:
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA foreign_keys=ON')

@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import hmac
 import re
 import secrets
+import ledger
 import sqlite3
 import time
 
@@ -70,6 +71,7 @@ def scope(policy, task, now):
 def _log(db, r, now, event, **info):
     db.execute('INSERT INTO browser_events(run,at_ms,event,slot,summary) VALUES(?,?,?,?,?)',
                (r['run'], now, event, r['position'] + 1, dumps(info)))
+    ledger.log(db,r['task'],'browser_'+event,receipt=digest(r['run']))
 
 
 def _end(db, r, now, reason):

@@ -68,6 +68,9 @@ def sources(platform=None, capability=None):
                          roles=['customer','staff','system'], scored_roles=['customer'],
                          full_revision=True, update_confirmation='--confirm-updates',
                          guide='docs/support.md')))
+    data['local_lifecycle'] = dict(schema='rune.lifecycle.v1',write_interfaces=['cli'],
+            retention_days=[1,3650],automatic_purge=False,preview_required=True,
+            scopes=['id','withdrawn','expired'],mcp_purge=False,guide='docs/lifecycle.md')
     # One policy for the entire distribution, independent of vendor entitlements.
     data['access'] = dict(license=SPDX, project_fee=0, platform_paywall=False,
                           project_registration_required=False, offline_api_key_required=False,

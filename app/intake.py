@@ -8,6 +8,7 @@ from pathlib import Path
 
 import core
 import selection
+import ledger
 from core import Problem, require
 
 FIELDS = ('source_id', 'permission', 'text', 'context', 'region', 'language', 'published', 'url')
@@ -218,6 +219,7 @@ def _hide(db, task, affected, when, reason):
                           (ident,task,status)).rowcount == 1, 'plan_changed')
         db.execute("INSERT INTO history VALUES(?,?,?,?,?)",
                    (ident,status,'withheld',when,reason))
+        ledger.log(db,task,reason,lead=ident,previous=status,current='withheld')
 
 
 def _apply(db, task, source, basis, prepared, affected, pending, summary):
@@ -234,6 +236,7 @@ def _apply(db, task, source, basis, prepared, affected, pending, summary):
         require(linked.rowcount == 1, 'plan_changed')
     db.execute('INSERT INTO intake_log(task,at,source,summary) VALUES(?,?,?,?)',
                (task,when,source,core.dumps(summary)))
+    ledger.log(db,task,'intake',amount=summary['received'],receipt=summary['applied_plan'])
 
 
 def process(db, task, source, basis, raw, fmt='csv', mapping=None, *, expected=None,
@@ -305,6 +308,8 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                 _, score, fingerprint = assessed
                 if isinstance(score, str):
                     reason = score
+                elif ledger.erased(db,task,fingerprint):
+                    reason = 'erased'
                 elif fingerprint in first:
                     counts['duplicates'] += 1
                     outcome.update(outcome='duplicate_in_batch', first_row=first[fingerprint])

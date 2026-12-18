@@ -3,6 +3,7 @@ from urllib.parse import urlsplit
 import re
 
 import core
+import ledger
 
 ALLOWED = {'platform', 'url', 'text', 'source_id', 'region', 'language',
            'published', 'context', 'author_ref'}
@@ -74,6 +75,7 @@ def receive(db, task, row, basis):
                    else next(iter(result['filtered'])))
         db.execute('INSERT INTO selections(task,received,input_hash,basis_hash,outcome) VALUES(?,?,?,?,?)',
                    (task, core.stamp(), core.digest(row), core.digest(basis), outcome))
+        ledger.log(db,task,'selection',current=outcome,amount=result['added'])
     return result
 
 

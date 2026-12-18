@@ -355,7 +355,7 @@ python3 -I -S -B run.py --state "${BACKUP_DIR:?}" show sales 4
 
 `tasks` should return `["focused", "inbox", "lane", "sales"]`. Expect 5 records in `sales`, or 6 with the optional selection. Item 4 remains rejected with three transitions. Point `--state` at `BACKUP_DIR` to work in the independent copy. To preserve the backup unchanged, make another working copy from it first.
 
-Remove only the directories and downloads you identified as belonging to this exercise. There is no automatic expiry or multi-user access control. File deletion cannot guarantee secure erasure. There are no services, scheduled jobs or dependencies to uninstall.
+Remove only the directories and downloads you identified as belonging to this exercise. [Retention and erasure](lifecycle.en.md) are opt-in. No period is set by default. Multi-user access controls are unavailable. File deletion cannot guarantee secure erasure. There are no services, scheduled jobs or dependencies to uninstall.
 
 <a name="troubleshooting"></a>
 ## 10. Troubleshooting and exit codes

@@ -198,7 +198,9 @@ class Batch:
                     counts['repeated_turns'] += len(group['customer'])-len(turns)
                     outcome.update(revision=revision,customer_turns=turns)
                     current = _current(db,task,key,registry)
-                    if current and revision < current['revision']:
+                    if current and (revision < current['revision'] or
+                                    (revision==current['revision'] and current['identity']=='')):
+                        # An expired current revision retains just a watermark against replay.
                         reason = 'stale_revision'
                     elif current and identity == current['identity']:
                         if current['lead'] is None:
