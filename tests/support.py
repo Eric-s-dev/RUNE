@@ -125,6 +125,22 @@ class Tickets(unittest.TestCase):
         for token in ('Which type','Automatic GEO','GEO pricing and freight'):
             self.assertNotIn(token,'\n'.join(self.db.iterdump()))
 
+    def test_long_history_retires_approval_and_keeps_full_matching_identity(self):
+        first = dict(BASE,message='GEO '+ 'x'*3988 + ' recent')
+        self.apply(first)
+        core.review(self.db,'sales',[1],'approved')
+        rows = [dict(first,revision='2'),dict(CHANGE,turn='2',message='cancelled, no longer needed'),
+                dict(BASE,ticket_ref='other')]
+        self.assertEqual(self.apply(rows)['approved_replaced'],1)
+        self.assertFalse(exports.approved(self.db,'sales',{})['items'])
+        item = core.get(self.db,'sales',2)
+        self.assertEqual(item['score'],30)
+        self.assertTrue(item['evidence']['context_truncated'])
+        self.assertEqual(item['evidence']['context'],first['message'][-1024:])
+        rows[0]['message'] = 'GEO y'+first['message'][5:]
+        with self.assertRaisesRegex(core.Problem,'revision_conflict'):
+            self.run_batch(rows)
+
     def test_approved_update_retires_old_version_and_requires_new_review(self):
         self.apply(BASE)
         core.review(self.db,'sales',[1],'approved')
@@ -295,7 +311,6 @@ class Tickets(unittest.TestCase):
                 ([BASE,CHANGE],'mixed_revisions'),([BASE,dict(BASE,message='changed')],'turn_conflict'),
                 ([BASE,dict(BASE,turn='2',region='CA')],'mixed_ticket_metadata'),
                 ([BASE,dict(BASE,turn='2',published='2026-03-28T12:00:00Z')],'turn_time_conflict'),
-                ([dict(BASE,message='x'*1025),dict(BASE,turn='2')],'context_too_long'),
                 ([BASE]*501,'expected_1_to_500')]:
             with self.subTest(reason=reason):
                 with self.assertRaisesRegex(core.Problem,reason):

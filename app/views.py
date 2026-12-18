@@ -328,7 +328,8 @@ def evidence_panel(t, item):
     if record['platform']==core.IG_INTERACTION:
         body+='<p>'+h(t['ig_notice'])+'</p>'
     if record.get('context'):
-        body += f'<small>{t["context"]}</small><p dir="auto">{h(record["context"])}</p>'
+        label = t['context_truncated' if record.get('context_truncated') else 'context']
+        body += f'<small>{label}</small><p dir="auto">{h(record["context"])}</p>'
     body += '<section class="points"><b>'+t['points'].format(n=item['score'])+'</b>'
     for field_name, label in [('topics','body'),('context','context'),('intent','demand')]:
         body += f'<div><span>{t[label]} +{why[field_name]}</span>{tags(reasons[field_name])}</div>'

@@ -129,7 +129,7 @@ IG_INTERACTION = INTAKE_PREFIX + 'instagram_interaction'
 
 
 PROFILE_FIELDS = frozenset(('alias','bio','author_ref'))
-VISIBLE_FIELDS = frozenset(('platform','source_id','url','text','context','region','language','published','heat'))
+VISIBLE_FIELDS = frozenset(('context_truncated','platform','source_id','url','text','context','region','language','published','heat'))
 
 
 def review_evidence(record):
@@ -457,6 +457,11 @@ def ingest(db, task, items, origin, basis):
         return ingest_transaction(db, task, items, origin, basis)
 
 
+def fingerprint(r):
+    return digest([r['platform'], r.get('source_id') or r['url'],
+                   norm(r['text']), norm(r.get('context', ''))])
+
+
 def _assess(cfg, items, origin, basis):
     """Use exactly the same validation, filters and identity for previews and writes."""
     clean(basis, 240)
@@ -477,8 +482,7 @@ def _assess(cfg, items, origin, basis):
         scored = score(r, cfg)
         key = None
         if not isinstance(scored, str):
-            key = digest([r['platform'], r.get('source_id') or r['url'],
-                          norm(r['text']), norm(r.get('context', ''))])
+            key = fingerprint(r)
         assessed.append((r, scored, key))
     return assessed
 

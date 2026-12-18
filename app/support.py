@@ -96,14 +96,12 @@ def _snapshot(group,platform):
     require(times==sorted(times),'turn_time_conflict')
     if len(order)>1:
         context = '\n'.join(turns[i]['text'] for i in order[:-1])
-        require(len(context)<=1024,'context_too_long')
         latest['context'] = context
-    latest.pop('platform')
-    record = intake._validate(latest,platform)
+    # Every turn was validated separately. The combined history is for matching only.
     # Detect edits to any customer message or its provenance. Staff and system
     # messages never form part of the business record or ticket revision identity.
     identity = core.digest([[i,turns[i]] for i in order])
-    return revision,order,record,identity
+    return revision,order,latest,identity
 
 
 def _create_registry(db):
@@ -220,14 +218,18 @@ class Batch:
                             counts['approved_to_replace'] += int(approved)
                             outcome['replace'] = dict(revision=current['revision'],approved=approved)
                             replacements.append((current['lead'],current['status'],current['review']))
-                        _,score,base = core._assess(cfg,[record],'intake:'+scope,basis)[0]
+                        score = core.score(record,cfg)
                         fingerprint = None
                         if isinstance(score,str):
                             reason = score
                         else:
                             # Returning to older wording is a new review, not revival
                             # of an approval for a previous revision.
+                            base = core.fingerprint(record)
                             fingerprint = core.digest(['case-v1',base,revision,identity])
+                            if len(record.get('context','')) > 1024:
+                                record = dict(record,context=record['context'][-1024:],context_truncated=True)
+                                outcome['context_truncated'] = True
                             prepared.append(((record,score,fingerprint),key))
                             counts['would_add'] += 1
                             outcome.update(outcome='would_add',score=score[0],points=score[1]['points'])

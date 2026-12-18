@@ -195,6 +195,7 @@ TEXT = {
     'back': ('返回列表', 'Back to list', '목록으로 돌아가기'),
     'points': ('得分 {n}', 'Score {n}', '점수 {n}'),
     'body': ('正文', 'Text', '본문'),
+    'context_truncated': ('上下文（已截去较早内容）', 'Context (earlier text omitted)', '맥락 (이전 내용 일부 생략)'),
     'context': ('上下文', 'Context', '맥락'),
     'demand': ('需求', 'Intent', '수요'),
     'origin': ('来源', 'Source', '출처'),
