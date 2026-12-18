@@ -32,7 +32,7 @@ TEXT = 'Looking for an AI search specialist. Can we get a quote?'
 BASIC = dict(url=SAMPLE['url'], platform='site', text=TEXT)
 OWNED = dict(SAMPLE, url='https://partner.example.edu/notices', basis='written',
              valid_until='2031-01-01T00:00:00Z')
-PROFILE = core.task_config(browser_demo.sample('profiles.json'), 'geo')
+PROFILE = core.task_config(browser_demo.sample('profiles.json'), 'geo',discard_unmatched=True)
 CLI = [sys.executable, '-I', '-S', '-B', str(ROOT / 'run.py')]
 MAC = sys.platform == 'darwin' and Path('/usr/bin/osascript').is_file()
 

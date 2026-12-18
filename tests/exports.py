@@ -361,12 +361,12 @@ class Workflow(unittest.TestCase):
         fixture=ROOT/'examples/demo.json'
         args=('import','sales',str(fixture),'--basis','synthetic')
         preview=self.run_cli(*args,'--dry-run')
-        self.assertEqual(preview['would_add'],5)
+        self.assertEqual(preview['would_add'],9)
         self.assertEqual(self.run_cli('info','sales')['total'],0)
         receipt=self.run_cli(*args,'--expect-plan',preview['plan_id'])
-        self.assertEqual((receipt['added'],receipt['duplicates'],sum(receipt['filtered'].values())),(5,1,6))
+        self.assertEqual((receipt['added'],receipt['duplicates'],sum(receipt['filtered'].values())),(9,1,2))
         replay=self.run_cli(*args)
-        self.assertEqual((replay['added'],replay['duplicates']),(0,6))
+        self.assertEqual((replay['added'],replay['duplicates']),(0,10))
 
     def test_optional_fields_and_cli_pages(self):
         self.seed()

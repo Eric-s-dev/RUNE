@@ -141,7 +141,8 @@ def check(host=None):
             _run(folder, ['import', TASK, '-', '--format', 'json', '--basis', 'synthetic'], rows)
             expected = core.decode(_run(folder, ['info', TASK]))
             page = core.decode(_run(folder, ['list', TASK, '--region', 'CA']))
-            core.require(expected['total'] == expected['counts']['pending'] == 5
+            core.require(expected['total'] == 9 and expected['counts']['unmatched'] == 4
+                         and expected['counts']['pending'] == 5
                          and page['total'] == 1 and page['items'][0]['score'] == 80
                          and page['items'][0]['id'] == 4, 'doctor_fixture')
             db = state/'local.sqlite'

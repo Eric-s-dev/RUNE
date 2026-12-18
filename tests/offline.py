@@ -569,11 +569,11 @@ class Acceptance(unittest.TestCase):
             self.assertEqual(cli('sources')['connected'],[])
             cli('create','one','geo')
             args = ('feed-file','one','local',str(ROOT/'examples/synthetic.xml'),'--basis','synthetic')
-            self.assertEqual(cli(*args)['added'],1)
-            self.assertEqual(cli(*args)['duplicates'],1)
+            self.assertEqual(cli(*args)['added'],2)
+            self.assertEqual(cli(*args)['duplicates'],2)
             self.assertEqual(cli('list','one')['total'],1)
-            self.assertEqual(cli('import','one',str(ROOT/'examples/demo.json'),'--basis','fixture')['added'],5)
-            self.assertEqual(cli('info','one')['total'],6)
+            self.assertEqual(cli('import','one',str(ROOT/'examples/demo.json'),'--basis','fixture')['added'],9)
+            self.assertEqual(cli('info','one')['total'],11)
 
 
 class Snapshot(unittest.TestCase):
@@ -602,7 +602,7 @@ class Snapshot(unittest.TestCase):
         before = self.cli(self.source,'show','one',4)
         (self.source/'ignore.txt').write_text('not in the database')
         receipt = self.cli(self.source,'snapshot',self.copy)
-        self.assertEqual(receipt,dict(tasks=2,items=5,reviews=1))
+        self.assertEqual(receipt,dict(tasks=2,items=9,reviews=1))
         self.assertEqual([f.name for f in self.copy.iterdir()],['local.sqlite'])
         saved = self.copy/'local.sqlite'
         self.assertFalse(saved.samefile(self.source/'local.sqlite'))

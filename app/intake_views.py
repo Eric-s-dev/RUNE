@@ -155,6 +155,8 @@ def _metrics(t, data, preview):
     cells = ''.join(f'<div><small>{t[k]}</small><b>{n}</b></div>' for k,n in zip(slots, nums))
     bar = ''.join(f'<i style="width:{100*n/total:.4f}%"></i>' for n in nums[1:])
     line = f'<small class="row-counts">{t["row_counts"].format(**data)}</small>' if 'input_rows' in data else ''
+    if data.get('unmatched'):
+        line += f'<small>{t["unmatched"]} · {data["unmatched"]}</small>'
     return f'<div class="metrics">{cells}</div><div class="proportions" aria-hidden="true">{bar}</div>{line}'
 
 
@@ -192,6 +194,8 @@ def _preview(t, session, csrf):
     for row in current['rows']:
         key = row.get('reason',row['outcome'])
         text = t[key] if key in ('declined','withdrawn','unknown','withheld') else t['plan_'+key].format(**row)
+        if row.get('status')=='unmatched':
+            text += ' · '+t['unmatched']
         rows.append(f'<li data-outcome="{row["outcome"]}" data-reason="{key}">'
                     f'<b>{row["row"]} · {h(row["ref"])}{_ticket_label(t,row)}</b><span dir="auto">{h(row["excerpt"]) or "—"}</span>'
                     f'<em>{h(text)}</em></li>')
@@ -259,8 +263,12 @@ def _render(session, ui, token, result, error, cancelled):
         t['intake'] = t['support']
     csrf = hidden('csrf',token)+hidden('ui',ui)
     task = core.details(session.db,session.task)
+    unmatched = task['counts'].get('unmatched',0)
     queue = (f'<a class="btn accent" data-queue href="{href({},ui=ui)}">'
-             f'{t["queue"].format(n=task["total"])} →</a>')
+             f'{t["queue"].format(n=task["total"]-unmatched)} →</a>')
+    if unmatched:
+        queue += (f'<a class="btn" href="{href({},ui=ui,status="unmatched")}">'
+                  f'{t["unmatched"]} · {unmatched} →</a>')
     back = href({},path='./intake',ui=ui)
     langs = '<nav class="langs">'+''.join(
         f'<a lang="{k}" aria-current="{"true" if k==ui else "false"}" '

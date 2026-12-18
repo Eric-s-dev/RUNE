@@ -36,7 +36,7 @@ PINNED = {
     ('wechat', 'mini_program_inbox'):
         ('80e58bb30a6a2486883112ee72405a1ad71fb126f2e0ff2ffa2aab50532639ab', ('k0','k1')),
 }
-PROFILES = 'a86ad0a347db589307fa4533999af2e58235efec9f4f160777661e389d600607'
+PROFILES = '54474511326a52fe5fe583571be859c1acc9eed90020535d50d35a94ae704b43'
 TASK = 'rehearsal'
 BASIS = 'synthetic-only'
 SCHEMA = 'rune.rehearsal.v1'
@@ -48,7 +48,7 @@ def profile(business):
     require(path.is_file() and path.resolve()==path and path.stat().st_size<=65536, 'fixture_changed')
     data = path.read_bytes().replace(b'\r\n', b'\n')
     require(hashlib.sha256(data).hexdigest()==PROFILES, 'fixture_changed')
-    return core.task_config(core.decode(data.decode('utf-8')),business)
+    return core.task_config(core.decode(data.decode('utf-8')),business,discard_unmatched=True)
 
 
 @dataclass(frozen=True)

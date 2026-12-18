@@ -40,7 +40,7 @@ class Procurement(unittest.TestCase):
         self.addCleanup(self.db.close)
         profiles = core.decode((ROOT/'profiles.json').read_text())
         for business in ['geo', 'logistics']:
-            core.create(self.db, business, core.task_config(profiles, business))
+            core.create(self.db, business, core.task_config(profiles, business,discard_unmatched=True))
 
     def ingest(self, xml=SAMPLE, language='ENG'):
         return eforms.receive(self.db, 'logistics', xml, language, synthetic=True)

@@ -75,6 +75,7 @@ def parser():
     batch.add_argument('business',choices=['geo','logistics'],nargs='?',default='geo')
     c = command('create','Freeze a new task from a business profile')
     c.add_argument('business')
+    c.add_argument('--discard-unmatched',action='store_true',help='Drop off-topic input instead of saving it for separate review')
     c.add_argument('--include-unknown-region',action='store_true',
                    help='Keep missing and unknown regions alongside explicit --region filters')
     c.add_argument('--profiles', default=str(ROOT/'profiles.json'))
@@ -180,7 +181,7 @@ def parser():
     rev = command('review','Review records atomically. This never contacts anyone')
     rev.add_argument('status',choices=core.STATES)
     rev.add_argument('ids',nargs='+',type=int)
-    rev.add_argument('--expected',default='pending',choices=core.STATES)
+    rev.add_argument('--expected',default='pending',choices=core.REVIEW_FROM)
     rev.add_argument('--note',default='')
     for mode in ('mcp','desk','preview'):
         s = preview if mode=='preview' else command(mode, 'Start '+mode+' read-only by default. Omit TASK for MCP workspace mode')
@@ -232,7 +233,7 @@ def execute(db, args):
     if op == 'create':
         profiles = core.decode(read(args.profiles))
         cfg = core.task_config(profiles, args.business, args.region, args.trigger, args.block, args.alias_block,
-                               include_unknown_region=args.include_unknown_region)
+                               include_unknown_region=args.include_unknown_region,discard_unmatched=args.discard_unmatched)
         return core.create(db, t, cfg)
     if op == 'audit':
         return ledger.events(db,t,after=args.after,limit=args.limit)
@@ -417,7 +418,7 @@ def main():
         try:
             ledger.bind(db,args.operator,'desk')
             task = ('cases-' if args.kind=='support' else 'forms-')+args.business
-            core.create(db,task,core.task_config(core.decode(read(ROOT/'profiles.json')),args.business))
+            core.create(db,task,core.task_config(core.decode(read(ROOT/'profiles.json')),args.business,discard_unmatched=True))
             intake_session = Session(db,task,'web','synthetic',synthetic=True,kind=args.kind)
             return desk.serve(db,task,'',True,allow_export=True,intake=intake_session)
         finally:
@@ -429,7 +430,7 @@ def main():
         try:
             ledger.bind(db,args.operator,'desk')
             t = 'demo-'+args.business
-            core.create(db,t,core.task_config(core.decode(read(ROOT/'profiles.json')),args.business))
+            core.create(db,t,core.task_config(core.decode(read(ROOT/'profiles.json')),args.business,discard_unmatched=True))
             if not args.channel:
                 core.require(args.capability is None, 'missing_platform')
                 rows = core.parse(read(ROOT/'examples/demo.json'),'json')

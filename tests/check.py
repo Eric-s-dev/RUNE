@@ -44,8 +44,8 @@ class Db(unittest.TestCase):
 
 class Review(Db):
     def test_profiles_and_evidence(self):
-        self.assertEqual(self.add(ROWS)['added'],2)
-        self.assertEqual(self.add(ROWS,'two')['added'],2)
+        self.assertEqual(self.add(ROWS)['added'],4)
+        self.assertEqual(self.add(ROWS,'two')['added'],4)
         self.assertEqual(core.get(self.db,'one',1)['evidence']['heat'],0)
         self.assertEqual(core.get(self.db,'one',1)['published_utc'],'2026-05-12T23:00:00+00:00')
         self.assertEqual(core.get(self.db,'one',2)['reasons']['points'],dict(topics=0,context=30,intent=50))
@@ -128,7 +128,7 @@ class Review(Db):
                 self.add([dict(SAMPLE,**bad)])
 
     def test_screening(self):
-        cfg = core.task_config(PROFILES,'geo',['nz'],['looking for'],['abc'],['xyz'])
+        cfg = core.task_config(PROFILES,'geo',['nz'],['looking for'],['abc'],['xyz'],discard_unmatched=True)
         core.create(self.db,'strict',cfg)
         rows = [SAMPLE,dict(SAMPLE,region="CA"),dict(SAMPLE,alias="abc"),dict(SAMPLE,alias="xyz"),
                 dict(SAMPLE,text="GEO"),dict(SAMPLE,text="looking for geography books")]
@@ -244,9 +244,9 @@ class Protocol(Db):
             for t in listing:
                 self.assertEqual('annotations' in t, version != '2024-11-05')
             fields = {t['name']:t['inputSchema']['properties'] for t in listing}
-            self.assertEqual(fields['review']['expected']['enum'],list(core.STATES))
+            self.assertEqual(fields['review']['expected']['enum'],list(core.REVIEW_FROM))
             self.assertEqual(fields['review']['status']['enum'],list(core.STATES))
-            self.assertEqual(fields['list_items']['status']['enum'],['', *core.STATES])
+            self.assertEqual(fields['list_items']['status']['enum'],['', *core.REVIEW_FROM])
             self.assertCountEqual(fields['list_items']['order']['enum'], ['time','arrival','oldest','score'])
             self.assertIn('douyin', fields['sources']['platform']['enum'])
             self.assertTrue(fields['sources']['capability']['enum'])
@@ -337,7 +337,7 @@ class Cli(unittest.TestCase):
         work = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(work.cleanup)
         self.state = work.name
-        self.cmd('create','one','geo')
+        self.cmd('create','one','geo','--discard-unmatched')
 
     def cmd(self,*argv,data=b'',code=0):
         p = subprocess.run([sys.executable,'-I','-B','-S',str(ROOT/'run.py'),'--state',self.state,*argv],
@@ -569,7 +569,7 @@ os.kill(os.getpid(),9)
         self.assertEqual(plan['rows'][-1],dict(row=12,outcome='duplicate_in_batch',first_row=2))
         self.assertNotIn(b'Could we get',response)
         self.assertNotIn(b'sample_board',response)
-        self.cmd('create','two','geo')
+        self.cmd('create','two','geo','--discard-unmatched')
         changed = items.copy()
         changed[5] = dict(changed[5],text='Hiring for another GEO role.')
         # These modifications can all preserve the original aggregate counts.

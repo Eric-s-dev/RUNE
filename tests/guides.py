@@ -154,7 +154,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(blocks['quickCheck'], 'python3 -I -S -B verify.py')
         names = [Path(shlex.split(line)[-1]).stem for line in blocks['verify'].splitlines()]
         self.assertEqual(names, list(verify.QUICK))
-        self.assertEqual(sum(map(len, verify.QUICK.values())), 68)
+        self.assertEqual(sum(map(len, verify.QUICK.values())), 73)
         for name, cases in verify.QUICK.items():
             tree = ast.parse((ROOT/'tests'/(name+'.py')).read_text('utf-8'))
             methods = {f'{cls.name}.{m.name}' for cls in tree.body if isinstance(cls, ast.ClassDef)
@@ -368,7 +368,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(readme['fresh'].splitlines()[0],
                          'REVIEW_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"')
         self.assertEqual(readme['verify'].splitlines(), [
-            'python3 -I -S -B tests/'+name+'.py' for name in ('check','offline','contracts','browser','sources','exports','intake','support','lifecycle','titlehost','ted','connectors','guides')])
+            'python3 -I -S -B tests/'+name+'.py' for name in ('workspace','check','offline','contracts','browser','sources','exports','intake','support','lifecycle','titlehost','ted','connectors','guides')])
         steps = recipes('docs/open-data')['notice'].splitlines()
         self.assertEqual(steps[:2], readme['fresh'].replace('REVIEW_DIR','NOTICE_DIR').splitlines())
         base = 'python3 -I -S -B run.py --state "${NOTICE_DIR:?}" '
@@ -848,7 +848,7 @@ class Walkthrough(unittest.TestCase):
     def test_readme(self):
         self.doc = recipes('README')
         created, plan, stored = self.replay('sales')
-        self.assertEqual((created['total'],plan['dry_run'],plan['would_add']),(0,True,5))
+        self.assertEqual((created['total'],plan['dry_run'],plan['would_add']),(0,True,9))
         self.assertEqual(stored, json.loads(self.doc['firstReceipt']))
         page, item = self.replay('checkSales')
         self.assertEqual((page['total'],item['id'],item['evidence']['source_id'],item['score']),
@@ -856,7 +856,7 @@ class Walkthrough(unittest.TestCase):
         self.assertEqual(item['reasons']['points'], dict(context=30,intent=50,topics=0))
         _, replay, summary = self.replay('approve')
         self.assertEqual(replay, json.loads(self.doc['secondReceipt']))
-        self.assertEqual(summary['counts'], dict(pending=4,approved=1,rejected=0))
+        self.assertEqual(summary['counts'], dict(pending=4,approved=1,rejected=0,unmatched=4))
         report, saved, sheet = self.replay('approvedFiles')
         self.assertEqual([x['id'] for x in report['items']], [4])
         self.assertEqual(json.loads((self.state/'approved.json').read_bytes()),report)
@@ -884,7 +884,7 @@ class Walkthrough(unittest.TestCase):
         last = 'intake sales examples/withdrawals.csv' + scope
         mapped = ('intake sales examples/inquiries-zh.csv --source store --basis synthetic '
                   '--mapping examples/inquiry-map.json')
-        create = 'create sales geo'
+        create = 'create sales geo --discard-unmatched'
         fresh = 'FORM_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"'
         preview = (' | python3 -I -S -B -c \'import json,sys; '
                    'print(json.load(sys.stdin)["plan_id"])\')"')
@@ -956,7 +956,7 @@ class Walkthrough(unittest.TestCase):
         self.assertEqual(guide['supportCargo'],program+'intake-demo logistics --kind support')
         template=program+'--state "${TICKET_DIR:?}" '
         init='TICKET_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"'
-        create='create sales geo'
+        create='create sales geo --discard-unmatched'
         def command(name):
             return 'intake sales examples/'+name+'.csv --kind support --source web --basis synthetic'
         a,b,c=map(command,('cases','case-updates','case-withdrawals'))

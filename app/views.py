@@ -151,13 +151,15 @@ def languages(current, params):
 
 
 def toolbar(t, info, params, basis, browser=False, intake_enabled=False):
-    totals = t['totals'].format(total=info['total'], **info['counts'])
+    counts = info['counts']
+    totals = t['totals'].format(total=info['total'], **dict({'unmatched':0},**counts))
     result = f'<div class="actions"><nav class="tabs" aria-label="{totals}">'
-    for key, count in dict(all=info['total'], **info['counts']).items():
+    for key, count in dict(all=info['total']-counts.get('unmatched',0), **counts).items():
         value = '' if key == 'all' else key
         selected = 'true' if value == params['status'] else 'false'
         link = href(params, status=value, offset=0)
-        result += f'<a href="{link}" aria-current="{selected}">{t[key]} <b>{count}</b></a>'
+        label = t['main_list'] if key=='all' and 'unmatched' in counts else t[key]
+        result += f'<a href="{link}" aria-current="{selected}">{label} <b>{count}</b></a>'
     result += f'</nav><nav><a class="btn" href="{href(params,panel="rules")}">{t["rules"]}</a>'
     if browser:
         result += f'<a class="btn" href="{href(params,panel="browser")}">{t["browser"]}</a>'
@@ -228,7 +230,7 @@ def table(t, params, result, writable):
 
 
 def review_controls(t, current):
-    before = choice(t, 'expected', core.STATES, current)
+    before = choice(t, 'expected', core.REVIEW_FROM, current)
     after = choice(t, 'status', core.STATES, 'approved' if current == 'pending' else 'pending')
     return f"""<div class="review">
     <label>{t["expected"]} {before}</label><label>{t["change"]} {after}</label>
@@ -399,6 +401,7 @@ def export_panel(t, db, task, params, csrf, q):
 
 def check_query(q, *, page_export=False):
     fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status'}
+    core.require(not page_export or q.get('status')!='unmatched','invalid_filter')
     if not page_export:
         fields.update(('panel', 'id'))
         if q.get('panel')=='approved_export':
@@ -477,6 +480,8 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
         if writable and (guided is not None or (intake_enabled and item['status']=='pending')):
             content += evidence_approval(t,item,review_fields)
 
+    page_link = '' if params['status']=='unmatched' else (
+        f'''<a href="{href(params,path='./export')}">↓ {t['export']}</a>''')
     approved_link = ''
     if can_export and result['total']:
         approved_link = f'<a href="{href(params,panel="approved_export")}">↓ {t["approved_export"]}</a>'
@@ -494,7 +499,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     <div class="right"><span class="mode">{mode}</span>{languages(ui,params)}</div></header>
     {banner}<section class="workspace">{toolbar(t,info,params,basis,browser,intake_enabled)}{filters(t,params)}
     <nav class="meta"><b>{t["matches"].format(n=result['total'])}</b>
-    <a href="{href(params,path='./export')}">↓ {t['export']}</a>{approved_link}</nav>"""
+    {page_link}{approved_link}</nav>"""
     grid = table(t,params,result,writable)
     if writable and result['items']:
         controls = review_controls(t, params['status'] or 'pending')

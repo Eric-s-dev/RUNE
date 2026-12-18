@@ -38,7 +38,7 @@ class Intake(unittest.TestCase):
         self.db = core.database(':memory:')
         self.addCleanup(self.db.close)
         for name, business in [('sales','geo'), ('other','geo'), ('cargo','logistics')]:
-            core.create(self.db, name, core.task_config(PROFILES,business))
+            core.create(self.db, name, core.task_config(PROFILES,business,discard_unmatched=True))
 
     def plan(self, data, *, task='sales', source='web', basis='synthetic', **options):
         return intake.process(self.db,task,source,basis,core.dumps(data),'json',**options)
@@ -308,7 +308,7 @@ class Cli(unittest.TestCase):
         self.command = [*CLI,'--state',str(self.state)]
         self.file = 'examples/inquiries.csv'
         self.base = ['intake', 'sales', self.file, '--source','web','--basis','synthetic']
-        self.invoke('create','sales','geo')
+        self.invoke('create','sales','geo','--discard-unmatched')
 
     def invoke(self,*args,stdin=b'',error=None):
         p=subprocess.run(self.command+list(args),input=stdin,capture_output=True,cwd=ROOT,timeout=12)

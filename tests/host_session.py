@@ -89,7 +89,7 @@ def main():
     core.require(len(sys.argv)==1 and sys.flags.isolated and sys.flags.no_site
                  and sys.dont_write_bytecode,'invalid_launch')
     with closing(core.database(':memory:')) as db:
-        core.create(db,TASK,core.task_config(bundled('profiles.json'),'geo'))
+        core.create(db,TASK,core.task_config(bundled('profiles.json'),'geo',discard_unmatched=True))
         rows = bundled('examples/demo.json')
         core.require(core.digest(rows)==GuidedSample.FIXTURE,'invalid_fixture')
         core.require(core.ingest(db,TASK,rows,'fixture','synthetic')['added']==5,'invalid_fixture')

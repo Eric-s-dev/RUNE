@@ -202,7 +202,8 @@ def instant(s):
 FIELDS = {"platform", "source_id", "url", "text", "context", "region", "language",
           "published", "heat", "alias", "bio", "author_ref"}
 STATES = ("pending", "approved", "rejected")
-STATUS_FILTERS = ('', *STATES)
+REVIEW_FROM = (*STATES,'unmatched')
+STATUS_FILTERS = ('', *REVIEW_FROM)
 SORTS = {"arrival":"id ASC", "score":"score DESC,id DESC", "time":"published_utc DESC,id DESC",
          "oldest":"published_utc IS NULL,published_utc,id"}
 BOUNDS = dict(id=(1, 2**63-1), after_id=(0, 2**63-1), minimum=(0, 100),
@@ -322,7 +323,7 @@ UNKNOWN_REGIONS = frozenset(('', '--', 'unknown', 'n/a', 'ip未知', '未知', '
 
 
 def task_config(profiles, business, regions=(), triggers=(), block=(), alias_block=(),
-                *, include_unknown_region=False):
+                *, include_unknown_region=False, discard_unmatched=False):
     tag(business)
     require(isinstance(profiles, dict) and business in profiles, "unknown_business")
     p = profiles[business]
@@ -339,6 +340,9 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
     if include_unknown_region:
         require(cfg['regions'],'region_filter_required')
         cfg['include_unknown_region'] = True
+    require(type(discard_unmatched) is bool)
+    if not discard_unmatched:
+        cfg['keep_unmatched'] = True
     return dict(cfg, business=business)
 
 
@@ -402,9 +406,21 @@ def score(r, cfg):
               "intent": 50 if why['intent'] else 0}
     if why["exclude"] or (customer_context and hits("exclude", context)):
         return "excluded"
-    if not points["topics"] and not points["context"]:
+    if not points["topics"] and not points["context"] and not cfg.get("keep_unmatched"):
         return "off_topic"
     return sum(points.values()), dict(why, points=points)
+
+
+def initial_status(why):
+    return 'pending' if why['topics'] or why['context'] else 'unmatched'
+
+
+def preview_add(row,scored,report):
+    points,why = scored
+    row.update(outcome='would_add',score=points,points=why['points'])
+    if initial_status(why)=='unmatched':
+        row['status'] = 'unmatched'
+        report['unmatched'] = report.get('unmatched',0)+1
 
 
 def database(path):
@@ -532,7 +548,7 @@ def check_intake_links(db,task,ids=None):
             reason = 'support_revision' if retired else 'intake_hold'
             require(status==last=='withheld' and note==reason,'source_conflict')
         else:
-            require(status in STATES and last!='withheld','source_conflict')
+            require(status in REVIEW_FROM and last!='withheld','source_conflict')
     return initialized,cases
 
 
@@ -557,6 +573,9 @@ def _task_row(db, task, *, capture=False):
         if ledger.exists(db,'audit_events'):
             creation = db.execute("SELECT receipt FROM audit_events WHERE task=? AND action='create' "
                                   "ORDER BY id LIMIT 1",(task,)).fetchone()
+        require(isinstance(row[0],str) and isinstance(row[1],str)
+                and (not creation or isinstance(creation[0],(str,type(None)))),
+                'task_changed_reconnect' if pinned else 'invalid_task_record')
         identity = digest([tuple(row), creation[0] if creation else None])
         if pinned:
             require(task.identity == identity, "task_changed_reconnect")
@@ -580,7 +599,7 @@ def create(db, task, cfg, *, pin=False):
 @consistent_read
 def details(db, task):
     cfg = config(db, task)
-    counts = dict.fromkeys(STATES, 0)
+    counts = dict.fromkeys(REVIEW_FROM if cfg.get('keep_unmatched') else STATES, 0)
     scope,params = ledger.visible(db,task)
     counts.update(dict(db.execute("SELECT status,count(*) FROM leads WHERE task=? AND status!='withheld'"
                                   + scope + " GROUP BY status", [task]+params)))
@@ -661,13 +680,16 @@ def _insert(db, task, assessed, origin, basis):
             result["filtered"][scored] = result["filtered"].get(scored, 0) + 1
             continue
         points, why = scored
+        status = initial_status(why)
         change = db.execute(f"""INSERT INTO leads(id,task,fingerprint,origin,basis,observed,
-            published_utc,evidence,score,reasons) VALUES({next_id},?,?,?,?,?,?,?,?,?)
+            published_utc,evidence,score,reasons,status) VALUES({next_id},?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(task,fingerprint) DO NOTHING""",
             (task, key, origin, basis, stamp(), instant(r['published']) if 'published' in r else None,
-             dumps(r), points, dumps(why)))
+             dumps(r), points, dumps(why), status))
         if change.rowcount:
-            ledger.log(db,task,'add',lead=change.lastrowid,current='pending')
+            ledger.log(db,task,'add',lead=change.lastrowid,current=status)
+            if status=='unmatched':
+                result['unmatched'] = result.get('unmatched',0)+1
         result['added' if change.rowcount else 'duplicates'] += 1
     return result
 
@@ -745,7 +767,7 @@ def checked_import(db, task, items, origin, basis, expected=None, *, strip_query
             else:
                 first[key] = i
                 report['would_add'] += 1
-                row.update(outcome='would_add', score=scored[0], points=scored[1]['points'])
+                preview_add(row,scored,report)
             report['rows'].append(row)
         # Binds even filtered input, ordering and approval basis without echoing excerpts.
         payload = ['review-import-v2',db.store_id,created,cfg,origin,basis,items,report]
@@ -788,7 +810,7 @@ def get(db, task, id):
 
 
 def review(db, task, ids, status, note='', expected='pending'):
-    require(status in STATES and expected in STATES and status != expected, "invalid_transition")
+    require(status in STATES and expected in REVIEW_FROM and status != expected, "invalid_transition")
     require(isinstance(ids, list) and 1 <= len(ids) <= 100 and
             all(in_range('id', i) for i in ids) and len(set(ids)) == len(ids), "invalid_ids")
     clean(note, 300, True)
@@ -830,6 +852,8 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
     if status:
         conditions.append("status=?")
         bind.append(status)
+    else:
+        conditions.append("status!='unmatched'")
     if since:
         conditions.append("published_utc>=?")
         with validating('since',TIME_FORMAT):
@@ -877,6 +901,9 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
         page.append(item)
     check_intake_links(db,task,[item['id'] for item in page])
     result = dict(task=task, total=total, offset=offset, items=page)
+    scope,params = ledger.visible(db,task)
+    result['unmatched'] = db.execute("SELECT count(*) FROM leads WHERE task=? AND status='unmatched'"
+                                     +scope,[task]+params).fetchone()[0]
     if order == 'arrival' and not offset:
         result['next_after_id'] = page[-1]['id'] if page else after_id
     return result

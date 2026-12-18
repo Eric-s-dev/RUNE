@@ -1,5 +1,11 @@
 """Synthetic regression cases for contact warnings, workspace stdio and unmatched review."""
+from contextlib import contextmanager
+import csv
 import json
+import select
+import sqlite3
+import subprocess
+import tempfile
 from pathlib import Path
 import sys
 import unittest
@@ -7,6 +13,11 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'app'))
 import core
+import exports
+import ledger
+import lifecycle
+import storage
+import views
 import intake
 import mcp
 import selection
@@ -64,11 +75,6 @@ class Numbers(unittest.TestCase):
         result=mcp.Server(self.db,'cargo').call(dict(name='list_items',arguments=dict(status='no')))
         self.assertIn('empty',json.loads(result['content'][0]['text'])['expected'])
 
-import select
-import sqlite3
-import subprocess
-import tempfile
-from contextlib import contextmanager
 
 CLI = [sys.executable,'-ISB',str(ROOT/'run.py')]
 WRITE = ['--allow-create','--import-basis','synthetic','--allow-review','--allow-export']
@@ -174,6 +180,61 @@ class Workspace(unittest.TestCase):
             self.assertEqual(call('task_info',task='first')['counts']['approved'],2)
             self.assertEqual(call('task_info',task='second')['total'],0)
 
+    def test_unmatched_decisions(self):
+        with self.session(*WRITE) as call:
+            call('create_task',task='new',business='logistics')
+            call('create_task',task='old',business='geo',discard_unmatched=True)
+            rows=[row('need a provider',str(i)) for i in range(3)]
+            self.assertEqual(call('preview_import',task='old',items=rows)['filtered'],{'off_topic':3})
+            plan=call('preview_import',task='new',items=rows)
+            call('confirm_import',task='new',items=rows,plan_id=plan['plan_id'])
+            self.assertEqual(call('list_items',task='new')['unmatched'],3)
+            self.assertFalse(call('export_approved',task='new')['items'])
+            items=call('list_items',task='new',status='unmatched')['items']
+            self.assertEqual(len(items),3)
+            for item,status in zip(items,('pending','approved','rejected')):
+                args=dict(task='new',id=item['id'],status=status,expected='unmatched')
+                call('review',**args)
+                call('review','missing_or_stale',**args)
+                self.assertEqual(call('item',task='new',id=item['id'])['history'][0]['previous'],'unmatched')
+            self.assertEqual(call('export_approved',task='new')['total'],1)
+            self.assertFalse(call('list_items',task='new')['unmatched'])
+
+    def test_workspace_writes_cannot_cross_pins_or_holds(self):
+        with self.session(*WRITE,'--selection-basis','synthetic') as call:
+            for task in ('one','two'):
+                call('create_task',task=task,business='geo')
+            items=[row('GEO quote')]
+            plan=call('preview_import',task='one',items=items)
+            with sqlite3.connect(self.path) as db:
+                db.execute("UPDATE tasks SET created='replaced' WHERE name='one'")
+            db.close()
+            call('confirm_import','task_changed_reconnect',task='one',items=items,plan_id=plan['plan_id'])
+            call('create_task','task_changed_reconnect',task='one',business='geo')
+            call('add_selection',task='two',url='https://example.invalid/a',**items[0])
+            self.assertEqual(call('task_info',task='two')['total'],1)
+            db=storage.open_existing(self.folder,readonly=False)
+            try:
+                ledger.bind(db,'tester','cli')
+                purge=lifecycle.purge(db,'two','id',ident=1)
+                lifecycle.purge(db,'two','id',ident=1,expected=purge['plan_id'],confirm=True)
+            finally:
+                db.close()
+            plan=call('preview_import',task='two',items=items)
+            self.assertEqual(plan['filtered'],{'erased':1})
+            self.assertFalse(call('confirm_import',task='two',items=items,plan_id=plan['plan_id'])['added'])
+
+    def test_corrupt_task_does_not_disable_workspace(self):
+        for name in ('broken','other'):
+            subprocess.check_output(self.cli+['create',name,'geo'])
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE tasks SET config=x'00' WHERE name='broken'")
+        db.close()
+        with self.session() as call:
+            self.assertIn('other',call('list_tasks')['tasks'])
+            call('task_info','invalid_task_record',task='broken')
+            self.assertEqual(call('task_info',task='other')['total'],0)
+
     def test_pin_and_recovery(self):
         for name in ('one','two'):
             subprocess.check_output(self.cli+['create',name,'geo'])
@@ -203,5 +264,123 @@ os.kill(os.getpid(),9)
             call('task_info','database_changed_reconnect',task='two')
 
 
+
+class Queue(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.db = core.database(storage.database_path(self.folder))
+        (self.folder/'local.sqlite').chmod(0o600)
+        self.addCleanup(self.db.close)
+        ledger.bind(self.db,'tester','cli')
+        core.create(self.db,'new',core.task_config(PROFILES,'geo'))
+
+    def test_queue_and_explicit_filters(self):
+        rows = [row('need a provider'),row('need a provider'),row('GEO'),row('hiring'),row('bad'),
+                dict(row('other'),region='KR')]
+        core.create(self.db,'strict',core.task_config(PROFILES,'geo',regions=['SG'],block=['bad']))
+        args=self.db,'strict',[dict(r,region=r.get('region','SG')) for r in rows],'json','test'
+        plan=core.checked_import(*args)
+        self.assertEqual(plan['rows'][0]['status'],'unmatched')
+        result=core.checked_import(*args,expected=plan['plan_id'])
+        self.assertEqual(result['filtered'],dict(region=1,excluded=1,blocked=1))
+        self.assertEqual((result['added'],result['duplicates'],result['unmatched']),(2,1,1))
+        page=core.search(self.db,'strict')
+        self.assertEqual((page['total'],page['unmatched']),(1,1))
+        self.assertEqual(core.search(self.db,'strict',status='unmatched')['items'][0]['id'],1)
+        self.assertEqual(ledger.events(self.db,'strict')[1]['current'],'unmatched')
+        self.assertFalse(exports.approved(self.db,'strict',{})['items'])
+        for lang,label in [('zh','待确认'),('ko','확인 필요'),('en','Unmatched')]:
+            html,_=views.render(self.db,'strict',dict(ui=lang,status='unmatched'),'token','',True)
+            self.assertIn(label,html)
+            self.assertIn('need a provider',html)
+            self.assertNotIn('./export?',html)
+        with self.assertRaises(core.Problem):
+            views.check_query(dict(status='unmatched'),page_export=True)
+
+    def test_retention_snapshot_purge_replay(self):
+        args=self.db,'new',[row('other')],'json','test'
+        core.ingest(*args)
+        target=self.folder/'copy'
+        target.mkdir(mode=0o700)
+        self.assertEqual(storage.snapshot(self.folder,target)['items'],1)
+        db=storage.open_existing(target,readonly=True)
+        self.addCleanup(db.close)
+        self.assertEqual(core.get(db,'new',1)['status'],'unmatched')
+        with self.db:
+            self.db.execute("UPDATE leads SET observed='2001-01-01'")
+        plan=lifecycle.retention(self.db,'new',days=1)
+        lifecycle.retention(self.db,'new',days=1,expected=plan['plan_id'])
+        self.assertEqual(core.search(self.db,'new')['unmatched'],0)
+        plan=lifecycle.purge(self.db,'new','expired')
+        lifecycle.purge(self.db,'new','expired',expected=plan['plan_id'],confirm=True)
+        self.assertEqual(core.ingest(*args)['filtered'],{'erased':1})
+
+    def test_forms_tickets_holds_and_privacy(self):
+        for kind in ['form','ticket']:
+            def run(rows,**opts):
+                batch=(intake if kind=='form' else support).Batch(core.dumps(rows),'json')
+                args=self.db,'new',kind,'test'
+                plan=batch.run(*args)
+                return batch.run(*args,expected=plan['plan_id'],confirm_holds=True,**opts)
+            def make(ref,permission,text):
+                if kind=='form':
+                    return dict(submission_ref=ref,permission=permission,service_request=text)
+                return dict(ticket_ref=ref,permission=permission,message=text,turn='1',revision='1',role='customer')
+            items=[make('a','allowed','other'),make('b','declined','private_b'),make('c','unknown','private_c')]
+            result=run(items)
+            self.assertEqual(result['unmatched'],1)
+            self.assertEqual(core.search(self.db,'new')['unmatched'],1)
+            self.assertNotIn('private_',str(list(self.db.iterdump())))
+            self.assertEqual(run([items[0]])['duplicates'],1)
+            self.assertEqual(run([make('a','withdrawn','')])['hidden'],1)
+            self.assertFalse(core.search(self.db,'new')['unmatched'])
+            self.assertEqual(run([items[0]])['added'],0)
+
+    def test_cli_opt_out_and_review(self):
+        cli=CLI+['--state',str(self.folder)]
+        def run(*args):
+            return json.loads(subprocess.check_output(cli+list(args)))
+        run('create','old','geo','--discard-unmatched')
+        self.assertEqual(core.ingest(self.db,'old',[row('other')],'json','test')['filtered'],{'off_topic':1})
+        core.ingest(self.db,'new',[row('other')],'json','test')
+        self.assertEqual(run('list','new','--status','unmatched')['total'],1)
+        run('review','new','rejected','1','--expected','unmatched')
+        self.assertEqual(run('show','new','1')['history'][0]['previous'],'unmatched')
+
+
+def sample_counts():
+    """Count true inquiries on the default list, all misses, and unrelated default hits."""
+    with (ROOT/'examples/keyword-review.csv').open(encoding='utf-8',newline='') as stream:
+        samples=list(csv.DictReader(stream))
+    results={}
+    for business in ('geo','logistics'):
+        data=[r for r in samples if r['business']==business]
+        db=core.database(':memory:')
+        try:
+            core.create(db,business,core.task_config(PROFILES,business))
+            rows=[dict(row(r['text'],str(i)),language=r['language']) for i,r in enumerate(data)]
+            core.ingest(db,business,rows,'json','synthetic')
+            page=core.search(db,business)
+            hits={int(r['source_id']) for r in page['items']}
+            missed={int(r['source_id']) for r in core.search(db,business,status='unmatched')['items']}
+            inquiries={i for i,r in enumerate(data) if r['inquiry']=='yes'}
+            if not inquiries <= hits | missed:
+                raise AssertionError('A synthetic inquiry was dropped')
+            results[business]={'保留':len(hits & inquiries),'待确认':len(missed),'误收':len(hits-inquiries)}
+        finally:
+            db.close()
+    return results
+
+
+class Keywords(unittest.TestCase):
+    def test_synthetic_counts(self):
+        self.assertEqual(sample_counts(),{k:{'保留':2,'待确认':2,'误收':1} for k in ('geo','logistics')})
+
+
 if __name__ == "__main__":
-    unittest.main()
+    if sys.argv[1:]==['--sample']:
+        print(core.dumps(sample_counts()))
+    else:
+        unittest.main()

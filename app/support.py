@@ -259,7 +259,7 @@ class Batch:
                                 outcome['context_truncated'] = True
                             prepared.append(((record,score,fingerprint),key))
                             counts['would_add'] += 1
-                            outcome.update(outcome='would_add',score=score[0],points=score[1]['points'])
+                            core.preview_add(outcome,score,counts)
                             snippet = record['text'][:160]
                         changes.append((key,revision,identity,turns,None,fingerprint))
                 if reason:

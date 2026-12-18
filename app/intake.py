@@ -370,7 +370,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                 else:
                     first[fingerprint] = n
                     counts['would_add'] += 1
-                    outcome.update(outcome='would_add',score=score[0],points=score[1]['points'])
+                    core.preview_add(outcome,score,counts)
                     prepared.append((assessed,keys[ref]))
                     snippet = record['text'][:160]
             if reason:

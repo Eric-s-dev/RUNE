@@ -618,7 +618,7 @@ class Contracts(unittest.TestCase):
         for t in ("geo", "logistics"):
             core.create(db, t, core.task_config(profiles, t))
             result = core.ingest(db, t, rows, "fixture", "synthetic")
-            self.assertEqual((result["added"], result["filtered"]), (8, dict(off_topic=8)))
+            self.assertEqual((result["added"], result["unmatched"],result["filtered"]), (16,8,{}))
             for name in adapters.DEMO_NAMES:
                 records = core.search(db, t, platform=name)
                 self.assertEqual(records["total"], 1)
@@ -628,7 +628,7 @@ class Contracts(unittest.TestCase):
                 self.assertIn(lookup(name).capability, item["evidence"]["context"])
                 self.assertEqual(item["reasons"]["points"]["topics"], 50)
                 core.review(db, t, [item["id"]], "approved")
-            self.assertEqual(core.ingest(db, t, rows, "fixture", "synthetic")["duplicates"], 8)
+            self.assertEqual(core.ingest(db, t, rows, "fixture", "synthetic")["duplicates"], 16)
             self.assertEqual(core.search(db, t, status="approved")["total"], 8)
 
     def test_mcp_sources_is_read_only_and_accepts_no_file_or_response(self):

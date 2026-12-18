@@ -42,7 +42,7 @@ class Tickets(unittest.TestCase):
         self.db = core.database(':memory:')
         self.addCleanup(self.db.close)
         for task,profile in [('sales','geo'),('other','geo'),('cargo','logistics')]:
-            core.create(self.db,task,core.task_config(PROFILES,profile))
+            core.create(self.db,task,core.task_config(PROFILES,profile,discard_unmatched=True))
 
     def run_batch(self,data,*,task='sales',source='web',basis='synthetic',**params):
         return batch(data).run(self.db,task,source,basis,**params)
@@ -220,7 +220,7 @@ class Tickets(unittest.TestCase):
         self.assertNotIn(marker,'\n'.join(self.db.iterdump()))
 
     def test_turn_order_filtering_and_custom_region(self):
-        cfg = core.task_config(PROFILES,'geo',regions=['SG'],block=['not for sale'],triggers=['quote'])
+        cfg = core.task_config(PROFILES,'geo',regions=['SG'],block=['not for sale'],triggers=['quote'],discard_unmatched=True)
         core.create(self.db,'local',cfg)
         last = dict(BASE,turn='2',message='quote')
         for text,reason in [('GEO not for sale','blocked'),('GEO course hiring','excluded'),
@@ -528,7 +528,7 @@ class Cli(unittest.TestCase):
         self.root = Path(tmp.name)
         self.state = self.root/'state'
         self.command = [*CLI,'--state',str(self.state)]
-        self.invoke('create','sales','geo')
+        self.invoke('create','sales','geo','--discard-unmatched')
 
     def invoke(self,*args,error=None,stdin=b''):
         proc=subprocess.run(self.command+list(args),input=stdin,capture_output=True,cwd=ROOT,timeout=12)
@@ -571,7 +571,7 @@ class Cli(unittest.TestCase):
     def test_logistics_revision_and_snapshot(self):
         self.state = self.root/'cargo'
         self.command[-1] = str(self.state)
-        self.invoke('create','sales','logistics')
+        self.invoke('create','sales','logistics','--discard-unmatched')
         self.check_ticket_flow('logistics','l1',[1,2,3],['可以报价吗'])
 
     def check_ticket_flow(self,business,ref,turns,intent):
