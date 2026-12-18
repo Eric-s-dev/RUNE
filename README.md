@@ -125,6 +125,8 @@ python3 -I -S -B run.py demo geo --channel all
 
 [TED 公告分类检索](docs/ted-search.md)提供独立请求预览与合成演示。一次线上响应在本地分类校验处停止，未导入。默认主程序不联网，独立工具仅在另行确认后请求一个公开结果。
 
+[Instagram 自有评论](docs/connect-instagram.md)与 [YouTube 公开视频连接检查](docs/connect-youtube.md)是独立终端命令，均已实现、待实测。仅在本人确认后读取。凭据不得交给模型。
+
 <a name="browser"></a>
 ## 浏览器选文和授权演练
 

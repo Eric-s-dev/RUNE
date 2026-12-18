@@ -26,7 +26,7 @@ LANGS = ('', '.en', '.ko')
 BASES = ('README', 'docs/guide', 'docs/agents', 'docs/channels', 'docs/browser',
          'docs/browser-access', 'docs/costs', 'docs/host-tests', 'docs/open-data',
          'docs/milestones', 'docs/coverage', 'docs/intake', 'docs/support', 'docs/lifecycle',
-         'docs/title-bridge','docs/ted-search')
+         'docs/title-bridge','docs/ted-search','docs/connect-instagram','docs/connect-youtube')
 BLOCK = re.compile(r'^<!-- example: (\w+) -->\n```(sh|json)\n(.*?)\n```$', re.M | re.S)
 CLI = [sys.executable, '-I', '-S', '-B', str(ROOT / 'run.py')]
 FILES = {'examples/' + f for f in ('items.csv', 'audit.json', 'selection.json',
@@ -330,7 +330,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(readme['fresh'].splitlines()[0],
                          'REVIEW_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"')
         self.assertEqual(readme['verify'].splitlines(), [
-            'python3 -I -S -B tests/'+name+'.py' for name in ('check','offline','contracts','browser','sources','exports','intake','support','lifecycle','titlehost','ted','guides')])
+            'python3 -I -S -B tests/'+name+'.py' for name in ('check','offline','contracts','browser','sources','exports','intake','support','lifecycle','titlehost','ted','connectors','guides')])
         steps = recipes('docs/open-data')['notice'].splitlines()
         self.assertEqual(steps[:2], readme['fresh'].replace('REVIEW_DIR','NOTICE_DIR').splitlines())
         base = 'python3 -I -S -B run.py --state "${NOTICE_DIR:?}" '

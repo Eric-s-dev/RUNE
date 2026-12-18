@@ -80,6 +80,8 @@
 <a name="instagram"></a>
 ### Instagram
 
+[独立命令](connect-instagram.md)支持自有媒体互动审核，待实测。
+
 - **权限**　采用 [Instagram Login](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/comment-moderation/) 的专业账号路径，令牌需覆盖 `instagram_business_basic` 与 `instagram_business_manage_comments`。管理者自有或管理且已加入应用的账号可走 Standard Access，服务外部专业账号需要 Advanced Access。其他登录方式的授权名称不能混用。
 - **地区与配额**　[媒体评论](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-media/comments)每次最多 50 条，仅顶层，不能按时间戳过滤。[平台限流](https://developers.facebook.com/docs/graph-api/overview/rate-limiting/)的非消息接口按应用和应用用户组合，滚动 24 小时为 4800 × 过去 24 小时展示次数。未查到该接口完整地区清单。应用审批、媒体归属、广告关联限制和实际额度均未核实。
 - **本地**　`owned_media_comments` 按 `graph.instagram.com` 的 `/{media_id}/comments` 解析 `id,text,timestamp`，不取用户名或子回复。响应可能不回显媒体 ID，生产时还要校验发起请求的授权上下文。
@@ -94,7 +96,7 @@
 <a name="youtube"></a>
 ### YouTube
 
-- **权限与范围**　[commentThreads.list](https://developers.google.com/youtube/data/reference/rest/v3/commentThreads/list)允许对指定公开视频的公开已发布评论使用 Google 项目 API key。授权请求另列 `youtube.force-ssl`。本程序没有密钥输入和调用能力。`postId` 社区帖子路径处于受限试点，未纳入。
+- **权限与范围**　[commentThreads.list](https://developers.google.com/youtube/data/reference/rest/v3/commentThreads/list)允许对指定公开视频的公开已发布评论使用 Google 项目 API key。授权请求另列 `youtube.force-ssl`。[独立命令](connect-youtube.md)仅核对公开视频状态，未实测。`postId` 社区帖子路径处于受限试点，未纳入。
 - **地区与配额**　该视频查询每页 1–100，默认 20。[配额表](https://developers.google.com/youtube/data/determine_quota_cost?hl=en)列出每页 1 单位。除另列的搜索和上传外，默认项目共用每日 10,000 单位，太平洋时间午夜重置。实际配额、地区和视频是否允许评论需另核实。
 - **本地隔离**　`comment_view` 只校验 [指定视频的顶层评论](https://developers.google.com/youtube/v3/docs/commentThreads)与[纯文本和发布时间](https://developers.google.com/youtube/v3/docs/comments)，忽略回复，处理 `nextPageToken` 和[额度错误](https://developers.google.com/youtube/data/reference/rest/v3/errors)。[开发者政策指南](https://developers.google.com/youtube/terms/developer-policies-guide)对聚合和衍生指标有明确限制。不得据此把评论并入跨平台营销名单。
 
@@ -116,7 +118,7 @@
 
 1. **先审业务场景**　优先验证用户主动提交的自有表单和客服询问，分别核实业务目的、授权文案、行业、注册地、数据流向和撤回方式。为 GEO 和物流分别保留有效、模糊、重复与明确拒绝样本。不得用询价词代替用户同意。已有[本机表单导入与撤回练习](intake.md#desk)和[客服工单修订与重审](support.md#demo)，逐次确认后写入，限制仅在当前库的任务、输入类型、来源和编号范围内生效。同编号的表单和工单须分别撤回。尚未接收线上回调，未验证实际授权、撤销传递或数据删除。
 2. **再审生产读取**　获准后才设计真实传输。授权记录要绑定平台、应用、受控账户、资源、字段、有效期、地区、用途和配额，支持失效与撤销。密钥与模型隔离。回调校验来源、签名、时间窗、重放和解密。就地最小化数据，原始返回不入日志。仅在存储成功后推进游标。上线前验证隔离、删除、到期清理、速率预算及错误停机。不得在受限时切换网页采集。
-3. **单独评估组织采购需求**　[欧盟 TED 公告搜索](https://docs.ted.europa.eu/api/latest/search.html)另有公开再利用说明。已实现[离线 eForms 标题导入](open-data.md)，仅用自制合成 XML 验证。在线交互文档遇人机验证即停止。独立的[分类查询工具](ted-search.md)只在合成数据和本机回环中通过，未执行线上查询。
+3. **单独评估组织采购需求**　[欧盟 TED 公告搜索](https://docs.ted.europa.eu/api/latest/search.html)另有公开再利用说明。已实现[离线 eForms 标题导入](open-data.md)，仅用自制合成 XML 验证。在线交互文档遇人机验证即停止。独立的[分类查询工具](ted-search.md)已有一次线上响应，停在本地分类校验，未导入。
 4. **保留人工边界**　当期不进行账户登录、购买额度、真实查询、SDK 安装、投放、发送或发布。对任何主动联系另行审查，审核通过只代表本地业务判断。不得承诺无风控、无封禁、分钟级发现或成交效果。
 
 ## RSS / Atom 工程预留

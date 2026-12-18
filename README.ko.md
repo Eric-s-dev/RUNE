@@ -125,6 +125,8 @@ python3 -I -S -B run.py demo geo --channel all
 
 별도의 [TED 분류 검색](docs/ted-search.ko.md)에서 요청 미리보기와 가상 실습을 제공합니다. 실제 응답 한 건이 로컬 분류 검사에서 중단되어 가져오지 않았습니다. 기본 프로그램은 오프라인이며 별도 확인 후 공개 결과 한 건만 요청할 수 있습니다.
 
+[Instagram 소유 미디어 댓글](docs/connect-instagram.ko.md)과 [YouTube 공개 영상 확인](docs/connect-youtube.ko.md)은 별도 터미널 명령으로 구현했으며 실제 검증 전입니다. 본인 확인 후에만 읽습니다. 모델에 인증 정보를 제공하지 마세요.
+
 <a name="browser"></a>
 ## 브라우저 선택문과 권한 실습
 

@@ -125,6 +125,8 @@ Xiaohongshu, WeChat, Douyin, Kuaishou, TikTok, Facebook, Instagram and Threads h
 
 The separate [TED category search](docs/ted-search.en.md) provides a request preview and synthetic demo. One live response failed local classification validation. Nothing was imported. The main program stays offline. The utility requires separate confirmation for a single public result.
 
+[Owned Instagram comments](docs/connect-instagram.en.md) and the [YouTube public video check](docs/connect-youtube.en.md) are standalone terminal commands awaiting live verification. Only the operator can confirm a read. Keep credentials away from models.
+
 <a name="browser"></a>
 ## Browser excerpts and the permission demo
 

@@ -4,7 +4,9 @@
 # RUNE 安全政策与数据边界
 
 - 主程序和 MCP 不发起公网请求。独立工具可在显式确认后发起一次公开请求，请先检查许可和保留范围。 **[受限公开标题核对](docs/title-bridge.md)**　可选的 macOS 工具。一次匿名实测返回 `access_denied`，0 条导入。只有回环合成样本成功。
-- [TED 公告分类检索](docs/ted-search.md)提供独立请求预览与合成演示。线上查询未执行。默认主程序不联网，独立工具仅在另行确认后请求一个公开结果。
+- [TED 公告分类检索](docs/ted-search.md)提供独立请求预览与合成演示。一次线上响应在本地分类校验处停止，未导入。默认主程序不联网，独立工具仅在另行确认后请求一个公开结果。
+
+- [Instagram 自有评论](docs/connect-instagram.md)与 [YouTube 公开视频连接检查](docs/connect-youtube.md)是独立终端命令，均已实现、待实测。仅在本人确认后读取。凭据不得交给模型。
 
 - **环境。** 仅在可信、已更新、单用户的本机环境中使用。不要打开来自不可信来源的数据库，不要使用网络挂载目录。示例只含合成材料。其他材料应为获准使用的非个人信息。
 - **保存。** 目录仅本人可访问。SQLite 不提供本项目层面的静态加密、多人权限、默认期限或物理擦除保证。[期限与清除](docs/lifecycle.md)需单独确认，旧副本不受影响。来源链接只作文本。预览、JSON 摘要和完整证据可能保留原文，转入表格前检查公式注入风险。清理练习时也要核对浏览器历史和下载副本。
@@ -22,7 +24,9 @@
 # RUNE security policy and data boundaries
 
 - The main program and MCP make no public requests. A separate utility can send one explicitly confirmed request. Check permission and retention first. **[Restricted public title check](docs/title-bridge.en.md)**　Optional macOS utility. One anonymous attempt returned `access_denied` with zero imports. Only synthetic loopback cases succeeded.
-- The separate [TED category search](docs/ted-search.en.md) provides a request preview and synthetic demo. No production search was run. The main program stays offline. The utility requires separate confirmation for a single public result.
+- The separate [TED category search](docs/ted-search.en.md) provides a request preview and synthetic demo. One live response failed local classification validation. Nothing was imported. The main program stays offline. The utility requires separate confirmation for a single public result.
+
+- [Owned Instagram comments](docs/connect-instagram.en.md) and the [YouTube public video check](docs/connect-youtube.en.md) are standalone terminal commands awaiting live verification. Only the operator can confirm a read. Keep credentials away from models.
 
 - **Environment.** Use a trusted, patched, single-user local machine. Avoid untrusted databases and network mounts. Fixtures are synthetic. Limit other inputs to permitted non-personal material.
 - **Storage.** Keep the state directory private. The project provides no encryption at rest, multi-user access controls, default expiry or guaranteed physical erasure. [Retention and erasure](docs/lifecycle.en.md) require separate confirmation. Old copies remain. Source links are text only. Previews, JSON summaries and full evidence may contain original excerpts. Check for formula injection before loading data into spreadsheets. Include browser history and downloads in cleanup.
@@ -40,7 +44,9 @@ Stop the process on unexpected access, traffic or writes. Use [GitHub private vu
 # RUNE 보안 정책과 데이터 처리 범위
 
 - 기본 프로그램과 MCP는 외부 공개 요청을 보내지 않습니다. 별도 도구로 명시적인 승인 후 한 건을 요청할 수 있습니다. 먼저 권한과 보관 범위를 확인하세요. **[제한된 공개 제목 확인](docs/title-bridge.ko.md)**　선택형 macOS 도구입니다. 익명 조회 한 번에서 `access_denied`가 반환되어 가져온 항목이 없었습니다. 루프백 가상 자료만 성공했습니다.
-- 별도의 [TED 분류 검색](docs/ted-search.ko.md)에서 요청 미리보기와 가상 실습을 제공합니다. 실제 검색은 진행하지 않았습니다. 기본 프로그램은 오프라인이며 별도 확인 후 공개 결과 한 건만 요청할 수 있습니다.
+- 별도의 [TED 분류 검색](docs/ted-search.ko.md)에서 요청 미리보기와 가상 실습을 제공합니다. 실제 응답 한 건이 로컬 분류 검사에서 중단되어 가져오지 않았습니다. 기본 프로그램은 오프라인이며 별도 확인 후 공개 결과 한 건만 요청할 수 있습니다.
+
+- [Instagram 소유 미디어 댓글](docs/connect-instagram.ko.md)과 [YouTube 공개 영상 확인](docs/connect-youtube.ko.md)은 별도 터미널 명령으로 구현했으며 실제 검증 전입니다. 본인 확인 후에만 읽습니다. 모델에 인증 정보를 제공하지 마세요.
 
 - **환경.** 보안 업데이트가 적용된 신뢰할 수 있는 단일 사용자 기기에서만 사용합니다. 신뢰할 수 없는 데이터베이스와 네트워크 마운트는 피합니다. 예시는 가상 데이터입니다. 그 외 자료는 사용 허가를 받은 비개인 정보로 제한합니다.
 - **저장.** 저장 디렉터리는 본인만 접근할 수 있게 유지합니다. 이 프로젝트는 SQLite 저장 데이터 암호화, 다중 사용자 권한, 기본 보관 기간, 물리적 소거 보장을 제공하지 않습니다. [기간 설정과 삭제](docs/lifecycle.ko.md)에는 별도 확인이 필요하며 이전 사본은 남습니다. 출처 링크는 문자열로만 저장합니다. 미리보기, JSON 요약, 전체 기록에 원문 일부가 남을 수 있습니다. 스프레드시트로 옮기기 전에 수식 삽입 가능성을 점검하고 정리 시 브라우저 방문 기록과 다운로드도 확인하세요.
