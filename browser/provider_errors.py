@@ -55,6 +55,9 @@ def youtube_kind(error):
     return None,None
 
 
+REFUSALS={'rate_limited','permission_denied','application_restricted','challenge'}
+
+
 class Failure(core.Problem):
     def __init__(self, kind, details):
         super().__init__(kind)
@@ -66,23 +69,25 @@ def classify(platform,status,data,secret):
     details={}
     kind=None
     if isinstance(error,dict):
-        if secret in core.dumps(data):
-            kind='unsafe_response'
+        # Reject booleans, floats, identifiers and arbitrary numeric strings.
+        for name in ('code','error_subcode'):
+            value=error.get(name)
+            if type(value) is int and 0<=value<=2**31-1:
+                details[name]=value
+        if platform=='instagram':
+            kind=graph_kind(details.get('code'),details.get('error_subcode'))
         else:
-            # Reject booleans, floats, identifiers and arbitrary numeric strings.
-            for name in ('code','error_subcode'):
-                value=error.get(name)
-                if type(value) is int and 0<=value<=2**31-1:
-                    details[name]=value
-            if platform=='instagram':
-                kind=graph_kind(details.get('code'),details.get('error_subcode'))
-            else:
-                kind,reason=youtube_kind(error)
-                if reason:
-                    details['reason']=reason
+            kind,reason=youtube_kind(error)
+            if reason:
+                details['reason']=reason
+        # An echoed credential suppresses all details, never a mandatory stop.
+        if secret in core.dumps(data):
+            details.clear()
+            if kind not in REFUSALS:
+                kind='unsafe_response'
     if status==429:
         kind='rate_limited'
-    elif status==403 and kind not in ('rate_limited','permission_denied','application_restricted','challenge'):
+    elif status==403 and kind not in REFUSALS:
         kind='http_forbidden'
     if not kind:
         kind={401:'invalid_credential',404:'not_found'}.get(

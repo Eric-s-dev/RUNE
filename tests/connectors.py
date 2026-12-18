@@ -295,6 +295,11 @@ class Live(unittest.TestCase):
         self.assertFalse({'code','error_subcode'} & set(bad))
         echo=self.failure('instagram',400,dict(error=dict(code=190,message=self.secret)))
         self.assertEqual(echo['error'],'unsafe_response')
+        for number,sub,kind in [(4,0,'rate_limited'),(190,459,'challenge'),(10,0,'permission_denied')]:
+            failure=self.failure('instagram',400,dict(error=dict(
+                code=number,error_subcode=sub,message=self.secret)))
+            self.assertEqual(failure['error'],kind)
+            self.assertNotIn('code',failure)
         self.assertEqual(self.failure('instagram',429,dict(error=dict(code=190)))['error'],'rate_limited')
 
     def test_bounded_errors_and_http_precedence(self):
