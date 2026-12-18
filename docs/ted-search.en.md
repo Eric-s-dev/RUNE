@@ -2,7 +2,7 @@
 
 # Check one public procurement category
 
-**Status**　The [separate command](../browser/ted_search.py) builds a request, validates a response and can emit a single structured candidate. No production API request was sent. Actual server responses remain unverified. The main program, desk and MCP cannot trigger it. The previous refusal of the [browser title check](title-bridge.en.md) still stands. Do not use this command to look up a restricted page.
+**Status**　The [separate command](../browser/ted_search.py) builds a request, validates a response and can emit a single structured candidate. One live response failed local classification validation. Nothing was imported. Use = for the [CPV tree](https://ted.europa.eu/en/simap/cpv). TED gives 30000000 and 30* as equivalents. No node-only syntax was confirmed. Evidence retains the actual eight-digit match. The main program, desk and MCP cannot trigger it. The previous refusal of the [browser title check](title-bridge.en.md) still stands. Do not use this command to look up a restricted page.
 
 ## Offline demonstration
 
@@ -28,11 +28,11 @@ Expect `network=false`, `added=1`, `duplicates=1` and `score=50`. Export starts 
 
 ## What is verified
 
-- The [official search API](https://docs.ted.europa.eu/api/latest/search.html) permits unauthenticated queries for published notices. The 2026-12-18 KST review covered only documentation, including the [schema](https://api.ted.europa.eu/api-v3.yaml), [query syntax](https://ted.europa.eu/en/help/search-browse), [classification](https://eur-lex.europa.eu/eli/reg/2002/2195/2022-07-10/eng), [notice types](https://docs.ted.europa.eu/eforms/1.15/reference/code-lists/competition.html) and [pagination limits](https://docs.ted.europa.eu/ODS/latest/reuse/search-api.html).
+- The [official search API](https://docs.ted.europa.eu/api/latest/search.html) permits unauthenticated queries for published notices. The 2026-12-18 KST review covered documentation, including the [schema](https://api.ted.europa.eu/api-v3.yaml), [query syntax](https://ted.europa.eu/en/help/search-browse), [classification](https://eur-lex.europa.eu/eli/reg/2002/2195/2022-07-10/eng), [notice types](https://docs.ted.europa.eu/eforms/1.15/reference/code-lists/competition.html) and [pagination limits](https://docs.ted.europa.eu/ODS/latest/reuse/search-api.html).
 
 - `POST /v3/notices/search` is a read-only query. It asks for the latest version, scope `ACTIVE`, type `cn-standard`, first page and at most one notice. Only `publication-number`, `publication-date`, `notice-type` and `classification-cpv` are requested. Returned links are discarded. The evidence URL is built from a validated publication number. The performance location is a search filter only. No buyer geography is inferred. The summary combines category and type. No notice title is requested.
 
-- [Ten synthetic tests](../tests/ted.py) use loopback HTTP to check wire bytes, simulate TLS and network failures, and cover timeouts, unexpected fields, redirects, size limits, replay, approval and export. Production TLS, result order, freshness, regional applicability, coverage, supplier eligibility, contacts and conversion remain unverified.
+- [Synthetic tests](../tests/ted.py) use loopback HTTP to check wire bytes, simulate TLS and network failures, and cover timeouts, unexpected fields, redirects, size limits, replay, approval and export. Result order, freshness, regional applicability, coverage, supplier eligibility, contacts and conversion remain unverified.
 
 ## Separate approval and stop conditions
 

@@ -123,7 +123,7 @@ Xiaohongshu, WeChat, Douyin, Kuaishou, TikTok, Facebook, Instagram and Threads h
 
 **[Restricted public title check](docs/title-bridge.en.md)**　Optional macOS utility. One anonymous attempt returned `access_denied` with zero imports. Only synthetic loopback cases succeeded.
 
-The separate [TED category search](docs/ted-search.en.md) provides a request preview and synthetic demo. No production search was run. The main program stays offline. The utility requires separate confirmation for a single public result.
+The separate [TED category search](docs/ted-search.en.md) provides a request preview and synthetic demo. One live response failed local classification validation. Nothing was imported. The main program stays offline. The utility requires separate confirmation for a single public result.
 
 <a name="browser"></a>
 ## Browser excerpts and the permission demo

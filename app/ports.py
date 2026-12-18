@@ -87,7 +87,7 @@ def sources(platform=None, capability=None):
         eu_title=dict(guide='docs/title-bridge.md',live_verified=False,
                       last_public_attempt='access_denied',mcp_callable=False),
         ted_search=dict(guide='docs/ted-search.md',live_verified=False,
-                        last_public_attempt='not_run',mcp_callable=False,
+                        last_public_attempt='classification_mismatch',mcp_callable=False,
                         fields=['publication-number','publication-date','notice-type','classification-cpv']))
     data['browser'] = dict(manual='selection', handoff='local_attestation_only',
                            automatic_collection=False, social_sites='excluded_from_handoff',

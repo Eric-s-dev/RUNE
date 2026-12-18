@@ -168,6 +168,31 @@ class Search(unittest.TestCase):
         with self.assertRaisesRegex(core.Problem,'synthetic_id_mismatch'):
             ted.project(DATA,SCOPE,synthetic=False)
 
+    def test_cpv_tree_and_local_diagnostic(self):
+        scope=dict(SCOPE,cpv='79340000')
+        def sample(*codes):
+            return dict(DATA,notices=[dict(ITEM,**{'classification-cpv':list(codes)})])
+        row=ted.project(sample('79100000','79341000'),scope,synthetic=True)
+        self.assertIn('79341000',row['text'])
+        self.assertNotIn('79340000',row['text'])
+        profiles=core.decode((ROOT/'examples/tenders.json').read_text())
+        db=core.database(':memory:')
+        self.addCleanup(db.close)
+        core.create(db,'demo',core.task_config(profiles,'tenders'))
+        self.assertEqual(selection.receive(db,'demo',row,'synthetic')['added'],1)
+        with self.assertRaises(core.Problem):
+            ted.project(sample('31000000'),dict(scope,cpv='30000000'),synthetic=True)
+        bad=sample('79300000','79350000')
+        bad['notices'][0]['publication-number']='1-2030'
+        with patch.object(ted,'fetch',return_value=bad),self.assertRaises(core.Problem) as error:
+            ted.execute(scope,confirmed=ted.execute(scope)['scope_digest'],actor='demo',guard_dir=self.root)
+        self.assertEqual(error.exception.diagnostic,dict(count=2,valid=True,same_division=True))
+        journal=(self.root/'eu-title.jsonl').read_text()
+        self.assertIn('validation_failed',journal)
+        self.assertNotIn('79350000',journal)
+        with self.assertRaisesRegex(core.Problem,'cooldown'):
+            ted.execute(SCOPE,confirmed=ted.execute(SCOPE)['scope_digest'],actor='demo',guard_dir=self.root)
+
     def test_confirmation_expiry_audit_and_shared_cooldown(self):
         import eu_title
         plan=ted.execute(SCOPE)

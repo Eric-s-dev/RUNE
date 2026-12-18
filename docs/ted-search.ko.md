@@ -2,7 +2,7 @@
 
 # 공개 조달 분류 한 건 확인하기
 
-**상태**　[별도 명령](../browser/ted_search.py)으로 요청을 구성하고 응답을 검증해 구조화된 후보 한 건을 출력할 수 있습니다. 실제 API 요청은 보내지 않았습니다. 운영 서버의 응답은 미검증입니다. 기본 프로그램, 작업대와 MCP에서는 실행할 수 없습니다. [브라우저 제목 검사](title-bridge.ko.md)의 거부 기록은 여전히 유효합니다. 제한된 페이지를 다시 조회하는 데 사용하지 마세요.
+**상태**　[별도 명령](../browser/ted_search.py)으로 요청을 구성하고 응답을 검증해 구조화된 후보 한 건을 출력할 수 있습니다. 실제 응답 한 건이 로컬 분류 검사에서 중단되어 가져오지 않았습니다. [CPV 트리](https://ted.europa.eu/en/simap/cpv)에 = 기호를 유지합니다. TED 예시에서 30000000과 30*은 같습니다. 해당 노드만 검색하는 전용 구문은 확인하지 못했습니다. 실제 일치한 여덟 자리 코드를 보존합니다. 기본 프로그램, 작업대와 MCP에서는 실행할 수 없습니다. [브라우저 제목 검사](title-bridge.ko.md)의 거부 기록은 여전히 유효합니다. 제한된 페이지를 다시 조회하는 데 사용하지 마세요.
 
 ## 오프라인 실습
 
@@ -28,11 +28,11 @@ python3 -I -S -B run.py --state "${TENDER_DIR:?}" audit rfq
 
 ## 검증 범위
 
-- [공식 검색 API](https://docs.ted.europa.eu/api/latest/search.html)에서 게시된 공고를 인증 없이 조회할 수 있습니다. 2026-12-18 KST 검토는 [API 명세](https://api.ted.europa.eu/api-v3.yaml), [검색 구문](https://ted.europa.eu/en/help/search-browse), [분류](https://eur-lex.europa.eu/eli/reg/2002/2195/2022-07-10/eng), [공고 유형](https://docs.ted.europa.eu/eforms/1.15/reference/code-lists/competition.html)과 [페이지 제한](https://docs.ted.europa.eu/ODS/latest/reuse/search-api.html) 등 문서에 한정했습니다.
+- [공식 검색 API](https://docs.ted.europa.eu/api/latest/search.html)에서 게시된 공고를 인증 없이 조회할 수 있습니다. 2026-12-18 KST 검토는 [API 명세](https://api.ted.europa.eu/api-v3.yaml), [검색 구문](https://ted.europa.eu/en/help/search-browse), [분류](https://eur-lex.europa.eu/eli/reg/2002/2195/2022-07-10/eng), [공고 유형](https://docs.ted.europa.eu/eforms/1.15/reference/code-lists/competition.html)과 [페이지 제한](https://docs.ted.europa.eu/ODS/latest/reuse/search-api.html) 등 문서를 포함했습니다.
 
 - `POST /v3/notices/search`는 읽기 전용입니다. `ACTIVE` 범위의 최신 버전과 `cn-standard` 유형에 한정하며 첫 페이지 한 건만 요청합니다. 요청 필드는 `publication-number`, `publication-date`, `notice-type`, `classification-cpv`입니다. 응답 링크는 버리고 검증한 공고 번호로 근거 URL을 만듭니다. 이행 지역은 검색에만 사용하며 구매자의 위치를 추정하지 않습니다. 제목을 요청하지 않고 분류와 유형으로 요약합니다.
 
-- [가상 테스트 10건](../tests/ted.py)은 루프백 HTTP로 전송 내용을 확인합니다. 인증서, 네트워크 및 시간 초과를 모의 처리하고 추가 필드, 리디렉션, 크기 제한, 재실행, 승인과 내보내기를 검증합니다. 운영 환경의 TLS, 결과 순서, 최신성, 지역 적용 범위, 포괄성, 공급자 자격, 담당자와 전환은 미검증입니다.
+- [가상 테스트](../tests/ted.py)은 루프백 HTTP로 전송 내용을 확인합니다. 인증서, 네트워크 및 시간 초과를 모의 처리하고 추가 필드, 리디렉션, 크기 제한, 재실행, 승인과 내보내기를 검증합니다. 운영 환경의 결과 순서, 최신성, 지역 적용 범위, 포괄성, 공급자 자격, 담당자와 전환은 미검증입니다.
 
 ## 별도 승인과 중지 조건
 

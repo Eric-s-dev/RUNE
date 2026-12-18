@@ -2,7 +2,7 @@
 
 # 检查一个公开采购分类
 
-**状态**　[独立命令](../browser/ted_search.py)可生成请求、验证响应并输出一条结构化候选。本次未向线上发送 API 请求。真实服务器的字段和结果仍待验收。主程序、工作台和 MCP 均不能发起此请求。[浏览器标题核对](title-bridge.md)的单次拒绝记录仍有效。不得用此命令补查受限页面。
+**状态**　[独立命令](../browser/ted_search.py)可生成请求、验证响应并输出一条结构化候选。一次线上响应在本地分类校验处停止，未导入。 按[分类树](https://ted.europa.eu/en/simap/cpv)保留等号查询。官方示例 30000000 等同 30*，未查到只匹配本节点的专用语法。证据保留实际命中的八位码。主程序、工作台和 MCP 均不能发起此请求。[浏览器标题核对](title-bridge.md)的单次拒绝记录仍有效。不得用此命令补查受限页面。
 
 ## 离线演示
 
@@ -28,11 +28,11 @@ python3 -I -S -B run.py --state "${TENDER_DIR:?}" audit rfq
 
 ## 验证边界
 
-- [官方搜索接口](https://docs.ted.europa.eu/api/latest/search.html)允许无需身份验证查询已发布公告。复核[接口定义](https://api.ted.europa.eu/api-v3.yaml)、[查询语法](https://ted.europa.eu/en/help/search-browse)、[采购分类](https://eur-lex.europa.eu/eli/reg/2002/2195/2022-07-10/eng)、[公告类型](https://docs.ted.europa.eu/eforms/1.15/reference/code-lists/competition.html)、[分页限制](https://docs.ted.europa.eu/ODS/latest/reuse/search-api.html)。2026-12-18 KST 仅阅读这些资料。
+- [官方搜索接口](https://docs.ted.europa.eu/api/latest/search.html)允许无需身份验证查询已发布公告。复核[接口定义](https://api.ted.europa.eu/api-v3.yaml)、[查询语法](https://ted.europa.eu/en/help/search-browse)、[采购分类](https://eur-lex.europa.eu/eli/reg/2002/2195/2022-07-10/eng)、[公告类型](https://docs.ted.europa.eu/eforms/1.15/reference/code-lists/competition.html)、[分页限制](https://docs.ted.europa.eu/ODS/latest/reuse/search-api.html)。2026-12-18 KST 已核对上述资料。
 
 - `POST /v3/notices/search` 用于只读查询。仅查 `ACTIVE` 范围的最新版本，公告类型限定 `cn-standard`。第 1 页最多 1 条。只请求 `publication-number`、`publication-date`、`notice-type`、`classification-cpv`。返回链接一律丢弃，证据链接仅由通过校验的公告号构造。履约地区只参与查询，不填充买方所在地。输出将分类和类型整理为摘要，未获取公告标题。
 
-- [十项合成测试](../tests/ted.py)使用本机回环服务检查发送的 HTTP 报文，模拟证书、网络和时限故障，验证额外字段、跳转、超限、重放、审核和导出。没有在生产环境验证 TLS、结果顺序、时效性、地区适用性、覆盖率、供应商资格、联系人或转化。
+- [合成测试](../tests/ted.py)使用本机回环服务检查发送的 HTTP 报文，模拟证书、网络和时限故障，验证额外字段、跳转、超限、重放、审核和导出。没有在生产环境验证 结果顺序、时效性、地区适用性、覆盖率、供应商资格、联系人或转化。
 
 ## 独立审批和停止规则
 

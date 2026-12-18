@@ -10,7 +10,7 @@ import ledger
 from storage import private_directory
 
 SAFE_END = {'verified','filtered','empty','projected'}
-STOP_END = {'scope_changed','challenge','access_denied','redirect','rate_limited','timeout',
+STOP_END = {'validation_failed','scope_changed','challenge','access_denied','redirect','rate_limited','timeout',
             'login_required','host_error','network_error','response_type','too_large','http_error',
             'tls_error','not_found','http_forbidden','http_unauthorized','http_unavailable'}
 

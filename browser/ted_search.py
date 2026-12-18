@@ -162,13 +162,24 @@ def project(result,scope,*,synthetic):
     require(date[:4]==year,'publication_year_mismatch')
     require(item['notice-type']=='cn-standard','unexpected_notice_type')
     codes=item['classification-cpv']
-    require(isinstance(codes,list) and 1<=len(codes)<=256 and all(code(v) for v in codes)
-            and scope['cpv'] in codes,'classification_mismatch')
+    # CPV divisions have two significant digits, even when the second is zero.
+    target=scope['cpv']
+    require(code(target),'invalid_cpv')
+    prefix=target[:max(2,len(target.rstrip('0')))]
+    valid=isinstance(codes,list) and 1<=len(codes)<=256 and all(code(v) for v in codes)
+    matches=[v for v in codes if v.startswith(prefix)] if valid else []
+    if not matches:
+        error=core.Problem('classification_mismatch')
+        error.diagnostic=dict(count=len(codes) if isinstance(codes,list) else None,
+                              valid=bool(valid),same_division=bool(valid and any(
+                                  v.startswith(prefix[:2]) for v in codes)))
+        raise error
+    matched=target if target in matches else matches[0]
     base='https://fixture.example.invalid' if synthetic else 'https://ted.europa.eu'
     # A reference, not a quote or contact. Build the permalink from the ID alone.
     return dict(platform='ted_sample' if synthetic else 'ted_search',
                 source_id='ted-'+year+'-n'+str(int(serial)),
-                text='classification-cpv '+scope['cpv']+' / notice-type cn-standard',
+                text='classification-cpv '+matched+' / cpv-prefix '+prefix+' / notice-type cn-standard',
                 context='TED / publication-date '+date[:10]+(' / synthetic' if synthetic else ''),
                 url=base+'/en/notice/-/detail/'+number)
 
@@ -198,6 +209,7 @@ def execute(scope,*,confirmed=None,actor=None,guard_dir=None,emit=False):
             validate(scope)
             report['network']=True
             data=fetch(scope)
+            report['status']='validation_failed'
             validate(scope)
             return result_for(report,scope,data,synthetic=False,emit=emit)
         except core.Problem as problem:
@@ -246,6 +258,8 @@ if __name__=='__main__':
     except KeyboardInterrupt:
         sys.exit(130)
     except (ValueError,TypeError,KeyError,OSError,OverflowError) as error:
-        print(core.dumps(dict(error=str(error) if isinstance(error,core.Problem)
-                              else 'host_error')),file=sys.stderr)
+        result=dict(error=str(error) if isinstance(error,core.Problem) else 'host_error')
+        if hasattr(error,'diagnostic'):
+            result['diagnostic']=error.diagnostic
+        print(core.dumps(result),file=sys.stderr)
         sys.exit(2)

@@ -1,6 +1,6 @@
 {
   "tenders": {
-    "topics": ["63521000", "79340000"],
+    "topics": ["cpv-prefix 63521", "cpv-prefix 7934"],
     "intent": ["request for a quote", "请报价", "견적 요청"],
     "exclude": []
   }

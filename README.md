@@ -123,7 +123,7 @@ python3 -I -S -B run.py demo geo --channel all
 
 **[受限公开标题核对](docs/title-bridge.md)**　可选的 macOS 工具。一次匿名实测返回 `access_denied`，0 条导入。只有回环合成样本成功。
 
-[TED 公告分类检索](docs/ted-search.md)提供独立请求预览与合成演示。线上查询未执行。默认主程序不联网，独立工具仅在另行确认后请求一个公开结果。
+[TED 公告分类检索](docs/ted-search.md)提供独立请求预览与合成演示。一次线上响应在本地分类校验处停止，未导入。默认主程序不联网，独立工具仅在另行确认后请求一个公开结果。
 
 <a name="browser"></a>
 ## 浏览器选文和授权演练
