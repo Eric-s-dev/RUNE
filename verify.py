@@ -1,5 +1,6 @@
 """Run the local demo acceptance tests with no IDE, login or third-party package."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -120,16 +121,28 @@ def verify(full=False, progress=None):
         return dict(result, reason='untrusted_state_directory')
     with tempfile.TemporaryDirectory(dir=ROOT, prefix='.review.') as folder:
         env = dict(HOME=folder, TMPDIR=folder, LANG='en_US.UTF-8', PATH='/usr/bin:/bin')
-        for name, cases in QUICK.items():
-            row = run_suite(name, [] if full else cases, env)
+        def run(name):
+            home = Path(folder)/name
+            home.mkdir(mode=0o700)
+            return run_suite(name, [] if full else QUICK[name], dict(env,HOME=str(home),TMPDIR=str(home)))
+
+        def record(row):
             result['suites'].append(row)
             if progress:
                 progress(row)
             result['tests'] += row['tests']
             result['skipped'] += row['skipped']
-            if not row['ok']:
-                return result
-    return dict(result, ok=True)
+        if full:
+            with ThreadPoolExecutor(max_workers=5) as pool:
+                for row in pool.map(run, QUICK):
+                    record(row)
+        else:
+            for name in QUICK:
+                row = run(name)
+                record(row)
+                if not row['ok']:
+                    return result
+    return dict(result, ok=all(row['ok'] for row in result['suites']))
 
 
 def main():
@@ -139,7 +152,7 @@ def main():
     args = flags.parse_args()
 
     def progress(row):
-        label = 'OK' if row['ok'] else 'STOP'
+        label = 'OK' if row['ok'] else 'FAIL'
         print(f"{label:4}  tests/{row['suite']}.py   {row['tests']} tests   {row['skipped']} skipped",
               flush=True)
 
