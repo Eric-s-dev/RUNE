@@ -1,5 +1,6 @@
 """Bounded JSON-RPC over stdio, local data only. No file or network tools."""
 import json
+import os
 from pathlib import Path
 import sqlite3
 import storage
@@ -279,4 +280,10 @@ class Server:
                 raw = b''
             reply = self.handle(raw)
             if reply is not None:
-                print(json.dumps(reply,ensure_ascii=True), flush=True)
+                try:
+                    print(json.dumps(reply,ensure_ascii=True), flush=True)
+                except BrokenPipeError:
+                    # Suppress the interpreter's final flush to the disconnected host.
+                    with open(os.devnull,'wb') as sink:
+                        os.dup2(sink.fileno(),sys.stdout.fileno())
+                    return
