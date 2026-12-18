@@ -39,6 +39,7 @@ HINTS = {
     'unknown_task': 'Run tasks to check names or create TASK geo in the selected state.',
     'missing_database': 'Check --state or run create TASK geo to initialize this state.',
     'invalid_header': 'Use unique column names from the input schema. For import use platform, text and source_id or url.',
+    'allow_export_required': 'Use --allow-export together with --allow-export-context.',
     'export_too_large': 'Page with limit and after_id (CLI --limit and --after-id), or narrow filters.',
     'export_item_too_large': 'One item exceeds the byte budget. Omit optional fields or use a local export.',
 
@@ -118,6 +119,7 @@ def checked_path(path):
         raise Problem('unsafe_url') from None
     normalized = unicodedata.normalize('NFKC',decoded)
     require(not re.search(r'[\s\\?#%@]|(?:^|/)\.{1,2}(?:$|/)',normalized)
+            and normalized.count('/')==path.count('/')
             and all(ch.isprintable() for ch in normalized),'unsafe_url')
     return normalized
 
@@ -269,13 +271,16 @@ def record(obj):
 
 def parse(raw, fmt, *, ignore_extra_columns=False):
     if fmt == 'csv':
-        reader = csv.DictReader(io.StringIO(raw, newline=''), strict=True)
-        keys = reader.fieldnames or []
+        reader = csv.reader(io.StringIO(raw, newline=''), strict=True)
+        keys = next(reader,[])
         require(len(set(keys)) == len(keys) and (ignore_extra_columns or set(keys) <= FIELDS), "invalid_header")
         rows = []
         for row in reader:
+            if not row:
+                continue
             require(len(rows) < 500, "invalid_csv")
-            rows.append(row if None not in row and None not in row.values() else None)
+            # Preserve malformed rows in the plan hash even when skipping them.
+            rows.append(dict(zip(keys,row)) if len(row)==len(keys) else row)
     else:
         rows = decode(raw)
         if isinstance(rows, dict):
@@ -569,7 +574,7 @@ def _assess(cfg, items, origin, basis, *, skip=False, ignore=False, strip=False,
     assessed, errors, ignored, changed = [], [], set(), set()
     for i, obj in enumerate(items, 1):
         try:
-            if origin=='csv' and obj is None:
+            if origin=='csv' and not isinstance(obj,dict):
                 raise Problem('invalid_csv',field='columns',expected='one cell per header')
             if ignore and isinstance(obj,dict):
                 ignored.update(column_name(k) for k in obj if k not in FIELDS)
@@ -710,7 +715,10 @@ def checked_import(db, task, items, origin, basis, expected=None, *, strip_query
                 row.update(outcome='would_add', score=scored[0], points=scored[1]['points'])
             report['rows'].append(row)
         # Binds even filtered input, ordering and approval basis without echoing excerpts.
-        plan = digest(['review-import-v2', db.store_id, created, cfg, origin, basis, items, report])
+        payload = ['review-import-v2',db.store_id,created,cfg,origin,basis,items,report]
+        # Invalid rows may contain escaped lone surrogates. Bind their exact
+        # input to the plan without ever sending them to SQLite or stdout.
+        plan = hashlib.sha256(dumps(payload).encode('utf-8','surrogatepass')).hexdigest()
         if not direct:
             if expected is None:
                 return dict(report, plan_id=plan)

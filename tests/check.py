@@ -303,6 +303,7 @@ class Protocol(Db):
         self.server.phase='starting'
         self.server.handle(b'{"jsonrpc":"2.0","method":"notifications/initialized","params":null}')
         self.assertEqual(self.server.phase,'ready')
+        self.assertIn('result',self.rpc('tools/list',_meta=None))
         self.assertFalse(self.server.call(dict(name='list_items',arguments=dict(limit=None)))['isError'])
         self.assertFalse(self.server.call(dict(name='task_info',arguments=None))['isError'])
 
@@ -642,6 +643,8 @@ os.kill(os.getpid(),9)
         for row in replies[:4]:
             self.assertEqual(row['error']['message'],'Request too large')
         self.assertIn('result',replies[-1])
+        ambiguous = b'{"id":1 2,"params":'+nested+b'}'
+        self.assertIsNone(json.loads(self.cmd('mcp','one',data=ambiguous).stdout)['id'])
 
     def test_scoped_previews(self):
         self.assertIn(b'create',self.cmd('preview','missing','codex',code=2).stderr)
@@ -678,6 +681,11 @@ os.kill(os.getpid(),9)
         csv = b'platform,source_id,text,company\nSITE,1,GEO,SECRET\nSITE,2,,SECRET\n'
         self.assertIn(b'invalid_header',self.cmd(*args[:5],'--format','csv',data=csv,code=2).stderr)
         self.assertEqual(json.loads(self.cmd(*args,'--format','csv',data=csv).stdout)['added'],1)
+        malformed = json.dumps([dict(SAMPLE,text='\ud800'),dict(SAMPLE,source_id='other')]).encode()
+        parsed = json.loads(self.cmd(*args,'--dry-run',data=malformed).stdout)
+        self.assertEqual(parsed['skipped_rows'][0]['field'],'text')
+        self.assertEqual(parsed['would_add'],1)
+        self.assertEqual(json.loads(self.cmd(*args,'--expect-plan',parsed['plan_id'],data=malformed).stdout)['added'],1)
 
     def test_previews(self):
         import hosts

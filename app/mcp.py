@@ -135,7 +135,7 @@ def arguments(params, schema):
     properties = schema['properties']
     for key in schema['required']:
         if key not in values:
-            invalid(key,'required',properties[key]['type'])
+            invalid(key,'required',properties[key])
     result = {}
     for key,value in values.items():
         if key not in properties:
@@ -146,7 +146,7 @@ def arguments(params, schema):
             continue
         kind = properties[key]['type']
         if type(value) is not {'integer':int,'string':str,'boolean':bool}[kind]:
-            invalid(key,'wrong type',kind)
+            invalid(key,'wrong type',properties[key])
         result[key] = value
     return result
 
@@ -200,9 +200,13 @@ def oversized_id(chunk, stream):
                 else:
                     quoted = byte==34
                     if quoted:
-                        value_start = len(envelope) if envelope.endswith(b':') else None
-                    if len(stack)<=1 and byte not in b' \r\n\t':
-                        envelope.append(byte)
+                        value_start = len(envelope) if envelope.endswith((b':',b': ')) else None
+                    if len(stack)<=1:
+                        # Never join separate number tokens into an invented ID.
+                        if byte not in b' \r\n\t':
+                            envelope.append(byte)
+                        elif not envelope.endswith(b' '):
+                            envelope.append(32)
         if chunk.endswith(b'\n'):
             break
         chunk = stream.readline(MAX+1)
@@ -313,7 +317,9 @@ class Server:
         return dict(content=[dict(type="text", text=dumps(core.error_detail(code)))], isError=True)
 
     def request(self, method, params):
-        meta = params.get('_meta', {})
+        meta = params.get('_meta')
+        if meta is None:
+            meta = {}
         valid(isinstance(meta, dict))
         modern = PREFIX+'protocolVersion' in meta
         if modern:
