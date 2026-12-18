@@ -180,6 +180,8 @@ class Handoff(State):
             with self.assertRaisesRegex(core.Problem,'reconnect'):
                 browser.invoke('browser_next',{})
             with self.assertRaisesRegex(core.Problem,'reconnect'):
+                flow.operate(peer,TASK,run,'next')
+            with self.assertRaisesRegex(core.Problem,'reconnect'):
                 desk.render(web.db,web.task,{},web.token,web.basis,True)
             self.assertEqual(mcp.Server(self.db,TASK).invoke('item',dict(id=1))['status'],'pending')
             self.assertFalse(peer.execute('SELECT * FROM selections').fetchall())

@@ -115,6 +115,7 @@ def valid(cond):
 
 class Server:
     def __init__(self, db, task, basis='', writable=False, browser_run=None, *, allow_export=False):
+        task = core.SessionTask(db, task)
         details(db, task)
         self.db, self.task, self.basis = db, task, basis
         self.browser_run = browser_run

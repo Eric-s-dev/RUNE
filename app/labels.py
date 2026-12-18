@@ -204,6 +204,8 @@ TEXT = {
     'raw': ('原始字段与审核记录', 'Raw fields and review history', '원본 필드와 검토 이력'),
     'changed': ('已更新 {n} 条本地记录', 'Local records updated · {n}', '로컬 기록 {n}건 변경'),
     'receipt': ('选文处理结果', 'Selection result', '선택문 처리 결과'),
+    'reconnect': ('任务已更换或移除，请重新连接。', 'Task changed or removed. Reconnect to continue.',
+                  '작업이 변경되었거나 삭제되었습니다. 다시 연결하세요.'),
     'invalid': ('请检查筛选条件和记录编号。', 'Check the filters and record ID.', '필터와 기록 번호를 확인하세요.'),
     'conflict': ('请重新读取状态，核对输入后再提交。', 'Refresh the status and check your input before retrying.',
                  '상태를 새로 조회하고 입력값을 확인한 후 다시 시도하세요.'),

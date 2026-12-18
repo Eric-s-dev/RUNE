@@ -95,7 +95,9 @@ class Page(BaseHTTPRequestHandler):
             if u.path == s.prefix+'/export':
                 return self.reply(200,core.dumps(result),'page.json')
             self.reply(200,body)
-        except (ValueError,sqlite3.Error):
+        except (ValueError,sqlite3.Error) as exc:
+            if str(exc) == 'task_changed_reconnect':
+                return self.reply(409,receipt(ui,error='reconnect'))
             self.reply(400,receipt(ui,error='invalid'))
 
     def do_POST(self):
@@ -185,6 +187,8 @@ class Page(BaseHTTPRequestHandler):
                 return self.reply(403,'Disabled')
             self.reply(200,receipt(ui,result,guided=s.guided is not None))
         except (KeyError,ValueError,sqlite3.Error) as exc:
+            if str(exc) == 'task_changed_reconnect':
+                return self.reply(409,receipt(ui,error='reconnect'))
             if authenticated and action and s.intake is not None:
                 code = str(exc) if isinstance(exc,core.Problem) else 'invalid_input_or_storage'
                 status = 409 if code=='plan_changed' else 413 if code=='size_limit' else 400
@@ -261,11 +265,13 @@ class Local(LoopbackServer):
 
 def server(db, task, basis, writable, demo=None, allow_stop=False, allow_export=False, *, guided=None,
            intake=None):
-    core.config(db,task)
+    task = core.SessionTask(db,task)
     core.require(guided is None or (not basis and writable and not demo and not allow_stop and allow_export))
     core.require(intake is None or (isinstance(intake, intake_desk.Session)
                  and intake.db is db and intake.task == task and guided is None and not demo),
                  'invalid_intake_session')
+    if intake is not None:
+        core.require(task.identity == intake.task.identity,'task_changed_reconnect')
     trial = GuidedSample(db,task,guided) if guided is not None else None
     s = Local(('127.0.0.1',0),Page)
     s.demo = demo

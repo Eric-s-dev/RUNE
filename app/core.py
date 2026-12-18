@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import re
+import secrets
 import sqlite3
 import unicodedata
 from contextlib import contextmanager
@@ -402,17 +403,42 @@ def check_intake_links(db,task,ids=None):
     return initialized,cases
 
 
+class SessionTask(str):
+    """Keep SQL and JSON task names unchanged while pinning one session's authority."""
+    def __new__(cls, db, name):
+        with read_snapshot(db):
+            task = super().__new__(cls, tag(name))
+            task.identity = _task_row(db, name, capture=True)[1]
+            return task
+
+
+def _task_row(db, task, *, capture=False):
+    row = db.execute("SELECT config,created,rowid FROM tasks WHERE name=?", (tag(task),)).fetchone()
+    pinned = isinstance(task, SessionTask)
+    require(row, "task_changed_reconnect" if pinned else "unknown_task")
+    identity = None
+    if pinned or capture:
+        # Older stores can lack the creation receipt. Keep the row identity,
+        # timestamp and exact config too, even if two creations share a clock tick.
+        creation = None
+        if ledger.exists(db,'audit_events'):
+            creation = db.execute("SELECT receipt FROM audit_events WHERE task=? AND action='create' "
+                                  "ORDER BY id LIMIT 1",(task,)).fetchone()
+        identity = digest([tuple(row), creation[0] if creation else None])
+        if pinned:
+            require(task.identity == identity, "task_changed_reconnect")
+    return row[0],identity
+
+
 def config(db, task):
-    row = db.execute("SELECT config FROM tasks WHERE name=?", (tag(task),)).fetchone()
-    require(row, "unknown_task")
-    return decode(row[0])
+    return decode(_task_row(db, task)[0])
 
 
 def create(db, task, cfg):
     with db:
         require(db.execute("INSERT OR IGNORE INTO tasks VALUES(?,?,?)",
                            (tag(task), dumps(cfg), stamp())).rowcount, "task_exists")
-        ledger.log(db,task,'create')
+        ledger.log(db,task,'create',receipt=secrets.token_hex(16))
     return details(db, task)
 
 
@@ -458,8 +484,7 @@ def _assess(cfg, items, origin, basis):
 
 
 def _insert(db, task, assessed, origin, basis):
-    if not db.in_transaction:
-        db.execute("BEGIN IMMEDIATE")
+    require(db.in_transaction, 'transaction_required')
     # A SQLite INTEGER PRIMARY KEY alone would reuse the last deleted number.
     next_id = ("(SELECT 1+max(coalesce((SELECT max(id) FROM leads),0),"
                "coalesce((SELECT max(id) FROM erased_leads),0)))"
@@ -485,6 +510,8 @@ def _insert(db, task, assessed, origin, basis):
 
 def ingest_transaction(db, task, items, origin, basis):
     """The caller owns commit and rollback, including its audit writes."""
+    if not db.in_transaction:
+        db.execute('BEGIN IMMEDIATE')
     assessed = _assess(config(db, task), items, origin, basis)
     return _insert(db, task, assessed, origin, basis)
 
@@ -599,7 +626,8 @@ def review(db, task, ids, status, note='', expected='pending'):
     with db:
         if not db.in_transaction:
             db.execute('BEGIN IMMEDIATE')
-        scope,params = ledger.visible(db,tag(task))
+        config(db, task)
+        scope,params = ledger.visible(db,task)
         for id in ids:
             require(db.execute("UPDATE leads SET status=? WHERE task=? AND id=? AND status=?"+scope,
                                [status,task,id,expected]+params).rowcount, "missing_or_stale")

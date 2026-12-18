@@ -11,7 +11,7 @@ import ledger
 import sqlite3
 import time
 
-from core import (Problem, clean, config, decode, digest, dumps, ingest_transaction,
+from core import (SessionTask, Problem, clean, config, decode, digest, dumps, ingest_transaction,
                   instant, require, tag)
 import selection
 from site_policy import BLOCKED, excluded
@@ -119,9 +119,9 @@ def _status(r):
 def start(db, task, policy, confirmed):
     """Operator control only. This function is never exposed as an MCP tool."""
     require(confirmed is True, 'permission_required')
-    config(db, task)
     with db:
         db.execute('BEGIN IMMEDIATE')
+        task = SessionTask(db, task)
         now = now_ms()
         host, expires = scope(policy, task, now)
         active = db.execute("""SELECT * FROM browser_runs WHERE host=?
@@ -135,7 +135,7 @@ def start(db, task, policy, confirmed):
                    VALUES(?,?,?,?,?,?,'ready')""", (run, task, host, dumps(policy), now, expires))
         r = _lookup(db, task, run)
         _log(db, r, now, 'granted', permission_ref=policy['permission_ref'], basis=policy['basis'],
-             scope=digest(policy), url_hash=digest(policy['url']))
+             scope=digest(policy), url_hash=digest(policy['url']), task_identity=task.identity)
         return _status(r)
 
 
@@ -233,7 +233,12 @@ def operate(db, task, run, action, args=None):
     with db:
         db.execute('BEGIN IMMEDIATE')
         now = now_ms()
+        task = SessionTask(db, task)
         r = _lookup(db, task, run)
+        grant = db.execute("SELECT summary FROM browser_events WHERE run=? AND event='granted' LIMIT 1",
+                           (run,)).fetchone()
+        require(grant and decode(grant[0]).get('task_identity',task.identity)==task.identity,
+                'task_changed_reconnect')
         p = decode(r['policy'])
         _expire(db, r, now)
         if action == 'audit':

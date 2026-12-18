@@ -56,7 +56,7 @@ class Session:
         self.kind = kind
         intake.source_name(source)
         selection.excerpt(basis,240)
-        core.config(db,task)
+        task = core.SessionTask(db,task)
         if synthetic:
             require(db.execute('PRAGMA database_list').fetchone()[2] == ''
                     and source == 'web' and basis == 'synthetic', 'invalid_sample')
