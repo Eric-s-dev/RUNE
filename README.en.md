@@ -11,7 +11,7 @@ RUNE helps sales teams turn inquiries they have permission to use into a shortli
 | Import CSV files, remove duplicates and filter by industry terms | Sign in to platforms or monitor comments |
 | Check the original, review each lead and export approved summaries | Predict conversions or contact leads |
 ## Install in your agent
-Use macOS or Linux with `python3` 3.9 or later and SQLite available to your app. Pick one app and run its commands in a terminal. GitHub installation requires the plugin files to be merged into `main`.
+Use macOS or Linux with `python3` 3.9 or later and SQLite available to your app. Pick one app and run its commands in a terminal.
 
 **Claude Code**
 <!-- example: installClaude -->
@@ -47,7 +47,7 @@ agy plugin list --json
 ```
 Look for an enabled `rune` entry. Restart the app, review any trust prompts and ask “Use RUNE to call `list_tasks`.” A response with a list, even an empty one, confirms the connection.
 
-On 2026-12-19 the project coordinator saw `plugin:rune:rune … ✔ Connected` in Claude Code with an isolated configuration and a local archive. Codex 0.178.0 listed 6 plugin tools. Antigravity installed and registered the plugin. Its connection is unverified. [Test details](docs/host-tests.en.md#observe)
+Installation was tested on 2026-12-19 with isolated settings. Claude Code showed `plugin:rune:rune … ✔ Connected`. Codex 0.178.0 listed 6 plugin tools. Antigravity installed and registered the plugin. Its connection is unverified. [Test details](docs/host-tests.en.md#observe)
 
 - “Create a cross-border logistics task called cargo. Keep unmatched inquiries.”
 - “Preview the inquiries I supply. Count duplicates and unmatched items, then wait for me.”
@@ -104,7 +104,7 @@ Use authorized, nonpersonal data. Remove contact details. Save as UTF-8 CSV with
 | `bio` | No | Nonpersonal description, 200 | `team` |
 | `author_ref` | No | Lowercase ASCII letter first, then lowercase letters, digits, underscores or hyphens, 40 | `team-a` |
 
-Save this practice file as `trial.csv`. Use one terminal and fresh task names. These IDs assume an empty database. For existing stores, check the list and substitute the actual IDs. `--user-state` shares the plugin database. For real data replace `synthetic` with your permission reference.
+Save this practice file as `trial.csv`. Use one terminal and fresh task names. These IDs assume an empty database. For existing stores, check the list and substitute the actual IDs. `--user-state` shares the plugin database, so practice records stay there. For real data, create a separate task and replace `synthetic` with your permission reference.
 <!-- example: trial -->
 ```csv
 platform,source_id,text
@@ -160,7 +160,7 @@ echo "${BACKUP:?}"
 ```
 Starting empty, the backup contains 2 tasks, 4 records and 1 review. It excludes grants. Updates and uninstall keep `local.sqlite` and `plugin-grants.json`. Reinstalling restores grants. To erase everything, close the apps, verify the location and delete only your `rune` data folder. Remove inputs, backups and exports separately. [Updates and migration](docs/agents.en.md#plugins)
 ## Troubleshooting
-- **Windows** Native Windows lacks the required POSIX permissions. WSL is untested.
+- **Windows** Not supported. RUNE relies on macOS and Linux file permissions. WSL is untested.
 - **Missing or old Python** Check `python3 --version`. Put Python 3.9 or later with SQLite on the app’s `PATH` and restart.
 - **Missing tools** Check registration, enabled status and trust prompts. Restart the app. Antigravity connectivity remains unverified.
 - **Empty list** Check task, storage location, filters and unmatched items. Demo records disappear on exit.
