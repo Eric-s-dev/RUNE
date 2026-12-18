@@ -52,6 +52,21 @@ The optional `config.intent_ignore` in `task_info` lists intent exceptions. `ite
 
 - All five tool lists describe fixed choices and integer bounds. Four hints appear from [2025-03-26](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-03-26/schema.json) onward. [2024-11-05](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2024-11-05/schema.json) omits annotations. Even browser status and audit may expire grants. Keep permission checks independent of hints. Copyable previews flag the untested configuration on stderr and print only the fragment on stdout.
 
+## Connect, check and remove MCP
+
+Temporary configurations verified registration, recognition and removal for the four CLIs below. Other hosts remain untested for this cycle. Recognition confirms a configuration entry. See the separate tool call results below.
+
+1. From the source root run `python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales generic`. Replace `sales` with an existing task. Check that `local_review` is unused and preserve other entries. Replace `COMMAND ARGS` below with the preview's `command` and each element of `args`, quoted separately and in order to preserve spaces.
+2. Connect and check the name, executable and task. Leave approval to the user. End the old session before reconnecting.
+3. Remove the entry in the same scope and repeat the check to confirm it is gone. Keep the task database.
+
+| Host | Connect | Check | Remove |
+| --- | --- | --- | --- |
+| Codex | `codex mcp add local_review -- COMMAND ARGS` | `codex mcp get local_review` | `codex mcp remove local_review`. The original temporary configuration was restored |
+| Claude Code | Merge the preview's `mcpServers.local_review` into the project's `.mcp.json` | `claude mcp get local_review` | Remove only the added entry |
+| Cursor Agent | Merge the same entry into `~/.cursor/mcp.json` | `cursor-agent mcp list`. First use requires user approval | Remove only the added entry |
+| Antigravity | `agy mcp add local_review -- COMMAND ARGS` | `agy mcp list` | `agy mcp remove local_review`. The temporary configuration file remained with an empty `mcpServers` object |
+
 ## Host configuration matrix
 
 The table follows public vendor documentation. Use the exact identifier in the first column. In [isolated tests of three CLIs](host-tests.en.md), Cursor Agent discovered four tools in a disposable home, Claude Code awaited approval and Codex reported a managed preferences error during discovery. A separately authorized online test followed. On 2026-12-18 KST, Codex CLI `0.178.0` made three read-only calls itself in one ephemeral model session using synthetic data only.

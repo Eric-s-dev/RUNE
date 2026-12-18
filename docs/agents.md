@@ -52,6 +52,21 @@
 
 - 五版工具清单都列出固定选项和整数范围。从 [2025-03-26](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-03-26/schema.json) 起提供四项行为提示，[2024-11-05](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2024-11-05/schema.json) 省略注解。浏览器状态和审计也可能使过期授权失效。提示不能代替权限检查。可粘贴的预览会在标准错误流提示该配置未经实测，标准输出只含片段。
 
+## 接入、确认和移除 MCP
+
+四个 CLI 均在临时配置里验证过添加、识别和移除。其他宿主的插拔未实测。配置识别只说明宿主找到了这一项，业务调用另见下方记录。
+
+1. 在源码目录运行 `python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales generic`，把 `sales` 换成已有任务名。确认没有同名的 `local_review`，保留其他配置。下表的 `COMMAND ARGS` 要换成预览的 `command` 和逐个引用的 `args` 参数，保留顺序和路径中的空格。
+2. 按表接入并核对名称、程序和任务。首次批准由本人决定。需要重连时先退出原会话。
+3. 在相同作用域移除后重新执行确认命令，检查该项已消失。不要删除任务库。
+
+| 宿主 | 接入 | 确认 | 移除 |
+| --- | --- | --- | --- |
+| Codex | `codex mcp add local_review -- COMMAND ARGS` | `codex mcp get local_review` | `codex mcp remove local_review`。临时配置恢复原样 |
+| Claude Code | 将预览中的 `mcpServers.local_review` 合并到项目 `.mcp.json` | `claude mcp get local_review` | 仅移除刚添加的条目 |
+| Cursor Agent | 将同一条目合并到 `~/.cursor/mcp.json` | `cursor-agent mcp list`。首次使用需要用户批准 | 仅移除刚添加的条目 |
+| Antigravity | `agy mcp add local_review -- COMMAND ARGS` | `agy mcp list` | `agy mcp remove local_review`。临时配置文件仍在，`mcpServers` 为空 |
+
 ## 宿主配置矩阵
 
 下表按官方资料整理。预览参数必须使用左栏标识。另见[三款 CLI 的隔离实测](host-tests.md)，其中 Cursor Agent 在一次性用户目录发现四个工具，Claude Code 等待批准，Codex 在工具发现前报告托管偏好错误。另一次获准联网的测试中，2026-12-18 KST，Codex CLI `0.178.0` 在一次临时模型会话中自行完成了 3 次合成数据只读调用。

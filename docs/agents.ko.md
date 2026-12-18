@@ -52,6 +52,21 @@
 
 - 다섯 버전 모두 도구 목록에 선택값과 정수 범위를 표시합니다. [2025-03-26](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-03-26/schema.json)부터 네 가지 동작 힌트를 제공하며 [2024-11-05](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2024-11-05/schema.json)에서는 생략합니다. 브라우저 상태와 감사 조회도 만료된 권한을 종료할 수 있습니다. 힌트와 별도로 권한을 확인하세요. 복사 가능한 설정은 미검증 경고를 표준 오류에 표시하고 표준 출력에는 설정만 보냅니다.
 
+## MCP 연결, 확인 및 제거
+
+아래 네 CLI에서 임시 설정으로 추가, 인식, 제거를 확인했습니다. 다른 호스트의 연결 및 제거는 검증하지 않았습니다. 설정 인식은 호스트가 항목을 찾았다는 의미입니다. 도구 호출 결과는 아래 기록을 참고하세요.
+
+1. 소스 루트에서 `python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales generic`을 실행합니다. `sales`를 기존 작업 이름으로 바꾸세요. `local_review`가 이미 있는지 확인하고 다른 설정은 유지합니다. 표의 `COMMAND ARGS`를 미리보기의 `command`와 `args`의 각 인수로 바꿉니다. 순서와 경로 공백을 유지하도록 각각 따옴표로 묶습니다.
+2. 연결한 뒤 이름, 실행 파일, 작업을 확인합니다. 최초 승인은 사용자가 결정합니다. 다시 연결하기 전에 이전 세션을 종료하세요.
+3. 같은 범위에서 제거하고 확인 명령을 다시 실행해 항목이 사라졌는지 확인합니다. 작업 데이터베이스는 유지하세요.
+
+| 호스트 | 연결 | 확인 | 제거 |
+| --- | --- | --- | --- |
+| Codex | `codex mcp add local_review -- COMMAND ARGS` | `codex mcp get local_review` | `codex mcp remove local_review`. 임시 설정이 원래대로 복원됨 |
+| Claude Code | 미리보기의 `mcpServers.local_review`를 프로젝트 `.mcp.json`에 병합 | `claude mcp get local_review` | 추가한 항목만 삭제 |
+| Cursor Agent | 같은 항목을 `~/.cursor/mcp.json`에 병합 | `cursor-agent mcp list`. 최초 사용 시 사용자 승인 필요 | 추가한 항목만 삭제 |
+| Antigravity | `agy mcp add local_review -- COMMAND ARGS` | `agy mcp list` | `agy mcp remove local_review`. 빈 `mcpServers` 객체가 있는 임시 설정 파일이 남음 |
+
 ## 호스트별 설정표
 
 공개 공식 문서에 따른 후보입니다. 첫 열의 식별자를 그대로 사용하세요. [CLI 3종 격리 테스트](host-tests.ko.md)에서 Cursor Agent는 임시 홈에서 도구 4개를 발견했고 Claude Code는 승인 대기, Codex는 도구 검색 중 관리 환경설정 오류가 발생했습니다. 이후 별도 승인으로 온라인 검사를 진행했습니다. 2026-12-18 KST에 Codex CLI `0.178.0`가 임시 모델 세션 한 번에서 합성 데이터만으로 읽기 전용 도구를 직접 3회 호출했습니다.
