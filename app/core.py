@@ -35,6 +35,9 @@ def validating(name, expected):
 TIME_FORMAT = 'ISO 8601 with seconds and UTC offset, e.g. 2026-01-01T00:00:00Z'
 URL_FORMAT = 'HTTPS without query, fragment or @ account. Use source_id instead or preview eligible queries with --strip-query.'
 HINTS = {
+    'workspace_only': 'Omit TASK for workspace creation or inline import.',
+    'task_required': 'Supply TASK before --ephemeral or --browser-run.',
+    'ephemeral_required': 'Use --discard-unmatched only with mcp TASK --ephemeral geo or logistics.',
     'unknown_business': 'Choose geo or logistics, or supply --profiles with a matching business key.',
     'unknown_task': 'Run tasks to check names or create TASK geo in the selected state.',
     'missing_database': 'Check --state or run create TASK geo to initialize this state.',
@@ -101,6 +104,7 @@ def digest(x):
     return hashlib.sha256(dumps(x).encode()).hexdigest()
 
 
+SEOUL = re.compile(r'(?<![a-z0-9_-])02-[0-9]{3}-[0-9]{4}(?![a-z0-9_])')
 PHONE = re.compile(r'\d(?:[ .()-]{0,3}\d){9}')
 PRODUCT = re.compile(r'(?:(?<![a-z0-9])ht?s(?:[ -]?code)?|海关编码|税则号|商品编码|품목\s*코드|세번부호)'
                      r'\s*[:#]?\s*[0-9]{10}(?![ .()-]{0,3}\d)')
@@ -132,7 +136,7 @@ def possible_number(text):
         if re.search(r'\d *- *$',prefix) or PHONE.search(prefix+endpoint):
             return match[0]
         return ' / '
-    return bool(PHONE.search(QUANTITY.sub(quantity,value)))
+    return bool(SEOUL.search(value) or PHONE.search(QUANTITY.sub(quantity,value)))
 
 
 def check_numbers(text):

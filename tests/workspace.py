@@ -24,9 +24,9 @@ import selection
 import support
 
 PROFILES = core.decode((ROOT/'profiles.json').read_text(encoding='utf-8'))
-DATES = ['ready 2026-05-14 10:00','window 2026.01.05 - 2026.02.10',
+DATES = ['SKU A02-123-4567B','SKU-02-123-4567','02-123 kg','02-12-2026','ready 2026-05-14 10:00','window 2026.01.05 - 2026.02.10',
          '1200-1500 2000-2500 kg','2028-02-29 12:30','2026-05-01 - 2026-05-30']
-PHONES = ['13812345678','138 1234 5678','010-1234-5678','+82 10 1234 5678']
+PHONES = ['02-123-4567','13812345678','138 1234 5678','010-1234-5678','+82 10 1234 5678']
 
 
 def row(text, ident='a'):
@@ -87,6 +87,16 @@ class Workspace(unittest.TestCase):
         self.folder = Path(tmp.name)/'new'
         self.path = self.folder/'local.sqlite'
         self.cli = CLI+['--state',str(self.folder)]
+
+    def test_mode_hints(self):
+        for code,flags in [('workspace_only',['demo','--allow-create']),
+                           ('task_required',['--ephemeral','geo']),
+                           ('ephemeral_required',['--discard-unmatched'])]:
+            result = subprocess.run(self.cli+['mcp',*flags],capture_output=True)
+            self.assertEqual(result.returncode,2)
+            message = json.loads(result.stderr)
+            self.assertEqual(message['error'],code)
+            self.assertTrue(message.get('hint'))
 
     @contextmanager
     def session(self,*flags):
