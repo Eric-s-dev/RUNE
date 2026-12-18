@@ -50,6 +50,25 @@ class Tickets(unittest.TestCase):
         p = self.run_batch(data,**params)
         return self.run_batch(data,expected=p['plan_id'],confirm_holds=True,confirm_updates=True,**params)
 
+    def test_logistics_quote_questions_keep_context_and_permission_separate(self):
+        def plan(*rows):
+            return self.run_batch(list(rows),task='cargo')['rows'][0]
+        for text in ('海运到釜山可以报价吗？','去新加坡的货代能报价吗？','国际物流可以给个报价吗',
+                     '海运到温哥华能给个报价吗？','跨境运输请报价'):
+            with self.subTest(text=text):
+                ticket=dict(BASE,message=text)
+                self.assertEqual(plan(ticket)['score'],100)
+                self.assertEqual(plan(dict(ticket,permission='unknown'))['reason'],'unknown')
+                self.assertEqual(plan(dict(ticket,permission='declined'))['reason'],'declined')
+        for text in ('海运报价已收到，谢谢','货代可以报价。','整理上月的国际物流报价'):
+            self.assertEqual(plan(dict(BASE,message=text))['score'],50)
+        ask=dict(BASE,message='可以报价吗？',turn='3')
+        self.assertEqual(plan(ask)['reason'],'off_topic')
+        topic=dict(BASE,message='跨境运输')
+        self.assertEqual(plan(topic,ask)['score'],80)
+        self.assertEqual(plan(dict(topic,role='staff'),ask)['reason'],'off_topic')
+        self.assertEqual(plan(dict(topic,message='海运已解决'),ask)['reason'],'excluded')
+
     def test_both_industries_and_evidence(self):
         for task,ref,turns,expected_topic in [('sales','g1',[1,3],'ai search'),
                                                ('cargo','l1',[1,2],'跨境运输')]:
@@ -490,6 +509,15 @@ class Cli(unittest.TestCase):
             self.assertIn(option,' '.join(p.stdout.split()))
 
     def test_full_flow_and_snapshot(self):
+        self.check_ticket_flow()
+
+    def test_logistics_revision_and_snapshot(self):
+        self.state = self.root/'cargo'
+        self.command[-1] = str(self.state)
+        self.invoke('create','sales','logistics')
+        self.check_ticket_flow()
+
+    def check_ticket_flow(self):
         db = self.state/'local.sqlite'
         before = hashlib.sha256(db.read_bytes()).digest()
         plan = self.sample('cases')
@@ -513,6 +541,12 @@ class Cli(unittest.TestCase):
         self.assertEqual(self.invoke('export','sales')['total'],0)
         item = self.invoke('show','sales','4')
         self.assertEqual((item['support']['revision'],item['score'],item['status']),(2,100,'pending'))
+        if item['evidence']['source_id']=='l1':
+            self.assertEqual(item['support']['customer_turns'],[1,2,3])
+            self.assertEqual(item['reasons']['intent'],['可以报价吗'])
+        else:
+            self.assertEqual(item['evidence']['source_id'],'g1')
+            self.assertEqual(item['support']['customer_turns'],[1,3,4])
         self.assertEqual(self.sample('cases')['filtered']['stale_revision'],2)
         self.invoke('review','sales','approved','4')
         stop = self.sample('case-withdrawals')

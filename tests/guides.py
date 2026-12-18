@@ -152,7 +152,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(blocks['quickCheck'], 'python3 -I -S -B verify.py')
         names = [Path(shlex.split(line)[-1]).stem for line in blocks['verify'].splitlines()]
         self.assertEqual(names, list(verify.QUICK))
-        self.assertEqual(sum(map(len, verify.QUICK.values())), 33)
+        self.assertEqual(sum(map(len, verify.QUICK.values())), 37)
         for name, cases in verify.QUICK.items():
             tree = ast.parse((ROOT/'tests'/(name+'.py')).read_text('utf-8'))
             methods = {f'{cls.name}.{m.name}' for cls in tree.body if isinstance(cls, ast.ClassDef)

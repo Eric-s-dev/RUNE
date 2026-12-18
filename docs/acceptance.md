@@ -26,9 +26,9 @@ python3 -I -S -B tests/guides.py
 | [sources.py](../tests/sources.py) | 16 | OK |
 | [exports.py](../tests/exports.py) | 20 | OK |
 | [intake.py](../tests/intake.py) | 29 | OK |
-| [support.py](../tests/support.py) | 28 | OK |
+| [support.py](../tests/support.py) | 30 | OK |
 | [guides.py](../tests/guides.py) | 26 | OK |
-| **Total** | **233** | **OK** |
+| **Total** | **235** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录

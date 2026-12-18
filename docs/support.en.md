@@ -28,7 +28,7 @@ Open the full loopback URL printed in the terminal on this computer. Keep its te
 3. **Revised requests**　Return to ticket intake and preview [case-updates.csv](../examples/case-updates.csv). The impact panel should show 1 replacement, previously approved. Confirm replacement. #1 leaves the queue and #4 enters with score 100, pending review. The approved export is empty. Approve #4.
 4. **Permission withdrawn**　Return and preview [case-withdrawals.csv](../examples/case-withdrawals.csv). Confirm holds for both references. This task hides 1 record, leaving 2 and no approvals. Preview the initial file again to see 0 additions. Press `Ctrl+C` to exit.
 
-Repeat with logistics. The separate task selects `l1`, `l2` and `l3` in place of `g1`, `g2` and `g3` in GEO. Both sets score 80, 100 and 50 in insertion order. Regions come from the input. RUNE does not infer location.
+Use the next command for logistics. Tickets `l1`, `l2` and `l3` correspond to `g1`, `g2` and `g3` in GEO. In insertion order both sets start at 80, 100 and 50. Logistics #1 earns 80 from turns 1 and 2 about cross-border shipping and charges. The final turn of revision 2 asks for a sea freight quote to Busan. It matches both topic and intent, so #4 scores 100. A simple Chinese acknowledgement of a sea freight quote matches only the topic for 50. Regions come from the input. RUNE does not infer location.
 
 <!-- example: supportCargo -->
 ```sh

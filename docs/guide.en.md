@@ -56,6 +56,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" import lane examples/items.csv
 
 Of 5 inputs, 2 fail the region filter, 1 lacks a trigger and 2 enter the queue. Region and language are independent. The tool uses the supplied region and does not infer it from IP addresses. Repeating `--region` accepts any listed region. Records missing a region fail an active region filter.
 
+The logistics example treats explicit Chinese requests such as “可以报价吗” as intent. Earlier customer turns can supply context. Staff replies cannot add points. Updates to `profiles.json` affect new tasks only. Use `info` to inspect a saved task’s rules and leave the existing database intact.
+
 ### Define a custom profile
 
 Here is the complete [examples/audit.json](../examples/audit.json). To adapt it, keep all three fields in a separate private file and pass its path with `--profiles`.
