@@ -1,5 +1,7 @@
 """Describe executable offline contracts separately from live access."""
 import adapters
+import intake
+import support
 from notice import SPDX
 from core import Problem, require
 
@@ -49,7 +51,23 @@ for name in adapters.NAMES:
 
 
 def sources(platform=None, capability=None):
-    data = dict(connected=[], network=False, inputs=["csv", "json", "selection", "rss_file", "atom_file", "ted_eforms_file"])
+    data = dict(connected=[], network=False,
+                inputs=["csv", "json", "selection", "rss_file", "atom_file", "ted_eforms_file",
+                        "form_file", "support_file"])
+    # A capability marker also distinguishes development snapshots with the
+    # same version number. Only a local operator can commit intake batches.
+    data['local_intake'] = dict(
+        schema='rune.intake.v1', formats=['csv','tsv','json'], max_rows=intake.MAX_ROWS,
+        max_bytes=intake.LIMIT, write_interfaces=['cli','desk'], mcp_intake=False,
+        preview_required=True, holds=sorted(intake.HOLD), hold_confirmation='--confirm-holds',
+        scope=['store','task','kind','source','reference'],
+        kinds=dict(
+            form=dict(headers=[intake.DEFAULT[key] for key in intake.FIELDS],
+                      reference='submission_ref', guide='docs/intake.md'),
+            support=dict(headers=list(support.FIELDS),reference='ticket_ref',
+                         roles=['customer','staff','system'], scored_roles=['customer'],
+                         full_revision=True, update_confirmation='--confirm-updates',
+                         guide='docs/support.md')))
     # One policy for the entire distribution, independent of vendor entitlements.
     data['access'] = dict(license=SPDX, project_fee=0, platform_paywall=False,
                           project_registration_required=False, offline_api_key_required=False,

@@ -18,6 +18,8 @@ Use Python 3.9 or later with SQLite on a POSIX system. Tested on macOS. [Downloa
 
 **Version note**　The clone and download point to the public branch. The `intake-demo` and `doctor` commands below require the 0.2.0 development sources. Check with `python3 -I -S -B run.py --version`.
 
+Several development snapshots share `0.2.0`. Before opening a ticket store, run `python3 -I -S -B run.py intake --help` and look for `--kind {form,support}`. Then run `python3 -I -S -B run.py sources` and check `local_intake.schema` equals `rune.intake.v1`. If either check fails, stop. Keep the store and backups intact and use source containing both features.
+
 <!-- example: clone -->
 ```sh
 git clone https://github.com/Eric-s-dev/RUNE.git

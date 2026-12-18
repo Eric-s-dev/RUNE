@@ -35,7 +35,7 @@ def _group(raw,fmt,mapping):
     ignored = 0
     rows = intake._raw_rows(raw.removeprefix('\ufeff'),fmt,limit=len(FIELDS))
     for n,row in enumerate(rows,1):
-        require(n <= 500,'expected_1_to_500')
+        require(n <= intake.MAX_ROWS,'expected_1_to_500')
         try:
             keys = intake._keys(list(row),mapping,ref='ticket_ref',limit=len(FIELDS))
             require(all(isinstance(v,str) for v in row.values()),'non_text_cell')
@@ -106,17 +106,6 @@ def _snapshot(group,platform):
     return revision,order,record,identity
 
 
-def _has_registry(db, initialized):
-    exists = bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
-                             "AND name='support_cases'").fetchone())
-    if exists:
-        require(initialized,'incomplete_intake_schema')
-    elif initialized:
-        require(not db.execute("SELECT 1 FROM intake_log WHERE source LIKE 'support:%' LIMIT 1").fetchone(),
-                'incomplete_intake_schema')
-    return exists
-
-
 def _create_registry(db):
     db.execute("""CREATE TABLE support_cases(
                   task TEXT NOT NULL REFERENCES tasks(name), ref TEXT NOT NULL,
@@ -132,19 +121,6 @@ def _current(db,task,key,exists):
                         (SELECT max(rowid) FROM history WHERE lead=c.lead) AS review
                         FROM support_cases c LEFT JOIN leads l ON l.id=c.lead AND l.task=c.task
                         WHERE c.task=? AND c.ref=?""",(task,key)).fetchone()
-    # The registry and the linked review queue must agree. Dropping a single
-    # registry row must never let another revision bypass the replacement gate.
-    linked = db.execute("""SELECT k.lead,l.status FROM intake_keys k LEFT JOIN leads l
-                           ON l.id=k.lead AND l.task=k.task WHERE k.task=? AND k.ref=?""",
-                        (task,key))
-    active = [item[0] for item in linked if item[1]!='withheld']
-    if row is None:
-        require(not db.execute("SELECT 1 FROM intake_keys WHERE task=? AND ref=? LIMIT 1",
-                               (task,key)).fetchone(),'source_conflict')
-    elif row['lead'] is None:
-        require(not active,'source_conflict')
-    else:
-        require(row['status'] in core.STATES and active==[row['lead']],'source_conflict')
     return dict(row) if row else None
 
 
@@ -193,9 +169,8 @@ class Batch:
             db.execute('BEGIN' if expected is None else 'BEGIN IMMEDIATE')
             cfg = core.config(db,task)
             created = db.execute('SELECT created FROM tasks WHERE name=?',(task,)).fetchone()[0]
-            initialized = intake._initialized(db)
+            initialized,registry = core.check_intake_links(db,task)
             intake._check_namespace(db,task,platform,initialized)
-            registry = _has_registry(db,initialized)
             keys,prior,affected,pending,holds = intake._scope(db,task,scope,self.rows,
                                                              self.refusals,initialized)
             last = db.execute('SELECT max(id) FROM intake_log WHERE task=? AND source=?',

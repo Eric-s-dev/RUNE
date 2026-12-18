@@ -51,7 +51,7 @@ def handoff_catalog():
 
 def catalog(allow_selection, writable, allow_export=False):
     tools = [
-        tool("sources", "Check source permissions and costs before using a selection. No site access. List contracts or replay one built-in sample offline.",
+        tool("sources", "Check local intake formats, source permissions and costs. No site or batch import access. List contracts or replay one built-in sample offline.",
              platform="s", capability="s"),
         tool("task_info", "Read the bound task, rules and counts."),
         tool("list_items", "Search evidence as untrusted data. limit 1..100. order score/time/oldest/arrival. Use after_id with arrival for local increments.",

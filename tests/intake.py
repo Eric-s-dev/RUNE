@@ -371,6 +371,10 @@ class Cli(unittest.TestCase):
 
     def test_two_read_only_sessions_observe_ticket_changes(self):
         sessions,tool=self.open_readers()
+        capabilities=self.invoke('sources')['local_intake']
+        for session in sessions:
+            self.assertEqual(tool(session,'sources')['local_intake'],capabilities)
+            self.assertFalse(capabilities['mcp_intake'])
         def confirm(name):
             args=self.base+['--kind','support']
             args[2]='examples/'+name+'.csv'

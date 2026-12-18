@@ -6,6 +6,8 @@
 
 로컬 개발판 `0.2.0`은 가상 자료만으로 검증했습니다. SQLite가 포함된 Python 3.9 이상, UTF-8 터미널과 zsh 또는 Bash를 사용해 소스 루트에서 실행하세요. 별도 설치, 로그인, 키가 필요 없습니다. 대화 원문, 개인 정보, 내부 메모나 인증 정보를 입력하지 마세요.
 
+여러 개발 스냅샷이 `0.2.0`을 공유합니다. 티켓 DB를 열기 전에 `python3 -I -S -B run.py intake --help`에서 `--kind {form,support}`가 있는지 확인하세요. `python3 -I -S -B run.py sources`를 실행해 `local_intake.schema`가 `rune.intake.v1`인지 확인하세요. 하나라도 없으면 중지하고 저장소와 백업을 보존한 뒤 두 기능이 모두 있는 소스를 사용하세요.
+
 [브라우저 데모](#demo) · [CLI 실습](#cli) · [업로드 또는 붙여넣기](#file) · [필드](#schema) · [문제 해결](#errors) · [단일 양식](intake.ko.md)
 
 <a name="demo"></a>

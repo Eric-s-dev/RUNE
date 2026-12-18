@@ -1,4 +1,5 @@
 """Server-rendered desk. Only bounded, escaped records enter the page."""
+from contextlib import nullcontext
 from html import escape
 import json
 from pathlib import Path
@@ -381,7 +382,16 @@ def check_query(q, *, page_export=False):
             core.require(value.isascii() and value.isdigit() and len(value) <= 19)
 
 
-def render(db, task, q, token, basis, writable, demo=None, allow_stop=False, allow_export=False, *, guided=None, intake_enabled=False, intake_demo=False):
+def render(db, task, q, token, basis, writable, demo=None, allow_stop=False, allow_export=False, *,
+           guided=None, intake_enabled=False, intake_demo=False):
+    # GuidedSample owns an isolated in-memory DB and its own preview transaction.
+    with (nullcontext() if guided is not None else core.read_snapshot(db)):
+        return _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
+                       guided,intake_enabled,intake_demo)
+
+
+def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
+            guided,intake_enabled,intake_demo):
     ui = q.get('ui','zh')
     t = labels(ui)
     info = core.details(db,task)

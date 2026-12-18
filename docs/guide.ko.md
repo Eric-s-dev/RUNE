@@ -97,6 +97,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 
 한 티켓에 발화가 여러 개라면 [티켓 업로드 또는 붙여넣기](support.ko.md#file)를 사용하세요. `desk` 시작 시 `--intake-kind support`를 추가하거나 `intake`에서 `--kind support`를 사용하세요. 세션별로 스키마는 하나입니다. 버전을 먼저 확인하세요. 수정된 내용에 기존 승인은 이어지지 않습니다.
 
+`sources`의 `local_intake`는 두 스키마의 CSV, TSV, JSON 입력 한도와 기본 열 이름을 표시합니다. `source_conflict` 또는 `incomplete_intake_schema`가 나오면 DB 사용을 멈추고 연결 정보와 백업을 확인하세요. 철회 대상을 임의로 추정하지 않습니다. 한 조회는 하나의 스냅샷을 사용합니다. 새 상태를 보려면 새로 고치세요.
+
 아래 명령은 별도 작업 `inbox`를 사용합니다. `sales`의 검토 상태에는 영향이 없습니다.
 
 <a name="plan"></a>

@@ -40,8 +40,9 @@ def _summary(task, row):
                 excerpt_truncated=len(text) > 240, evidence_sha256=core.digest(evidence))
 
 
+@core.consistent_read
 def approved(db, task, filters, *, agent=False):
-    """One SELECT snapshot. Reject overflow instead of emitting a partial set."""
+    """One read snapshot. Reject overflow instead of emitting a partial set."""
     core.require(isinstance(filters, dict) and set(filters) <= set(FILTERS)
                  and all(type(v) is (int if k in NUMBER_FILTERS else str) for k,v in filters.items()),
                  'invalid_filter')
@@ -67,6 +68,9 @@ def approved(db, task, filters, *, agent=False):
             records.append(item)
     finally:
         cursor.close()
+    # Keep each parameter list well below SQLite's historical parameter limit.
+    for start in range(0,len(records),500):
+        core.check_intake_links(db,task,[item['id'] for item in records[start:start+500]])
     report = dict(schema=SCHEMA, task=task, status='approved', total=len(records),
                   items=records, items_sha256=core.digest(records))
     core.require(len(json_bytes(report)) <= byte_limit, 'export_too_large')

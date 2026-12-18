@@ -29,6 +29,8 @@ The desk requires both `--intake-source` and `--intake-basis` to confirm [form i
 
 Add `--intake-kind support` to the desk for [ticket extracts](support.en.md). A local operator confirms imports, revisions and withdrawals. MCP `item` includes `support.revision` and `support.customer_turns`. Subsequent queries omit retired versions. Two separate stdio test processes exercised this path. This workflow has no new host-level results.
 
+Call `sources` first. Check `local_intake.schema` equals `rune.intake.v1`. `local_intake.kinds` supplies headers, references and guides for both input kinds. `mcp_intake=false` means no batch write tool. Keep confirmation with the operator. A single read uses one database snapshot for details and history or counts and rows. Each new request reads again.
+
 | Tool | Input | Permission and output |
 | --- | --- | --- |
 | `sources` | Optional `platform` and `capability` | Available by default. `connected` stays empty. No arguments list coverage. Specifying a platform [replays a bundled sample](channels.en.md). No raw response inputs |

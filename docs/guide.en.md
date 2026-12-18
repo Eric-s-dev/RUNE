@@ -97,6 +97,8 @@ When each row has a permission, refusal or withdrawal, follow the [form workflow
 
 For several turns in one ticket use [ticket upload or paste](support.en.md#file). Set `--intake-kind support` at `desk` startup or `--kind support` for `intake`. A session has one schema. Check ticket versions first. Approval does not transfer to revised content.
 
+The `local_intake` entry in `sources` lists size limits and default headers for CSV, TSV and JSON in both schemas. On `source_conflict` or `incomplete_intake_schema`, stop using the store and check links and backups. The system will not guess which item to withdraw. Each query uses one snapshot. Refresh for newly committed state.
+
 These commands create a separate `inbox` task. The review state of `sales` stays intact.
 
 <a name="plan"></a>

@@ -10,6 +10,8 @@ Run from the repository root after checking Python in the [README](../README.en.
 
 **Support extracts**　[Ticket intake](support.en.md#file) groups operator-curated non-personal turns by revision and recognizes `customer`, `staff` and `system`. Verify permissions and roles at the source and remove raw conversations, attachments and identifiers. No online inbox, callback or sending capability.
 
+Read `local_intake` in `sources` for formats and confirmation rules. `form_file` and `support_file` describe local file inputs. The live channel count stays unchanged.
+
 ## 1. Inspect coverage
 
 <!-- example: inventory -->

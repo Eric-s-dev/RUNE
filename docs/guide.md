@@ -97,6 +97,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 
 多条发言属于同一工单时，使用[工单上传和粘贴](support.md#file)。在 `desk` 启动时加 `--intake-kind support`，或在 `intake` 使用 `--kind support`。一个会话处理一种结构。先核对工单版本，旧记录的审批不会转到修改后的新内容上。
 
+`sources` 返回的 `local_intake` 会列出 CSV、TSV、JSON 的输入上限及两种结构的默认表头。若出现 `source_conflict` 或 `incomplete_intake_schema`，停止使用这个库，核对关联与备份。系统不会猜测应该撤回哪一条。单次查询共享同一读取时间点，刷新后会看到新提交的状态。
+
 以下命令使用新任务 `inbox`，不会改变 `sales` 的审核状态。
 
 <a name="plan"></a>

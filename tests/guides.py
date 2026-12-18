@@ -861,6 +861,9 @@ class Walkthrough(unittest.TestCase):
             self.assertIn('](docs/support'+lang+'.md)',source('README',lang))
             self.assertIn('](support'+lang+'.md#file)',source('docs/guide',lang))
             self.assertIn('`--intake-kind support`',source('docs/agents',lang))
+            for base in ('README','docs/support'):
+                for marker in ('intake --help','--kind {form,support}','local_intake.schema','rune.intake.v1'):
+                    self.assertIn(marker,source(base,lang))
         program='python3 -I -S -B run.py '
         self.assertEqual(guide['supportDemo'],recipes('README')['supportDemo'])
         self.assertEqual(guide['supportDemo'],program+'intake-demo --kind support')

@@ -14,6 +14,7 @@ FIELDS = ('source_id', 'permission', 'text', 'context', 'region', 'language', 'p
 DEFAULT = {k:k for k in FIELDS}
 DEFAULT.update(source_id='submission_ref', text='service_request')
 LIMIT = 1024 * 1024
+MAX_ROWS = 500
 HOLD = ('declined', 'withdrawn')
 SAMPLES = {
     'inquiries':'40629d4decf7963cb71108d67a991fd4e90e93a1cf53193b9b2dca365b2a9af7',
@@ -60,7 +61,7 @@ def _raw_rows(raw, fmt, *, limit=len(FIELDS)):
         items = core.decode(raw)
         if isinstance(items, dict):
             items = [items]
-        require(isinstance(items, list) and 1 <= len(items) <= 500, 'expected_1_to_500')
+        require(isinstance(items, list) and 1 <= len(items) <= MAX_ROWS, 'expected_1_to_500')
         for item in items:
             require(isinstance(item, dict), 'invalid_form')
             yield item
@@ -90,7 +91,7 @@ def _prepare(raw, fmt, mapping):
     refusals = {}
     undecided = set()
     for n, item in enumerate(_raw_rows(raw.removeprefix('\ufeff'), fmt), 1):
-        require(n <= 500, 'expected_1_to_500')
+        require(n <= MAX_ROWS, 'expected_1_to_500')
         try:
             lookup = _keys(list(item), mapping)
             require(all(isinstance(v, str) for v in item.values()), 'non_text_cell')
@@ -140,11 +141,7 @@ def _validate(row, platform):
 
 
 def _initialized(db):
-    names = {row[0] for row in db.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name IN "
-        "('intake_keys','intake_holds','intake_log')")}
-    require(len(names) in (0,3), 'incomplete_intake_schema')
-    return bool(names)
+    return core.intake_schema(db)[0]
 
 
 def _create_tables(db):
@@ -158,6 +155,7 @@ def _create_tables(db):
                   at TEXT NOT NULL, source TEXT NOT NULL, summary TEXT NOT NULL)""")
 
 
+@core.consistent_read
 def log(db, task, *, source=None, kind='form'):
     core.config(db, task)
     if not _initialized(db):
@@ -275,7 +273,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         db.execute('BEGIN' if expected is None else 'BEGIN IMMEDIATE')
         cfg = core.config(db, task)
         created = db.execute("SELECT created FROM tasks WHERE name=?", (task,)).fetchone()[0]
-        initialized = _initialized(db)
+        initialized,_ = core.check_intake_links(db,task)
         _check_namespace(db,task,platform,initialized)
         keys, prior, affected, pending, changes = _scope(db,task,source,rows,refusals,initialized)
         revision = db.execute("SELECT max(id) FROM intake_log WHERE task=? AND source=?",

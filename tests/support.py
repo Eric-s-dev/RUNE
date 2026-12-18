@@ -19,6 +19,8 @@ import intake_desk
 import intake_views
 import mcp
 import support
+import storage
+import views
 
 CLI = [sys.executable,'-I','-S','-B',str(ROOT/'run.py')]
 PROFILES = core.decode((ROOT/'profiles.json').read_text(encoding='utf-8'))
@@ -206,6 +208,24 @@ class Tickets(unittest.TestCase):
         self.assertEqual((ack['hidden'],ack['replaced'],ack['added']),(1,1,1))
 
 
+    def test_500_approvals_split_between_replacement_and_hold(self):
+        data=[dict(BASE,ticket_ref='case_'+str(i)) for i in range(500)]
+        self.assertEqual(self.apply(data)['added'],500)
+        self.assertEqual(self.run_batch(data)['duplicates'],500)
+        for start in range(1,501,100):
+            core.review(self.db,'sales',list(range(start,start+100)),'approved')
+        self.assertEqual(exports.approved(self.db,'sales',{})['total'],500)
+        stop_or_update=[dict(CHANGE if i%2 else STOP,ticket_ref='case_'+str(i)) for i in range(500)]
+        plan=self.run_batch(stop_or_update)
+        self.assertEqual((plan['approved_to_replace'],plan['approved_to_hide']),(250,250))
+        changed=self.apply(stop_or_update)
+        self.assertEqual((changed['added'],changed['replaced'],changed['hidden']),(250,250,250))
+        self.assertEqual(exports.approved(self.db,'sales',{})['total'],0)
+        self.assertEqual(self.apply(data)['added'],0)
+        self.assertEqual(core.details(self.db,'sales')['counts'],dict(approved=0,pending=250,rejected=0))
+        self.assertEqual(self.db.execute('PRAGMA integrity_check').fetchone()[0],'ok')
+        self.assertFalse(self.db.execute('PRAGMA foreign_key_check').fetchall())
+
     def test_strict_schema_and_redacted_failures(self):
         for changes,reason in [
                 ({'ticket_ref':'HIDE'},'invalid_reference'),({'permission':'maybe'},'invalid_permission'),
@@ -277,6 +297,61 @@ class Tickets(unittest.TestCase):
         with self.assertRaisesRegex(core.Problem,'incomplete_intake_schema'):
             self.run_batch(BASE)
 
+    def test_mislinked_reference_prevents_false_withdrawal_and_export(self):
+        self.apply(BASE)
+        core.review(self.db,'sales',[1],'approved')
+        plan=self.run_batch(STOP)
+        with self.db:
+            self.db.execute('UPDATE intake_keys SET ref=? WHERE lead=1',(core.digest('wrong_ref'),))
+        self.assertFalse(self.db.execute('PRAGMA foreign_key_check').fetchall())
+        server=mcp.Server(self.db,'sales',allow_export=True)
+        for operation in [lambda:self.run_batch(STOP),
+                          lambda:self.run_batch(STOP,expected=plan['plan_id'],confirm_holds=True),
+                          lambda:self.run_batch([STOP,dict(BASE,ticket_ref='another')]),
+                          lambda:server.invoke('item',dict(id=1)),lambda:server.invoke('list_items',{}),
+                          lambda:server.invoke('export_approved',{}),
+                          lambda:core.review(self.db,'sales',[1],'pending',expected='approved')]:
+            with self.assertRaisesRegex(core.Problem,'source_conflict'):
+                operation()
+        self.assertEqual(len(intake.log(self.db,'sales')),1)
+        self.assertEqual(self.db.execute('SELECT count(*) FROM intake_holds').fetchone()[0],0)
+        self.assertEqual(self.db.execute('SELECT status FROM leads').fetchone()[0],'approved')
+
+    def test_prior_hold_and_registry_must_agree_on_all_paths(self):
+        self.apply(BASE)
+        self.apply(CHANGE)
+        self.apply(STOP)
+        self.assertEqual(self.run_batch(STOP)['new_holds'],0)
+        with self.db:
+            self.db.execute("UPDATE leads SET status='pending' WHERE id=2")
+        for data in (STOP,CHANGE,dict(BASE,permission='unknown')):
+            with self.assertRaisesRegex(core.Problem,'source_conflict'):
+                self.run_batch(data)
+        with self.db:
+            self.db.execute("UPDATE leads SET status='withheld' WHERE id=2")
+            self.db.execute("UPDATE support_cases SET lead=1")
+        with self.assertRaisesRegex(core.Problem,'source_conflict'):
+            self.run_batch(STOP)
+        self.assertEqual(len(intake.log(self.db,'sales')),3)
+
+    def test_form_key_corruption_cannot_withhold_an_unrelated_record(self):
+        forms=[dict(submission_ref=k,service_request='GEO quote '+k,permission='allowed') for k in ('a','b')]
+        src=intake.Batch(core.dumps(forms),'json')
+        check=src.run(self.db,'sales','web','synthetic')
+        src.run(self.db,'sales','web','synthetic',expected=check['plan_id'])
+        core.review(self.db,'sales',[1,2],'approved')
+        stop=intake.Batch(core.dumps(dict(submission_ref='a',permission='withdrawn')),'json')
+        plan=stop.run(self.db,'sales','web','synthetic')
+        with self.db:
+            self.db.execute('UPDATE intake_keys SET ref=(SELECT ref FROM intake_keys WHERE lead=2) WHERE lead=1')
+        for args in ({},dict(expected=plan['plan_id'],confirm_holds=True)):
+            with self.assertRaisesRegex(core.Problem,'source_conflict'):
+                stop.run(self.db,'sales','web','synthetic',**args)
+        with self.assertRaisesRegex(core.Problem,'source_conflict'):
+            exports.approved(self.db,'sales',{})
+        self.assertFalse(intake.log(self.db,'sales',source='web')[0]['hidden'])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM leads WHERE status='approved'").fetchone()[0],2)
+
     def test_legacy_collision_and_staff_text_not_used(self):
         self.apply([BASE,dict(BASE,role='staff',message='ignored info <script>')])
         self.assertNotIn('ignored info','\n'.join(self.db.iterdump()))
@@ -284,6 +359,90 @@ class Tickets(unittest.TestCase):
             self.db.execute('DELETE FROM intake_keys')
         with self.assertRaisesRegex(core.Problem,'source_conflict'):
             self.run_batch(STOP)
+
+
+class ReadConsistency(unittest.TestCase):
+    """Force a second connection to commit between two reads, without sleeps."""
+    def setUp(self):
+        folder=tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        self.addCleanup(folder.cleanup)
+        self.writer=core.database(storage.database_path(Path(folder.name)))
+        self.addCleanup(self.writer.close)
+        # WAL is confined to this temporary fixture. A writer can commit while
+        # readers keep their original snapshot. Do not change application mode.
+        self.assertEqual(self.writer.execute('PRAGMA journal_mode=WAL').fetchone()[0],'wal')
+        core.create(self.writer,'sales',core.task_config(PROFILES,'geo'))
+        self.apply(BASE)
+        core.review(self.writer,'sales',[1],'approved')
+        self.reader=storage.open_existing(Path(folder.name),readonly=True)
+        self.addCleanup(self.reader.close)
+        self.server=mcp.Server(self.reader,'sales',allow_export=True)
+
+    def apply(self,record):
+        data=batch(record)
+        preview=data.run(self.writer,'sales','desk','synthetic')
+        return data.run(self.writer,'sales','desk','synthetic',expected=preview['plan_id'],
+                        confirm_updates=True,confirm_holds=True)
+
+    def interleave(self,prefix,change,read):
+        results=[]
+        def hook(sql):
+            if not results and sql.startswith(prefix):
+                try:
+                    change()
+                    results.append('done')
+                except Exception as exc:
+                    results.append(type(exc).__name__)
+        self.reader.set_trace_callback(hook)
+        try:
+            result=read()
+        finally:
+            self.reader.set_trace_callback(None)
+        self.assertEqual(results,['done'])
+        self.assertFalse(self.reader.in_transaction)
+        return result
+
+    def test_review_history_matches_status(self):
+        def reject():
+            core.review(self.writer,'sales',[1],'rejected',expected='approved')
+        def read():
+            return self.server.invoke('item',dict(id=1))
+        old=self.interleave('SELECT revision,turns',reject,read)
+        self.assertEqual((old['status'],old['history'][-1]['current']),('approved','approved'))
+        current=read()
+        self.assertEqual((current['status'],current['history'][-1]['current']),('rejected','rejected'))
+        self.assertEqual(self.server.invoke('export_approved',{})['total'],0)
+
+    def test_count_and_page_share_one_snapshot(self):
+        def read():
+            return self.server.invoke('list_items',dict(platform='rune_case_desk'))
+        page=self.interleave('SELECT id,status,score',lambda:self.apply(STOP),read)
+        self.assertEqual((page['total'],len(page['items'])),(1,1))
+        self.assertEqual(read()['total'],0)
+        with self.assertRaisesRegex(core.Problem,'not_found'):
+            self.server.invoke('item',dict(id=1))
+        self.assertFalse(self.reader.in_transaction)
+
+    def test_desk_counts_rows_and_evidence_are_one_snapshot(self):
+        def read():
+            return views.render(self.reader,'sales',dict(ui='en'), 'synthetic','',False)
+        body,items=self.interleave('SELECT count(*) FROM leads',lambda:self.apply(CHANGE),read)
+        self.assertIn('1 total, 0 pending, 1 approved',body)
+        self.assertEqual([(r['id'],r['status']) for r in items['items']],[(1,'approved')])
+        current,items=read()
+        self.assertIn('1 total, 1 pending, 0 approved',current)
+        self.assertEqual([(r['id'],r['status']) for r in items['items']],[(2,'pending')])
+
+    def test_nested_queries_do_not_release_callers_transaction(self):
+        self.writer.execute('BEGIN IMMEDIATE')
+        self.writer.execute("UPDATE leads SET status='pending' WHERE task='sales'")
+        self.assertEqual(core.search(self.writer,'sales')['items'][0]['status'],'pending')
+        with self.assertRaisesRegex(core.Problem,'not_found'):
+            core.get(self.writer,'sales',99)
+        self.assertTrue(self.writer.in_transaction)
+        self.writer.rollback()
+        self.assertEqual(core.get(self.writer,'sales',1)['status'],'approved')
+        self.assertFalse(self.writer.in_transaction)
 
 
 class Cli(unittest.TestCase):
@@ -308,6 +467,27 @@ class Cli(unittest.TestCase):
     def sample(self,name,*args,error=None):
         return self.invoke('intake','sales','examples/'+name+'.csv','--kind','support',
                            '--source','web','--basis','synthetic',*args,error=error)
+
+    def test_local_intake_feature_probe_and_help(self):
+        result=self.invoke('sources')
+        self.assertEqual(result['connected'],[])
+        self.assertFalse(result['network'])
+        self.assertTrue({'form_file','support_file'}<=set(result['inputs']))
+        scope=result['local_intake']
+        self.assertEqual(scope['schema'],'rune.intake.v1')
+        self.assertEqual(scope['write_interfaces'],['cli','desk'])
+        self.assertFalse(scope['mcp_intake'])
+        self.assertTrue(scope['preview_required'])
+        self.assertEqual((scope['max_rows'],scope['max_bytes']),(500,1024*1024))
+        self.assertEqual(scope['formats'],['csv','tsv','json'])
+        self.assertEqual(scope['kinds']['support']['scored_roles'],['customer'])
+        self.assertEqual(scope['kinds']['support']['headers'],list(support.FIELDS))
+        self.assertEqual(scope['kinds']['form']['reference'],'submission_ref')
+        p=subprocess.run([*CLI,'intake','--help'],text=True,input='',cwd=ROOT,capture_output=True,timeout=10)
+        self.assertEqual(p.returncode,0)
+        for option in ('--kind {form,support}',scope['hold_confirmation'],
+                       scope['kinds']['support']['update_confirmation']):
+            self.assertIn(option,' '.join(p.stdout.split()))
 
     def test_full_flow_and_snapshot(self):
         db = self.state/'local.sqlite'
@@ -413,25 +593,52 @@ class Native(unittest.TestCase):
             self.assertFalse(result['issues'],result['issues'][:6])
 
     def test_webkit_approval_revision_and_withdrawal(self):
+        self.loopback(persistent=False)
+
+    def test_webkit_csv_approval_json_update_and_reopen(self):
+        self.loopback(persistent=True)
+
+    def loopback(self,*,persistent):
         with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
             env = dict(HOME=temp,TMPDIR=temp,PATH='/usr/bin:/bin',LANG='en_US.UTF-8')
-            command=[*CLI,'--state',str(Path(temp)/'state'),'intake-demo','--kind','support']
-            server=subprocess.Popen(command,cwd=temp,env=env,stdin=subprocess.DEVNULL,
+            cli=[*CLI,'--state',str(Path(temp)/'state')]
+            def run(*args):
+                out=subprocess.run([*cli,*args],cwd=temp,env=env,stdin=subprocess.DEVNULL,
+                                   capture_output=True,timeout=12)
+                self.assertEqual(out.returncode,0,out.stderr[:120])
+                return json.loads(out.stdout)
+            if persistent:
+                run('create','sales','geo')
+                mode='support-file'
+                args=['desk','sales','--intake-kind','support','--intake-source','web',
+                      '--intake-basis','synthetic','--allow-review','--allow-export']
+            else:
+                mode='support'
+                args=['intake-demo','--kind','support']
+            server=subprocess.Popen(cli+args,cwd=temp,env=env,stdin=subprocess.DEVNULL,
                                     stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
             try:
                 self.assertTrue(select.select([server.stderr],[],[],8)[0])
                 address=server.stderr.readline().decode().strip()
                 self.assertRegex(address, r'^http://127\.0\.0\.1:\d+/[\w-]{32}/intake$')
                 p=subprocess.run(['/usr/bin/osascript','-l','JavaScript',
-                                  str(ROOT/'tests/loopback.js'),'support'],input=address,
+                                  str(ROOT/'tests/loopback.js'),mode],input=address,
                                  text=True,cwd=temp,env=env,capture_output=True,timeout=45)
                 self.assertEqual(p.returncode,0,p.stderr[-320:])
-                self.assertEqual(p.stdout.strip(),'revised-then-withheld')
-                self.assertFalse((Path(temp)/'state').exists())
+                self.assertEqual(p.stdout.strip(),'imported' if persistent else 'revised-then-withheld')
             finally:
                 server.terminate()
                 server.wait(timeout=5)
                 server.stderr.close()
+            if persistent:
+                item=run('show','sales','2')
+                self.assertEqual(item['support'],dict(revision=2,customer_turns=[1,3,4]))
+                self.assertEqual((item['status'],item['score']),('pending',100))
+                self.assertNotIn('Ignore this example reply',core.dumps(item))
+                self.assertEqual(run('export','sales')['total'],0)
+                self.assertEqual(run('intake-log','sales')[0]['approved_replaced'],1)
+            else:
+                self.assertFalse((Path(temp)/'state').exists())
 
 
 if __name__ == '__main__':

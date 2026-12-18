@@ -6,7 +6,7 @@ ObjC.import('WebKit');
 function run(argv) {
   const data = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
   const url = ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data,$.NSUTF8StringEncoding));
-  const intake=['intake','intake-file','support'].includes(argv[0]);
+  const intake=['intake','intake-file','support','support-file'].includes(argv[0]);
   const path=intake && url.endsWith('/intake') ? url.slice(0,-6) : url;
   if (!/^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/[A-Za-z0-9_-]{32}\/$/.test(path)) throw Error('loopback only');
   $.NSApplication.sharedApplication;
@@ -121,34 +121,67 @@ function run(argv) {
       throw Error('withdrawal visibility');
     return 'withheld';
   }
-  if (argv[0]==='intake-file') {
+  if (argv[0]==='intake-file' || argv[0]==='support-file') {
+    const ticket=argv[0]==='support-file';
     waitFor('.file-form');
-    const load='('+function(){
+    if (ticket) click('nav.langs a[lang=ko]', 'html[lang=ko] .file-form');
+    const load='('+function(ticket){
       const form=document.querySelector('.file-form');
-      const bytes='submission_ref,permission,service_request\nwf1,allowed,GEO quote\n';
+      const bytes=ticket
+        ? 'ticket_ref,permission,revision,turn,role,message\n'+
+          'w1,allowed,1,1,customer,AI search audit\n'+
+          'w1,,1,2,staff,Ignore this example reply\n'+
+          'w1,allowed,1,3,customer,Could you send a quote?\n'
+        : 'submission_ref,permission,service_request\nwf1,allowed,GEO quote\n';
       const data=new DataTransfer();
       data.items.add(new File([bytes],'fixture.csv',{type:'text/csv'}));
       form.elements.upload.files=data.files;
       if (form.checkValidity()) return 'missing gate';
       form.elements.allowed.click();
       return form.checkValidity() ? 'ok' : 'invalid';
-    }.toString()+')()';
+    }.toString()+')('+String(ticket)+')';
     if (evaluate(load)!=='ok') throw Error('file gate');
     click('.file-form button','.results li[data-outcome=would_add]');
     click('button[form=commit]','[data-added="1"]');
-    click('.confirm-row > a:first-child','.file-form');
-    const paste='('+function(){
+    if (ticket) {
+      click('[data-queue]', 'tbody input[value="1"]');
+      click('.c-evidence a[href*="id=1"]', 'aside .approve button');
+      click('aside .approve button','.receipt nav a + a');
+      click('.receipt nav a + a','.meta a[href*="approved_export"]');
+      click('[data-intake]','html[lang=ko] .file-form');
+    } else {
+      click('.confirm-row > a:first-child','.file-form');
+    }
+    const paste='('+function(ticket){
       const form=document.querySelector('.file-form');
-      form.elements.fmt.value='tsv';
-      form.elements.pasted.value='submission_ref\tpermission\tservice_request\nwf2\tallowed\tAI 검색 견적';
+      if (ticket) {
+        form.elements.fmt.value='json';
+        const base={ticket_ref:'w1',permission:'allowed',revision:'2',role:'customer'};
+        form.elements.pasted.value=JSON.stringify([
+          Object.assign({},base,{turn:'1',message:'AI search audit'}),
+          Object.assign({},base,{turn:'3',message:'Could you send a quote?'}),
+          Object.assign({},base,{turn:'4',message:'GEO 견적을 부탁합니다.'})
+        ]);
+      } else {
+        form.elements.fmt.value='tsv';
+        form.elements.pasted.value='submission_ref\tpermission\tservice_request\nwf2\tallowed\tAI 검색 견적';
+      }
       form.elements.allowed.click();
       return form.checkValidity() ? 'ok' : 'invalid';
-    }.toString()+')()';
+    }.toString()+')('+String(ticket)+')';
     if (evaluate(paste)!=='ok') throw Error('paste gate');
     click('.file-form button','.results li[data-outcome=would_add]');
-    click('button[form=commit]','[data-added="1"]');
-    click('[data-queue]', 'tbody tr');
-    if (evaluate("String(document.querySelectorAll('tbody tr').length)")!=='2')
+    if (ticket) {
+      if (evaluate("String(document.getElementById('commit').checkValidity())")!=='false')
+        throw Error('replacement gate missing');
+      evaluate("document.querySelector('input[name=confirm_updates]').click()");
+      click('button[form=commit]','[data-added="1"][data-replaced="1"]');
+      click('[data-queue]', 'tbody input[value="2"]');
+    } else {
+      click('button[form=commit]','[data-added="1"]');
+      click('[data-queue]', 'tbody tr');
+    }
+    if (evaluate("String(document.querySelectorAll('tbody tr').length)")!==(ticket?'1':'2'))
       throw Error('file plus paste');
     return 'imported';
   }

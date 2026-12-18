@@ -6,7 +6,9 @@ import json
 import re
 import sqlite3
 import unicodedata
+from contextlib import contextmanager
 from datetime import datetime, timezone
+from functools import wraps
 from urllib.parse import urlsplit
 
 
@@ -226,6 +228,95 @@ def database(path):
     return db
 
 
+@contextmanager
+def read_snapshot(db):
+    """Keep one reply on one SQLite snapshot. The caller owns any outer transaction."""
+    if db.in_transaction:
+        yield
+        return
+    db.execute('BEGIN')
+    try:
+        yield
+    finally:
+        # Never hold a snapshot across requests, even when a read fails.
+        db.rollback()
+
+
+def consistent_read(query):
+    @wraps(query)
+    def execute(db,*args,**kwargs):
+        with read_snapshot(db):
+            return query(db,*args,**kwargs)
+    return execute
+
+
+def intake_schema(db):
+    """The original store is valid without either optional intake schema."""
+    tables = {row[0] for row in db.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN "
+        "('intake_keys','intake_holds','intake_log','support_cases')")}
+    cases = 'support_cases' in tables
+    require(not tables or len(tables)==3+int(cases), 'incomplete_intake_schema')
+    if tables and not cases:
+        require(not db.execute("SELECT 1 FROM intake_log WHERE source GLOB 'support:*' LIMIT 1").fetchone(),
+                'incomplete_intake_schema')
+    return bool(tables),cases
+
+
+def check_intake_links(db,task,ids=None):
+    """Verify a task before intake or only the rows being served or reviewed.
+
+    A valid foreign key alone cannot prove which source a withdrawal covers.
+    Bind each reference to its evidence and check the current revision, the
+    hold and the system transition. Never guess how to repair damaged links.
+    """
+    initialized,cases = intake_schema(db)
+    if not initialized:
+        require(not db.execute("SELECT 1 FROM leads WHERE task=? AND origin GLOB 'intake:*' LIMIT 1",
+                               (task,)).fetchone(),'incomplete_intake_schema')
+        return initialized,cases
+    if ids is None:
+        missing = db.execute("""SELECT 1 FROM intake_keys k LEFT JOIN leads l
+                              ON l.id=k.lead AND l.task=k.task
+                              WHERE k.task=? AND l.id IS NULL LIMIT 1""",(task,)).fetchone()
+        require(not missing,'source_conflict')
+        if cases:
+            broken = db.execute("""SELECT 1 FROM support_cases c LEFT JOIN intake_keys k
+                                 ON k.task=c.task AND k.ref=c.ref AND k.lead=c.lead
+                                 WHERE c.task=? AND c.lead IS NOT NULL AND k.lead IS NULL LIMIT 1""",
+                                (task,)).fetchone()
+            require(not broken,'source_conflict')
+    registry = 'c.ref,c.lead' if cases else 'NULL,NULL'
+    join = 'LEFT JOIN support_cases c ON c.task=k.task AND c.ref=k.ref' if cases else ''
+    query = f"""SELECT l.id,l.origin,l.evidence,l.status,k.task,k.ref,h.ref,{registry},r.current,r.note
+                FROM leads l LEFT JOIN intake_keys k ON k.lead=l.id
+                LEFT JOIN intake_holds h ON h.task=k.task AND h.ref=k.ref {join}
+                LEFT JOIN history r ON r.rowid=(SELECT max(rowid) FROM history WHERE lead=l.id)
+                WHERE l.task=? AND (l.origin GLOB 'intake:*' OR k.lead IS NOT NULL)"""
+    params = [task]
+    if ids is not None:
+        if not ids:
+            return initialized,cases
+        query += ' AND l.id IN ('+','.join('?' for _ in ids)+')'
+        params.extend(ids)
+    for ident,origin,raw,status,owner,key,held,case_key,active,last,note in db.execute(query,params):
+        require(owner==task and (origin or '').startswith('intake:'),'source_conflict')
+        scope = origin[len('intake:'):]
+        ticket = scope.startswith('support:')
+        platform = SUPPORT_PREFIX+scope[len('support:'):] if ticket else INTAKE_PREFIX+scope
+        item = decode(raw)
+        require(isinstance(item,dict) and item.get('platform')==platform and item.get('source_id')
+                and key==digest([task,scope,item['source_id']]),'source_conflict')
+        require(ticket==(case_key is not None),'source_conflict')
+        retired = ticket and active!=ident
+        if retired or held is not None:
+            reason = 'support_revision' if retired else 'intake_hold'
+            require(status==last=='withheld' and note==reason,'source_conflict')
+        else:
+            require(status in STATES and last!='withheld','source_conflict')
+    return initialized,cases
+
+
 def config(db, task):
     row = db.execute("SELECT config FROM tasks WHERE name=?", (tag(task),)).fetchone()
     require(row, "unknown_task")
@@ -239,6 +330,7 @@ def create(db, task, cfg):
     return details(db, task)
 
 
+@consistent_read
 def details(db, task):
     cfg = config(db, task)
     counts = dict.fromkeys(STATES, 0)
@@ -339,10 +431,12 @@ def checked_import(db, task, items, origin, basis, expected=None):
         return dict(result, applied_plan=plan)
 
 
+@consistent_read
 def get(db, task, id):
     require(type(id) is int and 0 < id < 2**63, "invalid_id")
     row = db.execute("SELECT * FROM leads WHERE id=? AND task=? AND status!='withheld'", (id, tag(task))).fetchone()
     require(row, "not_found")
+    check_intake_links(db,task,[id])
     item = dict(row)
     for k in ('evidence','reasons'):
         item[k] = decode(item[k])
@@ -367,6 +461,7 @@ def review(db, task, ids, status, note='', expected='pending'):
             require(db.execute("UPDATE leads SET status=? WHERE task=? AND id=? AND status=?",
                                (status, tag(task), id, expected)).rowcount, "missing_or_stale")
             db.execute("INSERT INTO history VALUES(?,?,?,?,?)", (id, expected, status, stamp(), note))
+        check_intake_links(db,task,ids)
     return dict(updated=len(ids), status=status)
 
 
@@ -413,6 +508,7 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
     return " FROM leads WHERE " + " AND ".join(conditions), bind
 
 
+@consistent_read
 def search(db, task, status='', region='', platform='', query='', alias='', bio='',
            since='', until='', order='score', limit=20, offset=0, minimum=0,
            work_url='', author_ref='', after_id=0):
@@ -435,6 +531,7 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
         item["excerpt"] = r['text'][:240]
         item["matches"] = {k:v for k,v in decode(item.pop('reasons')).items() if k != "points" and v}
         page.append(item)
+    check_intake_links(db,task,[item['id'] for item in page])
     result = dict(task=task, total=total, offset=offset, items=page)
     if order == 'arrival' and not offset:
         result['next_after_id'] = page[-1]['id'] if page else after_id

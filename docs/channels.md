@@ -10,6 +10,8 @@
 
 **客服摘要入口**　[工单导入](support.md#file)将人工整理的非个人多轮询问按版本合并，识别 `customer`、`staff` 与 `system`。接入前需在源端核实授权和角色，移除原始会话、附件与身份字段。没有在线收件箱、回调或发送功能。
 
+用 `sources` 的 `local_intake` 读取格式和确认条件。`form_file` 和 `support_file` 仅指本地文件入口，不增加线上渠道数。
+
 ## 1. 确认接入范围
 
 <!-- example: inventory -->

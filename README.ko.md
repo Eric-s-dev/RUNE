@@ -18,6 +18,8 @@ SQLite가 포함된 Python 3.9 이상과 POSIX 환경이 필요합니다. macOS�
 
 **버전 안내**　복제와 다운로드는 공개 브랜치 기준입니다. 아래 `intake-demo`와 `doctor` 명령은 0.2.0 개발 소스에서 실행하세요. `python3 -I -S -B run.py --version`으로 확인할 수 있습니다.
 
+여러 개발 스냅샷이 `0.2.0`을 공유합니다. 티켓 DB를 열기 전에 `python3 -I -S -B run.py intake --help`에서 `--kind {form,support}`가 있는지 확인하세요. `python3 -I -S -B run.py sources`를 실행해 `local_intake.schema`가 `rune.intake.v1`인지 확인하세요. 하나라도 없으면 중지하고 저장소와 백업을 보존한 뒤 두 기능이 모두 있는 소스를 사용하세요.
+
 <!-- example: clone -->
 ```sh
 git clone https://github.com/Eric-s-dev/RUNE.git

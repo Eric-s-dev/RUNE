@@ -29,6 +29,8 @@
 
 工作台加 `--intake-kind support` 可改用[工单摘要](support.md)。本地操作人确认导入、修订和撤回。MCP 的 `item` 结果附带 `support.revision` 和 `support.customer_turns`。新查询看不到失效版本。本项目用两个独立的 stdio 测试进程验证这一点，真实宿主未复测此流程。
 
+先调用 `sources`，核对 `local_intake.schema` 为 `rune.intake.v1`。`local_intake.kinds` 给出两种输入的表头、编号和指南。`mcp_intake=false` 表示工具没有批量写入权限，不能让模型代替操作者应用限制。单次读取的详情与历史、总数与列表共享一个数据库快照。后续请求会重新读取。
+
 | 工具 | 输入 | 权限与输出 |
 | --- | --- | --- |
 | `sources` | 可选 `platform` 和 `capability` | 默认可用。`connected` 为空。无参数列出范围，指定平台仅[回放合成样例](channels.md)，不接受原始响应 |

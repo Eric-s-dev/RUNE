@@ -29,6 +29,8 @@
 
 작업 화면에 `--intake-kind support`를 추가하면 [티켓 요약](support.ko.md)을 처리합니다. 로컬 운영자가 가져오기, 수정과 철회를 확인합니다. MCP의 `item`에는 `support.revision`과 `support.customer_turns`가 포함됩니다. 이후 조회에서 이전 버전은 제외됩니다. 별도의 stdio 테스트 프로세스 두 개로 확인했고 실제 호스트에서는 이 절차를 다시 시험하지 않았습니다.
 
+먼저 `sources`를 호출하고 `local_intake.schema`가 `rune.intake.v1`인지 확인하세요. `local_intake.kinds`에서 두 입력 유형의 열, 번호와 안내서를 제공합니다. `mcp_intake=false`는 일괄 쓰기 도구가 없다는 뜻입니다. 적용 확인은 운영자가 합니다. 단일 응답은 상세 정보와 이력 또는 개수와 목록에 같은 DB 스냅샷을 사용합니다. 다음 요청은 새로 조회합니다.
+
 | 도구 | 입력 | 권한 및 출력 |
 | --- | --- | --- |
 | `sources` | 선택 사항 `platform`, `capability` | 기본 제공. `connected`는 빈 목록입니다. 인자가 없으면 범위를 표시합니다. 플랫폼 지정 시 [내장 예시를 재생](channels.ko.md)하며 원본 응답 입력은 받지 않습니다 |

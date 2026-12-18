@@ -18,6 +18,8 @@
 
 **版本提示**　克隆和上述下载获取公开分支。下方的 `intake-demo` 和 `doctor` 需要包含它们的 0.2.0 开发源码。先用 `python3 -I -S -B run.py --version` 核对。
 
+多个开发快照共用 `0.2.0`。打开工单库前，运行 `python3 -I -S -B run.py intake --help` 确认有 `--kind {form,support}`，再用 `python3 -I -S -B run.py sources` 确认 `local_intake.schema` 为 `rune.intake.v1`。缺少任一项时请停止，保留原库和备份，换用包含这两项的源码。
+
 <!-- example: clone -->
 ```sh
 git clone https://github.com/Eric-s-dev/RUNE.git

@@ -242,6 +242,11 @@ def _error(t, code, back):
 
 
 def render(session, ui, token, *, result=None, error=None, cancelled=False):
+    with core.read_snapshot(session.db):
+        return _render(session,ui,token,result,error,cancelled)
+
+
+def _render(session, ui, token, result, error, cancelled):
     t = labels(ui)
     index = tuple(LANGUAGES).index(ui)
     t.update({k:v[index] for k,v in TEXT.items()})
