@@ -77,6 +77,13 @@ def sources(platform=None, capability=None):
                           offline_model_required=False, hosting_required=False,
                           third_party_costs='provider_dependent',
                           guides={'zh': 'docs/costs.md', 'en': 'docs/costs.en.md', 'ko': 'docs/costs.ko.md'})
+    # These separate operator programs are not tools. This server never calls them.
+    data['optional_public_readers'] = dict(
+        eu_title=dict(guide='docs/title-bridge.md',live_verified=False,
+                      last_public_attempt='access_denied',mcp_callable=False),
+        ted_search=dict(guide='docs/ted-search.md',live_verified=False,
+                        last_public_attempt='not_run',mcp_callable=False,
+                        fields=['publication-number','publication-date','notice-type','classification-cpv']))
     data['browser'] = dict(manual='selection', handoff='local_attestation_only',
                            automatic_collection=False, social_sites='excluded_from_handoff',
                            guide='docs/browser.md')

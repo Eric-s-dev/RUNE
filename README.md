@@ -116,6 +116,8 @@ python3 -I -S -B run.py demo geo --channel all
 
 **[受限公开标题核对](docs/title-bridge.md)**　可选的 macOS 工具。一次匿名实测返回 `access_denied`，0 条导入。只有回环合成样本成功。
 
+[TED 公告分类检索](docs/ted-search.md)提供独立请求预览与合成演示。线上查询未执行。默认主程序不联网，独立工具仅在另行确认后请求一个公开结果。
+
 <a name="browser"></a>
 ## 浏览器选文和授权演练
 
@@ -257,7 +259,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 验证与排错
 
-**先做快速自检。** 在源码根目录运行下面的命令，十一组共 51 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
+**先做快速自检。** 在源码根目录运行下面的命令，十二组共 54 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
 
 <!-- example: quickCheck -->
 ```sh
@@ -278,10 +280,11 @@ python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/support.py
 python3 -I -S -B tests/lifecycle.py
 python3 -I -S -B tests/titlehost.py
+python3 -I -S -B tests/ted.py
 python3 -I -S -B tests/guides.py
 ```
 
-十一组检查覆盖业务与协议、独立进程、渠道契约、浏览器、来源边界、导出、表单权限、工单修订、保留与删除、公开标题读取限制和文档示例。每组应以 `OK` 结束。非 macOS 系统会跳过部分原生测试。详见[验收记录](docs/acceptance.md#zh)。
+十二组检查覆盖业务与协议、独立进程、渠道契约、浏览器、来源边界、导出、表单权限、工单修订、保留与删除、公开标题读取限制、公告检索契约和文档示例。每组应以 `OK` 结束。非 macOS 系统会跳过部分原生测试。详见[验收记录](docs/acceptance.md#zh)。
 
 | 现象 | 处理 |
 | --- | --- |

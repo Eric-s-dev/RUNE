@@ -6,6 +6,7 @@
 ## 0.2.0 · 未发布
 
 - 新增仅存于进程内的 `mcp TASK --ephemeral geo`。 **[受限公开标题核对](docs/title-bridge.md)**　可选的 macOS 工具。一次匿名实测返回 `access_denied`，0 条导入。只有回环合成样本成功。
+- [TED 公告分类检索](docs/ted-search.md)提供独立请求预览与合成演示。线上查询未执行。默认主程序不联网，独立工具仅在另行确认后请求一个公开结果。
 
 - 增加本地操作者审计、按任务设置保留期限、预览和确认删除，以及防重放记录。详见[生命周期](docs/lifecycle.md)。
 
@@ -35,6 +36,7 @@
 ## 0.2.0 · Unreleased
 
 - Added process-local `mcp TASK --ephemeral geo`. **[Restricted public title check](docs/title-bridge.en.md)**　Optional macOS utility. One anonymous attempt returned `access_denied` with zero imports. Only synthetic loopback cases succeeded.
+- The separate [TED category search](docs/ted-search.en.md) provides a request preview and synthetic demo. No production search was run. The main program stays offline. The utility requires separate confirmation for a single public result.
 
 - Added local operator receipts, task retention periods, confirmed erasure previews and replay protection. See [data lifecycle](docs/lifecycle.en.md).
 
@@ -64,6 +66,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 ## 0.2.0 · 미배포
 
 - 프로세스 메모리만 사용하는 `mcp TASK --ephemeral geo`를 추가했습니다. **[제한된 공개 제목 확인](docs/title-bridge.ko.md)**　선택형 macOS 도구입니다. 익명 조회 한 번에서 `access_denied`가 반환되어 가져온 항목이 없었습니다. 루프백 가상 자료만 성공했습니다.
+- 별도의 [TED 분류 검색](docs/ted-search.ko.md)에서 요청 미리보기와 가상 실습을 제공합니다. 실제 검색은 진행하지 않았습니다. 기본 프로그램은 오프라인이며 별도 확인 후 공개 결과 한 건만 요청할 수 있습니다.
 
 - 로컬 작업자 감사, 작업별 보관 기간, 삭제 미리보기와 확인, 재입력 방지를 추가했습니다. [데이터 관리](docs/lifecycle.ko.md)를 참고하세요.
 

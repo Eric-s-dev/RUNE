@@ -116,6 +116,8 @@ Xiaohongshu, WeChat, Douyin, Kuaishou, TikTok, Facebook, Instagram and Threads h
 
 **[Restricted public title check](docs/title-bridge.en.md)**　Optional macOS utility. One anonymous attempt returned `access_denied` with zero imports. Only synthetic loopback cases succeeded.
 
+The separate [TED category search](docs/ted-search.en.md) provides a request preview and synthetic demo. No production search was run. The main program stays offline. The utility requires separate confirmation for a single public result.
+
 <a name="browser"></a>
 ## Browser excerpts and the permission demo
 
@@ -257,7 +259,7 @@ See the [offline MCP check](docs/guide.en.md#mcp) and [host configuration matrix
 
 ## Verification and troubleshooting
 
-**Start with a quick check.** From the source root run the command below. It covers 51 tests across eleven suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+**Start with a quick check.** From the source root run the command below. It covers 54 tests across twelve suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
 
 <!-- example: quickCheck -->
 ```sh
@@ -278,10 +280,11 @@ python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/support.py
 python3 -I -S -B tests/lifecycle.py
 python3 -I -S -B tests/titlehost.py
+python3 -I -S -B tests/ted.py
 python3 -I -S -B tests/guides.py
 ```
 
-Eleven suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports, form permissions, ticket revisions, retention and erasure, public title safeguards, and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](docs/acceptance.md#en).
+Twelve suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports, form permissions, ticket revisions, retention and erasure, public title safeguards, notice search contracts, and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](docs/acceptance.md#en).
 
 | Symptom | Action |
 | --- | --- |

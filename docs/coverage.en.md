@@ -20,6 +20,8 @@ This build was checked with synthetic inputs on a local machine. Start with the 
 
 **[Restricted public title check](title-bridge.en.md)**　Optional macOS utility. One anonymous attempt returned `access_denied` with zero imports. Only synthetic loopback cases succeeded.
 
+The separate [TED category search](ted-search.en.md) provides a request preview and synthetic demo. No production search was run. The main program stays offline. The utility requires separate confirmation for a single public result.
+
 ## Reference scenarios
 
 These 12 scenarios follow the order of the reference images. The table separates requested capabilities from verified results. Original images, private conversations, quotes and accounts are excluded. Screen totals cannot establish unique customer counts.

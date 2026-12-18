@@ -10,7 +10,7 @@ help:
 	  'make support  Review synthetic tickets, replace a revision and withdraw it' \
 	  'make doctor   Compare read-only MCP calls with our CLI, without a host' \
 	  'make quick    Run the focused offline checks' \
-	  'make test     Run all nine test suites (JSON)' \
+	  'make test     Run all offline test suites (JSON)' \
 	  'make version  Show the application version and license'
 
 demo:

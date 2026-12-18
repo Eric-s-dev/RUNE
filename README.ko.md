@@ -116,6 +116,8 @@ python3 -I -S -B run.py demo geo --channel all
 
 **[제한된 공개 제목 확인](docs/title-bridge.ko.md)**　선택형 macOS 도구입니다. 익명 조회 한 번에서 `access_denied`가 반환되어 가져온 항목이 없었습니다. 루프백 가상 자료만 성공했습니다.
 
+별도의 [TED 분류 검색](docs/ted-search.ko.md)에서 요청 미리보기와 가상 실습을 제공합니다. 실제 검색은 진행하지 않았습니다. 기본 프로그램은 오프라인이며 별도 확인 후 공개 결과 한 건만 요청할 수 있습니다.
+
 <a name="browser"></a>
 ## 브라우저 선택문과 권한 실습
 
@@ -257,7 +259,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 검증 및 문제 해결
 
-**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 11개 묶음에서 51개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
+**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 12개 묶음에서 54개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
 
 <!-- example: quickCheck -->
 ```sh
@@ -278,10 +280,11 @@ python3 -I -S -B tests/intake.py
 python3 -I -S -B tests/support.py
 python3 -I -S -B tests/lifecycle.py
 python3 -I -S -B tests/titlehost.py
+python3 -I -S -B tests/ted.py
 python3 -I -S -B tests/guides.py
 ```
 
-열한 개 테스트 묶음은 업무 규칙과 프로토콜, 독립 프로세스, 채널 연동 규격, 브라우저, 데이터 출처 범위, 내보내기, 양식 권한, 티켓 수정, 보관과 삭제, 공개 제목 확인 제한, 문서 예시를 검사합니다. 각 실행이 `OK`로 끝나야 합니다. macOS 외 환경에서는 일부 기본 엔진 검증을 건너뜁니다. [검증 기록](docs/acceptance.md#ko)을 확인하세요.
+열두 개 테스트 묶음은 업무 규칙과 프로토콜, 독립 프로세스, 채널 연동 규격, 브라우저, 데이터 출처 범위, 내보내기, 양식 권한, 티켓 수정, 보관과 삭제, 공개 제목 확인 제한, 조달 검색 규격, 문서 예시를 검사합니다. 각 실행이 `OK`로 끝나야 합니다. macOS 외 환경에서는 일부 기본 엔진 검증을 건너뜁니다. [검증 기록](docs/acceptance.md#ko)을 확인하세요.
 
 | 증상 | 해결 방법 |
 | --- | --- |

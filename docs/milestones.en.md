@@ -22,13 +22,13 @@ For the next trial, confirm scope and data flow for the exact version. With owne
 
 ## 3　Synthetic channel tests complete, zero live connections
 
-Start with [browser inputs](browser.en.md) and [site restrictions](browser-access.en.md). People may submit non-personal excerpts they have permission to store. A single-page handoff requires explicit automation rights, a separate grant, rate limits, cancellation and audit. Only synthetic pages were exercised. External browser agents remain unverified. Social site automation is off. Stop on login, challenge, throttling or denial. Accounts may still face restrictions.
+Start with [browser inputs](browser.en.md) and [site restrictions](browser-access.en.md). People may submit non-personal excerpts they have permission to store. A single-page handoff requires explicit automation rights, a separate grant, rate limits, cancellation and audit. The handoff exercise used synthetic pages only. External browser agents remain unverified. One independent [public WebKit title check](title-bridge.en.md) stopped on refusal. The [TED category search](ted-search.en.md) used synthetic responses and loopback HTTP only. Social site automation is off. Stop on login, challenge, throttling or denial. Accounts may still face restrictions.
 
 The [channel lab](channels.en.md) covers 15 contracts across 11 platforms. Nine fixed read paths and six event formats were exercised with synthetic data only. Recheck purpose, territory, scopes, resource ownership, quotas, cost, retention and deletion against the [evidence register](roadmap.md). Prioritize cleared form exports, inbound inquiries and [non-personal procurement notices](open-data.en.md). Applications and live tests require separate approval. Keep outbound actions disabled.
 
 ## 4　Source releases and independent review
 
-[RUNE](https://github.com/Eric-s-dev/RUNE) distributes the complete offline source under `GPL-3.0-only`. Public history starts with a reviewed snapshot. Pre-release development history, user workspaces, account settings and exports stay private. There is no automatic updater or listed plugin. Maintainers check the following before each release.
+[RUNE](https://github.com/Eric-s-dev/RUNE) distributes the complete offline source under `GPL-3.0-only`. Public history starts with a reviewed snapshot. History before that first public snapshot, user workspaces, account settings and exports stay private. Review every later commit before publication. There is no automatic updater or listed plugin. Maintainers check the following before each release.
 
 1. Check ownership, licensing and third-party marks. Use the [coverage matrix](coverage.en.md) and [static analysis](reference-analysis.md) to separate documented claims, open questions and tested behavior.
 

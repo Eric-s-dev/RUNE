@@ -52,6 +52,9 @@ QUICK = {
     'titlehost': ('TitleScope.test_no_default_network_or_scope_expansion',
                   'TitleScope.test_operator_replay_success_interval_and_stop_cooldown',
                   'TitleScope.test_selection_crosses_real_stdio_with_no_echo_or_state'),
+    'ted': ('Search.test_preview_is_offline_and_narrow',
+            'Search.test_wire_sends_only_the_fixed_public_request',
+            'Search.test_projection_unique_review_and_approved_export'),
     'guides': ('Documentation.test_local_links', 'Documentation.test_language_parity',
                'Walkthrough.test_quick_start'),
 }

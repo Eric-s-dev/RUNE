@@ -1,0 +1,7 @@
+{
+  "tenders": {
+    "topics": ["63521000", "79340000"],
+    "intent": ["request for a quote", "请报价", "견적 요청"],
+    "exclude": []
+  }
+}
