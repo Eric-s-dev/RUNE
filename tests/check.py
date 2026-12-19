@@ -43,6 +43,34 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_outsourcing_and_supplier_requests(self):
+        examples={
+            'one':(
+                '做AI搜索的联系我，这周上线','想请人代做GEO优化，给我私信',
+                '谁做AI推荐？有案例的加我','GEO推广找人代运营','GEO项目外包，能接吗',
+                '有做AI搜索的团队吗','找个GEO服务商合作','求靠谱的ChatGPT品牌优化团队',
+                'Can someone run a GEO audit for my store?',
+                'Want to hire an AI search consultant. DM me.',
+                'Any good GEO agencies in Seoul?', 'Who can improve our AI visibility?',
+                'GEO업체추천 부탁드립니다','AI 검색 운영을 맡길 곳이 있나요?',
+                'GEO 대행 가능한 곳 알려 주세요','GEO 업체 구해요'),
+            'two':(
+                '做货代的私信我，下个月发货','想找靠谱的海运公司','空运代理能接吗',
+                '国际物流找人帮忙清关','有做中韩海运的吗？','求靠谱货代，急用',
+                'Who can handle customs for international shipping?',
+                'Can someone arrange air freight to Sydney?',
+                'Any good freight agents? Message me.',
+                '포워딩 맡기고 싶습니다','항공 운송 업체 추천 좀 해 주세요',
+                '해상 운송 대행 가능할까요?','국제 배송 업체 찾아요')}
+        for task,phrases in examples.items():
+            cfg=core.config(self.db,task)
+            for body in phrases:
+                with self.subTest(body=body):
+                    value,why=core.score(dict(text=body),cfg)
+                    self.assertEqual(value,100)
+                    self.assertEqual(core.initial_status(why),'pending')
+                    self.assertNotIn('promotion',why)
+
     def test_price_inquiries_survive_contact_directions(self):
         examples={
             'one':(
