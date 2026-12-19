@@ -94,6 +94,13 @@ function inspect(kind, language) {
       button('aside [value="json"]');
       button('aside [value="csv"]');
     }
+  } else if (kind === 'assessment') {
+    fit(find('.actions'), 'tabs');
+    fit(find('.advice'), 'reason');
+    fit(find('.assessment-filter'), 'filter');
+    button('[data-customers]');
+    button('select[name=assessment]');
+    button('select[name=order]');
   } else if (kind === 'list' || kind === 'ready') {
     button('.guide [data-next]');
     fit(find('.actions'), 'tabs');

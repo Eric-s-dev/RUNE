@@ -37,7 +37,7 @@ def page(ui, title, content):
 
 def href(params, path='./', **changes):
     query = {k: v for k, v in dict(params, **changes).items()
-             if v != '' and v != NUMERIC.get(k) and not (k == 'order' and v == 'score')}
+             if v != '' and v != NUMERIC.get(k) and not (k == 'order' and v == 'priority')}
     return path + ('?' + h(urlencode(query)) if query else '')
 
 
@@ -58,7 +58,7 @@ def field(t, key, value='', prompt=None, required=False):
 
 
 def choice(t, key, options, current):
-    entries = ''.join(f'<option value="{v}"{" selected" if v == current else ""}>{t[v]}</option>'
+    entries = ''.join(f'<option value="{v}"{" selected" if v == current else ""}>{t[v or "all"]}</option>'
                       for v in options)
     return f'<select aria-label="{t[key]}" name="{key}">{entries}</select>'
 
@@ -160,6 +160,10 @@ def toolbar(t, info, params, basis, browser=False, intake_enabled=False):
         link = href(params, status=value, offset=0)
         label = t['main_list'] if key=='all' and 'unmatched' in counts else t[key]
         result += f'<a href="{link}" aria-current="{selected}">{label} <b>{count}</b></a>'
+    if 'unmatched' in counts:
+        target = href({},ui=params['ui'],status='unmatched',assessment='customer')
+        result += (f'<a data-customers href="{target}">{t["candidates"]} '
+                   f'<b>{info["unmatched_customers"]}</b></a>')
     result += f'</nav><nav><a class="btn" href="{href(params,panel="rules")}">{t["rules"]}</a>'
     if browser:
         result += f'<a class="btn" href="{href(params,panel="browser")}">{t["browser"]}</a>'
@@ -174,7 +178,7 @@ def toolbar(t, info, params, basis, browser=False, intake_enabled=False):
 def filters(t, params):
     ui = params['ui']
     active = any(params[k] != NUMERIC.get(k, '') for k in MORE)
-    order = choice(t, 'order', ('score','time','oldest','arrival'), params['order'])
+    order = choice(t, 'order', tuple(core.SORTS), params['order'])
     simple = ''.join(field(t,k,params[k]) for k in MAIN)
     expanded = ''
     for k in MORE:
@@ -184,6 +188,8 @@ def filters(t, params):
     {hidden("ui",ui)}{hidden("status",params['status'])}
     <div class="primary">{simple}{order}<button>{t['search']}</button>
     <a href="{href({},ui=ui)}">{t['clear']}</a></div>
+    <label class="assessment-filter">{t["assessment"]}
+    {choice(t,"assessment",core.ASSESSMENT_FILTERS,params["assessment"])}</label>
     <details{' open' if active else ''}><summary>{t['more']}</summary>
     <div class="advanced">{expanded}</div></details></form>"""
 
@@ -202,6 +208,15 @@ def time_cell(value):
     return f'<time datetime="{h(value)}">{h(day)}<small>{h(tm)}</small></time>'
 
 
+def suggestion(t, item, *, detail=False):
+    advice = item.get('assessment')
+    if not advice:
+        return f'<small>{t["none"]}</small>'
+    when = f' · {h(advice["at"])}' if detail else ''
+    return (f'<small class="advice">{t["unverified"]}{when}<br>'
+            f'<b>{t[advice["category"]]}</b> · <bdi>{h(advice["reason"])}</bdi></small>')
+
+
 def table(t, params, result, writable):
     head = ''.join(f'<th scope="col">{t[k]}</th>' for k in COLUMNS)
     rows = []
@@ -209,6 +224,9 @@ def table(t, params, result, writable):
         i = item['id']
         check = f'<input type="checkbox" name="ids" value="{i}" aria-label="{t["id"]} {i}">' if writable else ''
         terms = list(dict.fromkeys(w for words in item['matches'].values() for w in words))
+        signals = tags(terms,2)
+        if item['matches'].get('promotion'):
+            signals = f'<small>{t["promotion"]}</small>'+tags(item['matches']['promotion'],2)
         source = h(item['platform'])
         if item['platform']==core.IG_INTERACTION:
             source+='<br>'+h(t['ig_notice'])
@@ -216,7 +234,7 @@ def table(t, params, result, writable):
         score = item['score']
         values = [
             f'<label>{check}{i}</label>', source,
-            '<div dir="auto">'+h(item['excerpt'])+'</div>', tags(terms, 2),
+            '<div dir="auto">'+h(item['excerpt'])+'</div>'+suggestion(t,item), signals,
             f'<b class="score{" high" if score >= 80 else ""}">{score}</b>',
             h(item.get('heat','—')), h(item.get('region','—')), time_cell(item.get('published')),
             f'<span class="state {state}">{t[state]}</span>',
@@ -262,7 +280,7 @@ def rules_panel(t, cfg):
     if cfg.get('include_unknown_region'):
         regions += ' · ' + h(t['unknown_included'])
     body += kv(t['region'],regions)
-    for key in ('topics','intent','intent_ignore','triggers','exclude','block','alias_block'):
+    for key in ('topics','intent','intent_ignore','buyer','promotion','triggers','exclude','block','alias_block'):
         if key in cfg:
             body += kv(t[key], tags(cfg[key]) or t['unset'])
     return f'<h2>{t["rules"]}</h2><dl>{body}</dl>'
@@ -327,6 +345,7 @@ def evidence_panel(t, item):
     record, reasons = item['evidence'], item['reasons']
     why = reasons['points']
     body = f'<h2>{t["evidence"]} #{item["id"]}</h2><blockquote dir="auto">{h(record["text"])}</blockquote>'
+    body += suggestion(t,item,detail=True)
     if record['platform']==core.IG_INTERACTION:
         body+='<p>'+h(t['ig_notice'])+'</p>'
     if record.get('context'):
@@ -335,6 +354,9 @@ def evidence_panel(t, item):
     body += '<section class="points"><b>'+t['points'].format(n=item['score'])+'</b>'
     for field_name, label in [('topics','body'),('context','context'),('intent','demand')]:
         body += f'<div><span>{t[label]} +{why[field_name]}</span>{tags(reasons[field_name])}</div>'
+    for key in ('buyer','promotion'):
+        if key in why:
+            body += f'<div><span>{t[key]} {why[key]:+d}</span>{tags(reasons[key])}</div>'
     body += '</section><dl>'
     if reasons.get('intent_ignore'):
         body += kv(t['intent_ignore'],tags(reasons['intent_ignore']))
@@ -371,6 +393,8 @@ def export_options(fields):
 def export_panel(t, db, task, params, csrf, q):
     selected = {key:params[key] for key in exports.FILTERS if params[key]}
     body = f'<h2>{t["approved_export"]}</h2>'
+    if params['assessment']:
+        body += f'<p>{t["export_advice"]}</p>'
     try:
         options = export_options(q)
         report = exports.approved(db, task, selected, **options)
@@ -400,7 +424,7 @@ def export_panel(t, db, task, params, csrf, q):
 
 
 def check_query(q, *, page_export=False):
-    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status'}
+    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status', 'assessment'}
     core.require(not page_export or q.get('status')!='unmatched','invalid_filter')
     if not page_export:
         fields.update(('panel', 'id'))
@@ -419,7 +443,7 @@ def review_return(db, task, raw, ids, expected):
     if raw is None:
         return {}
     args = core.decode(raw)
-    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order'}
+    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order','assessment'}
     core.require(isinstance(args,dict) and set(args)==fields and
                  all(type(v) is (int if k in NUMERIC else str) for k,v in args.items()))
     page = core.search(db,task,**args)
@@ -443,9 +467,9 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     t = labels(ui)
     info = core.details(db,task)
     cfg = info['config']
-    args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status') if k not in NUMERIC}
+    args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status','assessment') if k not in NUMERIC}
     args.update({k:int(q.get(k,v)) for k,v in NUMERIC.items()})
-    args['order'] = q.get('order','score')
+    args['order'] = q.get('order','priority')
     result = core.search(db,task,**args)
     params = dict(args,ui=ui)
     csrf = hidden('csrf',token)+hidden('ui',ui)

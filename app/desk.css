@@ -70,6 +70,10 @@ input[type=checkbox]{display:inline-block;margin:0;width:15px;height:15px;paddin
 .primary a{padding:4px}
 .primary input,.primary select,.advanced input,.selection input:not([type=checkbox]),textarea{width:100%}
 .primary input[name=query]{padding-left:14px}
+.assessment-filter{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--muted)}
+.tabs a[data-customers]{white-space:normal;overflow-wrap:anywhere}
+.advice{display:block;margin-top:6px;overflow-wrap:anywhere}
+.advice b{color:#c2d6fd}
 .search details{margin-top:12px}
 summary{width:fit-content;color:#b6c8e5;font-size:13px}
 .advanced{margin-top:12px;grid-template-columns:repeat(3,1fr)}

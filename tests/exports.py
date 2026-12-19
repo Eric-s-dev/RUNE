@@ -273,6 +273,43 @@ class Download(HTMLParser):
 
 
 class Workflow(unittest.TestCase):
+    def test_assessment_desk_and_download_boundary(self):
+        from labels import labels
+        items=[dict(SAMPLE,text='GEO quote contact us'),dict(SAMPLE,text='GEO quote',source_id='b'),
+               dict(SAMPLE,text='Unmatched example',source_id='c')]
+        self.run_cli('import','sales','-','--basis','synthetic',data=json.dumps(items).encode())
+        reason='Request & context '+('a'*200)
+        with self.desk() as web:
+            old=web('export?order=score')
+            _,result=self.call(['--allow-assess'],[('assess',dict(items=[
+                dict(id=i,category='customer',reason=reason,expected=0) for i in (1,3)]))])
+            self.assertEqual(result[0]['updated'],2)
+            self.assertEqual(old,web('export?order=score'))
+            pages=[]
+            for lang in ('zh','en','ko'):
+                t=labels(lang)
+                page=web('?ui='+lang).decode()
+                self.assertIn('name="assessment"',page)
+                self.assertIn('value="priority" selected',page)
+                self.assertLess(page.index('GEO quote contact us'),page.index('GEO quote</div>'))
+                for label in ('customer','seller','uncertain','irrelevant','none','unverified','promotion'):
+                    self.assertIn(t[label],page)
+                self.assertIn('Request &amp; context',page)
+                target=unescape(re.search(r'data-customers href="([^"]+)"',page)[1])
+                filtered=web(target[2:]).decode()
+                self.assertIn('Unmatched example',filtered)
+                self.assertNotIn('GEO quote',filtered)
+                self.assertNotIn('Request &amp; context',web('?assessment=none').decode())
+                detail=web('?ui='+lang+'&id=1').decode()
+                self.assertIn(t['promotion']+' -90',detail)
+                self.assertIn('Request &amp; context',detail.split('<aside')[1])
+                pages.append(dict(kind='assessment',language=lang,html=page))
+            if sys.platform=='darwin':
+                process=subprocess.run(['/usr/bin/osascript','-l','JavaScript',str(ROOT/'tests/desk.js')],
+                                       cwd=self.base,env=self.env,text=True,input=json.dumps(pages),
+                                       capture_output=True,timeout=45,check=True)
+                self.assertEqual(json.loads(process.stdout),dict(checks=9,issues=[]))
+
     def setUp(self):
         temp=tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(temp.cleanup)
