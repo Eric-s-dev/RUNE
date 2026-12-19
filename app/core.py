@@ -94,6 +94,12 @@ def clean(s, size=120, empty=False):
     return s
 
 
+def safe_prefix(value):
+    first = next((ch for ch in unicodedata.normalize('NFKC',value)
+                  if not ch.isspace() and unicodedata.category(ch)!='Cf'),'')
+    require(first and first not in '=+-@','unsafe_cell')
+
+
 def tag(s):
     require(re.fullmatch(r'[a-z][a-z0-9_-]{0,39}', clean(s)), "invalid_name")
     return s
@@ -814,6 +820,12 @@ def get(db, task, id):
     require(row, "not_found")
     check_intake_links(db,task,[id])
     item = dict(row)
+    item['assessment'] = None
+    if ledger.exists(db,'assessments'):
+        advice = db.execute('SELECT category, reason, version, at FROM assessments WHERE lead=?',
+                            (id,)).fetchone()
+        if advice:
+            item['assessment'] = dict(advice)
     for k in ('evidence','reasons'):
         item[k] = decode(item[k])
     item['evidence'] = review_evidence(item['evidence'])

@@ -3,7 +3,6 @@ import csv
 import hashlib
 import io
 import re
-import unicodedata
 from pathlib import Path
 
 import core
@@ -149,12 +148,6 @@ def _prepare(raw, fmt, mapping):
     return rows, refusals, undecided
 
 
-def _safe_prefix(value):
-    first = next((ch for ch in unicodedata.normalize('NFKC',value)
-                  if not ch.isspace() and unicodedata.category(ch)!='Cf'),'')
-    require(first and first not in '=+-@','unsafe_cell')
-
-
 def _validate(row, platform, *, customer=False):
     with core.validating('text','nonblank customer message up to 4000 characters'):
         require(row.get('text'), 'missing_text')
@@ -170,7 +163,7 @@ def _validate(row, platform, *, customer=False):
                     reason = selection.barrier(value)
                     if reason:
                         raise Problem(reason)
-                    _safe_prefix(value)
+                    core.safe_prefix(value)
             continue
         if key == 'url':
             with core.validating(key,core.URL_FORMAT):
@@ -180,7 +173,7 @@ def _validate(row, platform, *, customer=False):
         with core.validating(key,'printable label up to 64 characters without surrounding spaces or formula prefix'):
             require(value.isprintable() and value.strip()==value and len(value)<=64, 'invalid_label')
             selection.excerpt(value,64)
-            _safe_prefix(value)
+            core.safe_prefix(value)
     return core.record(dict(row, platform=platform))
 
 

@@ -278,6 +278,37 @@ os.kill(os.getpid(),9)
 
 
 class Queue(unittest.TestCase):
+    def test_advice_is_atomic_versioned_and_separate(self):
+        import assessment
+        db=self.db
+        core.ingest(db,'new',[row('GEO'),row('unknown','b')],'json','test')
+        a=dict(id=1,category='customer',reason='Wants an estimate',expected=0)
+        b=dict(a,id=2,category='uncertain')
+        for bad in [None,dict(b,id=True),dict(b,id=3),dict(b,category='approved'),
+                    dict(b,expected=False),dict(b,note='no'),dict(b,expected=2)]+[
+                    dict(b,reason=s) for s in ('','a'*241,'a@b.com','<script>','<b>hi</b>',
+                    '010-1234-5678','\u200b＝x','@cmd','a\nb','\tb','https://example.invalid')]:
+            with self.assertRaises(core.Problem) as error:
+                assessment.save(db,'new',[a,bad])
+            self.assertEqual(error.exception.details['row'],2)
+            self.assertFalse(ledger.exists(db,'assessments'))
+        assessment.save(db,'new',[a,b,dict(b,category='seller')])
+        for ident,status,category in [(1,'pending','customer'),(2,'unmatched','seller')]:
+            item=core.get(db,'new',ident)
+            self.assertEqual((item['status'],item['history']),(status,[]))
+            advice=item['assessment']
+            self.assertEqual((advice['category'],advice['version']),(category,1))
+            self.assertTrue(advice['at'])
+        self.assertEqual(exports.approved(db,'new',{})['total'],0)
+        with self.assertRaisesRegex(core.Problem,'stale_assessment'):
+            assessment.save(db,'new',[dict(b,expected=1),a])
+        self.assertEqual(core.get(db,'new',2)['assessment']['version'],1)
+        assessment.save(db,'new',[dict(a,expected=1,category='irrelevant')])
+        events=[e for e in ledger.events(db,'new') if e['action']=='assess']
+        self.assertEqual((len(events),events[-1]['previous'],events[-1]['current']),
+                         (3,'customer','irrelevant'))
+        self.assertNotIn(a['reason'],str(events))
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
