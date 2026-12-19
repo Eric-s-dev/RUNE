@@ -92,7 +92,7 @@ Expect this receipt for the import.
 ```
 
 - `topics` applies to text and context. `intent` and `exclude` apply to the text only. All three fields are required. The first two lists must contain at least one term each.
-- Optional `intent_ignore` applies only to intent terms. The logistics profile uses `["申请报价"]`. Omit it or use an empty list for ordinary matching.
+- Optional `intent_ignore` applies to both intent and buyer terms. Logistics uses `["申请报价"]`.
 - `--trigger` requires at least one trigger in the text. `--block` checks both text and alias. `--alias-block` only checks the alias. Each option can be repeated.
 - Each list takes up to 100 terms of up to 64 characters each. Business, task, platform, feed and author identifiers follow `[a-z][a-z0-9_-]{0,39}`. Free text supports UTF-8.
 - A task stores the normalized rules at creation. Changing the source file leaves existing tasks unchanged. Import the same fixture into a new task to compare two versions.
@@ -185,11 +185,14 @@ The filters run in order, `region` → `blocked` → `trigger` → `excluded` �
 | --- | ---: |
 | Topic in the text | 50 |
 | Topic only in context | 30 |
-| Intent term in the text | +50 |
+| Text matches `intent` or optional `buyer` (requests, budgets, timing) | +50 combined |
+| Text matches optional `promotion` | −90, reduced to −15 with buyer signals, floor 0 |
+
+“Looking for a GEO agency after seeing an ad for a free quote” scores 85. A buyer may quote an ad. Both signals remain visible. Promotions affect rank only. Existing exclusions still apply. New GEO tasks also recognize DeepSeek. Create a new task to use these lists. Existing scores stay frozen. Inspect `points` for actual adjustments. Approved exports keep their original columns, so the three components may no longer sum to the score.
 
 The two topic scores are mutually exclusive. Each component counts once at most. Intent alone puts a record in the unmatched queue unless the task discards misses. Matching uses Unicode NFKC normalization, case folding and whitespace normalization. ASCII terms starting and ending with an alphanumeric character use ASCII alphanumeric boundaries. For example, `geo` does not match `geography`. Other terms use substring matching. The rules cannot interpret sarcasm, negation or unlisted synonyms.
 
-`intent_ignore` follows the same matching rules. An intent match is ignored only if one exception phrase fully contains that occurrence. Exceptions keep the text intact and never merge adjacent spans or change topic, trigger, block or exclusion checks. “海运申请报价流程已完成” (sea freight quote request completed) scores 50. “上次海运申请报价已取消，这次请报价” (previous request cancelled, please quote again) still scores 100. The detail view includes `reasons.intent_ignore` only for matched exceptions. Only positive matches appear in the list.
+`intent_ignore` follows the same matching rules. An intent match is ignored only if one exception phrase fully contains that occurrence. Exceptions keep the text intact and never merge adjacent spans or change topic, trigger, block or exclusion checks. “海运申请报价流程已完成” (sea freight quote request completed) scores 50. “上次海运申请报价已取消，这次请报价” (previous request cancelled, please quote again) still scores 100. The detail view includes `reasons.intent_ignore` only for matched exceptions. The list shows promotional matches and omits exceptions.
 
 Within a task, the SHA-256 fingerprint covers platform, stable source ID (falling back to URL), normalized text and normalized context. The first evidence and review state survive a replay. Changes to heat, region or time alone do not update the record. A change to normalized text or context creates a new pending record. Give each comment on the same URL its own ID to avoid merging identical short replies. The tool does not link people across platforms.
 
@@ -213,6 +216,8 @@ The first query matches 2 rows and returns 1 with `next_after_id` set to 1. Keep
 | `--since`, `--until` | Publication time, inclusive start and exclusive end. Either bound skips records without publication time. `observed` records local ingestion time |
 | `--minimum`, `--status` | Minimum score from 0 to 100. States are pending, approved and rejected |
 | `--order` | score ranks highest first, time newest first, oldest earliest first, arrival in ascending database ID order |
+| `--order priority` | Default in the desk and `list_items`. Customers first, then uncertain and unassessed together, sellers, unrelated. Descending score then descending ID within each group. CLI defaults to `score` |
+| `--assessment` | Filter unverified host agent advice with `customer`, `uncertain`, `seller`, `irrelevant` or `none` (unassessed). Check `--status unmatched` separately. The desk links to possible customers in that queue |
 | `--limit`, `--offset`, `--after-id` | 1–100 per page, default 20. Offset defaults to 0. Only arrival with zero offset returns a cursor |
 
 IDs are allocated across the database and may have gaps in one task. The cursor tracks new records only. It cannot detect status changes on existing rows. `list` returns the current page and total matches. Text excerpts are limited to 240 characters. Use `show` for full evidence.

@@ -51,9 +51,9 @@ agy plugin list --json
 
 - “建一个跨境物流任务，叫 cargo，保留待确认记录。”
 - “只预览我提供的询问，告诉我重复和待确认各有多少，等我确认。”
-- “列出 cargo 的待确认原文。只导出我已通过的摘要。”
+- “帮我看看 cargo 哪些是客户，待确认也要查。只给初判，别审核或导出。”
 
-默认可查全库和建空任务。要审核和导出，**由你自己**运行下方 Codex 命令，或复制 [Claude Code、Antigravity 及添加导入的命令](docs/agents.md#grants)。`grant set` 整份替换权限，之后关闭旧会话再重连。`--allow-review` 允许改审核状态，`--selection-basis` 用许可依据开启逐条选文导入。
+默认可查全库和建空任务。要审核和导出，**由你自己**运行下方 Codex 命令，或复制 [Claude Code、Antigravity 及添加导入的命令](docs/agents.md#grants)。`grant set` 整份替换权限，之后关闭旧会话再重连。`--allow-review` 允许改审核状态，`--selection-basis` 用许可依据开启逐条选文导入。 宿主 agent 的初判未经核实。仅保存初判时，把下方的 `--allow-review --allow-export` 换成 `--allow-assess`。
 <!-- example: grantCodexReview -->
 ```sh
 root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"] or "")') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a

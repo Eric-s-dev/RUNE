@@ -51,9 +51,9 @@ Installation was tested on 2026-12-19 with isolated settings. Claude Code showed
 
 - “Create a cross-border logistics task called cargo. Keep unmatched inquiries.”
 - “Preview the inquiries I supply. Count duplicates and unmatched items, then wait for me.”
-- “Show the original unmatched inquiries in cargo. Export only summaries I approved.”
+- “Which cargo inquiries look like buyers? Include unmatched records. Give suggestions only. No reviews or exports.”
 
-By default you can read the whole store and create empty tasks. For review and export, **run this Codex command yourself** or use the [Claude Code, Antigravity and import instructions](docs/agents.en.md#grants). Each `grant set` replaces all grants. Close old sessions and reconnect. `--allow-review` enables status changes. `--selection-basis` records permission to add selected excerpts individually.
+By default you can read the whole store and create empty tasks. For review and export, **run this Codex command yourself** or use the [Claude Code, Antigravity and import instructions](docs/agents.en.md#grants). Each `grant set` replaces all grants. Close old sessions and reconnect. `--allow-review` enables status changes. `--selection-basis` records permission to add selected excerpts individually. Host agent suggestions are unverified. To allow only saving suggestions, replace `--allow-review --allow-export` below with `--allow-assess`.
 <!-- example: grantCodexReview -->
 ```sh
 root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"] or "")') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a

@@ -51,9 +51,9 @@ agy plugin list --json
 
 - “해외 물류 작업을 cargo라는 이름으로 만들고 확인이 필요한 문의도 남겨 줘.”
 - “내가 준 문의에서 중복과 확인 필요 건수를 미리 보여 주고 기다려 줘.”
-- “cargo에서 확인이 필요한 문의 원문을 보여 주고 내가 승인한 요약만 내보내 줘.”
+- “cargo에서 고객 후보를 찾아 줘. 확인 필요 항목도 포함하고 검토 처리나 내보내기는 하지 마.”
 
-기본으로 전체 자료를 조회하고 빈 작업을 만들 수 있습니다. 검토와 내보내기를 켜려면 아래 Codex 명령을 **직접** 실행하세요. [Claude Code, Antigravity 및 가져오기 설정](docs/agents.ko.md#grants)도 있습니다. `grant set`은 전체 권한을 교체합니다. 기존 연결을 모두 끊고 다시 연결하세요. `--allow-review`는 상태 변경을, `--selection-basis`는 허가 근거를 남기고 선택한 글을 한 건씩 추가하는 기능을 켭니다.
+기본으로 전체 자료를 조회하고 빈 작업을 만들 수 있습니다. 검토와 내보내기를 켜려면 아래 Codex 명령을 **직접** 실행하세요. [Claude Code, Antigravity 및 가져오기 설정](docs/agents.ko.md#grants)도 있습니다. `grant set`은 전체 권한을 교체합니다. 기존 연결을 모두 끊고 다시 연결하세요. `--allow-review`는 상태 변경을, `--selection-basis`는 허가 근거를 남기고 선택한 글을 한 건씩 추가하는 기능을 켭니다. 호스트 에이전트의 예비 판단은 검증되지 않았습니다. 판단 저장만 허용하려면 아래 `--allow-review --allow-export` 대신 `--allow-assess`를 쓰세요.
 <!-- example: grantCodexReview -->
 ```sh
 root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"] or "")') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
