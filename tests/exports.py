@@ -275,7 +275,7 @@ class Download(HTMLParser):
 class Workflow(unittest.TestCase):
     def test_assessment_desk_and_download_boundary(self):
         from labels import labels
-        items=[dict(SAMPLE,text='GEO quote contact us'),dict(SAMPLE,text='GEO quote',source_id='b'),
+        items=[dict(SAMPLE,text='GEO quote contact us for details'),dict(SAMPLE,text='GEO quote',source_id='b'),
                dict(SAMPLE,text='Unmatched example',source_id='c')]
         self.run_cli('import','sales','-','--basis','synthetic',data=json.dumps(items).encode())
         reason='Request & context '+('a'*200)
@@ -294,7 +294,7 @@ class Workflow(unittest.TestCase):
                 page=web('?ui='+lang).decode()
                 self.assertIn('name="assessment"',page)
                 self.assertIn('value="priority" selected',page)
-                self.assertLess(page.index('GEO quote contact us'),page.index('GEO quote</div>'))
+                self.assertLess(page.index('GEO quote contact us for details'),page.index('GEO quote</div>'))
                 for label in ('customer','seller','uncertain','irrelevant','none','unverified','promotion'):
                     self.assertIn(t[label],page)
                 self.assertIn('Request &amp; context',page)

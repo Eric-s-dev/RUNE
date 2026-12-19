@@ -43,6 +43,24 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_shared_vocabulary_does_not_imply_a_pitch(self):
+        for task,topic in [('one','GEO'),('two','shipping')]:
+            cfg=core.config(self.db,task)
+            # Contact directions, price labels and service nouns are two-sided.
+            for phrase in ('私信','加我','联系我','承接','培训班','报价透明','低价','特价','代做',
+                           'contact me','dm me','inbox me','contact us','dm us','best rates',
+                           'free consultation','free quote','free course','무료 상담','문의 주세요',
+                           '문의주세요','연락주세요','연락 주세요','특가','최저가','双清包税'):
+                with self.subTest(task=task,phrase=phrase):
+                    value,why=core.score(dict(text=topic+' '+phrase),cfg)
+                    self.assertNotIn('promotion',why)
+                    self.assertGreaterEqual(value,50)
+            for invitation in ('欢迎咨询','免费领取','dm us for a demo','contact us for details',
+                               'book a free consultation','상담 환영','문의하세요'):
+                value,why=core.score(dict(text=topic+' '+invitation),cfg)
+                self.assertTrue(why.get('promotion'),invitation)
+                self.assertLess(value,50,invitation)
+
     def test_demand_floor_in_body_and_context(self):
         profile=dict(topics=['service'],intent=['cost'],buyer=['seeking'],
                      promotion=['call us','our team'],exclude=[])
@@ -67,9 +85,9 @@ class Review(Db):
             cfg=core.config(self.db,task)
             def value(body):
                 return core.score(dict(text=body),cfg)[0]
-            self.assertEqual(value('Need '+topic+'? Contact us'),50)
+            self.assertEqual(value('Need '+topic+'? Contact us for a quote'),50)
             self.assertEqual(value('需要'+topic+'吗？欢迎咨询'),50)
-            self.assertEqual(value(topic+' 필요하세요? 문의주세요'),50)
+            self.assertEqual(value(topic+' 필요하세요? 문의하세요'),50)
             self.assertGreater(value('What is the price for '+topic+'?'),50)
             self.assertGreater(value('We need '+topic+'. Contact me'),50)
             self.assertGreater(value('我们需要'+topic+'，联系我'),50)
@@ -81,7 +99,7 @@ class Review(Db):
             for body in ('Could I get a free quote for '+topic+'?',topic+' 업체 추천해 주세요',
                          topic+' agency recommendations?',topic+' 想找服务团队'):
                 self.assertGreater(core.score(dict(text=body),cfg)[0],50,body)
-            for body in (topic+' quote, book a free consultation', topic+' 견적 무료 상담',
+            for body in (topic+' quote, book a free consultation', topic+' 견적 상담 환영',
                          topic+' 询价，欢迎洽谈'):
                 self.assertEqual(core.score(dict(text=body),cfg)[0],50,body)
 
@@ -92,7 +110,8 @@ class Review(Db):
         for body in ('海运运费低价，私信','Freight rates, contact us','국제 배송 운임 특가'):
             value, why = core.score(dict(text=body),cfg)
             self.assertEqual(core.initial_status(why),'pending')
-            self.assertEqual(value,50,body)
+            self.assertNotIn('promotion',why,body)
+            self.assertEqual(value,100,body)
         self.assertEqual(core.score(dict(text='海运申请报价已取消'),cfg)[0],50)
 
     def test_geo_ranking(self):
@@ -105,6 +124,9 @@ class Review(Db):
                      '承接GEO优化，价格低，量大从优','DM us for GEO pricing','AI 검색 견적 상담 환영'):
             self.assertIn(core.score(dict(text=body),cfg)[0],(0,50),body)
         mixed = '之前找的公司说报价透明，结果没效果，想换一家'
+        self.assertEqual(core.score(dict(text=mixed,context='GEO'),cfg)[0],80)
+        self.assertEqual(core.score(dict(text=mixed),cfg)[0],50)
+        mixed = '原来的广告写着欢迎咨询，现在想换服务商'
         self.assertEqual(core.score(dict(text=mixed,context='GEO'),cfg)[0],65)
         self.assertEqual(core.score(dict(text=mixed),cfg)[0],35)
 

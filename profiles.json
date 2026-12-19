@@ -3,7 +3,7 @@
     "topics": ["GEO", "AI 搜索", "AI搜索", "生成式引擎优化", "AI 推荐", "AI visibility", "AI search", "ChatGPT", "AI 검색", "AI 추천", "大模型推荐", "AI Overviews", "生成式搜索", "챗GPT", "DeepSeek", "딥시크"],
     "intent": ["询价", "报价", "多少钱", "求推荐", "找服务商", "怎么做", "想提高", "不推荐我们", "looking for", "need help", "quote", "pricing", "견적", "업체 추천", "服务费用", "how much", "비용", "need", "需要", "필요", "까지", "本月"],
     "buyer": ["求推荐", "想换", "预算", "急需", "求助", "有没有", "谁能", "哪家", "找一家", "想找", "寻找", "推荐一下", "怎么收费", "下周", "截止", "looking for", "seeking", "can anyone", "recommend", "budget", "this week", "next week", "urgent", "deadline", "recommendations", "could i", "can i", "can we", "could we", "예산", "추천 부탁", "추천해", "찾습니다", "찾고", "구합니다", "다음 주", "이번 주", "搜不到", "不显示", "想做", "找服务商", "not showing", "not appearing", "노출이 안", "i need", "we need", "what is the price", "我需要", "我们需要", "필요합니다", "필요해요"],
-    "promotion": ["欢迎咨询", "欢迎联系", "欢迎洽谈", "联系我", "私信", "加我", "承接", "报价透明", "量大从优", "低价", "特价", "招商", "月入", "领资料", "免费领取", "培训班", "contact us", "contact me", "dm me", "dm us", "inbox me", "we provide", "we specialize", "our services", "free quote", "free consultation", "best rates", "sign up", "free course", "전문 업체", "전문업체", "제공합니다", "문의하세요", "문의 주세요", "문의주세요", "연락주세요", "연락 주세요", "상담 환영", "무료 상담", "최저가", "특가", "代做", "包上榜", "包排名", "保证排名", "guaranteed rankings", "상위 노출 보장"],
+    "promotion": ["欢迎咨询", "欢迎联系", "欢迎洽谈", "量大从优", "招商", "月入", "领资料", "免费领取", "we provide", "we specialize", "our services", "sign up", "전문 업체", "전문업체", "제공합니다", "문의하세요", "상담 환영", "包上榜", "包排名", "保证排名", "guaranteed rankings", "상위 노출 보장", "contact us for", "dm us for", "book a free consultation", "get your free quote", "咨询有礼"],
     "exclude": ["招聘", "接单", "课程推广", "we offer", "hiring", "채용"]
   },
   "logistics": {
@@ -11,7 +11,7 @@
     "intent": ["求报价", "请报价", "可以报价吗", "能报价吗", "可以给个报价吗", "能给个报价吗", "找货代", "怎么收费", "询价", "quote", "looking for", "견적", "얼마", "谁能做", "运费", "rates", "운임", "need", "需要", "필요", "까지", "本月"],
     "intent_ignore": ["申请报价"],
     "buyer": ["求推荐", "想换", "预算", "急需", "求助", "有没有", "谁能", "哪家", "找一家", "想找", "寻找", "推荐一下", "怎么收费", "下周", "截止", "looking for", "seeking", "can anyone", "recommend", "budget", "this week", "next week", "urgent", "deadline", "recommendations", "could i", "can i", "can we", "could we", "예산", "추천 부탁", "추천해", "찾습니다", "찾고", "구합니다", "다음 주", "이번 주", "求报价", "找货代", "想发", "要发", "要寄", "到货", "出货", "ship by", "pickup", "발송하고", "보내고", "i need", "we need", "what is the price", "我需要", "我们需要", "필요합니다", "필요해요"],
-    "promotion": ["欢迎咨询", "欢迎联系", "欢迎洽谈", "联系我", "私信", "加我", "承接", "报价透明", "量大从优", "低价", "特价", "招商", "月入", "领资料", "免费领取", "培训班", "contact us", "contact me", "dm me", "dm us", "inbox me", "we provide", "we specialize", "our services", "free quote", "free consultation", "best rates", "sign up", "free course", "전문 업체", "전문업체", "제공합니다", "문의하세요", "문의 주세요", "문의주세요", "연락주세요", "연락 주세요", "상담 환영", "무료 상담", "최저가", "특가", "专线直达", "双清包税", "一手庄家", "自有仓库", "our fleet", "door to door service", "운송 전문"],
+    "promotion": ["欢迎咨询", "欢迎联系", "欢迎洽谈", "量大从优", "招商", "月入", "领资料", "免费领取", "we provide", "we specialize", "our services", "sign up", "전문 업체", "전문업체", "제공합니다", "문의하세요", "상담 환영", "一手庄家", "自有仓库", "our fleet", "운송 전문", "contact us for", "dm us for", "book a free consultation", "get your free quote", "咨询有礼"],
     "exclude": ["招聘", "已解决", "we offer", "hiring", "채용"]
   }
 }
