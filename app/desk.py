@@ -118,6 +118,9 @@ class Page(BaseHTTPRequestHandler):
                 result.pop('unmatched_customers')
                 for item in result['items']:
                     item.pop('assessment')
+                    for signal in ('promotion','buyer'):
+                        item['matches'].pop(signal,None)
+
                 return self.reply(200,core.dumps(result),'page.json')
             self.reply(200,body)
         except (ValueError,sqlite3.Error) as exc:

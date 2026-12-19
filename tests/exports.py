@@ -281,6 +281,9 @@ class Workflow(unittest.TestCase):
         reason='Request & context '+('a'*200)
         with self.desk() as web:
             old=web('export?order=score')
+            self.assertTrue(all(set(item['matches']) <= {'topics','context','intent','triggers'}
+                                for item in json.loads(old)['items']))
+
             _,result=self.call(['--allow-assess'],[('assess',dict(items=[
                 dict(id=i,category='customer',reason=reason,expected=0) for i in (1,3)]))])
             self.assertEqual(result[0]['updated'],2)
