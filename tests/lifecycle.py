@@ -24,6 +24,25 @@ CLI = [sys.executable, '-I', '-B', '-S', str(ROOT/'run.py')]
 
 
 class Lifecycle(unittest.TestCase):
+    def test_assessment_is_bound_to_visible_version(self):
+        import assessment, ledger, lifecycle
+        ledger.bind(self.db,'owner','cli')
+        self.ticket(1)
+        self.form(FORM)
+        a=dict(id=1,category='customer',reason='synthetic reason',expected=0)
+        assessment.save(self.db,'demo',[a,dict(a,id=2)])
+        self.ticket(2)
+        self.assertIsNone(core.get(self.db,'demo',3)['assessment'])
+        self.form(STOP)
+        for ident in (1,2):
+            with self.assertRaisesRegex(core.Problem,'not_found'):
+                assessment.save(self.db,'demo',[dict(a,id=ident,expected=1)])
+        for mode,opts in [('withdrawn',{}),('id',dict(ident=1))]:
+            args=self.db,'demo',mode
+            plan=lifecycle.purge(*args,**opts)
+            lifecycle.purge(*args,**opts,expected=plan['plan_id'],confirm=True)
+        self.assertNotIn(a['reason'],str(list(self.db.iterdump())))
+
     def setUp(self):
         self.db = core.database(':memory:')
         self.addCleanup(self.db.close)

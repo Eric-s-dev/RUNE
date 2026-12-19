@@ -141,8 +141,12 @@ def purge(db,task,mode,*,ident=None,expected=None,confirm=False):
         report = dict(task=task,mode=mode,selected=ident,ids=[r['id'] for r in rows[:500]],
                       more=more,ids_truncated=len(rows)>500,
                       approved=sum(r['status']=='approved' for r in rows))
+        advice = ledger.exists(db,'assessments')
         history = hashlib.sha256()
         for row in rows:
+            if advice:
+                for entry in db.execute('SELECT * FROM assessments WHERE lead=?',(row['id'],)):
+                    history.update(core.dumps(['assessment',*entry]).encode()+b'\n')
             for event in db.execute('SELECT rowid,* FROM history WHERE lead=? ORDER BY rowid',(row['id'],)):
                 history.update(core.dumps(tuple(event)).encode()+b'\n')
         plan = _plan(db,task,report,[[dict(r) for r in rows],history.hexdigest()])

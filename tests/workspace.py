@@ -278,6 +278,36 @@ os.kill(os.getpid(),9)
 
 
 class Queue(unittest.TestCase):
+    def test_assessment_retention_and_purge_plan(self):
+        import assessment
+        db=self.db
+        core.ingest(db,'new',[row('other')],'json','test')
+        a=dict(id=1,category='customer',reason='private-synthetic-advice',expected=0)
+        assessment.save(db,'new',[a])
+        target=self.folder/'backup'
+        target.mkdir(mode=0o700)
+        storage.snapshot(self.folder,target)
+        backup=storage.open_existing(target,readonly=True)
+        self.addCleanup(backup.close)
+        self.assertEqual(core.get(backup,'new',1)['assessment']['reason'],a['reason'])
+        with db:
+            db.execute("UPDATE leads SET observed='2001-01-01'")
+        plan=lifecycle.retention(db,'new',days=1)
+        lifecycle.retention(db,'new',days=1,expected=plan['plan_id'])
+        with self.assertRaisesRegex(core.Problem,'not_found'):
+            assessment.save(db,'new',[dict(a,expected=1)])
+        plan=lifecycle.purge(db,'new','expired')
+        with db:
+            db.execute("UPDATE assessments SET reason=reason||' changed'")
+        with self.assertRaisesRegex(core.Problem,'plan_changed'):
+            lifecycle.purge(db,'new','expired',expected=plan['plan_id'],confirm=True)
+        plan=lifecycle.purge(db,'new','expired')
+        lifecycle.purge(db,'new','expired',expected=plan['plan_id'],confirm=True)
+        self.assertNotIn(a['reason'].encode(),(self.folder/'local.sqlite').read_bytes())
+        self.assertFalse(db.execute('SELECT * FROM assessments').fetchall())
+        with self.assertRaisesRegex(core.Problem,'not_found'):
+            assessment.save(db,'new',[a])
+
     def test_advice_is_atomic_versioned_and_separate(self):
         import assessment
         db=self.db
