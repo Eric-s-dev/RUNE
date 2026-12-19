@@ -425,7 +425,7 @@ def score(r, cfg):
         return "off_topic"
     # Only opt-in profiles have these signals. A request earns the intent
     # allowance once, even if both phrase sets match. Keep the actual debit
-    # (after the zero floor) so each stored total is exactly reproducible.
+    # after applying the floor so each stored total is exactly reproducible.
     buyer = hits('buyer', body, limits) if cfg.get('buyer') else []
     promotion = hits('promotion', body) if cfg.get('promotion') else []
     if buyer and (promotion or not why["intent"]):
@@ -433,7 +433,11 @@ def score(r, cfg):
         points['buyer'] = 0 if why['intent'] else 50
     if promotion:
         why['promotion'] = promotion
-        points['promotion'] = -min(sum(points.values()), 15 if buyer else 90)
+        # An on-topic inquiry must rank at least as high as a bare topic,
+        # including when the only topic evidence comes from context.
+        on_topic = why['topics'] or why['context']
+        floor = 50 if on_topic and (why['intent'] or buyer) else 0
+        points['promotion'] = -min(sum(points.values()) - floor, 15 if buyer else 50)
 
     return sum(points.values()), dict(why, points=points)
 

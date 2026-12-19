@@ -304,7 +304,7 @@ class Workflow(unittest.TestCase):
                 self.assertNotIn('GEO quote',filtered)
                 self.assertNotIn('Request &amp; context',web('?assessment=none').decode())
                 detail=web('?ui='+lang+'&id=1').decode()
-                self.assertIn(t['promotion']+' -90',detail)
+                self.assertIn(t['promotion']+' -50',detail)
                 self.assertIn('Request &amp; context',detail.split('<aside')[1])
                 pages.append(dict(kind='assessment',language=lang,html=page))
             if sys.platform=='darwin':

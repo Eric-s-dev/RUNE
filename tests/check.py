@@ -43,14 +43,33 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_demand_floor_in_body_and_context(self):
+        profile=dict(topics=['service'],intent=['cost'],buyer=['seeking'],
+                     promotion=['call us','our team'],exclude=[])
+        cfg=core.task_config({'demo':profile},'demo')
+        for location,base in [('body',50),('context',30),('neither',0)]:
+            for phrase in ('','cost','seeking','seeking cost'):
+                for pitch in ('','call us','our team call us'):
+                    with self.subTest(location=location,phrase=phrase,pitch=pitch):
+                        row=dict(text=' '.join(('service' if base==50 else '',phrase,pitch)),
+                                 context='service' if base==30 else '')
+                        score,why=core.score(row,cfg)
+                        expected=base+(50 if phrase else 0)
+                        if pitch:
+                            floor=50 if base and phrase else 0
+                            expected=max(floor,expected-(15 if 'seeking' in phrase else 50))
+                        self.assertEqual(score,expected)
+                        self.assertEqual(sum(why['points'].values()),expected)
+                        self.assertEqual(core.initial_status(why),'pending' if base else 'unmatched')
+
     def test_ambiguous_needs_do_not_override_a_pitch(self):
         for task,topic in [('one','GEO'),('two','freight')]:
             cfg=core.config(self.db,task)
             def value(body):
                 return core.score(dict(text=body),cfg)[0]
-            self.assertLess(value('Need '+topic+'? Contact us'),50)
-            self.assertLess(value('需要'+topic+'吗？欢迎咨询'),50)
-            self.assertLess(value(topic+' 필요하세요? 문의주세요'),50)
+            self.assertEqual(value('Need '+topic+'? Contact us'),50)
+            self.assertEqual(value('需要'+topic+'吗？欢迎咨询'),50)
+            self.assertEqual(value(topic+' 필요하세요? 문의주세요'),50)
             self.assertGreater(value('What is the price for '+topic+'?'),50)
             self.assertGreater(value('We need '+topic+'. Contact me'),50)
             self.assertGreater(value('我们需要'+topic+'，联系我'),50)
@@ -62,9 +81,9 @@ class Review(Db):
             for body in ('Could I get a free quote for '+topic+'?',topic+' 업체 추천해 주세요',
                          topic+' agency recommendations?',topic+' 想找服务团队'):
                 self.assertGreater(core.score(dict(text=body),cfg)[0],50,body)
-            for body in (topic+' pricing, book a free consultation', topic+' 견적 무료 상담',
-                         topic+' 优惠报价，欢迎洽谈'):
-                self.assertLess(core.score(dict(text=body),cfg)[0],50,body)
+            for body in (topic+' quote, book a free consultation', topic+' 견적 무료 상담',
+                         topic+' 询价，欢迎洽谈'):
+                self.assertEqual(core.score(dict(text=body),cfg)[0],50,body)
 
     def test_logistics_ranking(self):
         cfg = core.config(self.db,'two')
@@ -73,7 +92,7 @@ class Review(Db):
         for body in ('海运运费低价，私信','Freight rates, contact us','국제 배송 운임 특가'):
             value, why = core.score(dict(text=body),cfg)
             self.assertEqual(core.initial_status(why),'pending')
-            self.assertLess(value,50,body)
+            self.assertEqual(value,50,body)
         self.assertEqual(core.score(dict(text='海运申请报价已取消'),cfg)[0],50)
 
     def test_geo_ranking(self):
@@ -84,7 +103,7 @@ class Review(Db):
             self.assertGreater(core.score(dict(text=body),cfg)[0],50,body)
         for body in ('本公司专业GEO优化，报价透明，欢迎咨询','学会GEO怎么做，月入过万，私信领资料',
                      '承接GEO优化，价格低，量大从优','DM us for GEO pricing','AI 검색 견적 상담 환영'):
-            self.assertLess(core.score(dict(text=body),cfg)[0],50,body)
+            self.assertIn(core.score(dict(text=body),cfg)[0],(0,50),body)
         mixed = '之前找的公司说报价透明，结果没效果，想换一家'
         self.assertEqual(core.score(dict(text=mixed,context='GEO'),cfg)[0],65)
         self.assertEqual(core.score(dict(text=mixed),cfg)[0],35)
@@ -97,11 +116,11 @@ class Review(Db):
         new = dict(old,promotion=['free quote'],buyer=['need'])
         ad = 'geo free quote'
         self.assertEqual(rank(ad,old)[0],100)
-        self.assertLess(rank(ad,new)[0],rank('geo',new)[0])
+        self.assertEqual(rank(ad,new)[0],rank('geo',new)[0])
         self.assertEqual(rank('geo need',new)[0],100)
         self.assertEqual(rank('geo need quote',new)[0],100)
         self.assertEqual(rank('geo need free quote',new)[0],85)
-        self.assertEqual(rank('geo needless free quote',new)[0],10)
+        self.assertEqual(rank('geo needless free quote',new)[0],50)
         for body in (ad,'need '+ad,'free quote'):
             value, why = rank(body,new)
             self.assertEqual(why['promotion'],['free quote'])
