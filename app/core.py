@@ -335,7 +335,7 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
     require(isinstance(profiles, dict) and business in profiles, "unknown_business")
     p = profiles[business]
     required = {"topics", "intent", "exclude"}
-    require(isinstance(p, dict) and required <= p.keys() <= required | {"intent_ignore"},
+    require(isinstance(p, dict) and required <= p.keys() <= required | {"intent_ignore", "promotion", "buyer"},
             "invalid_profile")
     cfg = dict(p, regions=list(regions), triggers=list(triggers), block=list(block),
                alias_block=list(alias_block))

@@ -43,6 +43,16 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_optional_ranking_terms(self):
+        base = dict(topics=['geo'], intent=['quote'], exclude=[])
+        for key in ('promotion', 'buyer'):
+            cfg = core.task_config({'x':dict(base, **{key:[' Free ', 'free']})}, 'x')
+            self.assertEqual(cfg[key], ['free'])
+            for bad in ('x', [''], ['x']*101, ['x'*65]):
+                with self.assertRaises(core.Problem):
+                    core.task_config({'x':dict(base, **{key:bad})}, 'x')
+        self.assertNotIn('promotion',core.task_config({'x':base},'x'))
+
     def test_profiles_and_evidence(self):
         self.assertEqual(self.add(ROWS)['added'],4)
         self.assertEqual(self.add(ROWS,'two')['added'],4)
