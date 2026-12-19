@@ -566,7 +566,7 @@ class Cli(unittest.TestCase):
             self.assertIn(option,' '.join(p.stdout.split()))
 
     def test_full_flow_and_snapshot(self):
-        self.check_ticket_flow('geo','g1',[1,3,4],['pricing'])
+        self.check_ticket_flow('geo','g1',[1,3,4],['need','pricing'])
 
     def test_logistics_revision_and_snapshot(self):
         self.state = self.root/'cargo'
