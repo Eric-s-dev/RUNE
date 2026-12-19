@@ -216,6 +216,8 @@ FIELDS = {"platform", "source_id", "url", "text", "context", "region", "language
           "published", "heat", "alias", "bio", "author_ref"}
 STATES = ("pending", "approved", "rejected")
 REVIEW_FROM = (*STATES,'unmatched')
+CATEGORIES = ('customer', 'uncertain', 'seller', 'irrelevant')
+ASSESSMENT_FILTERS = ('', 'none', *CATEGORIES)
 STATUS_FILTERS = ('', *REVIEW_FROM)
 SORTS = {"arrival":"id ASC", "score":"score DESC,id DESC", "time":"published_utc DESC,id DESC",
          "oldest":"published_utc IS NULL,published_utc,id"}
@@ -621,6 +623,14 @@ def create(db, task, cfg, *, pin=False):
         return details(db,task)
 
 
+def _unmatched_customers(db, task, scope, params):
+    if not ledger.exists(db,'assessments'):
+        return 0
+    return db.execute("""SELECT count(*) FROM leads JOIN assessments ON lead=id
+                         WHERE task=? AND status='unmatched' AND category='customer'"""+scope,
+                      [task]+params).fetchone()[0]
+
+
 @consistent_read
 def details(db, task):
     cfg = config(db, task)
@@ -628,7 +638,8 @@ def details(db, task):
     scope,params = ledger.visible(db,task)
     counts.update(dict(db.execute("SELECT status,count(*) FROM leads WHERE task=? AND status!='withheld'"
                                   + scope + " GROUP BY status", [task]+params)))
-    return dict(task=task, config=cfg, counts=counts, total=sum(counts.values()))
+    return dict(task=task, config=cfg, counts=counts, total=sum(counts.values()),
+                unmatched_customers=_unmatched_customers(db,task,scope,params))
 
 
 def ingest(db, task, items, origin, basis):
@@ -911,12 +922,22 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
 @consistent_read
 def search(db, task, status='', region='', platform='', query='', alias='', bio='',
            since='', until='', order='score', limit=20, offset=0, minimum=0,
-           work_url='', author_ref='', after_id=0):
+           work_url='', author_ref='', after_id=0, assessment=''):
+    require(assessment in ASSESSMENT_FILTERS,'invalid_filter')
     require(in_range('limit', limit) and in_range('offset', offset), "invalid_range")
     require(order in SORTS, "invalid_filter")
     where, bind = matching(db,task,status=status,region=region,platform=platform,query=query,
                            alias=alias,bio=bio,since=since,until=until,minimum=minimum,
                            work_url=work_url,author_ref=author_ref,after_id=after_id)
+    available = ledger.exists(db,'assessments')
+    if assessment and available:
+        if assessment == 'none':
+            where += ' AND NOT EXISTS (SELECT 1 FROM assessments WHERE lead=id)'
+        else:
+            where += ' AND id IN (SELECT lead FROM assessments WHERE category=?)'
+            bind.append(assessment)
+    elif assessment not in ('','none'):
+        where += ' AND 0'
     sort = SORTS[order]
     total = db.execute("SELECT count(*)" + where, bind).fetchone()[0]
     rows = db.execute("SELECT id,status,score,evidence,reasons,observed" + where +
@@ -926,15 +947,24 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
         item = dict(row)
         r = review_evidence(decode(item.pop('evidence')))
         item.update({k: v for k,v in r.items() if k not in ('text','context')})
+        item['assessment'] = None
         item["excerpt"] = r['text'][:240]
         item["matches"] = {k:v for k,v in decode(item.pop('reasons')).items()
                            if k not in ("points", "intent_ignore") and v}
         page.append(item)
-    check_intake_links(db,task,[item['id'] for item in page])
+    by_id = {item['id']:item for item in page}
+    check_intake_links(db,task,list(by_id))
+    if available and by_id:
+        slots = ','.join('?' for _ in by_id)
+        for row in db.execute(f'SELECT * FROM assessments WHERE lead IN ({slots})',list(by_id)):
+            entry = dict(row)
+            ident = entry.pop('lead')
+            by_id[ident]['assessment'] = entry
     result = dict(task=task, total=total, offset=offset, items=page)
     scope,params = ledger.visible(db,task)
     result['unmatched'] = db.execute("SELECT count(*) FROM leads WHERE task=? AND status='unmatched'"
                                      +scope,[task]+params).fetchone()[0]
+    result['unmatched_customers'] = _unmatched_customers(db,task,scope,params)
     if order == 'arrival' and not offset:
         result['next_after_id'] = page[-1]['id'] if page else after_id
     return result

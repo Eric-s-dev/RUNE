@@ -114,6 +114,10 @@ class Page(BaseHTTPRequestHandler):
                                   guided=s.guided,intake_enabled=s.intake.kind if s.intake else None,
                                   intake_demo=s.intake is not None and s.intake.synthetic)
             if u.path == s.prefix+'/export':
+                # The existing page download has no agent fields.
+                result.pop('unmatched_customers')
+                for item in result['items']:
+                    item.pop('assessment')
                 return self.reply(200,core.dumps(result),'page.json')
             self.reply(200,body)
         except (ValueError,sqlite3.Error) as exc:

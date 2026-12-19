@@ -6,7 +6,7 @@ from core import require
 import ledger
 import selection
 
-CATEGORIES = ('customer', 'uncertain', 'seller', 'irrelevant')
+CATEGORIES = core.CATEGORIES
 LIMIT = 100
 REASON = 240
 

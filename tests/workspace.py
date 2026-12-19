@@ -295,6 +295,44 @@ os.kill(os.getpid(),9)
 
 
 class Queue(unittest.TestCase):
+    def test_assessment_filters_counts_and_cursor(self):
+        import assessment
+        db=self.db
+        core.ingest(db,'new',[row('GEO',str(i)) for i in range(6)]+[row('other')],'json','test')
+        def page(**opts):
+            return core.search(db,'new',**opts)
+        self.assertEqual(page(assessment='none')['total'],6)
+        self.assertEqual(page(assessment='seller')['total'],0)
+        self.assertFalse(ledger.exists(db,'assessments'))
+        with self.assertRaises(core.Problem):
+            page(assessment='approved')
+        cursor=0
+        found=[]
+        while True:
+            batch=page(order='arrival',after_id=cursor,limit=2,assessment='none')
+            if not batch['items']:
+                break
+            cursor=batch['next_after_id']
+            ids=[r['id'] for r in batch['items']]
+            found.extend(ids)
+            assessment.save(db,'new',[dict(id=i,category=assessment.CATEGORIES[i%4],
+                                          reason='Short reason',expected=0) for i in ids])
+        self.assertEqual(found,list(range(1,7)))
+        assessment.save(db,'new',[dict(id=7,category='customer',reason='Request',expected=0)])
+        self.assertEqual(page()['unmatched_customers'],1)
+        self.assertEqual(core.details(db,'new')['unmatched_customers'],1)
+        self.assertEqual(page(status='unmatched',assessment='customer')['items'][0]['id'],7)
+        self.assertEqual(page(assessment='none')['total'],0)
+        for category in assessment.CATEGORIES:
+            result=json.loads(subprocess.check_output(CLI+['--state',str(self.folder),'list','new',
+                                                           '--assessment',category]))
+            self.assertEqual(result,page(assessment=category))
+            for item in result['items']:
+                self.assertEqual(item['assessment']['category'],category)
+                self.assertEqual(item['assessment'],core.get(db,'new',item['id'])['assessment'])
+        core.review(db,'new',[7],'pending',expected='unmatched')
+        self.assertEqual(page()['unmatched_customers'],0)
+
     def test_assessment_retention_and_purge_plan(self):
         import assessment
         db=self.db
