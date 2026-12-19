@@ -186,9 +186,11 @@ The filters run in order, `region` → `blocked` → `trigger` → `excluded` �
 | Topic in the text | 50 |
 | Topic only in context | 30 |
 | Text matches `intent` or optional `buyer` (requests, budgets, timing) | +50 combined |
-| Text matches optional `promotion` | −90, reduced to −15 with buyer signals, floor 0 |
+| Promotional wording in the text | −50, reduced to −15 with a buyer signal |
 
-“Looking for a GEO agency after seeing an ad for a free quote” scores 85. A buyer may quote an ad. Both signals remain visible. Promotions affect rank only. Existing exclusions still apply. New GEO tasks also recognize DeepSeek. Create a new task to use these lists. Existing scores stay frozen. Inspect `points` for actual adjustments. Approved exports keep their original columns, so the three components may no longer sum to the score.
+A topic in the text or context plus an intent or buyer term in the text guarantees at least 50 points. For a context-only topic with ordinary intent and a pitch, the deduction is −30, taking 80 to 50. Other scores stop at zero. Multiple pitches count once. *Looking for a GEO agency after an ad said “book a call”* scores 85.
+
+Two optional lists affect ranking only. Existing filters take precedence. Contact requests, price labels and service names alone carry no penalty. `promotion` matches pitches such as “we provide”. A `promotion_prefix` must immediately precede a topic in the text, with at most one normalized space. “We do shipping” matches, “we do not need shipping” does not. Selected Korean phrases include spaced and compact variants. Create a new task to use updated profiles. Existing scores stay frozen. Inspect `points` for actual adjustments. Approved exports keep their original columns, so the three components may no longer sum to the score.
 
 The two topic scores are mutually exclusive. Each component counts once at most. Intent alone puts a record in the unmatched queue unless the task discards misses. Matching uses Unicode NFKC normalization, case folding and whitespace normalization. ASCII terms starting and ending with an alphanumeric character use ASCII alphanumeric boundaries. For example, `geo` does not match `geography`. Other terms use substring matching. The rules cannot interpret sarcasm, negation or unlisted synonyms.
 
@@ -671,7 +673,7 @@ See the [offline MCP check](guide.en.md#mcp) and [host configuration matrix](age
 python3 -I -S -B verify.py
 ```
 
-Quick mode stops at the first failing suite. With `--full`, all 14 suites run (399 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
+Quick mode stops at the first failing suite. With `--full`, all 14 suites run (400 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
 
 <!-- example: verify -->
 ```sh

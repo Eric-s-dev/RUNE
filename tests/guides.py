@@ -52,6 +52,18 @@ def anchors(body):
 
 
 class Documentation(unittest.TestCase):
+    def test_documented_ranking_examples(self):
+        profiles=json.loads((ROOT/'profiles.json').read_text())
+        cfg=run.core.task_config(profiles,'geo')
+        for lang,example in zip(LANGS,['上家说欢迎咨询，想换一家GEO服务商',
+                                       'Looking for a GEO agency after an ad said “book a call”',
+                                       'GEO 전문업체를 찾고 있습니다']):
+            scoring=source('docs/guide',lang).split('<a name="scoring">')[1].split('<a name="queries">')[0]
+            for phrase in (example,'85','−50','−15','−30','`promotion_prefix`'):
+                self.assertIn(phrase,scoring)
+            self.assertNotIn('−90',scoring)
+            self.assertEqual(run.core.score(dict(text=example),cfg)[0],85)
+
     def test_assessment_contract_example(self):
         server=run.mcp.catalog(False,False,allow_assess=True)
         for lang in LANGS:
