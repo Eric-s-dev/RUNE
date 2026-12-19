@@ -43,6 +43,30 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_provider_prefix_requires_direct_topic_and_preserves_boundaries(self):
+        base=dict(topics=['geo'],intent=['quote'],exclude=[])
+        cfg=core.task_config({'x':dict(base,promotion_prefix=['我司','we do'])},'x')
+        for text,phrase in [('我司GEO优化','我司geo'),('我司  ＧＥＯ','我司 geo'),
+                            ('We do GEO','we do geo')]:
+            value,why=core.score(dict(text=text),cfg)
+            self.assertEqual((value,why['promotion']),(0,[phrase]))
+        for text in ('我司需要GEO','我司是工厂，问一下GEO','we do not sell GEO',
+                     'we do geography and read about GEO','awe do GEO','we do'):
+            value,why=core.score(dict(text=text,context='GEO'),cfg)
+            self.assertNotIn('promotion',why)
+        self.assertEqual(core.score(dict(text='我司GEO'),core.task_config({'x':base},'x'))[0],50)
+
+    def test_service_following_a_provider_introduction(self):
+        for task,phrases in [('one',('我们做GEO优化，价格可谈','我司 AI搜索推广按月报价',
+                                     '我们是GEO服务商，报价透明','We do GEO for retailers. DM me for pricing.')),
+                             ('two',('本公司海运到美国，运费优惠','我司空运按公斤计价',
+                                     '我们公司做国际物流','We do shipping from Europe'))]:
+            for body in phrases:
+                with self.subTest(body=body):
+                    value,why=core.score(dict(text=body),core.config(self.db,task))
+                    self.assertTrue(why.get('promotion'))
+                    self.assertLessEqual(value,50)
+
     def test_stored_promotional_debit_on_localized_detail(self):
         import views
         cases=[
@@ -299,7 +323,7 @@ class Review(Db):
 
     def test_optional_ranking_terms(self):
         base = dict(topics=['geo'], intent=['quote'], exclude=[])
-        for key in ('promotion', 'buyer'):
+        for key in ('promotion', 'buyer', 'promotion_prefix'):
             cfg = core.task_config({'x':dict(base, **{key:[' Free ', 'free']})}, 'x')
             self.assertEqual(cfg[key], ['free'])
             for bad in ('x', [''], ['x']*101, ['x'*65]):

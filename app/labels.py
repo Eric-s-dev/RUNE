@@ -14,6 +14,7 @@ TEXT = {
     'irrelevant': ('无关','Irrelevant','무관'),
     'none': ('未初判','Unassessed','미판단'),
     'buyer': ('求购线索','Buyer signals','구매 단서'),
+    'promotion_prefix': ('紧接业务词才算推销的前缀','Sales introductions requiring an immediate topic','업종이 바로 뒤에 올 때만 홍보로 보는 표현'),
     'promotion': ('推销话术','Promotional wording','홍보 문구'),
     'mixed_signals': ('求购与推销同时出现，只扣 15 分。需求和求购合计最多加 50 分。',
                       'Buyer and promotional wording appear together. The deduction is 15 points. Intent and buyer signals earn at most 50 points combined.',

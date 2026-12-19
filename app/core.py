@@ -343,7 +343,7 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
     require(isinstance(profiles, dict) and business in profiles, "unknown_business")
     p = profiles[business]
     required = {"topics", "intent", "exclude"}
-    require(isinstance(p, dict) and required <= p.keys() <= required | {"intent_ignore", "promotion", "buyer"},
+    require(isinstance(p, dict) and required <= p.keys() <= required | {"intent_ignore", "promotion", "buyer", "promotion_prefix"},
             "invalid_profile")
     cfg = dict(p, regions=list(regions), triggers=list(triggers), block=list(block),
                alias_block=list(alias_block))
@@ -387,6 +387,26 @@ def _intent_limits(text, phrases):
     return found, limits
 
 
+def _provider_phrases(body, topics, prefixes):
+    """One example per prefix, immediately followed by a matched body topic."""
+    if not topics or not prefixes:
+        return
+    # Both halves keep their own literal boundary checks. If topics overlap
+    # at the same start, show the longer phrase in the evidence.
+    ends = {}
+    for topic in topics:
+        for start in _term_starts(topic,body):
+            ends[start] = max(ends.get(start,0),start+len(topic))
+    for prefix in prefixes:
+        for start in _term_starts(prefix,body):
+            pos = start+len(prefix)
+            if body.startswith(' ',pos):
+                pos += 1
+            if pos in ends:
+                yield body[start:ends[pos]]
+                break
+
+
 def score(r, cfg):
     body, alias = norm(r['text']), norm(r.get('alias', ''))
     context = norm(r.get('context', ''))
@@ -428,6 +448,9 @@ def score(r, cfg):
     # after applying the floor so each stored total is exactly reproducible.
     buyer = hits('buyer', body, limits) if cfg.get('buyer') else []
     promotion = hits('promotion', body) if cfg.get('promotion') else []
+    for phrase in _provider_phrases(body, why['topics'], cfg.get('promotion_prefix')):
+        if phrase not in promotion:
+            promotion.append(phrase)
     if buyer and (promotion or not why["intent"]):
         why['buyer'] = buyer
         points['buyer'] = 0 if why['intent'] else 50
