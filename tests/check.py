@@ -43,6 +43,16 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_directional_language_in_quotes_and_consultations(self):
+        for task,topic in [('one','GEO'),('two','shipping')]:
+            cfg=core.config(self.db,task)
+            for body in ('Could I get a free quote for '+topic+'?',topic+' 업체 추천해 주세요',
+                         topic+' agency recommendations?',topic+' 想找服务团队'):
+                self.assertGreater(core.score(dict(text=body),cfg)[0],50,body)
+            for body in (topic+' pricing, book a free consultation', topic+' 견적 무료 상담',
+                         topic+' 优惠报价，欢迎洽谈'):
+                self.assertLess(core.score(dict(text=body),cfg)[0],50,body)
+
     def test_logistics_ranking(self):
         cfg = core.config(self.db,'two')
         for body in ('海运下周出货','Need freight this week','국제 배송 업체를 찾고 있어요'):
