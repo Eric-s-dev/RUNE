@@ -2,7 +2,7 @@
 import hashlib
 
 FIXED = {
-    'profiles.json':'0d3904884c5689f1328094f85f7c574d59748180df4bb07bb0d0acf93c27b0ee',
+    'profiles.json':'1fd98728f934cc8c5eaeee627ace7c6195fc431a0b6973bacba2db60ea5ff9cd',
     'examples/demo.json':'1d9b0fa6bea2af8cc71f3f0d85b08148725d79df2f62fe28848a83f1783c64b3',
 }
 
