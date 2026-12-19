@@ -205,6 +205,7 @@ def parser():
         s.add_argument('--allow-export',action='store_true',
                        help='Allow filtered approved summaries, without server-side file paths')
         if mode in ('mcp','preview'):
+            s.add_argument('--allow-assess',action='store_true',help='Save unverified host agent suggestions only')
             s.add_argument('--allow-create',action='store_true',help='Workspace only. Enable creation with bundled profiles')
             s.add_argument('--import-basis',default='',help='Workspace only. Enable two-step inline imports on this operator basis')
             s.add_argument('--allow-export-context',action='store_true',help='Permit include_context with --allow-export')
@@ -348,7 +349,8 @@ def execute(db, args):
         core.clean(args.selection_basis,240)
     if op == 'mcp':
         return mcp.Server(db,t,args.selection_basis,args.allow_review,args.browser_run,
-                          allow_export=args.allow_export,allow_export_context=args.allow_export_context).serve()
+                          allow_assess=args.allow_assess,allow_export=args.allow_export,
+                          allow_export_context=args.allow_export_context).serve()
     if op == 'desk':
         intake_session = None
         if any(x is not None for x in (args.intake_source,args.intake_basis,args.intake_kind)):
@@ -373,6 +375,7 @@ def task_connection(args):
         readonly = args.action == 'intake-log' or args.apply is None
     if args.action in ('desk', 'mcp'):
         readonly = not (args.selection_basis or args.allow_review
+                        or getattr(args, 'allow_assess', False)
                         or getattr(args, 'browser_run', None) is not None
                         or getattr(args, 'allow_browser_stop', False)
                         or getattr(args, 'intake_source', None))
@@ -413,7 +416,7 @@ def main():
         profiles = core.decode(read(ROOT/'profiles.json')) if args.allow_create else None
         session = mcp.Workspace(args.state,args.operator,profiles,allow_create=args.allow_create,
                                 import_basis=args.import_basis,selection_basis=args.selection_basis,
-                                allow_review=args.allow_review,allow_export=args.allow_export,
+                                allow_assess=args.allow_assess,allow_review=args.allow_review,allow_export=args.allow_export,
                                 allow_export_context=args.allow_export_context)
         try:
             return session.serve()
@@ -488,6 +491,8 @@ def main():
         raise core.Problem('offline_build')
     if args.action == 'preview':
         options = []
+        if args.allow_assess:
+            options.append('--allow-assess')
         if args.allow_review:
             options.append('--allow-review')
         if args.allow_export:
@@ -512,7 +517,7 @@ def main():
             try:
                 if args.task is not None:
                     core.details(db,args.task)
-                if args.allow_review or args.selection_basis or args.allow_create or args.import_basis:
+                if args.allow_assess or args.allow_review or args.selection_basis or args.allow_create or args.import_basis:
                     storage.require_writable(Path(db.path))
             finally:
                 db.close()

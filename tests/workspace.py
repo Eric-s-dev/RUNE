@@ -83,6 +83,23 @@ WRITE = ['--allow-create','--import-basis','synthetic','--allow-review','--allow
 
 
 class Workspace(unittest.TestCase):
+    def test_assessment_access_and_session_identity(self):
+        a=dict(id=1,category='customer',reason='Request',expected=0)
+        with self.session(*WRITE) as call:
+            call('create_task',task='one',business='geo')
+            call('assess','--allow-assess',task='one',items=[a])
+        with self.session('--allow-assess') as call:
+            self.assertIn('assess',self.tools)
+            self.assertNotIn('review',self.tools)
+            with sqlite3.connect(self.path) as db:
+                db.execute("UPDATE tasks SET created='replaced'")
+            db.close()
+            call('assess','task_changed_reconnect',task='one',items=[a])
+        with self.session('one','--allow-assess') as call:
+            old=self.path.rename(self.folder/'old')
+            self.path.write_bytes(old.read_bytes())
+            call('assess','database_changed_reconnect',items=[a])
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -424,6 +441,22 @@ class Queue(unittest.TestCase):
 
 
 class Plugin(unittest.TestCase):
+    def test_separate_assessment_grant_and_legacy_file(self):
+        self.cli('grant','set','--allow-review')
+        data=self.cli('grant','show')
+        self.assertFalse(data.pop('allow_assess'))
+        self.file.write_text(json.dumps(data))
+        with self.session() as (tools,call):
+            self.assertEqual(tools,self.BASE|{'create_task','review'})
+            call('assess','set --allow-assess')
+        self.cli('grant','set','--allow-assess')
+        with self.session() as (tools,call):
+            self.assertEqual(tools,self.BASE|{'create_task','assess'})
+            call('review','set --allow-review')
+        self.file.write_text(json.dumps(dict(data,allow_assess=1)))
+        with self.session(warning=True) as (tools,_):
+            self.assertEqual(tools,self.BASE)
+
     BASE = {'list_tasks','task_info','list_items','item','sources'}
 
     def setUp(self):

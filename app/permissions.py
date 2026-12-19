@@ -11,7 +11,7 @@ import selection
 import storage
 
 FILE = 'plugin-grants.json'
-FLAGS = ('allow_review', 'allow_export', 'allow_export_context')
+FLAGS = ('allow_assess', 'allow_review', 'allow_export', 'allow_export_context')
 BASES = ('import_basis', 'selection_basis')
 
 
@@ -37,6 +37,8 @@ def user_state():
 
 
 def validate(data):
+    if isinstance(data,dict) and 'allow_assess' not in data:
+        data = dict(data,allow_assess=False)
     core.require(isinstance(data, dict) and set(data) == {*FLAGS, *BASES, 'operator'},
                  'invalid_grants')
     for key in FLAGS:
