@@ -671,7 +671,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 python3 -I -S -B verify.py
 ```
 
-빠른 검사는 실패한 묶음에서 멈춥니다. `--full`은 14개 묶음의 398개 검사를 모두 실행합니다. 실패한 묶음만 다시 실행할 수 있습니다. `--json`으로 `ok`와 `skipped`를 확인하세요.
+빠른 검사는 실패한 묶음에서 멈춥니다. `--full`은 14개 묶음의 399개 검사를 모두 실행합니다. 실패한 묶음만 다시 실행할 수 있습니다. `--json`으로 `ok`와 `skipped`를 확인하세요.
 
 <!-- example: verify -->
 ```sh

@@ -43,6 +43,32 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_buyer_questions_versus_service_offers(self):
+        examples={
+            'one':(
+                ('有推荐的GEO服务商吗','谁可以代做GEO','AI搜索能代做吗','请帮我做GEO优化',
+                 'GEO代运营有人接吗','GEO代做有吗','GEO 대행사 소개 부탁드립니다',
+                 'AI검색 최적화 해주실 분?','GEO 해 주실 분 계시나요?'),
+                ('GEO专业团队，欢迎私信','可承接GEO优化','AI搜索培训班，想学的联系我',
+                 'Our team provides GEO audits','I provide AI search services',
+                 'DM me for a GEO quote','GEO 전문 대행사입니다. 견적 문의주세요')),
+            'two':(
+                ('海运到纽约怎么报价','空运有推荐的渠道吗','哪里能找到海运代理',
+                 '国际物流有便宜的吗','Air freight rate? DM me','해상운송 해주실분 계신가요'),
+                ('海运专线，欢迎询价','我司做空运，运费按公斤计算','We ship worldwide. DM for shipping rates',
+                 'Freight forwarding. Get a quote today.', '포워딩 전문회사입니다. 운임 문의주세요'))}
+        for task,(requests,ads) in examples.items():
+            cfg=core.config(self.db,task)
+            for body in requests+ads:
+                with self.subTest(body=body):
+                    value,why=core.score(dict(text=body),cfg)
+                    if body in requests:
+                        self.assertEqual(value,100)
+                        self.assertNotIn('promotion',why)
+                    else:
+                        self.assertTrue(why.get('promotion'))
+                        self.assertLess(value,100)
+
     def test_provider_prefix_requires_direct_topic_and_preserves_boundaries(self):
         base=dict(topics=['geo'],intent=['quote'],exclude=[])
         cfg=core.task_config({'x':dict(base,promotion_prefix=['我司','we do'])},'x')
