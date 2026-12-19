@@ -43,6 +43,16 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_logistics_ranking(self):
+        cfg = core.config(self.db,'two')
+        for body in ('海运下周出货','Need freight this week','국제 배송 업체를 찾고 있어요'):
+            self.assertGreater(core.score(dict(text=body),cfg)[0],50,body)
+        for body in ('海运运费低价，私信','Freight rates, contact us','국제 배송 운임 특가'):
+            value, why = core.score(dict(text=body),cfg)
+            self.assertEqual(core.initial_status(why),'pending')
+            self.assertLess(value,50,body)
+        self.assertEqual(core.score(dict(text='海运申请报价已取消'),cfg)[0],50)
+
     def test_geo_ranking(self):
         cfg = core.config(self.db,'one')
         for body in ('GEO怎么收费，有案例吗','有没有做大模型推荐排名的团队，预算5万',
