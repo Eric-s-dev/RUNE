@@ -43,6 +43,26 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_korean_spacing_pairs_are_frozen_literals(self):
+        pairs={
+            'one':('AI 검색 대행 가능한 곳을 찾습니다','AI 추천 개선 업체 추천 부탁드려요',
+                   '챗GPT 노출 대행 가능할까요','GEO 다음 주 시작할 팀 구합니다',
+                   'AI 검색 대행사 알아보고 있어요','GEO 맡아 주실 분 있나요'),
+            'two':('국제 배송 견적 문의 드립니다','해상 운송 업체 추천 좀 해주세요',
+                   '항공 운송 이번 주에 가능할까요','포워딩 대행 가능 여부가 궁금합니다',
+                   '해상 운송 맡아 주실 곳 있나요','국제 배송 가능한 곳 있나요')}
+        for task,phrases in pairs.items():
+            cfg=core.config(self.db,task)
+            for text in phrases:
+                for body in (text,text.replace(' ','')):
+                    with self.subTest(body=body):
+                        value,why=core.score(dict(text=body),cfg)
+                        self.assertEqual((value,core.initial_status(why)),(100,'pending'))
+                        self.assertNotIn('promotion',why)
+            # No global whitespace stripping, particularly for custom rules.
+            old=core.task_config({'old':dict(topics=['AI 검색'],intent=['추천 좀'],exclude=[])},'old')
+            self.assertEqual(core.score(dict(text='AI검색추천좀'),old)[0],0)
+
     def test_outsourcing_and_supplier_requests(self):
         examples={
             'one':(
