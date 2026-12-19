@@ -357,6 +357,11 @@ def evidence_panel(t, item):
     for key in ('buyer','promotion'):
         if key in why:
             body += f'<div><span>{t[key]} {why[key]:+d}</span>{tags(reasons[key])}</div>'
+    if 'promotion' in why:
+        if reasons.get('buyer'):
+            body += f'<small>{t["mixed_signals"]}</small>'
+        elif why['intent'] and (why['topics'] or why['context']) and item['score']==50:
+            body += f'<small>{t["inquiry_floor"]}</small>'
     body += '</section><dl>'
     if reasons.get('intent_ignore'):
         body += kv(t['intent_ignore'],tags(reasons['intent_ignore']))

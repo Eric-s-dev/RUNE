@@ -43,6 +43,35 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_stored_promotional_debit_on_localized_detail(self):
+        import views
+        cases=[
+            ('GEO，欢迎咨询','',0,-50,None),
+            ('GEO quote from our agency','',50,-50,'inquiry_floor'),
+            ('Our agency provides pricing','GEO',50,-30,'inquiry_floor'),
+            ('上家说欢迎咨询，想换一家GEO服务商，求报价','',85,-15,'mixed_signals'),
+            ('GEO 얼마예요? 연락주세요','',100,None,None),
+        ]
+        rows=[dict(platform='sample',source_id=str(i),text=text,context=context)
+              for i,(text,context,*_) in enumerate(cases)]
+        self.assertEqual(self.add(rows)['added'],len(rows))
+        ranked=core.search(self.db,'one',order='score')
+        self.assertEqual([row['id'] for row in ranked['items']],[5,4,3,2,1])
+        for i,(_,_,score,debit,hint) in enumerate(cases,1):
+            item=core.get(self.db,'one',i)
+            self.assertEqual((item['status'],item['score']),('pending',score))
+            self.assertEqual(item['reasons']['points'].get('promotion'),debit)
+            for lang in views.LANGUAGES:
+                t=views.labels(lang)
+                detail=views.evidence_panel(t,item).split('<details>')[0]
+                self.assertIn(t['points'].format(n=score),detail)
+                if debit is not None:
+                    self.assertIn(t['promotion']+' '+str(debit),detail)
+                else:
+                    self.assertNotIn(t['promotion'],detail)
+                for key in ('mixed_signals','inquiry_floor'):
+                    self.assertEqual(t[key] in detail,key==hint)
+
     def test_korean_spacing_pairs_are_frozen_literals(self):
         pairs={
             'one':('AI 검색 대행 가능한 곳을 찾습니다','AI 추천 개선 업체 추천 부탁드려요',
