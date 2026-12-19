@@ -1,7 +1,9 @@
 {
   "geo": {
-    "topics": ["GEO", "AI 搜索", "AI搜索", "生成式引擎优化", "AI 推荐", "AI visibility", "AI search", "ChatGPT", "AI 검색", "AI 추천", "大模型推荐", "AI Overviews", "生成式搜索", "챗GPT"],
+    "topics": ["GEO", "AI 搜索", "AI搜索", "生成式引擎优化", "AI 推荐", "AI visibility", "AI search", "ChatGPT", "AI 검색", "AI 추천", "大模型推荐", "AI Overviews", "生成式搜索", "챗GPT", "DeepSeek", "딥시크"],
     "intent": ["询价", "报价", "多少钱", "求推荐", "找服务商", "怎么做", "想提高", "不推荐我们", "looking for", "need help", "quote", "pricing", "견적", "업체 추천", "服务费用", "how much", "비용"],
+    "buyer": ["求推荐", "想换", "预算", "急需", "求助", "有没有", "谁能", "哪家", "找一家", "寻找", "推荐一下", "怎么收费", "需要", "下周", "本月", "截止", "looking for", "need", "seeking", "can anyone", "recommend", "budget", "this week", "next week", "by Friday", "deadline", "예산", "추천 부탁", "찾고", "구합니다", "필요", "다음 주", "이번 주", "까지", "搜不到", "不显示", "想做", "找服务商", "not showing", "not appearing", "노출이 안"],
+    "promotion": ["欢迎咨询", "欢迎联系", "联系我们", "联系我", "私信", "加我", "承接", "报价透明", "量大从优", "低价", "特价", "招商", "月入", "领资料", "免费领取", "培训班", "contact us", "contact me", "dm me", "dm us", "inbox me", "we provide", "we specialize", "our services", "free quote", "get a quote today", "best rates", "sign up", "free course", "전문 업체", "전문업체", "제공합니다", "문의하세요", "문의 주세요", "문의주세요", "연락주세요", "연락 주세요", "상담 환영", "최저가", "특가", "代做", "包上榜", "包排名", "保证排名", "guaranteed rankings", "상위 노출 보장"],
     "exclude": ["招聘", "接单", "课程推广", "we offer", "hiring", "채용"]
   },
   "logistics": {

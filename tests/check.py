@@ -43,6 +43,19 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_geo_ranking(self):
+        cfg = core.config(self.db,'one')
+        for body in ('GEO怎么收费，有案例吗','有没有做大模型推荐排名的团队，预算5万',
+                     '我们公司在deepseek里搜不到，怎么解决','Need a GEO agency this week',
+                     'AI 검색 업체를 찾고 있습니다'):
+            self.assertGreater(core.score(dict(text=body),cfg)[0],50,body)
+        for body in ('本公司专业GEO优化，报价透明，欢迎咨询','学会GEO怎么做，月入过万，私信领资料',
+                     '承接GEO优化，价格低，量大从优','DM us for GEO pricing','AI 검색 견적 상담 환영'):
+            self.assertLess(core.score(dict(text=body),cfg)[0],50,body)
+        mixed = '之前找的公司说报价透明，结果没效果，想换一家'
+        self.assertEqual(core.score(dict(text=mixed,context='GEO'),cfg)[0],65)
+        self.assertEqual(core.score(dict(text=mixed),cfg)[0],35)
+
     def test_promotion_penalty_and_mixed_evidence(self):
         old = dict(topics=['geo'],intent=['quote'],exclude=['hiring'])
         def rank(text, profile, **kwargs):
