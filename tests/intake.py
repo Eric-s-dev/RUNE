@@ -34,6 +34,18 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_sheet_encoding(self):
+        import leads
+        sample = '线索ID\t留言内容\nXS001\t询价'
+        for codec, label in [('utf-8','UTF-8'),('utf-8-sig','UTF-8 BOM'),('gb18030','GB18030'),
+                             ('utf-16','UTF-16 LE')]:
+            self.assertEqual(leads.decode(sample.encode(codec)),(sample,label))
+        self.assertEqual(leads.decode(b'\xfe\xff'+sample.encode('utf-16-be')),(sample,'UTF-16 BE'))
+        for bad in [b'\xff',b'PK\x03\x04',b'\xd0\xcf\x11\xe0',b'<html><table>',b'\xef\xbb\xbf\xff',
+                    b'id,text\n1,\x00',sample.encode('utf-16-le'),b'\xff\xfe\x01']:
+            with self.assertRaisesRegex(core.Problem,'save_csv_utf8'):
+                leads.decode(bad)
+
     def setUp(self):
         self.db = core.database(':memory:')
         self.addCleanup(self.db.close)
