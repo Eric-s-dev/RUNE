@@ -415,6 +415,18 @@ def score(r, cfg):
         return "excluded"
     if not points["topics"] and not points["context"] and not cfg.get("keep_unmatched"):
         return "off_topic"
+    # Only opt-in profiles have these signals. A request earns the intent
+    # allowance once, even if both phrase sets match. Keep the actual debit
+    # (after the zero floor) so each stored total is exactly reproducible.
+    buyer = hits('buyer', body, limits) if cfg.get('buyer') else []
+    promotion = hits('promotion', body) if cfg.get('promotion') else []
+    if buyer:
+        why['buyer'] = buyer
+        points['buyer'] = 0 if why['intent'] else 50
+    if promotion:
+        why['promotion'] = promotion
+        points['promotion'] = -min(sum(points.values()), 15 if buyer else 90)
+
     return sum(points.values()), dict(why, points=points)
 
 

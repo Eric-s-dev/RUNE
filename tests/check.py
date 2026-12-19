@@ -43,6 +43,28 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_promotion_penalty_and_mixed_evidence(self):
+        old = dict(topics=['geo'],intent=['quote'],exclude=['hiring'])
+        def rank(text, profile, **kwargs):
+            cfg = core.task_config({'x':profile},'x',**kwargs)
+            return core.score(dict(text=text),cfg)
+        new = dict(old,promotion=['free quote'],buyer=['need'])
+        ad = 'geo free quote'
+        self.assertEqual(rank(ad,old)[0],100)
+        self.assertLess(rank(ad,new)[0],rank('geo',new)[0])
+        self.assertEqual(rank('geo need',new)[0],100)
+        self.assertEqual(rank('geo need quote',new)[0],100)
+        self.assertEqual(rank('geo need free quote',new)[0],85)
+        self.assertEqual(rank('geo needless free quote',new)[0],10)
+        for body in (ad,'need '+ad,'free quote'):
+            value, why = rank(body,new)
+            self.assertEqual(why['promotion'],['free quote'])
+            self.assertEqual(sum(why['points'].values()),value)
+            self.assertGreaterEqual(value,0)
+            self.assertLess(why['points']['promotion'],0)
+        self.assertEqual(rank('free quote',new,discard_unmatched=True),'off_topic')
+        self.assertEqual(rank('hiring '+ad,new),'excluded')
+
     def test_optional_ranking_terms(self):
         base = dict(topics=['geo'], intent=['quote'], exclude=[])
         for key in ('promotion', 'buyer'):
