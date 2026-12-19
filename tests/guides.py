@@ -52,6 +52,22 @@ def anchors(body):
 
 
 class Documentation(unittest.TestCase):
+    def test_assessment_contract_example(self):
+        server=run.mcp.catalog(False,False,allow_assess=True)
+        for lang in LANGS:
+            text=source('docs/agents',lang)
+            batch=json.loads(re.search(r'`(\{"items":\[\{"id":1,.*?\}\]\})`',text)[1])
+            db=run.core.database(':memory:')
+            self.addCleanup(db.close)
+            run.core.create(db,'sales',run.core.task_config(json.loads((ROOT/'profiles.json').read_text()),'geo'))
+            run.core.ingest(db,'sales',[dict(platform='demo',source_id='one',text='GEO quote')],'json','test')
+            s=run.mcp.Server(db,'sales',allow_assess=True)
+            self.assertEqual(s.tools,server)
+            self.assertEqual(s.invoke('assess',batch)['updated'],1)
+            for key in ('assessment=none','order=arrival','--allow-assess','unmatched_customers',
+                        'plugin-grants.json','stale_assessment'):
+                self.assertIn(key,text)
+
     def test_local_links(self):
         files = [*ROOT.glob('*.md'), *(ROOT/'docs').rglob('*.md'),
                  *(ROOT/'.github').rglob('*.md'), *(ROOT/'skills').rglob('*.md')]

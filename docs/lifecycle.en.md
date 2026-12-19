@@ -32,6 +32,7 @@ Expect 5 new items, an audit event for task creation and 5 for insertions. Initi
 ## What gets logged
 
 - `audit` pages by increasing event ID. Pass the last ID to `--after` for the next page. Maximum 500 events per call. Events cover task creation, new records, form and ticket batches, holds, revisions, reviews, selections, browser handoffs, policy changes and erasures. Only time, channel, operator code, action, relevant states or counts, IDs and selected digests are logged. No copies of text, permission statements or review notes. Reads and downloads are not individually tracked.
+- `assess` creates its table on first write. Audit events record category changes without reasons. New evidence versions start unassessed. Hidden, withdrawn or expired suggestions cannot be read or changed. Purging removes the reason with the record. Snapshots retain independent copies.
 - Codes are self-declared. They provide neither authentication nor tamper resistance. Without one each connection gets a temporary `session-` code, which cannot identify a person across runs. Older actions have no retroactive attribution. Set a code when starting the desk or MCP if attribution matters. The process shares one code. Web pages, files and tool arguments cannot override it. The desk and MCP expose no audit query, policy changes or erasure.
 
 ## Before confirming
