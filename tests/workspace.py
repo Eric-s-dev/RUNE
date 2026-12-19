@@ -548,6 +548,12 @@ class Queue(unittest.TestCase):
 
 
 class Plugin(unittest.TestCase):
+    def test_skill_covers_assessment_and_human_authority(self):
+        skill=(self.install/'skills/local-review/SKILL.md').read_text()
+        for term in ('assessment=none','next_after_id','status=unmatched','order=arrival',
+                     'assess','--allow-assess','unverified','review','export_approved'):
+            self.assertIn(term,skill)
+
     def test_separate_assessment_grant_and_legacy_file(self):
         self.cli('grant','set','--allow-review')
         data=self.cli('grant','show')
