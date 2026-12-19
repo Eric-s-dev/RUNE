@@ -83,6 +83,46 @@ WRITE = ['--allow-create','--import-basis','synthetic','--allow-review','--allow
 
 
 class Workspace(unittest.TestCase):
+    def test_assess_reconnect_priority_and_approved_export(self):
+        rows=[row(text,str(i)) for i,text in enumerate(
+              ('GEO quote','GEO','GEO quote','GEO','GEO','GEO','unrelated'))]
+        def ids(page):
+            return [item['id'] for item in page['items']]
+        with self.session(*WRITE) as call:
+            call('create_task',task='one',business='geo')
+            plan=call('preview_import',task='one',items=rows)
+            call('confirm_import',task='one',items=rows,plan_id=plan['plan_id'])
+            call('assess','--allow-assess',task='one',items=[])
+            self.assertEqual(call('list_items',task='one',order='score'),
+                             call('list_items',task='one',order='priority'))
+        with self.session('one','--allow-assess') as call:
+            todo=call('list_items',assessment='none',order='arrival',status='pending')
+            self.assertEqual(ids(todo),list(range(1,7)))
+            items=[dict(id=i,category=c,expected=0,reason='Synthetic agent advice') for i,c in
+                   [(1,'seller'),(2,'customer'),(3,'uncertain'),(4,'irrelevant'),(6,'seller'),(7,'customer')]]
+            call('assess','invalid_category',items=items+[dict(items[0],category='approved')])
+            self.assertEqual(call('list_items',assessment='none')['total'],6)
+            self.assertEqual(call('assess',items=items)['updated'],6)
+            self.assertEqual(ids(call('list_items')),[2,3,5,1,6,4])
+            self.assertEqual(ids(call('list_items',order='score')),[3,1,6,5,4,2])
+            self.assertEqual(call('task_info')['unmatched_customers'],1)
+            self.assertEqual(ids(call('list_items',status='unmatched',assessment='customer')),[7])
+            call('review','--allow-review')
+            call('export_approved','--allow-export')
+        with self.session('--allow-review','--allow-export') as call:
+            self.assertEqual(ids(call('list_items',task='one',assessment='customer')),[2])
+            self.assertEqual(call('item',task='one',id=2)['assessment']['version'],1)
+            self.assertEqual(call('export_approved',task='one')['total'],0)
+            call('review',task='one',id=2,expected='pending',status='approved')
+            before=call('export_approved',task='one')
+            self.assertEqual(ids(before),[2])
+            self.assertEqual(set(before['items'][0]),set(exports.COLUMNS))
+            with self.session('--allow-assess') as update:
+                update('assess',task='one',items=[dict(items[1],expected=1,category='uncertain')])
+            self.assertEqual(call('export_approved',task='one'),before)
+        self.assertEqual(ids(json.loads(subprocess.check_output(
+            self.cli+['list','one','--order','priority']))),[3,5,2,1,6,4])
+
     def test_assessment_access_and_session_identity(self):
         a=dict(id=1,category='customer',reason='Request',expected=0)
         with self.session(*WRITE) as call:

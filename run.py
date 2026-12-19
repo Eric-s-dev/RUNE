@@ -182,7 +182,7 @@ def parser():
     for k, n in [('after-id',0),('limit',20),('offset',0),('minimum',0)]:
         ls.add_argument('--'+k, type=int, default=n)
     ls.add_argument('--assessment',choices=core.ASSESSMENT_FILTERS,default='')
-    ls.add_argument('--order',choices=['score','time','oldest','arrival'],default='score')
+    ls.add_argument('--order',choices=list(core.SORTS),default='score')
     download = command('export', 'Export all approved summaries matching the filters, in arrival order')
     download.add_argument('--limit',type=int,help='Page size 1..2000. Continue with --after-id')
     download.add_argument('--include-context',action='store_true')

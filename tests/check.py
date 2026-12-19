@@ -329,7 +329,7 @@ class Protocol(Db):
             self.assertEqual(fields['review']['expected']['enum'],list(core.REVIEW_FROM))
             self.assertEqual(fields['review']['status']['enum'],list(core.STATES))
             self.assertEqual(fields['list_items']['status']['enum'],['', *core.REVIEW_FROM])
-            self.assertCountEqual(fields['list_items']['order']['enum'], ['time','arrival','oldest','score'])
+            self.assertCountEqual(fields['list_items']['order']['enum'], ['time','arrival','oldest','score','priority'])
             self.assertIn('douyin', fields['sources']['platform']['enum'])
             self.assertTrue(fields['sources']['capability']['enum'])
             for props in fields.values():

@@ -219,7 +219,7 @@ REVIEW_FROM = (*STATES,'unmatched')
 CATEGORIES = ('customer', 'uncertain', 'seller', 'irrelevant')
 ASSESSMENT_FILTERS = ('', 'none', *CATEGORIES)
 STATUS_FILTERS = ('', *REVIEW_FROM)
-SORTS = {"arrival":"id ASC", "score":"score DESC,id DESC", "time":"published_utc DESC,id DESC",
+SORTS = {"priority":"score DESC,id DESC", "arrival":"id ASC", "score":"score DESC,id DESC", "time":"published_utc DESC,id DESC",
          "oldest":"published_utc IS NULL,published_utc,id"}
 BOUNDS = dict(id=(1, 2**63-1), after_id=(0, 2**63-1), minimum=(0, 100),
               limit=(1, 100), offset=(0, 2**31-1))
@@ -939,6 +939,10 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
     elif assessment not in ('','none'):
         where += ' AND 0'
     sort = SORTS[order]
+    if order == 'priority' and available and not assessment:
+        sort = ("""CASE (SELECT category FROM assessments WHERE lead=id)
+                   WHEN 'customer' THEN 0 WHEN 'seller' THEN 2 WHEN 'irrelevant' THEN 3
+                   ELSE 1 END, """ + sort)
     total = db.execute("SELECT count(*)" + where, bind).fetchone()[0]
     rows = db.execute("SELECT id,status,score,evidence,reasons,observed" + where +
                       " ORDER BY " + sort + " LIMIT ? OFFSET ?", bind + [limit, offset])
