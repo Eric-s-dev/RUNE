@@ -34,6 +34,20 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_sheet_headers(self):
+        import leads
+        for header in ['线索ID,留言内容,来源笔记,地区,语言,创建时间,处理许可',
+                       'Lead ID,Message,Context,Region,Language,Created At,Consent',
+                       '리드 번호,문의 내용,출처,지역,언어,생성 시간,동의 여부']:
+            names = header.split(',')
+            self.assertEqual(leads.columns(names),dict(zip(
+                ['source_id','text','context','region','language','published','permission'],names)))
+        for names in [['id','message','text'],['id','body'],['other','留言'],['id','text','text']]:
+            with self.assertRaises(core.Problem) as err:
+                leads.columns(names)
+            self.assertEqual(err.exception.details['headers'],names)
+        self.assertEqual(leads.columns(['id','message','text'],{'text':'message'})['text'],'message')
+
     def test_sheet_encoding(self):
         import leads
         sample = '线索ID\t留言内容\nXS001\t询价'

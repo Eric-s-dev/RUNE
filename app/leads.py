@@ -26,3 +26,47 @@ def decode(data):
         require(not re.search(r'[\x00\ufffd]|^\s*<',raw),'save_csv_utf8')
         return raw,label
     raise Problem('save_csv_utf8')
+
+
+def key(name):
+    return re.sub(r'[\W_]+','',core.norm(name))
+
+
+ALIASES = {
+    'source_id':'id source_id submission_ref lead_id lead_no reference 编号 线索编号 线索id 表单id 提交编号 리드id 리드번호 문의번호 제출번호 번호',
+    'text':'text message comment inquiry service_request 留言 留言内容 咨询内容 需求描述 正文 문의 문의내용 메시지 요청내용 내용',
+    'context':'context source_note campaign note 上下文 来源笔记 笔记标题 来源 广告名称 출처 맥락 캠페인 광고명',
+    'region':'region area city province country 地区 区域 国家 省份 城市 지역 국가 도시',
+    'language':'language lang locale 语言 语种 언어',
+    'published':'published created_at create_time submitted_at timestamp date time 创建时间 提交时间 发布时间 时间 留资时间 생성시간 생성일시 제출시간 등록일시 작성일시',
+    'permission':'permission consent processing_permission authorization 许可 处理许可 授权 是否同意 同意 处理授权 동의 동의여부 처리동의 개인정보처리동의',
+}
+KEYS = {field:{key(s) for s in words.split()} for field,words in ALIASES.items()}
+
+
+def columns(names, mapping=None):
+    require(0 < len(names) <= 128 and all(n.strip() and n.isprintable() and len(n)<=100
+                                        for n in names),'invalid_sheet_header')
+    def fail(code,fields):
+        raise Problem(code,headers=names,fields=fields)
+    if len(set(names))!=len(names):
+        fail('duplicate_headers',[])
+    result = {} if mapping is None else mapping
+    if not (isinstance(result,dict) and set(result)<=set(KEYS)
+            and all(isinstance(v,str) and v in names for v in result.values())):
+        fail('invalid_sheet_mapping',[])
+    result = result.copy()
+    unresolved = []
+    for field,aliases in KEYS.items():
+        if field in result:
+            continue
+        candidates = [n for n in names if key(n) in aliases]
+        if len(candidates)==1:
+            result[field] = candidates[0]
+        elif candidates or field in ('source_id','text'):
+            unresolved.append(field)
+    if unresolved:
+        fail('choose_headers',unresolved)
+    if len(set(result.values()))!=len(result):
+        fail('invalid_sheet_mapping',[])
+    return result
