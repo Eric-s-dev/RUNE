@@ -249,6 +249,26 @@ class Review(Db):
 
 
 class Protocol(Db):
+    def test_assessment_tool_is_independent(self):
+        self.add([SAMPLE])
+        self.assertNotIn('assess',mcp.Server(self.db,'one',writable=True,allow_export=True).tools)
+        with self.assertRaisesRegex(core.Problem,'exclusive_browser_session'):
+            mcp.Server(self.db,'one',browser_run='x',allow_assess=True)
+        server=mcp.Server(self.db,'one',allow_assess=True)
+        self.assertNotIn('review',server.tools)
+        spec=server.tools['assess']
+        self.assertFalse(spec['annotations']['readOnlyHint'])
+        self.assertIn('unverified',spec['description'])
+        fields=spec['inputSchema']['properties']['items']['items']
+        self.assertEqual(set(fields['required']),{'id','category','expected','reason'})
+        self.assertFalse(fields['additionalProperties'])
+        a=dict(id=1,category='customer',reason='Asked about pricing',expected=0)
+        reply=server.call(dict(name='assess',arguments=dict(items=[a,dict(a,id=False)])))
+        self.assertTrue(reply['isError'])
+        self.assertEqual(json.loads(reply['content'][0]['text'])['row'],2)
+        self.assertEqual(server.invoke('assess',dict(items=[a]))['updated'],1)
+        self.assertEqual(server.invoke('item',dict(id=1))['assessment']['category'],'customer')
+
     def setUp(self):
         super().setUp()
         self.server = mcp.Server(self.db,'one')
