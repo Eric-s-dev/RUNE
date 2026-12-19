@@ -43,6 +43,19 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_ambiguous_needs_do_not_override_a_pitch(self):
+        for task,topic in [('one','GEO'),('two','freight')]:
+            cfg=core.config(self.db,task)
+            def value(body):
+                return core.score(dict(text=body),cfg)[0]
+            self.assertLess(value('Need '+topic+'? Contact us'),50)
+            self.assertLess(value('需要'+topic+'吗？欢迎咨询'),50)
+            self.assertLess(value(topic+' 필요하세요? 문의주세요'),50)
+            self.assertGreater(value('What is the price for '+topic+'?'),50)
+            self.assertGreater(value('We need '+topic+'. Contact me'),50)
+            self.assertGreater(value('我们需要'+topic+'，联系我'),50)
+            self.assertGreater(value(topic+' 필요합니다. 연락 주세요'),50)
+
     def test_directional_language_in_quotes_and_consultations(self):
         for task,topic in [('one','GEO'),('two','shipping')]:
             cfg=core.config(self.db,task)
