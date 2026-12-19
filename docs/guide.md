@@ -671,7 +671,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 python3 -I -S -B verify.py
 ```
 
-快速检查遇到失败就停止。加 `--full` 会跑完全部 14 组 370 项，可单跑失败组。加 `--json` 检查 `ok` 和 `skipped`。
+快速检查遇到失败就停止。加 `--full` 会跑完全部 14 组 387 项，可单跑失败组。加 `--json` 检查 `ok` 和 `skipped`。
 
 <!-- example: verify -->
 ```sh

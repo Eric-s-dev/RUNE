@@ -2,7 +2,7 @@
 
 # 离线验收 · Offline checks · 오프라인 검증
 
-2026-12-19 KST · macOS · Python 3.9.6 / SQLite 3.51.0 · Python 3.12.13 / SQLite 3.50.4 · 0.2.0-dev.20261219 development
+2026-12-20 KST · macOS · Python 3.9.6 / SQLite 3.51.0 · Python 3.12.13 / SQLite 3.50.4 · 0.2.0-dev.20261219 development
 
 <!-- example: verify -->
 ```sh
@@ -24,21 +24,21 @@ python3 -I -S -B tests/guides.py
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
-| [workspace.py](../tests/workspace.py) | 23 | OK |
-| [check.py](../tests/check.py) | 53 | OK |
+| [workspace.py](../tests/workspace.py) | 31 | OK |
+| [check.py](../tests/check.py) | 59 | OK |
 | [offline.py](../tests/offline.py) | 27 | OK |
 | [contracts.py](../tests/contracts.py) | 35 | OK |
 | [browser.py](../tests/browser.py) | 39 | OK |
 | [sources.py](../tests/sources.py) | 20 | OK |
-| [exports.py](../tests/exports.py) | 25 | OK |
+| [exports.py](../tests/exports.py) | 26 | OK |
 | [intake.py](../tests/intake.py) | 32 | OK |
 | [support.py](../tests/support.py) | 33 | OK |
-| [lifecycle.py](../tests/lifecycle.py) | 17 | OK |
+| [lifecycle.py](../tests/lifecycle.py) | 18 | OK |
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [ted.py](../tests/ted.py) | 11 | OK |
 | [connectors.py](../tests/connectors.py) | 15 | OK |
-| [guides.py](../tests/guides.py) | 32 | OK |
-| **Total** | **370** | **OK** |
+| [guides.py](../tests/guides.py) | 33 | OK |
+| **Total** | **387** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
