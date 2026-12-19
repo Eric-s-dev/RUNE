@@ -335,6 +335,35 @@ os.kill(os.getpid(),9)
 
 
 class Queue(unittest.TestCase):
+    def test_competing_advice_and_audit_rollback(self):
+        import assessment, threading
+        db=self.db
+        core.ingest(db,'new',[row('GEO'),row('GEO quote','b')],'json','test')
+        a=dict(id=1,category='customer',reason='Estimate',expected=0)
+        barrier=threading.Barrier(2,timeout=5)
+        def race(category):
+            other=storage.open_existing(self.folder,readonly=False)
+            try:
+                barrier.wait()
+                assessment.save(other,'new',[dict(a,category=category)])
+                return category
+            except core.Problem as error:
+                return str(error)
+            finally:
+                other.close()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes=list(pool.map(race,['customer','uncertain']))
+        winner=core.get(db,'new',1)['assessment']
+        self.assertCountEqual(outcomes,['stale_assessment',winner['category']])
+        db.execute("""CREATE TRIGGER test_error BEFORE INSERT ON audit_events
+                      WHEN NEW.action='assess' AND NEW.lead=2
+                      BEGIN SELECT RAISE(ABORT,'abort'); END""")
+        with self.assertRaises(sqlite3.IntegrityError):
+            assessment.save(db,'new',[dict(a,expected=1),dict(a,id=2)])
+        self.assertEqual(core.get(db,'new',1)['assessment'],winner)
+        self.assertIsNone(core.get(db,'new',2)['assessment'])
+        self.assertEqual(len([e for e in ledger.events(db,'new') if e['action']=='assess']),1)
+
     def test_assessment_filters_counts_and_cursor(self):
         import assessment
         db=self.db
