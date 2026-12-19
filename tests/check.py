@@ -43,6 +43,47 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_provider_introductions_and_invitations(self):
+        examples={
+            'one':(
+                '我司提供GEO优化，按月报价','我们公司专做AI搜索优化','本公司主营GEO推广',
+                '想提升ChatGPT曝光就找我们','GEO实操训练营，今天开放报名',
+                '我们承接企业GEO，案例可看','我司专注于AI推荐优化','我们提供AI 搜索诊断服务',
+                'Our agency delivers GEO audits','We help retailers with AI visibility',
+                'Our GEO services are now available. Book a call.',
+                'Join our GEO workshop','We specialize in AI search. Ask for pricing.',
+                'AI 검색 전문 업체입니다','GEO 최적화 해드립니다','AI 추천 교육 수강생 모집',
+                '지금 신청하세요. GEO 실전 강의','GEO 견적 상담환영'),
+            'two':(
+                '我司承接中韩海运','本公司专业经营国际物流','我们公司主营跨境运输',
+                '做空运就找我们，天天发货','我司可提供美线空运运费表',
+                'We handle container shipping worldwide','Our agency arranges freight to Europe',
+                'We provide air freight. Get your free quote.',
+                'We are a freight forwarder in Seoul','We help brands manage shipping',
+                '해상 운송 전문입니다','국제 배송 대행해 드립니다','항공 운송 서비스 제공합니다',
+                '포워딩 운임 상담받으세요','국제 배송 견적 신청하세요')}
+        for task,phrases in examples.items():
+            cfg=core.config(self.db,task)
+            for body in phrases:
+                with self.subTest(body=body):
+                    value,why=core.score(dict(text=body),cfg)
+                    self.assertEqual(core.initial_status(why),'pending')
+                    self.assertTrue(why.get('promotion'))
+                    self.assertLess(why['points']['promotion'],0)
+                    self.assertLessEqual(value,50)
+                    self.assertEqual(sum(why['points'].values()),value)
+
+    def test_company_as_buyer_is_not_a_pitch(self):
+        for task,topic in [('one','GEO'),('two','海运')]:
+            cfg=core.config(self.db,task)
+            for body in ('我们公司要做'+topic,'我司需要'+topic,'本公司想找一家做'+topic+'的服务商',
+                         '我司正在寻找'+topic+'团队','我司是工厂，想找'+topic+'服务商',
+                         '我们是品牌方，需要'+topic+'服务','我们公司有'+topic+'需求，请联系我'):
+                with self.subTest(body=body):
+                    value,why=core.score(dict(text=body),cfg)
+                    self.assertEqual(value,100)
+                    self.assertNotIn('promotion',why)
+
     def test_shared_vocabulary_does_not_imply_a_pitch(self):
         for task,topic in [('one','GEO'),('two','shipping')]:
             cfg=core.config(self.db,task)
