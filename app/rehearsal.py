@@ -36,7 +36,7 @@ PINNED = {
     ('wechat', 'mini_program_inbox'):
         ('80e58bb30a6a2486883112ee72405a1ad71fb126f2e0ff2ffa2aab50532639ab', ('k0','k1')),
 }
-PROFILES = '54474511326a52fe5fe583571be859c1acc9eed90020535d50d35a94ae704b43'
+PROFILES = '8836a956a0a8dd0c44a9d37f308d73056c753b67495bc2c749a956d3198da26a'
 TASK = 'rehearsal'
 BASIS = 'synthetic-only'
 SCHEMA = 'rune.rehearsal.v1'

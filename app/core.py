@@ -426,7 +426,7 @@ def score(r, cfg):
     # (after the zero floor) so each stored total is exactly reproducible.
     buyer = hits('buyer', body, limits) if cfg.get('buyer') else []
     promotion = hits('promotion', body) if cfg.get('promotion') else []
-    if buyer:
+    if buyer and (promotion or not why["intent"]):
         why['buyer'] = buyer
         points['buyer'] = 0 if why['intent'] else 50
     if promotion:
