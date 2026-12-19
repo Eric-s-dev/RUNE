@@ -43,6 +43,33 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_price_inquiries_survive_contact_directions(self):
+        examples={
+            'one':(
+                'GEO代做一个月什么价，联系我','AI推荐如何收费？有空加我',
+                'GEO优化报个价，低价优先','AI搜索费用大概多少？请私信',
+                'What would a GEO audit cost? Inbox me.',
+                'AI visibility price for a small store? DM us.',
+                'Can you send me your AI search rates?',
+                'GEO 가격 궁금합니다. 연락주세요','AI 검색 얼마예요? 문의 주세요',
+                'AI 추천 요금 알려 주세요'),
+            'two':(
+                '寄到釜山走海运多少钱，最好私信','国际物流到英国怎么计费？',
+                '急着走空运，给个价吧','集装箱到港费用怎么算，联系我',
+                '低价货代有吗？麻烦报个价','How much for air freight? DM me',
+                'What are the shipping costs to Berlin? Contact us.',
+                'Container shipping pricing for two pallets?',
+                '포워딩 비용 알려주세요','해상 운송 가격 문의합니다. 연락 주세요',
+                '국제 배송 단가 궁금해요. 문의주세요')}
+        for task,phrases in examples.items():
+            cfg=core.config(self.db,task)
+            for body in phrases:
+                with self.subTest(body=body):
+                    value,why=core.score(dict(text=body),cfg)
+                    self.assertEqual(value,100)
+                    self.assertNotIn('promotion',why)
+                    self.assertEqual(sum(why['points'].values()),100)
+
     def test_provider_introductions_and_invitations(self):
         examples={
             'one':(
