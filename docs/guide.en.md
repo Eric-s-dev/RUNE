@@ -213,6 +213,8 @@ Ordinary imports lowercase platform names. Add `--ignore-extra-columns` or `--sk
 
 The CLI can extend a built-in profile at creation, for example `profile lane logistics --topic coldchain --sample coldchain`. Frozen `patterns` are separate from the term limit. Keyword filtering requires visibility context such as a brand or citation for AI product names. Transport rules combine places, shipment actions and load units. New rules distinguish questions and reported pitches, requiring stronger evidence of solicitation for own ads. Check unmatched for misses. Existing tasks keep their rules. Back up and preview `rescore` before applying.
 
+Transport rules also pair overseas destinations with goods, quantities or loading details. Question words can signal intent without punctuation. Asking if the reader needs something earns no points by itself. An accompanying offer from the writer signals a pitch.
+
 <a name="scoring"></a>
 ## 4. Understand scoring and duplicate detection
 
@@ -729,7 +731,7 @@ See the [offline MCP check](guide.en.md#mcp) and [host configuration matrix](age
 python3 -I -S -B verify.py
 ```
 
-Quick mode stops at the first failing suite. With `--full`, all 16 suites run (498 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
+Quick mode stops at the first failing suite. With `--full`, all 16 suites run (500 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
 
 <!-- example: verify -->
 ```sh

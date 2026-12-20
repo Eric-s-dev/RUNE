@@ -5,6 +5,7 @@
 
 ## 0.2.0-dev.20261224 · 未发布
 
+- 整页确认从标题开始，列表上下都能操作。来源汇总用“查看”提交。补充跨境目的地，区分客户询价和提问式推销。
 - 每组可另加 100 个自定义词。提问和转述广告更少被当作推销。整页确认显示留言摘要。来源汇总可选日期，按已审数量计算通过率。
 - 补充物流、AI 搜索和本地服务的常见说法。可预览整页审核、撤销上次操作或在详情里连续审核。按账号和计划比较当前结果，样本少时有提示。本人可预览并删除任务，丢失拒绝和撤回限制需另行确认。
 - 把广告后台下载的 XLSX、CSV 或 TSV 拖进工作台即可预览。自己的广告按意向排队，没有留言也能审，命中排除词的留在待确认。没有线索编号时用本机密钥生成假名编号。
@@ -71,6 +72,7 @@
 
 ## 0.2.0-dev.20261224 · Unreleased
 
+- Page confirmation opens at the heading with controls at both ends. Choose View for the source summary. More destinations are recognized and sales pitches phrased as questions are distinguished from buyer inquiries.
 - Add up to 100 custom terms per group. Questions and quoted ads are less likely to count as pitches. Page confirmations show excerpts. Pick dates in the summary and compare approval among reviewed leads.
 - Recognize more shipping, AI discovery and local service phrases. Preview page reviews, undo the last review or advance from details. Compare current outcomes by account and campaign with small sample warnings. Operators can preview task removal and must separately accept loss of refusal and withdrawal holds.
 - Drop XLSX, CSV or TSV into the desk. Own ads are ranked by intent. Empty messages remain reviewable and exclusions go to unmatched. A local key supplies pseudonymous IDs where needed.
@@ -137,6 +139,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 
 ## 0.2.0-dev.20261224 · 미배포
 
+- 페이지 확인 화면이 제목부터 열리고 목록 위아래에서 확인할 수 있습니다. 출처 요약은 조회를 누르세요. 해외 목적지를 추가하고 질문형 영업 문구와 고객 문의를 구분합니다.
 - 그룹별로 표현 100개를 추가할 수 있습니다. 질문이나 광고 인용을 홍보와 구분하고 페이지 확인 시 문의 요약을 표시합니다. 집계 날짜를 고를 수 있고 검토 건수로 승인율을 계산합니다.
 - 물류, AI 검색 및 지역 서비스 표현을 추가했습니다. 페이지 검토를 미리 보고 마지막 검토를 취소하거나 상세에서 다음 건으로 이동하세요. 계정과 캠페인별 결과를 비교하고 표본 부족 안내를 확인하세요. 작업 삭제 시 운영자가 범위를 미리 보고 거절 및 철회 차단 해제를 별도로 확인합니다.
 - XLSX, CSV 또는 TSV를 작업대로 끌어 놓으세요. 자사 광고는 문의 의도순으로 표시합니다. 빈 문의도 검토할 수 있고 제외 단어가 있으면 확인 대기로 보냅니다. 번호가 없으면 로컬 키로 가명을 생성합니다.

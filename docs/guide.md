@@ -213,6 +213,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info inbox
 
 CLI 新建内置任务也可以追加词，例如 `profile lane logistics --topic coldchain --sample coldchain`。内置组合规则保存在 `patterns`，不占词数。按词筛选时，单独的 AI 产品名不够，还要有品牌、引用或曝光等语境。物流会组合地名、寄送动作和装载单位。新规则尝试识别提问和广告转述，自家广告扣分需要更明确的招揽证据。口语可能漏判，请同时查看待确认。旧任务保留原规则，先备份并预览 `rescore` 再决定是否应用。
 
+物流也会结合境外目的地与货物、数量或装运信息。没有问号的疑问词也可表达意向。只问对方有没有需求时不加分，同时表明自己能提供服务才按推销处理。
+
 <a name="scoring"></a>
 ## 4. 理解评分与去重
 
@@ -729,7 +731,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 python3 -I -S -B verify.py
 ```
 
-快速检查遇到失败就停止。加 `--full` 会跑完全部 16 组 498 项，可单跑失败组。加 `--json` 检查 `ok` 和 `skipped`。
+快速检查遇到失败就停止。加 `--full` 会跑完全部 16 组 500 项，可单跑失败组。加 `--json` 检查 `ok` 和 `skipped`。
 
 <!-- example: verify -->
 ```sh
