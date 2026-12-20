@@ -651,6 +651,28 @@ class Intake(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
+    def test_sheet_permission_override_cli(self):
+        args = ['intake','sales','-','--lead-sheet','--source','ads','--basis','synthetic']
+        data = b'id,message,Consent date,Marketing opt-in version\na,GEO,N,Y'
+        error = subprocess.run(self.command+args,input=data,capture_output=True,timeout=12)
+        self.assertIn('--not-permission',json.loads(error.stderr)['hint'])
+        pick = self.root/'fields.json'
+        def plan(use,other):
+            pick.write_text(core.dumps({'permission':use}),encoding='utf-8')
+            flags = [*args,'--mapping',str(pick),'--not-permission',other]
+            return flags,self.invoke(*flags,stdin=data)
+        first,second = 'Consent date','Marketing opt-in version'
+        _,old = plan(second,first)
+        flags,new = plan(first,second)
+        self.assertEqual(old['would_add'],1)
+        self.assertEqual(new['filtered'],{'declined':1})
+        self.invoke(*flags,'--apply',old['plan_id'],'--confirm-holds',stdin=data,error='plan_changed')
+        self.invoke(*flags,'--apply',new['plan_id'],'--confirm-holds',stdin=data)
+        self.assertEqual(self.invoke('intake-log','sales')[0]['not_permission'],[second])
+        conflict = subprocess.run(self.command+args,input=b'id,message,consent,permission\na,GEO,Y,N',
+                                  capture_output=True,timeout=12)
+        self.assertIn('--not-permission',json.loads(conflict.stderr)['hint'])
+
     def test_lead_cli(self):
         args = ['intake','sales','-','--lead-sheet','--source','ads','--basis','synthetic','--utc-offset=+09:00']
         raw = (ROOT/'examples/leads.csv').read_text(encoding='utf-8').encode('gb18030')

@@ -77,6 +77,8 @@ def error_detail(error):
         result['hint'] = 'This ID looks like a phone number. Use the original non-contact lead ID.'
     if code in HINTS:
         result['hint'] = HINTS[code]
+    if code=='choose_headers' and 'permission' in result.get('fields',()):
+        result['hint'] += ' '+HINTS['permission_column']
     if result.get('no_matches'):
         result['hint'] = 'Possible encoding issue. Save as CSV UTF-8 with BOM first. '+result.get('hint','')
     return result
