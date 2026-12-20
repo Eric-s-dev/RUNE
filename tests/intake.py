@@ -1212,6 +1212,15 @@ class Web(unittest.TestCase):
         upload(400,**choices,decision0='ignore:授权日期',unexpected='x')
         self.assertIsNone(self.session.pending)
 
+    def test_industry_prompt(self):
+        import runpy
+        cli = runpy.run_path(str(ROOT/'run.py'))
+        for value,expected in [('物流','logistics'),('물류','logistics'),('Logistics','logistics'),
+                               ('AI 搜索','geo'),('AI 검색','geo'),('GEO','geo')]:
+            with patch('sys.stdin',io.StringIO('oops\n'+value+'\n')), patch('sys.stderr',io.StringIO()) as out:
+                self.assertEqual(cli['ask_industry'](),expected)
+                self.assertEqual(out.getvalue().count('geo, logistics'),2)
+
     def test_leads_command(self):
         from html import unescape
         from types import SimpleNamespace

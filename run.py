@@ -456,6 +456,18 @@ def task_connection(args):
     return storage.open_existing(args.state, readonly=readonly)
 
 
+def ask_industry():
+    aliases = dict.fromkeys(('物流','国际物流','국제 물류','물류','logistics','shipping','freight'),'logistics')
+    aliases.update(dict.fromkeys(('geo','生成式引擎优化','ai 搜索','ai搜索','ai search','ai 검색','ai검색','생성형 엔진 최적화'),'geo'))
+    while True:
+        print('Industry / 行业 / 업종 (geo, logistics) > ',file=sys.stderr,end='',flush=True)
+        raw = sys.stdin.readline()
+        core.require(raw,'missing_business')
+        business = aliases.get(core.norm(raw))
+        if business:
+            return business
+
+
 def lead_desk(args):
     from contextlib import closing
     import intake
@@ -472,13 +484,16 @@ def lead_desk(args):
         existing = None
     prompts = {}
     if not existing and not args.business:
-        prompts['business'] = 'Industry / 行业 / 업종 (geo, logistics)'
+        prompts['business'] = None
     if not args.basis:
         prompts['basis'] = 'Permission reference / 许可依据 / 허가 근거 (no personal data)'
     missing = ['--'+key for key in prompts]
     if missing and not sys.stdin.isatty():
         raise core.Problem('missing_options',missing=missing)
     for key,prompt in prompts.items():
+        if key=='business':
+            args.business = ask_industry()
+            continue
         print(prompt+' > ',file=sys.stderr,end='',flush=True)
         value = sys.stdin.readline().strip()
         core.require(value,'missing_'+key)
