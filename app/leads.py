@@ -495,3 +495,37 @@ def redact(text):
         end = stop
     result = ''.join(parts)+text[end:]
     return re.sub(r'(?:手机号|联系电话|연락처|微信号)\s*[:：=]\s*'+re.escape(MARK),MARK,result) if spans else text
+
+
+def adopt(db,task,source,expected=None):
+    """An old intake row has no per-row kind. Never convert a mixed form source."""
+    import ledger
+    import rescore
+    intake.source_name(source)
+    require(not db.in_transaction and db.via!='mcp','local_operator_required')
+    with db:
+        db.execute('BEGIN' if expected is None else 'BEGIN IMMEDIATE')
+        cfg = core.config(db,task)
+        require(core.check_intake_links(db,task)[0],'ad_source')
+        logs = db.execute('SELECT summary FROM intake_log WHERE task=? AND source=?',(task,source)).fetchall()
+        require(logs and all(core.decode(r[0]).get('kind')=='leads' for r in logs),'ad_source')
+        scope,params = ledger.visible(db,task)
+        updates = []
+        for ident,raw in db.execute("""SELECT id,evidence FROM leads WHERE task=? AND origin=?
+                                      AND status='unmatched'"""+scope+' ORDER BY id',
+                                    [task,'intake:'+source]+params):
+            record = core.decode(raw)
+            if record.get('own_ad'):
+                continue
+            record['own_ad'] = True
+            score,why = core.score(record,cfg)
+            updates.append((core.dumps(record),score,core.dumps(why),core.initial_status(why),ident))
+        plan = core.digest(['adopt',db.store_id,task,source,rescore._revision(db,task),updates])
+        report = dict(source=source,total=len(updates),to_pending=sum(u[3]=='pending' for u in updates),
+                      sample_ids=[u[-1] for u in updates[:20]],plan_id=plan,applied=False)
+        if expected is not None:
+            require(expected==plan and updates,'stale_plan')
+            db.executemany('UPDATE leads SET evidence=?,score=?,reasons=?,status=? WHERE id=?',updates)
+            ledger.log(db,task,'adopt_ads',amount=len(updates),receipt=plan)
+            report['applied'] = True
+        return report

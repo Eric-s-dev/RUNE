@@ -201,5 +201,23 @@ class Ads(unittest.TestCase):
             self.assertEqual(report['rows']['unmatched'],[5])
             self.assertFalse(path.exists())
 
+    def test_adopt(self):
+        data = b'id,text\na,hello\nb,hello'
+        self.apply(leads.Batch(data,owned=False))
+        core.review(self.db,'sales',[2],'rejected',expected='unmatched')
+        plan = leads.adopt(self.db,'sales','ads')
+        self.assertEqual(plan['to_pending'],1)
+        self.assertEqual(core.get(self.db,'sales',1)['status'],'unmatched')
+        with self.assertRaisesRegex(core.Problem,'stale_plan'):
+            leads.adopt(self.db,'sales','ads','0'*64)
+        leads.adopt(self.db,'sales','ads',plan['plan_id'])
+        self.assertTrue(core.get(self.db,'sales',1)['evidence']['own_ad'])
+        self.assertEqual(core.get(self.db,'sales',2)['status'],'rejected')
+        self.assertEqual(self.apply(leads.Batch(data,db=self.db))['duplicates'],2)
+        self.assertIn('_seal',core.decode(self.db.execute('SELECT evidence FROM leads WHERE id=1').fetchone()[0]))
+        self.assertEqual(leads.adopt(self.db,'sales','ads')['to_pending'],0)
+        with self.assertRaisesRegex(core.Problem,'ad_source'):
+            leads.adopt(self.db,'sales','other')
+
 if __name__ == '__main__':
     unittest.main()

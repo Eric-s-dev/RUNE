@@ -339,6 +339,12 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                       new_holds=len(pending), would_hide=len(affected),
                       approved_to_hide=sum(status=='approved' for _,status,_ in affected))
         outcomes, prepared, first, snippets = [], [], {}, []
+        bindings = {}
+        if batch.sheet and initialized and batch.key_check:
+            from collections import Counter
+            occurrences = Counter(r['source_id'] for _,r in rows)
+            logs = db.execute('SELECT summary FROM intake_log WHERE task=? AND source=?',(task,source))
+            ad_only = all(core.decode(r[0]).get('kind')=='leads' for r in logs)
         errors = []
         numbered = enumerate(rows,1) if batch.numbers is None else zip(batch.numbers,rows)
         for n,(permission,input_row) in numbered:
@@ -394,6 +400,19 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                         (task, keys[ref], fingerprint)).fetchone(), 'source_conflict')
                     counts['duplicates'] += 1
                     outcome.update(outcome='already_stored')
+                    # An older version could not bind a contact sheet. Only the operator's
+                    # first confirmed, unique re-upload can establish this baseline.
+                    if batch.sheet and batch.key_check and ad_only and occurrences[ref]==1:
+                        scope,params = ledger.visible(db,task)
+                        found = db.execute('SELECT id,evidence FROM leads WHERE task=? AND fingerprint=? '
+                                           "AND status IN ('approved','pending','unmatched')"+scope,
+                                           [task,fingerprint]+params).fetchone()
+                        if found:
+                            old = core.decode(found[1])
+                            if '_seal' not in old:
+                                old['_seal'] = record['_seal']
+                                bindings[found[0]] = core.dumps(old)
+                                counts.setdefault('bind_original_rows',[]).append(n)
                 else:
                     first[fingerprint] = n
                     counts['would_add'] += 1
@@ -439,6 +458,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         if batch.sheet and batch.key_check:
             import adkey
             adkey.bind(db,batch.key_check)
+            db.executemany('UPDATE leads SET evidence=? WHERE id=?',[(v,k) for k,v in bindings.items()])
         if not initialized:
             _create_tables(db)
         _apply(db, task, source, basis, prepared, affected, pending, summary)

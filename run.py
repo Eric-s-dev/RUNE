@@ -178,6 +178,9 @@ def parser():
     intake.add_argument('--confirm-holds', action='store_true', help='Accept the previewed reference holds')
     intake.add_argument('--confirm-updates', action='store_true',
                         help='Accept removal of older ticket versions from review and exports')
+    adopt = command('adopt-ads','Preview moving older unmatched leads from an ad-only source to owned ad scoring')
+    adopt.add_argument('--source',required=True)
+    adopt.add_argument('--apply',metavar='PLAN_ID')
     output = command('writeback','Join an original lead sheet with reviews and create a private XLSX copy')
     output.add_argument('file')
     output.add_argument('--source',required=True)
@@ -343,6 +346,9 @@ def execute(db, args):
                                    ignore_extra_columns=args.ignore_extra_columns,
                                    skip_invalid_rows=args.skip_invalid_rows,
                                    direct=not args.dry_run and args.expect_plan is None)
+    if op=='adopt-ads':
+        import leads
+        return leads.adopt(db,t,args.source,args.apply)
     if op=='writeback':
         import writeback
         return writeback.run(db,t,args.source,read_bytes(args.file),args.output,all_rows=args.all,
@@ -483,7 +489,7 @@ def task_connection(args):
         readonly = not getattr(args,'new',False)
     if args.action == 'import':
         readonly = args.dry_run
-    if args.action in ('purge','retention','rescore'):
+    if args.action in ('purge','retention','rescore','adopt-ads'):
         readonly = args.apply is None
     if args.action in ('intake','intake-log'):
         readonly = args.action == 'intake-log' or args.apply is None
