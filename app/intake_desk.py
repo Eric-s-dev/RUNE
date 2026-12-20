@@ -11,7 +11,7 @@ import selection
 import support
 from core import require
 
-MAX_BODY = intake.LIMIT + 98304
+MAX_BODY = leads.sheets.LIMIT + 98304
 LIFETIME = 300
 FIELDS = {'csrf', 'ui', 'allowed', 'fmt', 'mapping', 'upload', 'pasted'}
 SHEET_FIELDS = FIELDS-{'allowed'} | {'offset'}
@@ -52,13 +52,15 @@ def form(raw, content_type):
             suffix = next((s for s in ('.xls','.xlsm','.xlsx') if disp[2].lower().endswith(s.encode())), '')
         else:
             require(disp[2] is None and len(headers)==1, 'invalid_upload')
-        require(len(payload) <= (intake.LIMIT if key in ('upload','pasted') else 4096), 'size_limit')
+        require(len(payload) <= (leads.sheets.LIMIT if key in ('upload','pasted') else 4096), 'size_limit')
         fields[key] = [payload if key == 'upload' else payload.decode('utf-8')]
     if fields.get('fmt')==['leads']:
         require(set(fields)-EXTRAS==SHEET_FIELDS,'invalid_upload')
         if suffix:
             fields['suffix'] = [suffix]
     else:
+        require(len(fields.get('upload',[b''])[0])<=intake.LIMIT and
+                len(fields.get('pasted',[''])[0].encode())<=intake.LIMIT,'size_limit')
         require(set(fields)==FIELDS,'invalid_upload')
         if suffix=='.xlsx':
             fields['suffix'] = [suffix]

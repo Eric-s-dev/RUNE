@@ -101,6 +101,8 @@ def error_detail(error):
         result['hint'] = 'This ID looks like a phone number. Use the original non-contact lead ID.'
     if code in HINTS:
         result['hint'] = HINTS[code]
+    if code=='split_sheet' and result.get('limit')==5000:
+        result['hint'] = 'Download shorter date ranges of at most 5000 rows each. Process refusals first.'
     if code=='choose_headers' and 'permission' in result.get('fields',()):
         result['hint'] += ' '+HINTS['permission_column']
     if result.get('no_matches'):

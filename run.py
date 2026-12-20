@@ -31,15 +31,15 @@ import notice
 import permissions
 
 
-def read_bytes(path):
+def read_bytes(path,limit=2**20):
     if path == '-':
-        data = sys.stdin.buffer.read(2**20 + 1)
+        data = sys.stdin.buffer.read(limit + 1)
     else:
         target = Path(path)
         core.require(target.is_file() and not target.is_symlink(), 'expected_regular_file')
         with target.open('rb') as f:
-            data = f.read(2**20 + 1)
-    core.require(len(data) <= 2**20, 'size_limit')
+            data = f.read(limit + 1)
+    core.require(len(data) <= limit, 'size_limit')
     return data
 
 
@@ -377,7 +377,7 @@ def execute(db, args):
         return leads.adopt(db,t,args.source,args.apply)
     if op=='writeback':
         import writeback
-        return writeback.run(db,t,args.source,read_bytes(args.file),args.output,all_rows=args.all,
+        return writeback.run(db,t,args.source,read_bytes(args.file,writeback.sheets.LIMIT),args.output,all_rows=args.all,
                              waiting_only=args.waiting_only,lang=args.lang,
                              suffix=Path(args.file).suffix,sheet_name=args.sheet,
                              mapping=core.decode(read(args.mapping)) if args.mapping else None,
@@ -396,7 +396,7 @@ def execute(db, args):
             import leads
             core.require(args.kind=='form' and not args.confirm_updates,'form_only')
             core.require(Path(args.file).suffix.lower() not in ('.html','.htm'),'save_csv_utf8')
-            batch = leads.Batch(read_bytes(args.file),args.format,mapping,db=db,offset=args.utc_offset,
+            batch = leads.Batch(read_bytes(args.file,leads.sheets.LIMIT),args.format,mapping,db=db,offset=args.utc_offset,
                                 not_permission=args.not_permission,owned=not args.keywords,
                                 suffix=Path(args.file).suffix,sheet_name=args.sheet)
             return batch.run(db,t,args.source,args.basis,expected=args.apply,

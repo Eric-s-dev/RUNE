@@ -212,7 +212,7 @@ class Page(BaseHTTPRequestHandler):
         try:
             core.require(len(self.headers.get_all('Content-Length',[])) == 1)
             length = self.headers['Content-Length']
-            core.require(re.fullmatch(r'[0-9]{1,7}' if multipart else r'[0-9]{1,5}',length))
+            core.require(re.fullmatch(r'[0-9]{1,8}' if multipart else r'[0-9]{1,5}',length))
             size = int(length)
             if multipart and size > intake_desk.MAX_BODY:
                 return self.reply(413, 'Upload too large')
@@ -407,7 +407,7 @@ class Incoming:
                 return True
             length = headers.get('Content-Length','0')
             # Page validates framing, authorization and endpoint-specific limits.
-            if not re.fullmatch('[0-9]{1,7}',length) or int(length)>intake_desk.MAX_BODY:
+            if not re.fullmatch('[0-9]{1,8}',length) or int(length)>intake_desk.MAX_BODY:
                 return True
             self.size = end.end()+int(length)
         return len(self.data)>=self.size

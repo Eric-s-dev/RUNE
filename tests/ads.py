@@ -93,6 +93,9 @@ no more discounts
                 with self.subTest(phrase=phrase):
                     self.assertEqual(bool(refusal(phrase)),expected)
 
+    def test_large_ads(self):
+        self.assertEqual(len(leads.Batch(b'id,text\n'+b'a,hi\n'*5000).rows),5000)
+
     def test_page_transactions(self):
         import queue_review as review
         self.apply(leads.Batch(b'id,text\na,hello\nb,hello\nc,hello'))
@@ -358,7 +361,7 @@ no more discounts
             with self.assertRaisesRegex(core.Problem,code):
                 leads.Batch(archive(entries))
         with self.assertRaisesRegex(core.Problem,'split_sheet'):
-            leads.Batch(sheets.write([['id']]+[['a']]*501))
+            leads.Batch(sheets.write([['id']]+[['a']]*5001))
         for suffix,code in [('.xls','xlsx_legacy'),('.xlsm','xlsx_macro'),('.xlsx','xlsx_encrypted')]:
             with self.assertRaisesRegex(core.Problem,code):
                 leads.Batch(b'\xd0\xcf\x11\xe0',suffix=suffix)

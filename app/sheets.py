@@ -11,9 +11,9 @@ import zlib
 
 from core import Problem, require
 
-LIMIT = 1024 * 1024
-EXPANDED = 16 * LIMIT
-CELLS = 100000
+LIMIT = 12 * 1024 * 1024
+EXPANDED = 32 * 1024 * 1024
+CELLS = 240000
 MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 PKG = 'http://schemas.openxmlformats.org/package/2006/relationships'

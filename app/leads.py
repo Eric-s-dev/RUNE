@@ -12,8 +12,11 @@ import intake
 from core import Problem, require
 
 
+MAX_ROWS = 5000
+
+
 def decode(data):
-    require(isinstance(data,bytes) and 0 < len(data) <= intake.LIMIT,'size_limit')
+    require(isinstance(data,bytes) and 0 < len(data) <= sheets.LIMIT,'size_limit')
     require(not data.startswith((b'PK\x03\x04',b'\xd0\xcf\x11\xe0')),'save_csv_utf8')
     for bom,codec,label in [(codecs.BOM_UTF8,'utf-8-sig','UTF-8 BOM'),
                             (codecs.BOM_UTF16_LE,'utf-16','UTF-16 LE'),
@@ -243,7 +246,7 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
         if len(cells)<len(names) and not any(n.strip() for n in names[len(cells):]):
             cells.extend(['']*(len(names)-len(cells)))
         count += 1
-        if count<=intake.MAX_ROWS and len(cells)==len(names):
+        if count<=MAX_ROWS and len(cells)==len(names):
             numbers.append(line)
             for name,cell in zip(names,cells):
                 value = core.norm(cell)
@@ -254,8 +257,8 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
                     boolean.discard(name)
                 if value in REFUSALS:
                     refusals.add(name)
-    if count>intake.MAX_ROWS:
-        raise Problem('split_sheet',received=count,limit=intake.MAX_ROWS)
+    if count>MAX_ROWS:
+        raise Problem('split_sheet',received=count,limit=MAX_ROWS)
     require(count and len(numbers)==count,'invalid_csv')
     resolved = columns(named,mapping,not_permission=not_permission,refusals=refusals)
     indexes = {field:names.index(name) for field,name in resolved.items()}
@@ -273,6 +276,7 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
     if original is not None:
         original.append(names)
     contacts = _contact_columns(named,resolved.get('permission'))
+    personal = {n for n in named if private(n) and n!=resolved.get("permission")}
     for line,cells in enumerate(core.csv_records(stream,fmt),1):
         if not any(c.strip() for c in cells):
             continue
@@ -305,11 +309,11 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
                     break
             else:
                 row['_error'] = 'missing_identity'
-        if any((line+leading+1,i+1) in unsafe for i,n in enumerate(names)
+        if unsafe and any((line+leading+1,i+1) in unsafe for i,n in enumerate(names)
                if n==resolved.get('source_id') or n in identity):
             row['_error'] = 'scientific_reference'
         # A known personal value repeated in a note must not become evidence.
-        sensitive = [v.strip() for n,v in zip(names,cells) if private(n) and v.strip() and n!=resolved.get('permission')]
+        sensitive = [v.strip() for n,v in zip(names,cells) if n in personal and v.strip()]
         ref = row.get('source_id','').strip().lstrip("'")
         if ref in sensitive:
             row['_error'] = 'phone_reference' if core.MOBILE.fullmatch(ref) else 'private_column'

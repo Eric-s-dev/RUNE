@@ -218,7 +218,7 @@ def _sheet_form(t,csrf,controls='',*,task=None,mode='own_ad',offset=None,copy=Fa
         offset = zone[:3]+':'+zone[3:]
     example = '' if controls else h('{"source_id":"Lead ID","text":"Message"}')
     upload = f"""<label>{t['original_file' if copy else 'local_file']}<input name="upload" type="file" accept=".xlsx,.csv,.tsv"></label>
-    <small>UTF-8 · GB18030 · UTF-16 BOM · 1 MiB · ≤ 500</small>"""
+    <small>UTF-8 · GB18030 · UTF-16 BOM · 12 MiB · ≤ 5000</small>"""
     mapping = f"""<details><summary>{t['advanced_mapping']}</summary>
     <textarea name="mapping" aria-label="{t['mapping']}" rows="2" spellcheck="false" maxlength="1024"
         placeholder="{example}"></textarea></details>"""
@@ -535,7 +535,9 @@ def _error(t, error, back, csrf, task=None, copy=False):
         key = reason
     elif reason=='confirm_batch_required':
         key = 'batch_needed'
-    message = t[key].format(**details) if key in ('split_sheet','unnamed_column') else t[key]
+    if key=='split_sheet' and details.get('limit')==5000:
+        key = 'split_ads'
+    message = t[key].format(**details) if key in ('split_sheet','split_ads','unnamed_column') else t[key]
     if key=='invalid_csv' and 'line' in details:
         message += ' (line '+str(int(details['line']))+')'
     public = code if re.fullmatch(r'(?:row_\d+:)?[a-z_0-9]{1,48}',code) else 'invalid_form'

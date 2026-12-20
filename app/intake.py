@@ -119,7 +119,7 @@ def _collect(items,mapping,convert,numbers=None):
     undecided = set()
     errors, lines = [], []
     for n, item in enumerate(items,1):
-        require(n <= MAX_ROWS, 'expected_1_to_500')
+        require(numbers is not None or n <= MAX_ROWS, 'expected_1_to_500')
         if numbers is not None:
             n = numbers[n-1]
         try:

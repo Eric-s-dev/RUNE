@@ -1,5 +1,6 @@
 """Operator guidance for in-memory ad spreadsheets."""
 TEXT = {
+    'split_ads': ('共 {received} 行。按日期分段下载，每份最多 5000 行，先处理拒绝。','{received} rows. Download by date in groups of up to 5000 rows. Process refusals first.','총 {received}행. 날짜별로 최대 5000행씩 내려받고 거부 건부터 처리하세요.'),
     'choose_sheet': ('选择工作表，再次拖入原文件','Select a worksheet and drop the original file again','시트를 선택하고 원본 파일을 다시 끌어 놓으세요'),
     'worksheet': ('工作表','Worksheet','시트'),
     'hidden_rows': ('含隐藏行（已计入）','Hidden rows included','포함된 숨김 행'),

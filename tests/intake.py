@@ -447,14 +447,14 @@ class Intake(unittest.TestCase):
             with self.assertRaisesRegex(core.Problem,'split_sheet') as error:
                 core.parse(raw,fmt)
             self.assertEqual(error.exception.details,dict(received=637,limit=500))
-        for n in [500,501,637]:
+        for n in [5000,5001,5637]:
             raw = 'id,message\n'+'a,"line1\nline2"\n'*n
-            if n==500:
-                self.assertEqual(len(leads.project(raw,None,None)[1]),500)
+            if n==5000:
+                self.assertEqual(len(leads.project(raw,None,None)[1]),5000)
             else:
                 with self.assertRaisesRegex(core.Problem,'split_sheet') as err:
                     leads.project(raw,None,None)
-                self.assertEqual(err.exception.details,dict(received=n,limit=500))
+                self.assertEqual(err.exception.details,dict(received=n,limit=5000))
 
     def test_sheet_projection(self):
         import leads
