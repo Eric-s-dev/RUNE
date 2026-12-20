@@ -681,6 +681,38 @@ no more discounts
             with self.assertRaisesRegex(core.Problem,code):
                 leads.Batch(b'\xd0\xcf\x11\xe0',suffix=suffix)
 
+    def call_fixture(self):
+        import csv, io, sheets, writeback, tempfile, outcomes
+        db = self.db
+        data = sheets.write([['id','phone','备注','text']]+[
+            [str(n),'1380000900'+str(n),'','报价\r\n请发 '] for n in range(1,5)])
+        self.apply(leads.Batch(data,db=db))
+        core.review(db,'sales',[1,2,3,4],'approved')
+        def output():
+            with tempfile.TemporaryDirectory() as temp:
+                path = Path(temp)/'calls.xlsx'
+                writeback.run(db,'sales','ads',data,path)
+                return list(csv.reader(io.StringIO(sheets.read(path.read_bytes())[0])))
+        def read(rows,**opts):
+            raw = rows if isinstance(rows,bytes) else sheets.write(rows)
+            args = db,'sales','ads'
+            return outcomes.Batch(*args,raw).run(*args,**opts)
+        return output,read
+
+    def test_return_lineage(self):
+        import follow
+        output,read = self.call_fixture()
+        a,b = output(),output()
+        a[1][-10] = '已打电话'
+        read(a,expected=read(a)['plan_id'])
+        a[1][-10] = b[1][-10] = '已成交'
+        self.assertEqual(read(b)['conflicts'],[2])
+        self.assertEqual(read(a)['conflicts'],[])
+        read(a,expected=read(a)['plan_id'])
+        self.assertEqual(core.get(self.db,'sales',1)['follow']['status'],'won')
+        follow.save(self.db,'sales',[dict(id=1,status='waiting',expected=2)])
+        self.assertEqual(read(a)['conflicts'],[2])
+
     def test_return_words(self):
         import outcomes
         for expected,values in {

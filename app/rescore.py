@@ -27,7 +27,7 @@ def _revision(db,task):
     # Include even a reverted review, an edit without a score change, and
     # receipts on older stores where individual actions may predate audit.
     revision = hashlib.sha256()
-    for table in ('tasks','leads','history','assessments','followups','follow_dates','approval_members',
+    for table in ('tasks','leads','history','assessments','followups','call_versions','follow_dates','approval_members',
                   'approval_batches','ad_sources','ad_stops','ad_people','ad_changes','ad_minutes','intake_keys','intake_holds','intake_log','support_cases',
                   'retention','erased_leads','selections','browser_runs','browser_events','audit_events'):
         if not ledger.exists(db,table):
@@ -35,7 +35,7 @@ def _revision(db,task):
         key = 'task'
         if table == 'tasks':
             key = 'name'
-        if table in ('history','assessments','followups','follow_dates','approval_members'):
+        if table in ('history','assessments','followups','call_versions','follow_dates','approval_members'):
             key = 'lead IN (SELECT id FROM leads WHERE task=?)'
         elif table == 'browser_events':
             key = 'run IN (SELECT run FROM browser_runs WHERE task=?)'

@@ -127,6 +127,7 @@ class Batch:
         scope = _scope(secret,self.task,source)
         positions = set()
         _,owner,copy_id,size,proof = header[-1].split('.')
+        self.copy_id = copy_id
         if owner!=scope:
             self.issues['wrong_source'].append(1)
             self.content = adkey.digest(secret,'scope',header[-1])
@@ -226,6 +227,9 @@ class Batch:
                     history[ident] = revision
                 core._follow(db,items)
                 current.update((item['id'],item['follow']) for item in items)
+            own = {}
+            if ledger.exists(db,'call_versions'):
+                own = dict(db.execute('SELECT lead,version FROM call_versions WHERE copy=?',(self.copy_id,)))
             decisions = {}
             if ledger.exists(db,'ad_notes'):
                 decisions = {(i,f,t):d for i,f,t,d in db.execute(
@@ -245,7 +249,7 @@ class Batch:
                 after = before if state is None else dict(status=status,note=note,next_contact=day)
                 if before==after and not active:
                     continue
-                conflict = v!=prior['version'] or rev!=history[i]
+                conflict = prior['version'] not in (v,own.get(i)) or rev!=history[i]
                 preview.append(dict(row=n,id=i,before=before,after=after,conflict=conflict,
                                     refusal='stop' if stop else 'possible' if active else ''))
                 if conflict:
@@ -266,6 +270,13 @@ class Batch:
             require(chosen<=set(conflicts),'invalid_form')
             if updates:
                 follow.write(db,task,updates,current)
+                # Only the last copy that actually wrote this exact version can
+                # continue editing it. Ordinary follow writes advance the version.
+                db.execute("""CREATE TABLE IF NOT EXISTS call_versions(
+                    lead INTEGER PRIMARY KEY REFERENCES followups(lead) ON DELETE CASCADE,
+                    copy TEXT NOT NULL, version INTEGER NOT NULL)""")
+                db.executemany('INSERT OR REPLACE INTO call_versions VALUES(?,?,?)',
+                               [(item['id'],self.copy_id,item['expected']+1) for item in updates])
             if warnings:
                 calls.schema(db)
                 calls.note_schema(db)
