@@ -63,14 +63,15 @@ KEYS = {field:{key(s) for s in words.split()} for field,words in ALIASES.items()
 
 HEADER_KEYS = set().union(*KEYS.values())
 PRIVATE = re.compile(
-    r'手机|电话|座机|联系|微信|微讯|微号|邮箱|邮件|电邮|姓名|名字|昵称|称呼|称谓|地址|住址|街道|邮编|'
-    r'证件|身份证|护照|账号|帐号|用户id|客户id|个人id|用户名称|客户名称|客户名|联系人|账户|用户昵称|姓名|姓名拼音|真实名|性别|生日|出生|银行卡|'
-    r'phone|mobile|telnumber|telphone|telephone|eaddress|nickname|mailaddress|birthdate|userhandle|cellular|contact|wechat|weixin|wx|vx|qq|email|mailbox|name|address|street|'
-    r'passport|identity|nationalid|idcard|userid|customerid|openid|unionid|account|handle|'
-    r'whatsapp|kakao|telegram|gender|birth|postal|zipcode|socialsecurity|'
-    r'휴대|핸드폰|전화|연락|이메일|메일|이름|성명|닉네임|고객명|신청자명|주소|우편번호|'
-    r'주민|여권|신분|위챗|계정|카카오|성별|생년|아이디|사용자id|고객id|'
-    r'^(tel|telno|fax|mail|cell|ssn|dob|zip|uid|im|姓名拼音)$')
+    r'手机|电话|座机|联系|联络|微信|微讯|微号|邮箱|邮件|电邮|姓名|名字|昵称|称呼|称谓|地址|住址|街道|邮编|'
+    r'证件|证书编号|身份证|护照|账号|帐号|用户id|客户id|个人id|用户名|客户名|账户|真实名|性别|生日|出生|'
+    r'银行卡|小红书号|抖音号|头像|快手号|'
+    r'phone|mobile|telnumber|eaddress|mailaddress|cellular|contact|wechat|weixin|wx|vx|qq|email|'
+    r'mailbox|name|address|street|passport|identity|nationalid|idcard|userid|customerid|openid|'
+    r'unionid|account|handle|idnumber|governmentid|personalid|whatsapp|kakao|telegram|gender|birth|'
+    r'postal|zipcode|socialsecurity|휴대|핸드폰|전화|연락|이메일|메일|이름|성명|실명|닉네임|고객명|신청자명|'
+    r'주소|우편번호|주민|여권|신분|위챗|계정|카카오|성별|생년|아이디|사용자id|고객id|'
+    r'^(tel|telno|fax|mail|cell|ssn|dob|zip|uid|im|idno|姓名拼音)$')
 
 
 def columns(names, mapping=None):
@@ -108,7 +109,7 @@ def columns(names, mapping=None):
 
 
 def project(raw, fmt, mapping):
-    if not fmt:
+    if fmt is None:
         first = raw.split('\n',1)[0]
         fmt = 'tsv' if '\t' in first else 'csv'
     require(fmt in ('csv','tsv'),'save_csv_utf8')
@@ -210,8 +211,10 @@ NUMBER = re.compile(r'(?:(?:手机号|联系电话|연락처|电话|手机)\s*[:
 
 def redact(text):
     # Keep offsets into the original. Width folding must not rewrite unrelated text.
-    folded = ''.join(unicodedata.normalize('NFKC',c) if len(unicodedata.normalize('NFKC',c))==1
-                     else c for c in text)
+    def fold(c):
+        value = unicodedata.normalize('NFKC',c)
+        return value if len(value)==1 else c
+    folded = ''.join(map(fold,text))
     folded = re.sub('[A-Z]',lambda m:m[0].lower(),folded)
     folded = re.sub(r'\s',' ',folded)
     spans = []

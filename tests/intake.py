@@ -69,6 +69,9 @@ class Intake(unittest.TestCase):
                      '手机号: 13800000000','010-0000-0000','+82 10 0000 0000','02-000-0000','www.example.invalid']
         clean = ['2026-05-14 10:00','1200-1500 2000-2500 kg','40HQ × 12','预算 1000000000',
                  'PO 4500123456','订单号 202612180001','SKU A02-123-4567B','HS code 1234567890']
+        for contact in ['微信号：example_wx123','QQ号码: 000000','手机号：010-0000-0000',
+                        '电话: 138 0000 0000','위챗 아이디: fake001','微信ID: abc12345','WeChat: fake_id']:
+            self.assertEqual(leads.redact(contact),leads.MARK,contact)
         for text in clean:
             self.assertEqual(leads.redact(text),text)
         for value in sensitive:
@@ -115,6 +118,10 @@ class Intake(unittest.TestCase):
         with self.assertRaisesRegex(core.Problem,'confirm_batch_required'):
             batch.run(*args,expected=plan['plan_id'])
         self.assertEqual(intake.log(self.db,'sales'),[])
+        before = list(self.db.iterdump())
+        with patch.object(intake.ledger,'log',side_effect=sqlite3.OperationalError), self.assertRaises(sqlite3.Error):
+            batch.run(*args,expected=plan['plan_id'],confirm_batch=True)
+        self.assertEqual(before,list(self.db.iterdump()))
         receipt = batch.run(*args,expected=plan['plan_id'],confirm_batch=True)
         log = intake.log(self.db,'sales')[0]
         self.assertEqual(log['confirmation']['at'],log['at'])
@@ -158,7 +165,9 @@ class Intake(unittest.TestCase):
 
     def test_sheet_projection(self):
         import leads
-        for name in ['客户手机号','微信号','QQ','昵称','邮箱','联系地址','护照','证件号','姓名','身份证',
+        for name in ['用户名','微信昵称','紧急联络人','通讯住址','证书编号','小红书号','抖音号','真实姓名',
+                     'ID Number','Government ID','Personal ID','KakaoTalk','Mailing Address','실명',
+                     '客户手机号','微信号','QQ','昵称','邮箱','联系地址','护照','证件号','姓名','身份证',
                      'Mobile Phone','E-mail','First name','WeChat ID','Contact','User ID','Street address',
                      '휴대폰 번호','신청자 성명','주소','이메일','닉네임','전화번호','고객명','身份证号码']:
             with self.subTest(name=name), self.assertRaisesRegex(core.Problem,'private_column'):
