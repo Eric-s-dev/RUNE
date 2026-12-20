@@ -82,6 +82,9 @@ HINTS = {
     'export_too_large': 'Page with limit and after_id (CLI --limit and --after-id), or narrow filters.',
     'export_item_too_large': 'One item exceeds the byte budget. Omit optional fields or use a local export.',
     'private_state_required': 'Use an existing directory you own, not a symlink. Run chmod 700 DIRECTORY.',
+    'task_changed_reconnect': 'Task changed or removed. Reconnect to the current task.',
+    'local_operator_required': 'Use --operator NAME in a local operator session.',
+    'confirm_holds_required': 'Deletion lifts re-import restrictions. Review before adding --confirm-holds.',
     'database_changed_reconnect': 'State was replaced. Reconnect to the current database.',
     'database_recovery_required': 'Restore owner write access to the private directory and database, then retry. Keep the journal intact.',
 }
@@ -919,6 +922,9 @@ def _insert(db, task, assessed, origin, basis):
     next_id = ("(SELECT 1+max(coalesce((SELECT max(id) FROM leads),0),"
                "coalesce((SELECT max(id) FROM erased_leads),0)))"
                if ledger.exists(db,'erased_leads') else "NULL")
+    if ledger.exists(db,'lead_sequence'):
+        next_id = ("(SELECT max(coalesce((SELECT max(id) FROM leads),0)+1,"
+                   "last+1,coalesce("+next_id+",0)) FROM lead_sequence)")
     result = dict(task=task, received=len(assessed), added=0, duplicates=0, filtered={})
     for r, scored, key in assessed:
         if key is not None and ledger.erased(db,task,key):

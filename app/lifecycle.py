@@ -165,3 +165,62 @@ def purge(db,task,mode,*,ident=None,expected=None,confirm=False):
         require(rows,'nothing_to_erase')
         _erase(db,task,rows,registry,plan,mode)
         return dict(report,erased=len(rows),applied_plan=plan)
+
+
+def delete_task(db,task,*,expected=None,confirm=False,confirm_holds=False):
+    """Erase an entire local task, including the tombstones that prevent re-import."""
+    import rescore
+    require(db.via in ('cli','desk') and (db.operator or db.via=='desk'),'local_operator_required')
+    require(not db.in_transaction,'transaction_in_progress')
+    require(expected is not None or not (confirm or confirm_holds),'preview_required')
+    require(expected is None or confirm is True,'confirm_erase_required')
+    if expected is not None:
+        require(db.execute('PRAGMA foreign_keys').fetchone()[0]==1,'foreign_keys_required')
+        require(db.execute('PRAGMA secure_delete=ON').fetchone()[0]==1,'secure_delete_required')
+        wal = db.execute('PRAGMA journal_mode').fetchone()[0]=='wal'
+        if wal:
+            require(not db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()[0],'close_readers')
+    with db:
+        db.execute('BEGIN' if expected is None else 'BEGIN IMMEDIATE')
+        core.config(db,task)
+        def count(table,where='task=?'):
+            if not ledger.exists(db,table):
+                return 0
+            return db.execute(f'SELECT count(*) FROM {table} WHERE {where}',(task,)).fetchone()[0]
+        linked = 'lead IN (SELECT id FROM leads WHERE task=?)'
+        counts = dict(leads=count('leads'),holds=count('intake_holds'),erased=count('erased_leads'),
+                      reviews=count('history',linked),assessments=count('assessments',linked),
+                      followups=count('followups',linked),imports=count('intake_log'),
+                      batches=count('approval_batches'),runs=count('browser_runs'),events=count('audit_events'))
+        restricted = bool(counts['holds'] or counts['erased'])
+        plan = core.digest(['delete_task',db.store_id,task,db.operator,counts,rescore._revision(db,task)])
+        if expected is None:
+            warning = ('Deleting refusals, withdrawals or erasure holds allows re-import without those restrictions. '
+                       'Also pass --confirm-holds.' if restricted else '')
+            return dict(counts,task=task,plan_id=plan,warning=warning,dry_run=True)
+        require(expected==plan,'plan_changed')
+        require(not restricted or confirm_holds is True,'confirm_holds_required')
+        # Retain only a global allocator floor, never a mapping to a deleted task.
+        db.execute('CREATE TABLE IF NOT EXISTS lead_sequence (last INTEGER NOT NULL)')
+        last = db.execute('SELECT coalesce(max(last),0) FROM lead_sequence').fetchone()[0]
+        for table in ('leads','erased_leads'):
+            if ledger.exists(db,table):
+                last = max(last,db.execute(f'SELECT coalesce(max(id),0) FROM {table}').fetchone()[0])
+        db.execute('DELETE FROM lead_sequence')
+        db.execute('INSERT INTO lead_sequence VALUES(?)',(last,))
+        for table in ('history','followups','assessments','approval_members'):
+            if ledger.exists(db,table):
+                db.execute(f'DELETE FROM {table} WHERE '+linked,(task,))
+        if ledger.exists(db,'browser_events'):
+            db.execute('DELETE FROM browser_events WHERE run IN (SELECT run FROM browser_runs WHERE task=?)',(task,))
+        for table in ('support_cases','intake_keys','intake_holds','intake_log','approval_batches',
+                      'retention','erased_leads','selections','browser_runs','audit_events','leads'):
+            if ledger.exists(db,table):
+                db.execute(f'DELETE FROM {table} WHERE task=?',(task,))
+        require(db.execute('DELETE FROM tasks WHERE name=?',(task,)).rowcount==1,'plan_changed')
+        db.execute('CREATE TABLE IF NOT EXISTS deletion_counts (counts TEXT NOT NULL)')
+        db.execute('INSERT INTO deletion_counts VALUES(?)',(core.dumps(counts),))
+        db.check_store()
+    if wal and db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()[0]:
+        raise core.Problem('deleted_close_readers_checkpoint_required')
+    return dict(counts,deleted=True)

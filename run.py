@@ -143,6 +143,10 @@ def parser():
     retention = command('retention','Show a policy or preview a shorter ingestion-based retention period')
     retention.add_argument('--days',type=int,help='1–3650 days. Requires --operator before the command')
     retention.add_argument('--apply',metavar='PLAN_ID',help='Activate the reviewed period. Does not delete rows')
+    deletion = command('delete-task','Preview permanent local deletion. Requires --operator before the command')
+    deletion.add_argument('--apply',metavar='PLAN_ID')
+    deletion.add_argument('--confirm-erase',action='store_true')
+    deletion.add_argument('--confirm-holds',action='store_true',help='Accept loss of all re-import restrictions')
     purge = command('purge','Preview erasure of local records. Requires --operator before the command')
     scope = purge.add_mutually_exclusive_group(required=True)
     scope.add_argument('--id',type=int,help='One id, including every version of the same form or ticket')
@@ -335,6 +339,8 @@ def execute(db, args):
             core.require(args.apply is None,'days_required')
             return lifecycle.policy(db,t)
         return lifecycle.retention(db,t,days=args.days,expected=args.apply)
+    if op == 'delete-task':
+        return lifecycle.delete_task(db,t,expected=args.apply,confirm=args.confirm_erase,confirm_holds=args.confirm_holds)
     if op == 'purge':
         mode = 'id' if args.id is not None else 'expired' if args.expired else 'withdrawn'
         return lifecycle.purge(db,t,mode,ident=args.id,expected=args.apply,confirm=args.confirm_erase)
@@ -508,7 +514,7 @@ def task_connection(args):
         readonly = not getattr(args,'new',False)
     if args.action == 'import':
         readonly = args.dry_run
-    if args.action in ('purge','retention','rescore','adopt-ads'):
+    if args.action in ('delete-task','purge','retention','rescore','adopt-ads'):
         readonly = args.apply is None
     if args.action in ('intake','intake-log'):
         readonly = args.action == 'intake-log' or args.apply is None

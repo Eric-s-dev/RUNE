@@ -24,6 +24,65 @@ CLI = [sys.executable, '-I', '-B', '-S', str(ROOT/'run.py')]
 
 
 class Lifecycle(unittest.TestCase):
+    def test_delete_files(self):
+        import ledger
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            path = Path(tmp)/'local.sqlite'
+            db = core.database(path)
+            self.addCleanup(db.close)
+            path.chmod(0o600)
+            db.execute('PRAGMA journal_mode=WAL')
+            ledger.bind(db,'owner','cli')
+            core.create(db,'drop',core.task_config(PROFILES,'geo'))
+            core.ingest(db,'drop',[ITEM],'json','private-basis')
+            core.review(db,'drop',[1],'approved','private-review-note')
+            def command(*extra):
+                return json.loads(subprocess.check_output(CLI+['--state',tmp,'--operator','owner',
+                    'delete-task','drop',*extra],timeout=15))
+            plan = command()
+            self.assertEqual(plan['reviews'],1)
+            self.assertTrue(command('--apply',plan['plan_id'],'--confirm-erase')['deleted'])
+            for f in Path(tmp).iterdir():
+                for token in (b'synthetic-payload',b'private-review-note',b'private-basis'):
+                    self.assertNotIn(token,f.read_bytes(),str(f))
+            core.create(db,'drop',core.task_config(PROFILES,'geo'))
+            core.ingest(db,'drop',[ITEM],'json','new-basis')
+            self.assertEqual(core.search(db,'drop')['items'][0]['id'],2)
+            db.close()
+
+    def test_delete_task(self):
+        import ledger, lifecycle, follow
+        self.form(FORM)
+        self.add()
+        self.ticket(1)
+        db = self.db
+        args = db,'demo'
+        pin = mcp.Server(*args,writable=True)
+        core.review(*args,[1,2,3],'approved','unique-review')
+        follow.save(*args,[dict(id=2,expected=0,status='won',note='unique-follow')])
+        exports.new_batch(*args)
+        ledger.bind(db,'owner','mcp')
+        with self.assertRaisesRegex(core.Problem,'local_operator'):
+            lifecycle.delete_task(*args)
+        ledger.bind(db,'owner','cli')
+        plan = lifecycle.delete_task(*args)
+        self.form(STOP)
+        with self.assertRaisesRegex(core.Problem,'plan_changed'):
+            lifecycle.delete_task(*args,expected=plan['plan_id'],confirm=True)
+        plan = lifecycle.delete_task(*args)
+        self.assertEqual(plan['holds'],1)
+        with self.assertRaisesRegex(core.Problem,'confirm_holds'):
+            lifecycle.delete_task(*args,expected=plan['plan_id'],confirm=True)
+        lifecycle.delete_task(*args,expected=plan['plan_id'],confirm=True,confirm_holds=True)
+        for word in ('synthetic-payload','unique-review','unique-follow','private-synthetic-basis'):
+            self.assertNotIn(word,str(list(db.iterdump())))
+        core.details(db,'other')
+        core.create(*args,core.task_config(PROFILES,'geo'))
+        self.add()
+        with self.assertRaisesRegex(core.Problem,'task_changed_reconnect'):
+            pin.invoke('review',dict(id=1,expected='pending',status='approved'))
+        self.assertEqual(core.details(*args)['counts']['pending'],1)
+
     def test_follow_lifecycle(self):
         import follow, ledger, lifecycle
         db = self.db
