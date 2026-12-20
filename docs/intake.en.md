@@ -24,9 +24,15 @@ Select multiple files in a local browser. Submit, review and confirm or skip eac
 ### Return completed call sheets
 Edit only RUNE Follow-up, RUNE Follow-up note and RUNE Next contact. Use the dropdown or terms like Called, Signed or Wrong number. No answer remains To contact. Never enter contact details. Blank notes or dates clear existing values. Keep the hidden verification column and all original fields. Save as XLSX.
 
-Select the account and Import outcomes. Check old and new statuses, notes and dates. Copies of duplicated rows, altered IDs, unapproved and withdrawn leads are skipped. Missing rows are reported by original copy position without deleting leads. Unedited rows keep current desk values. Check a conflict only to replace the desk value. Preview again after concurrent changes.
+Keep using the same file. Keep the hidden RUNE marker and both IDs. Sort whole rows only. Ordinary column edits, extra cells on the right and phone corrections can trigger a warning but never update customer data. With no original ID, preserve the original contact and creation time for matching. Keep just one current call sheet per workbook. Regenerate older sheets or missing markers. Save CSV as XLSX.
 
-Unknown outcomes, invalid dates and unsuitable notes are reported by row. Refusals still take effect. Clear refusals exclude the lead and block the same customer. Possible refusals keep that lead off call sheets until a person checks the original. Returning a sheet never clears earlier warnings. Regenerate older copies without verification columns.
+Select the account and Import outcomes. Compare statuses, notes and dates. Valid cells apply independently. An invalid cell keeps its current desk value. Enter a full date such as 2026.12.28, 2026年12月28日 or 20261228. A time is ignored. Replace Tomorrow, Next Monday or December 28 with a full date.
+
+Choose once per unfamiliar phrase or leave it unchanged. Potential contact details show only row numbers. In the CLI, use the group number in `unknown_groups` and add `--set-group 1 contacted` at confirmation. Repeat per group. Choices are `waiting`, `contacted`, `interested`, `won`, `invalid_lead`. Choices apply this time only.
+
+Duplicate rows, identity mismatches, unapproved and withdrawn leads cannot update outcomes. Missing rows are reported by original position without deleting leads. Edits on the desk or another copy default to the current desk values. Check a conflict to use the sheet values. Preview again after concurrent changes.
+
+Confirmation also checks original messages, notes and tags. Even on unchecked conflicts, clear refusals exclude the lead and block the same customer. Possible refusals hold the number for human review. Unverified rows with refusal signals are listed separately. Check and resolve those manually before any contact.
 
 Preview in the terminal. After review replace `PLAN_ID` with the actual value. Add `--accept-rows 2 5` only to choose the sheet values for those conflict rows.
 

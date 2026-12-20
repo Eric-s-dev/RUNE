@@ -4,7 +4,9 @@
 
 `Workbench.command` records the last task and source in `desk_settings`. The desk remembers the permission basis by task and source in `ad_sources`. Use non-personal labels only. Settings live in the private local database `local.sqlite` with mode `0600`. A `snapshot` includes settings, dates, outcomes and the verification key. It excludes `.desk.lock` and call sheets. Protect backups. Task deletion removes its settings. Removing an individual lead retains the account basis.
 
-`follow_dates` is erased with its follow-up. Withdrawal and expiry hide records until purge or task deletion removes them. Empty dates omit `next_contact`. Copies add a follow-up note, next contact and a hidden `RUNE v1` verification column. `31a4932` can read the database and ignores dates and settings. Its older copies cannot be returned. Avoid writing with the old version. Delete separate copies yourself.
+`call_versions` stores the last writing copy and version for each outcome and is erased with it. Databases from `ddf02b9` open directly. Regenerate older sheets.
+
+`follow_dates` is erased with its follow-up. Withdrawal and expiry hide records until purge or task deletion removes them. Empty dates omit `next_contact`. Copies add a follow-up note, next contact and a hidden `RUNE v2` verification column. `31a4932` can read the database and ignores dates and settings. Its older copies cannot be returned. Avoid writing with the old version. Delete separate copies yourself.
 
 Start with the bundled synthetic inputs on a trusted single-user machine. Withdrawal restricts further access immediately. Expiry hides records at query time. Deletion requires a separate confirmation. The examples stop at previews and never delete data. Check that `local_lifecycle.schema` is `rune.lifecycle.v1`. Never reopen this database with an older build missing that marker.
 

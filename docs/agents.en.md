@@ -2,7 +2,7 @@
 
 # Coding agents and browsers
 
-Use `list_items` with `due="yes"` for overdue items and those due today locally. Page by `offset` in date and ID order. `follow.next_contact` appears only when set. Only with `--allow-follow` and explicit user direction may `follow` set `next_contact` (`YYYY-MM-DD`). Omit to keep, send an empty string to clear. Use the current `expected` version. Only the operator handles call sheets and `return-calls`. Agents must never read or import them, resolve refusals or contact anyone.
+Use `list_items` with `due="yes"` for overdue items and those due today locally. Page by `offset` in date and ID order. `follow.next_contact` appears only when set. Only with `--allow-follow` and explicit user direction may `follow` set `next_contact` (`YYYY-MM-DD`). Omit to keep, send an empty string to clear. Use the current `expected` version. Only the operator handles call sheets and `return-calls`. Agents must never read or import them, resolve refusals or contact anyone. Only the operator may choose grouped outcomes for this import. Refusals still apply on conflicts. Unverified refusal rows require manual review before contact.
 
 [Lead sheets](intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths.
 

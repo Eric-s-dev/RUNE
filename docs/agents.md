@@ -2,7 +2,7 @@
 
 # Coding agent 与浏览器接入
 
-用 `list_items` 的 `due="yes"` 查本机今天和逾期的线索，按日期和编号排序，用 `offset` 翻页。`follow.next_contact` 只在有日期时返回。仅有 `--allow-follow` 且本人明确指定时，才能用 `follow` 写 `next_contact`（`YYYY-MM-DD`），省略保留，空字符串清除。沿用 `expected` 版本。电话表和 `return-calls` 只由本人操作，agent 不读、不导回、不确认拒绝，不代为联系。
+用 `list_items` 的 `due="yes"` 查本机今天和逾期的线索，按日期和编号排序，用 `offset` 翻页。`follow.next_contact` 只在有日期时返回。仅有 `--allow-follow` 且本人明确指定时，才能用 `follow` 写 `next_contact`（`YYYY-MM-DD`），省略保留，空字符串清除。沿用 `expected` 版本。电话表和 `return-calls` 只由本人操作，agent 不读、不导回、不确认拒绝，不代为联系。 分组选择只由本人在本次导回时操作。冲突时仍处理拒绝，无法识别身份的拒绝行须在联系前由本人核实。
 
 [广告线索表](intake.md#leads) · `intake --lead-sheet` · 仅用合成数据，未用真实平台导出验证。仅由用户确认许可，MCP 不读取文件路径。
 
