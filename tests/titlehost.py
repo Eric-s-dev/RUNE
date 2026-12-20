@@ -141,7 +141,9 @@ class TitleScope(unittest.TestCase):
                 self.host.run(self.req,confirmed='1'*64)
 
     def test_selection_crosses_real_stdio_with_no_echo_or_state(self):
-        report = self.host.review(self.req)
+        with patch('portable.child_env',wraps=testenv.child_env) as child:
+            report = self.host.review(self.req)
+        child.assert_called_once()
         self.assertEqual((report['status'],report['records'],report['score']),('verified',1,100))
         self.assertTrue(report['same_evidence'])
         self.assertFalse(report['model_turn'] or report['persisted'])

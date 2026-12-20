@@ -177,10 +177,17 @@ class Native(unittest.TestCase):
                 with self.assertRaisesRegex(core.Problem, 'unsafe_windows_path'):
                     portable.check_target(self.folder/bad)
             for key in ('USERPROFILE','HOME','SYSTEMROOT','LOCALAPPDATA'):
-                env.pop(key,None)
+                stripped = env.copy()
+                stripped.pop(key,None)
+                if key == 'SYSTEMROOT':
+                    probe = subprocess.run([sys.executable,'-ISB','-c','pass'],env=stripped,capture_output=True)
                 result = subprocess.run([sys.executable,'-ISB',str(install/'plugin.py'),'plugin'],
-                                        env=env,input=msg,capture_output=True)
-                if key == 'LOCALAPPDATA':
+                                        env=stripped,input=msg,capture_output=True)
+                if key == 'SYSTEMROOT' and probe.returncode:
+                    self.assertIn(b'_Py_HashRandomization_Init',probe.stderr)
+                    self.assertEqual(result.returncode,probe.returncode)
+                    self.assertIn(b'_Py_HashRandomization_Init',result.stderr)
+                elif key == 'LOCALAPPDATA':
                     self.assertIn(b'local_app_data_required',result.stderr)
                 else:
                     self.assertEqual(result.returncode,0,result.stderr)
@@ -255,11 +262,16 @@ class Native(unittest.TestCase):
         env['PATH'] = str(Path(sys.executable).parent)+';'+env['PATH']
         # Execute fixed, doc-matched commands only in the disposable installation.
         powershell = Path(env['SYSTEMROOT'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
+        ps_env = dict(env,EXE=sys.executable,INSTALL=str(install),
+                      PSModulePath=str(powershell.parent/'Modules'),PATHEXT='.COM;.EXE;.BAT;.CMD')
+        self.assertIn('.EXE',ps_env['PATHEXT'].split(';'))
+        self.assertTrue(Path(ps_env['PSModulePath']).is_dir())
         for step,key in zip(steps,('replaced','allow_review','revoked')):
             script = '$python=$env:EXE\n$root=$env:INSTALL\n'+step+'\nexit $LASTEXITCODE'
             result = subprocess.run([str(powershell),'-NoProfile','-NonInteractive','-Command',script],
-                                    env=dict(env,EXE=sys.executable,INSTALL=str(install)),cwd=install,
+                                    env=ps_env,cwd=install,
                                     capture_output=True,timeout=20,check=True)
+            self.assertTrue(result.stdout.strip(),key)
             self.assertTrue(core.decode(result.stdout)[key])
         self.assertFalse((data/'rune'/permissions.FILE).exists())
         # Stub only the system browser. Never put a capability in test output.

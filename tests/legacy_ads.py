@@ -9,12 +9,14 @@ import tempfile
 if sys.argv[1:2]!=['--stage']:
     if len(sys.argv)<2:
         raise SystemExit('Supply one or more archived source directories')
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'app'))
+    import portable
     with tempfile.TemporaryDirectory() as tmp:
         for i,directory in enumerate(sys.argv[1:]):
             for stage,root in [('before',Path(directory)),('after',Path(__file__).resolve().parents[1])]:
                 subprocess.run([sys.executable,'-ISB',__file__,'--stage',str(root.resolve()),
                                 str(Path(tmp)/str(i)),stage,Path(directory).name],check=True,
-                               env=dict(HOME=tmp,PATH='/usr/bin:/bin',TMPDIR=tmp))
+                               env=portable.child_env(tmp))
     sys.exit()
 
 root,folder,stage,ref=sys.argv[2:]

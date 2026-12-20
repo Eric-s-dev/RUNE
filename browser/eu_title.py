@@ -16,6 +16,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'app'))
 import core
+import portable
 import selection
 sys.path.insert(0,str(ROOT/'browser'))
 import public_guard
@@ -127,7 +128,7 @@ def review(req):
            'mcp','eu-review','--ephemeral',req['profile'],'--discard-unmatched',
            '--selection-basis','eu/'+req['permission_ref']]
     with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as tmp:
-        process = subprocess.run(cmd,cwd=tmp,env=dict(HOME=tmp,TMPDIR=tmp,PATH='/usr/bin:/bin',LANG='en_US.UTF-8'),
+        process = subprocess.run(cmd,cwd=tmp,env=portable.child_env(tmp),
                      input=''.join(core.dumps(v)+'\n' for v in requests).encode(),capture_output=True,timeout=12)
         core.require(process.returncode==0 and not process.stderr and len(process.stdout)<=262144
                      and not list(Path(tmp).iterdir()),'stdio_failed')
