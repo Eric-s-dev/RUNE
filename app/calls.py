@@ -7,78 +7,59 @@ import core
 import ledger
 import adkey
 
-_STOP = re.compile(
-    r'(?:拒绝|谢绝|要求不再|不再|不同意|不希望|不愿意?|不想|不接受|不允许|不要|不能|不准|不许|甭|莫|不必|不用|无需|不得|禁止|停止|请勿|勿|别)'
-    r'(?:再|被|给我|给他|给她|给客户|给本人|给自己|客户|本人|任何|继续|向我|电话|主动|通过电话|打电话|进行|来){0,5}'
-    r'(?:联系|联络|回访|拨打|来电|来电话|致电|打扰|骚扰|(?:接[听收]|收到)(?:短信|电话|营销信息)|发(?:送)?(?:消息|信息|短信)|打(?:电话|给我|过来|了|(?=[，。！,!.]|$))(?!折))'
-    r'|拉黑勿联|禁止外呼|拒绝外呼|勿扰|免打扰|退订|取消订阅|撤[销回](?:授权|同意)|(?:联系|电话|回访|营销)(?:拒绝|禁止|勿扰)'
-    r'|\b(?:(?:do not|don[’\x27]t|dont|not to|never|no further|no more|stop|no|refuses? to receive|asked to stop) '
-    r'(?:ever )?(?:contact(?:ing)?|phon(?:e|ing)|call(?:s|ing)?|text(?:s|ing)?|email(?:s|ing)?|disturb|reach out)'
+# Automatic exclusion requires a complete contact instruction. Do not
+# classify an isolated verb inside a request, quote or change of channel.
+# The captured phrase contains only vocabulary, never arbitrary user text.
+_ZH_STOP = re.compile(
+    r'(?:客户|本人|对方|用户|老板|顾客|他|她|我|这位客户|已|明确|表示|反馈|说|称|要求|让我们|告诉我们|回复|提出|希望|请|麻烦|以后|今后|往后|再也|以后都|[:, "“”]){0,10}'
+    r'(?P<hit>(?:拒绝|谢绝|不再|不同意|不希望|不愿意?|不想|不接受|不允许|不让|不要|不能|不准|不许|甭|莫|不必|不用|无需|不得|禁止|请勿|勿|别)'
+    r'(?:再|被|给我|给他|给她|给客户|给本人|向我|主动|任何形式的?|接受|收到|接收|接听|继续|任何|一切|所有|我们的?|来|通过电话|进行|电话|营销|销售|推销|广告|的){0,6}'
+    r'(?:联系|联络|回访|拨打|来电|来电话|致电|外呼|打扰|骚扰|电话|打电话|打来|打过来|打给|打|发(?:送)?(?:消息|信息|短信)|短信)'
+    r'(?:我|他|她|客户|本人|我们|这个号码)?(?:了|啦|吧)?'
+    r'|请勿打扰|免打扰|勿扰|勿联|禁止外呼|拒绝外呼|(?:联系|电话|回访)(?:拒绝|禁止|勿扰)'
+    r'|(?:把|将)?(?:我|本人|他|她|客户)(?:的(?:电话|号码|资料|联系方式|信息))?从(?:你们|我们|贵司|我司)?的?(?:客户|回访|营销|联系|电话)?(?:名单|系统|数据库|通讯录)(?:中|里|上)?(?:移除|删除|去掉|删掉|清除)'
+    r'|从(?:你们|我们|贵司|我司)?的?(?:客户|回访|营销|联系|电话)?(?:名单|系统|数据库|通讯录)(?:中|里|上)?(?:移除|删除|去掉|删掉|清除)(?:我|本人|他|她|客户)(?:的(?:电话|号码|资料|联系方式|信息))?)'
+    r'(?:[,!。 ]*谢谢)?')
+_EN_STOP = re.compile(
+    r'(?:(?:customer|client|prospect|the customer|he|she|they|said|says|asked|told|requested|us|please|kindly|to|we were) ){0,7}'
+    r'(?P<hit>(?:do not|don[’\x27]t|dont|not to|never|never to) (?:ever )?'
+    r'(?:contact|phone|call|text|email|ring|message|disturb|reach out(?: to)?)'
+    r'(?: (?:me|him|her|us|them|this number|this customer|the customer))?(?: back)?(?: again| anymore| ever again)?'
+    r'|no (?:more |further )?(?:calls|contact|phone calls|sales calls|texts|emails)'
+    r'|stop (?:contacting|phoning|calling|texting|emailing) (?:me|us|him|her|them)'
     r'|(?:doesn[’\x27]t|does not|don[’\x27]t|do not) want (?:to be )?(?:contacted|called|calls|contact)'
-    r'|(?:remove|take) (?:me|us|them) from (?:your |the )?(?:mailing |call |contact )?list'
-    r'|withdrawn? consent|withdrew consent|consent (?:withdrawn|revoked)|unsubscrib(?:e|ed)|opt(?:ed)?[ -]out|dnc)\b'
-    r'|(?:전화|연락|문자|메시지|수신|마케팅|광고|상담|동의|구독)(?:을|를|은|는)?'
-    r'(?:다시)?(?:하지마|하지말|보내지마|보내지말|금지|사절|거부|거절요청|차단|철회|취소|원(?:하지|치)않|하지않기를)'
-    ,re.I)
-_EXCEPTION = re.compile(
-    r'(?:今天|后来|现在|又|重新).{0,8}(?:主动|问价|同意联系|要求回电)|(?:之前|曾经).{0,8}(?:现在|现已).*同意'
-    r'|(?:上午|下午|晚上|周末|暂时|今天|现在|工作时间|\d+点前).{0,3}(?:别|请勿|不要)'
-    r'|\b(?:not unsubscribed|opted back in|do not call (?:before|after|until|during|on|at|today))\b'
-    r'|(?:오전|오후|야간|주말|오늘).{0,4}(?:전화|연락)|(?:거부|취소)(?:아님|해제|취소)',re.I)
+    r'|(?:(?:take|remove|delete|erase) (?:me|us|him|her|them|my number|my details|my data)|be (?:removed|taken)) '
+    r'(?:off|from) (?:your|our|the) (?:call |mailing |contact |customer |marketing )?(?:list|lists|system|database)|dnc)'
+    r'(?:,? please|,? thank you)?',re.I)
+_KO_STOP = re.compile(
+    r'(?:고객님?|본인|께서|이|가|은|는|다시|다시는|앞으로|저에게|저한테|더이상|절대|제발|추가){0,6}'
+    r'(?P<hit>(?:전화|연락|문자|메시지)(?:을|를|은|는)?(?:다시|더이상|절대)?'
+    r'(?:하지마|하지말|보내지마|보내지말|금지|사절|거부|거절요청|원(?:하지|치)않|안받겠|받지않겠|걸지마|걸지말)'
+    r'|(?:고객|연락|전화)?명단에서(?:저|제이름|제번호|본인|제연락처)(?:을|를)?(?:삭제|제외|빼|지워))'
+    r'(?:세요|십시오|주세요|주십시오|아|아달|라고|달라고|다고|함|요청|했습니다|아요|습니다|해|달라|요){0,5}')
 
 
-# Only fixed vocabulary is returned. Never copy arbitrary text matched by
-# proximity rules into a plan, report or audit event.
-_DIRECT = re.compile(
-    r'(?:拒绝|不愿意?|不接受|不让|不要|不许|别|请勿|不想|停止|禁止|谢绝|不再|不要再|要求停止|不同意)'
-    r'(?:再|接受|接收|接听|任何形式的?|一切|所有|这种|我们的?|给我|向我|营销|推销|广告|销售|商业|电话|的|继续|进行){0,6}'
-    r'(?:打来|打过来|打电话|来电|致电|电话|拨号|拨打|回访|联络|联系|推送|发送(?:短信|广告|信息|消息)|接收(?:短信|广告|信息|消息)|短信|外呼|骚扰|打扰)'
-    r'|(?:删除|删掉|清除|注销|移除|去掉|抹掉|删去)(?:我|本人|用户|客户|他|她|的|个人|手机|电话|联系){0,4}(?:号码|信息|资料|联系方式|电话|手机号|名单|记录)'
-    r'|(?:从|在)(?:联系|电话|客户|营销|你们的?){0,3}名单(?:里|中|上)?(?:删除|移除|去掉|划掉|删掉)'
-    r'|(?:投诉|举报)(?:了|我们|你们|电话)?骚扰|(?:营销|推销|骚扰)电话(?:投诉|举报)'
-    r'|(?:再|继续|还)(?:给我|给他|给她|来|有|打|发|接到|收到){0,3}(?:打|电话|短信|联系|回访|来电|骚扰)(?:一次|一个|过来|来)?(?:就|会|要|我就|的话就)(?=.{0,8}(?:投诉|报警|举报|起诉|告你|拉黑|追究|\.\.\.))'
-    r'|(?:号码|电话|信息|联系方式)(?:请|要求|必须)?(?:删掉|删除|注销)|停止推送|不再接收|(?:勿|别再|请勿|禁止)(?:来电|来信|拨号|电联|打来|回电|再打(?!折))'
-    r'|\b(?:never to (?:call|contact|phone|text)|(?:take|taken|remove|removed|strike) (?:me |him |her |us |them )?(?:off|from) (?:your |the |all )?(?:call |mailing |contact |marketing )?lists?'
-    r'|(?:delete|erase|remove|purge) (?:my |his |her |their |our |this )?(?:personal |contact |phone |mobile )?(?:details|data|information|number|records?)'
-    r'|(?:stop|cease|no further|no more) (?:all |any |sales |marketing |follow-up )?(?:outreach|calls?|messages?|calling|texts?|emails?|communication)'
-    r'|(?:do not|don[’\x27]t|never) (?:ring|reach|message)|(?:refused|declined) (?:all |any |further )*(?:contact|calls|messages|communication)'
-    r'|(?:threatened|threatening) to (?:report us|sue us|call the police|file a complaint))\b'
-    r'|(?:번호|연락처|개인정보|고객정보|명단)(?:을|를|에서)?(?:삭제|지워|제거|빼|제외)'
-    r'|(?:전화|연락|문자)(?:를|을|이|가)?(?:하면|하시면|오면|주시면|할경우)(?:경찰에)?(?:신고|고소|민원|항의)'
-    r'|(?:전화|연락|문자)(?:를|을|은|는)?(?:다시|더이상|일체|절대)?(?:안받겠|받지않겠|걸지마|걸지말|수신거부|발송중단|그만|사절|하지말|하지마)',re.I)
+# These signals prompt a human to read the original. They never remove a
+# record from the queue, including cancellations and deletion requests.
+_UNCERTAIN = re.compile(
+    r'嫌烦|(?:别|不要|不想|很|太|真|好|再|老)烦|烦死|烦[我他她]|死心|别再纠缠|不要再纠缠|别再找|别再问|劝退|别来烦|不要烦|别再骚扰|麻烦不要|别找|别老打|别一直|不用来|别再来|不要再来|别缠|滚开|拉黑|黑名单|屏蔽|封锁|'
+    r'(?:有需要|需要时|有需求|到时候).{0,12}(?:自己|主动)|退订|拒收|取消|停发|停止|中止|终止|注销|删|移除|清除|'
+    r'(?:撤回|撤销|作废|取消|撤掉|撤了).{0,8}(?:留资|线索|申请|授权|同意|资料)|别打|不要打|禁呼|勿联|免打扰|不接电话|不接来电|勿打|退回留资|留资.{0,6}(?:撤|取消|作废)|再.{0,8}(?:打|联系).{0,12}(?:律师|法务|追责)'
+    r'|\b(?:leave (?:me|him|her|us|them) (?:alone|in peace)|los(?:e|ing) (?:my|his|her|our|their) (?:phone )?number|'
+    r'go away|give up|back off|pestering|blacklisted|stop bothering|annoy\w*|bother\w*|block(?:ed|ing)?|blacklist\w*|'
+    r'(?:never|not) to reach out|i[’\x27]ll (?:reach out|contact you)|opt(?:ed)?[ -]out|cancel\w*|delet\w*|unsubscribe\w*|'
+    r'(?:withdraw|withdrawn|withdrew|revoke\w*) (?:my |the )?(?:consent|request|application|details)|stop|refus\w*)\b'
+    r'|귀찮|그만|차단|싫어|내버려|포기|신청취소|취소|수신거부|중단|삭제|거절요청|연락자제|연락삼가|필요하면|직접연락|하지말|하지마',re.I)
+
+
 _CONCERN = re.compile(
-    r'拒|投诉|举报|报警|起诉|警告|抗议|告你|报案|撤销|反感|反对|不愿|不许|不同意|不想|不准许|不欢迎|禁|打扰|骚扰|屏蔽|拉黑|勿|不要|别再|不让|停止|暂停|取消|撤|退订|删|清除|去掉|移除|注销|打来|再打就|别给|不准|谢绝|不允|免除|勿扰|禁用|别发|不再|不接收|不接受|移出|清空|清理|清掉|清空|去除|抹|擦除|移走|消除|停发|停用|终止|结束|拉入黑名单|再来'
+    r'拒|投诉|举报|报警|起诉|警告|抗议|告你|报案|撤销|反感|反对|不用|不必|别|不愿|不许|不同意|不想|不欢迎|禁|打扰|骚扰|屏蔽|拉黑|勿|不要|别再|不让|停止|暂停|取消|撤|退订|删|清除|去掉|移除|注销|打来|再打就|别给|不准|谢绝|不允|免除|勿扰|禁用|别发|不再|不接收|不接受|移出|清空|清理|清掉|去除|抹|擦除|移走|消除|停发|停用|终止|结束|拉入黑名单|再来'
     r'|\b(?:object\w*|prohibit\w*|delet\w*|quit|ban\w*|sue|legal action|unsubscribe\w*|refus\w*|reject\w*|declin\w*|never|no|stop\w*|complain\w*|report\w*|police|harass\w*|threat\w*|block\w*|delete\w*|eras\w*|remov\w*|cease|withdraw\w*|revok\w*|cancel\w*|don[’\x27]t|not|off)\b'
-    r'|거부|거절|신고|민원|항의|차단|취소|철회|삭제|제외|빼|중단|금지|사절|고소|지우|지워|도용|차단|싫|하지|말아|그만|않|안받',re.I)
+    r'|거부|거절|신고|민원|항의|차단|취소|철회|삭제|제외|빼|중단|금지|사절|고소|지우|지워|도용|싫|하지|말아|그만|않|안받',re.I)
 _CHANNEL = re.compile(
-    r'联[络系]|电话|号码|手机|来电|回电|致电|拨|再打|打来|打了|打给|找我|找他|找她|再找|渠道|外呼|回访|消息|信息|短信|名单|推销|推送|资料|档案|个人数据|骚扰|打扰|营销|微信|通知|退订|客户档案'
+    r'电访|留资|联[络系]|电话|号码|手机|来电|回电|致电|拨|再打|打来|打了|打给|找我|找他|找她|再找|渠道|外呼|回访|消息|信息|短信|名单|推销|推送|资料|档案|个人数据|骚扰|打扰|营销|微信|通知|退订|客户档案'
     r'|\b(?:call\w*|phon\w*|ring\w*|text\w*|contact\w*|messag\w*|email\w*|marketing|outreach|follow.up|communication\w*|list\w*|numbers?|details|data|information|hear from|harassment|promotions?|offers?|records?|sms|whatsapp|mail|personal|outbound)\b'
     r'|전화|연락|문자|번호|휴대폰|메시지|수신|광고|마케팅|명단|정보|상담|구독',re.I)
-_REDIRECT = re.compile(
-    r'(?:联系|联络|回访|电话)(?:上家|对方|别人|其他公司|别家|前任|同行|原来)|(?:之前|曾经|以前|上次).{0,30}(?:主动|重新|同意|自己又)'
-    r'|(?:电话|来电|打了|再打|短信|联系|微信).{0,8}(?:加微信|加微|加我|用微信|微信聊|微信沟通|直接找|改用|发短信|改发|改打|改成|改微信|改短信|只发|晚点|稍后|明天再)'
-    r'|(?:改用|只用|只加|请加|先加)微信|(?:未|没有|并非|不是)(?:说|要求)?(?:退订|拒绝|不要|别|禁止|不让)'
-    r'|(?:do not|don[’\x27]t|no) (?:email|call|phone|text)\w*[, ]+ *(?:please |just |only |instead |send a |send an )?(?:call|text|email|phone|use|message)\b'
-    r'|(?:instead|only)[, ]+(?:do not|don[’\x27]t|no) (?:email|call|phone|text)|(?:电话|联系|短信)(?:请)?(?:改为|换成)|(?:时间|中午|早上|白天|夜里|下班后).{0,4}(?:别|不要|勿)'
-    r'|(?:전화|문자|연락)(?:는|은)?(?:대신|말고)|(?:카톡|문자|이메일)(?:으로|로)(?:연락|문의|주세요)|(?:취소|삭제)(?:방법|절차)',re.I)
-
-
-# A quoted rule, denial, complaint about a third party or conditional
-# scheduling request merits review rather than automatic exclusion.
-_QUALIFIED = re.compile(
-    r'没(?:有)?(?:说|表示|明确|要求|提过|让)|并不|并非|不是|帮忙|协助|代为|别的公司|其他平台|同行|对家'
-    r'|功能|政策|怎么|如何|流程|入口|操作方法|按钮|教程|方案|链接|是什么|是什么意思'
-    r'|(?:打|联系|回访|来电|短信|拨号).{0,10}(?:改用|改走|改为|微信|邮箱|邮件|明天|下周|有空|稍后|再试|再约)'
-    r'|(?:不用|别|勿|不要)(?:再)?(?:接收|打|发|回访|联系).{0,6}(?:之后|之前|期间|时段)'
-    r'|\b(?:did not|didn[’\x27]t|has not|had not|does not ask|not asking|never asked|never said|not saying)'
-    r'.{0,25}(?:stop|refus|request|tell|ask|say|cancel|declin|report)'
-    r'|\b(?:policy|policies|feature|option|button|link|procedure|instructions|how to|how do|how can|other company)\b'
-    r'|\b(?:calls?|contact|texts?|emails?|phone|ring)\b.{0,18}\b(?:before|after|while|during|until|today|tonight|on|at|received|missed)\b'
-    r'|\b(?:call|text|email|phone|message)\w*\b.{0,20}\b(?:only|instead|use|via|switch to|prefer)\b'
-    r'|\b(?:only|instead|use|prefer)\b.{0,20}\b(?:call|text|email|phone|message)\w*\b'
-    r'|(?:거부|취소|거절|철회)(?:를|을|는|이|가)?(?:아니|아님|해제|취소|철회|방법|절차|문의)'
-    r'|(?:전화|연락|문자).{0,12}(?:말고|대신|나중|다음에|다시연락|연락요청)'
-    r'|(?:공휴일|휴일|저녁|점심|새벽|평일|주중|근무시간|회의중).{0,9}(?:전화|연락|문자)',re.I)
 _ESCALATION = re.compile(
     r'投诉|举报|报案|警告|报警|起诉|骚扰|威胁|拒绝再|退订|勿扰|谢绝|不要再打|不愿再打|禁止打'
     r'|\b(?:complain\w*|harassment|threaten\w*|deletion|erasure|opt.out|unsubscribe\w*)\b'
@@ -90,14 +71,13 @@ def classify(note):
     text = re.sub(r'(?<=[가-힣一-鿿]) +(?=[가-힣一-鿿])','',text)
     if not text:
         return '',False
-    qualified = False
-    for pattern in (_STOP,_DIRECT):
-        for match in pattern.finditer(text):
-            context = text[max(0,match.start()-24):match.end()+36]
-            if not (_EXCEPTION.search(context) or _REDIRECT.search(context) or _QUALIFIED.search(context)):
-                return match[0],False
-            qualified = True
-    return '',bool(qualified or _ESCALATION.search(text) or (_CONCERN.search(text) and _CHANNEL.search(text)))
+    phrase = text.strip(' .!。,"“”‘’')
+    for pattern in (_ZH_STOP,_EN_STOP,_KO_STOP):
+        match = pattern.fullmatch(phrase)
+        if match:
+            return match['hit'],False
+    return '',bool(_UNCERTAIN.search(text) or _ESCALATION.search(text)
+                   or (_CONCERN.search(text) and _CHANNEL.search(text)))
 
 
 def refusal(note):

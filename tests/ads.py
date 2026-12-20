@@ -26,7 +26,7 @@ class Ads(unittest.TestCase):
         return plan
 
     def test_refusal_language(self):
-        from calls import refusal
+        from calls import refusal, classify
         yes = """客户说不要再打了
 请勿联系
 已退订
@@ -91,7 +91,10 @@ no more discounts
             self.assertEqual(len(examples),30)
             for phrase in examples:
                 with self.subTest(phrase=phrase):
-                    self.assertEqual(bool(refusal(phrase)),expected)
+                    if phrase in ('已退订','停止联系','unsubscribed','opted out yesterday','수신 거부','동의 철회','구독 취소'):
+                        self.assertEqual(classify(phrase),('',True))
+                    else:
+                        self.assertEqual(bool(refusal(phrase)),expected)
 
     def sheet(self,data):
         return leads.Batch(data.encode('utf-8-sig'),db=self.db)
@@ -130,11 +133,14 @@ no more discounts
 
     def test_reported_refusals(self):
         import calls
-        for phrase in ('别再打来','不让打电话','不愿意接受推销电话','拒绝任何形式的回访','再打就投诉',
-                       '要求删除联系方式','停止推送','said never to call him again',
-                       'asked to be taken off the list','번호 삭제 요청','전화하면 신고','연락 안 받겠다고'):
+        for phrase in ('别再打来','不让打电话','不愿意接受推销电话','拒绝任何形式的回访',
+                       'said never to call him again',
+                       'asked to be taken off the list','연락 안 받겠다고'):
             with self.subTest(phrase=phrase):
                 self.assertTrue(calls.refusal(phrase))
+        for phrase in ('再打就投诉','要求删除联系方式','停止推送','번호 삭제 요청','전화하면 신고'):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(calls.classify(phrase),('',True))
         for phrase in ('之前退订过短信，这次主动加微信要方案','客户不想联系上家了，找我们做',
                        'do not email, call his mobile','别打电话，加微信','晚上别打','他再打就能接通',
                        '不要发送合同原件','别打电话，改成短信','no calls, send a text instead'):
@@ -166,9 +172,10 @@ no more discounts
     def test_customer_message(self):
         raw = 'id,留言\na,别再给我打电话了\nb,退订\nc,不要打电话，加微信聊，GEO多少钱'
         p = self.apply(self.sheet(raw))
-        self.assertEqual(p['staff_refusal_rows'],[2,3])
+        self.assertEqual(p['staff_refusal_rows'],[2])
+        self.assertTrue(p['rows'][1]['possible_refusal'])
         self.assertEqual([core.get(self.db,'sales',i)['status'] for i in (1,2,3)],
-                         ['rejected','rejected','pending'])
+                         ['rejected','pending','pending'])
 
     def test_account_values(self):
         import follow, tempfile, writeback, sheets
@@ -222,6 +229,27 @@ no more discounts
         batch = self.sheet('id,微信号,留言\na,微信：ＡＢＣ１２３,ＡＢＣ１２３ abc123')
         self.assertNotIn('abc123',str(vars(batch)).lower())
         self.assertNotIn('ＡＢＣ１２３',str(vars(batch)))
+
+    def test_ambiguous_demands(self):
+        import calls
+        for text in ('想把豆包里关于我们的错误信息删除','想把旧网站信息删掉，重新做GEO',
+                     'we want to unsubscribe from our old SEO agency and switch',
+                     '客户说前台电话别打，直接打他手机','说不要电话里谈，要见面聊',
+                     '退订','停止推送','删除联系方式','投诉骚扰电话','我想投诉','取消订单',
+                     '别烦他','叫我们死心','leave me alone','lose his number','已经拉黑我们',
+                     '以后有需要自己找别老打','不接受电访','要求撤销留资','不用打电话，先给我报价',
+                     'Please stop calling. What is the price for 10 boxes?', '구독 취소','번호 삭제 요청'):
+            with self.subTest(text=text):
+                self.assertEqual(calls.classify(text),('',True))
+        for text in ('请不要再联系我','客户明确说别再打给他','请从你们的名单里删除我','Please remove me from your contact list',
+                     'Do not phone me again','연락하지 마세요'):
+            with self.subTest(text=text):
+                self.assertTrue(calls.refusal(text))
+        data = 'id,留言,备注,线索标签\na,退订,,\nb,询价,删除信息,\nc,,,退订\nd,,请别再联系了,'
+        p = self.apply(self.sheet(data))
+        self.assertEqual(p['new_holds'],1)
+        self.assertEqual(p['staff_refusal_rows'],[5])
+        self.assertEqual([row['row'] for row in p['rows'] if row.get('possible_refusal')],[1,2])
 
     def test_numeric_wechat(self):
         p = self.apply(self.sheet('id,微信号,手机号\na,+86 138-0000-1234,\nb,,13800001234'))

@@ -1627,7 +1627,7 @@ class Web(unittest.TestCase):
         self.assertNotIn('data-reason="staff_refusal"',send('preview'))
         self.request('/intake-apply',dict(ticket=self.session.pending['ticket']))
         rows[2][2] = '客户对回访有投诉倾向'
-        warning = '备注可能是拒绝，先看原文'
+        warning = '留言或备注可能是拒绝，先看原文'
         self.assertIn(warning,send('preview'))
         self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],confirm_updates='yes'))
         self.assertIn('class="caution"',self.request('/?possible_refusal=yes'))
