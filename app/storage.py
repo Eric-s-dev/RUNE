@@ -14,11 +14,20 @@ from handoff import freeze_copy
 
 
 def database_path(folder, *, existing=False):
-    if existing:
-        require(folder.exists(), 'missing_database')
-    else:
-        portable.mkdir(folder)
-    private_directory(folder)
+    try:
+        if not existing:
+            portable.mkdir(folder)
+        elif not portable.WINDOWS:
+            require(folder.exists(), 'missing_database')
+        private_directory(folder)
+    except FileNotFoundError:
+        if existing and portable.WINDOWS:
+            raise Problem('missing_database') from None
+        raise
+    except PermissionError as error:
+        if getattr(error, 'winerror', None) == 5:  # ERROR_ACCESS_DENIED
+            raise Problem('private_state_required') from None
+        raise
     path = folder / 'local.sqlite'
     require(not path.is_symlink(), 'unsafe_database')
     if path.exists():

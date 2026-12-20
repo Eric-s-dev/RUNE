@@ -128,6 +128,21 @@ class Native(unittest.TestCase):
             path.chmod(0o755 if path.is_dir() else 0o644)
 
     def test_directory_and_database(self):
+        from unittest.mock import patch
+        denied = PermissionError()
+        denied.winerror = 5
+        with patch.object(storage,'private_directory',side_effect=denied):
+            for existing in (True,False):
+                with self.assertRaisesRegex(core.Problem,'private_state_required'):
+                    storage.database_path(self.folder,existing=existing)
+            denied.winerror = 32
+            with self.assertRaises(PermissionError):
+                storage.database_path(self.folder,existing=True)
+        if portable.WINDOWS:
+            import winfiles
+            with patch.object(winfiles,'obtain',side_effect=winfiles.c.WinError(5)):
+                with self.assertRaisesRegex(core.Problem,'private_state_required'):
+                    storage.database_path(self.folder,existing=True)
         path = storage.database_path(self.folder)
         with closing(core.database(path)) as db:
             self.assertFalse(db.in_transaction)
