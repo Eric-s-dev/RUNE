@@ -123,10 +123,10 @@ function run(argv) {
   }
   if (argv[0]==='intake-file' || argv[0]==='support-file') {
     const ticket=argv[0]==='support-file';
-    waitFor('.file-form');
-    if (ticket) click('nav.langs a[lang=ko]', 'html[lang=ko] .file-form');
+    waitFor('.panel > .file-form');
+    if (ticket) click('nav.langs a[lang=ko]', 'html[lang=ko] .panel > .file-form');
     const load='('+function(ticket){
-      const form=document.querySelector('.file-form');
+      const form=document.querySelector('.panel > .file-form');
       const bytes=ticket
         ? 'ticket_ref,permission,revision,turn,role,message\n'+
           'w1,allowed,1,1,customer,AI search audit\n'+
@@ -141,19 +141,19 @@ function run(argv) {
       return form.checkValidity() ? 'ok' : 'invalid';
     }.toString()+')('+String(ticket)+')';
     if (evaluate(load)!=='ok') throw Error('file gate');
-    click('.file-form button','.results li[data-outcome=would_add]');
+    click('.panel > .file-form button','.results li[data-outcome=would_add]');
     click('button[form=commit]','[data-added="1"]');
     if (ticket) {
       click('[data-queue]', 'tbody input[value="1"]');
       click('.c-evidence a[href*="id=1"]', 'aside .approve button');
       click('aside .approve button','.receipt nav a + a');
       click('.receipt nav a + a','.meta a[href*="approved_export"]');
-      click('[data-intake]','html[lang=ko] .file-form');
+      click('[data-intake]','html[lang=ko] .panel > .file-form');
     } else {
-      click('.confirm-row > a:first-child','.file-form');
+      click('.confirm-row > a:first-child','.panel > .file-form');
     }
     const paste='('+function(ticket){
-      const form=document.querySelector('.file-form');
+      const form=document.querySelector('.panel > .file-form');
       if (ticket) {
         form.elements.fmt.value='json';
         const base={ticket_ref:'w1',permission:'allowed',revision:'2',role:'customer'};
@@ -170,7 +170,7 @@ function run(argv) {
       return form.checkValidity() ? 'ok' : 'invalid';
     }.toString()+')('+String(ticket)+')';
     if (evaluate(paste)!=='ok') throw Error('paste gate');
-    click('.file-form button','.results li[data-outcome=would_add]');
+    click('.panel > .file-form button','.results li[data-outcome=would_add]');
     if (ticket) {
       if (evaluate("String(document.getElementById('commit').checkValidity())")!=='false')
         throw Error('replacement gate missing');

@@ -8,6 +8,31 @@ from labels import LANGUAGES, labels
 from views import MARK, h, hidden, href, page
 
 TEXT = {
+    'leads': ('广告线索表','Lead sheet','광고 리드 표'),
+    'lead_help': ('仅上传可在本机处理的 CSV 或 TSV。自动忽略联系方式列。先预览再确认许可。',
+                  'Choose CSV or TSV you may process locally. Contact columns are dropped. Check permission after preview.',
+                  '로컬 처리가 허용된 CSV 또는 TSV를 선택하세요. 연락처 열은 제외합니다. 미리보기 후 허가를 확인하세요.'),
+    'offset': ('本地时间的 UTC 偏移（选填）','UTC offset for local times (optional)','현지 시각의 UTC 오프셋 (선택)'),
+    'skipped_times': ('缺少 UTC 偏移，以下行不保存时间','No UTC offset. Times omitted on rows','UTC 오프셋이 없어 시각을 생략한 행'),
+    'dropped': ('已忽略的列','Dropped columns','제외한 열'),
+    'cleaned': ('联系方式已替换 · {n} 行','Contacts replaced · {n} rows','연락처 대체 · {n}행'),
+    'check_contacts': ('识别可能遗漏，请逐行检查原表。','Detection can miss details. Check the original rows.','누락이 있을 수 있으니 원본을 행별로 확인하세요.'),
+    'warn_contacts': ('以下行可能含微信号或 QQ 号，未替换','Possible WeChat or QQ details left unchanged on rows','위챗 또는 QQ 정보가 있을 수 있는 행입니다. 원문은 그대로입니다.'),
+    'per_row': ('按每行许可处理','Using each row’s permission','각 행의 허가 적용'),
+    'batch_needed': ('缺少许可列，写入前须整批确认。','No permission column. Confirm the batch before saving.','허가 열이 없어 저장 전 전체 확인이 필요합니다.'),
+    'batch_check': ('我已核实本批每一行均获准在本机审核。','I verified permission for local review of every row in this batch.','모든 행에 대해 로컬 검토 허가를 확인했습니다.'),
+    'save_csv_utf8': ('请在表格软件中另存为 CSV UTF-8（带 BOM）。','Save as CSV UTF-8 with BOM in your spreadsheet application.','스프레드시트에서 CSV UTF-8(BOM 포함)로 다시 저장하세요.'),
+    'bad_headers': ('请按下方实际列名填写 JSON 映射，每个字段选一列。重名列请先改名。',
+                    'Map each field to one listed header in JSON. Rename identical headers first.',
+                    '아래 실제 열 이름으로 필드마다 한 열을 JSON에 지정하세요. 같은 이름은 먼저 바꾸세요.'),
+    'private_column': ('请从映射中移除身份或联系方式列。','Remove identity and contact columns from the mapping.','매핑에서 신원 및 연락처 열을 제거하세요.'),
+    'split_sheet': ('共 {received} 行。请保留表头，按每份最多 {limit} 行拆分，先处理撤回和拒绝。',
+                    '{received} rows. Keep the header and split into up to {limit} rows per file. Process holds first.',
+                    '총 {received}행입니다. 머리글을 유지하고 파일당 {limit}행 이하로 나눠 철회와 거절부터 처리하세요.'),
+    'phone_reference': ('编号像电话号码，请改用原始线索编号。','This looks like a phone number. Use the original lead ID.','전화번호로 보입니다. 원래 리드 번호를 사용하세요.'),
+    'invalid_offset': ('请填 +09:00 这样的偏移或留空。','Enter an offset such as +09:00 or leave blank.','+09:00 형식으로 입력하거나 비워 두세요.'),
+    'invalid_csv': ('请核对分隔符、引号和每行列数。','Check delimiters, quotes and cell counts.','구분 기호, 따옴표와 열 수를 확인하세요.'),
+    'invalid_permission': ('许可请用 allowed、declined、withdrawn 或 unknown。','Use allowed, declined, withdrawn or unknown.','allowed, declined, withdrawn 또는 unknown을 사용하세요.'),
     'step1': ('选择表单','Choose input','양식 선택'),
     'step2': ('核对变更','Check changes','변경 확인'),
     'step3': ('处理结果','Result','처리 결과'),
@@ -110,6 +135,21 @@ def _history(t, session):
             + (f'<ul>{data}</ul>' if data else f'<p>{t["no_changes"]}</p>') + '</section>')
 
 
+def _sheet_form(t,csrf):
+    example = h('{"source_id":"Lead ID","text":"Message"}')
+    return f"""<details class="sheet"><summary>{t['leads']} · CSV / TSV</summary>
+    <p>{t['lead_help']}</p>
+    <form class="file-form" action="./intake-preview" method="post" enctype="multipart/form-data"
+          autocomplete="off">{csrf}{hidden('fmt','leads')}
+    <label>{t['local_file']}<input name="upload" type="file" accept=".csv,.tsv"></label>
+    <small>UTF-8 · GB18030 · UTF-16 BOM · 1 MiB · ≤ 500</small>
+    <label>{t['paste']}<textarea name="pasted" rows="2" spellcheck="false"></textarea></label>
+    <label>{t['offset']}<input name="offset" placeholder="+09:00" maxlength="6"></label>
+    <label>{t['mapping']}<textarea name="mapping" rows="2" spellcheck="false" maxlength="1024"
+        placeholder="{example}"></textarea></label>
+    <button type="submit">{t['sample_preview']} →</button></form></details>"""
+
+
 def _start(t, session, csrf):
     if session.synthetic:
         cards = ''
@@ -144,6 +184,8 @@ def _start(t, session, csrf):
         <label class="permission"><input type="checkbox" name="allowed" value="yes" required>
         <span>{t['permission_check']}</span></label>
         <button type="submit">{t['sample_preview']} →</button></form>"""
+        if session.kind=='form':
+            content = _sheet_form(t,csrf)+content
     return (f'<div class="intake-grid"><section class="panel">{content}</section>'
             f'<div>{_instructions(t,session)}{_history(t,session)}</div></div>')
 
@@ -186,6 +228,24 @@ def _ticket_label(t, row):
     return f'<small class="turns">v{row["revision"]} · {label}</small>'
 
 
+def _recognition(t,plan):
+    def line(label,values):
+        return f'<p><b>{h(label)}</b> · {h(", ".join(map(str,values)) or "—")}</p>'
+    if plan.get('possible_contact_rows'):
+        return line(t['warn_contacts'],plan['possible_contact_rows'])
+    sheet = plan.get('sheet')
+    if not sheet:
+        return ''
+    info = line(sheet['encoding'],[sheet['format'].upper(),sheet['offset'] or '—'])
+    info += line(t['mapping'],[f'{k} ← {v}' for k,v in sheet['mapping'].items()])
+    info += line(t['dropped'],sheet['dropped'])
+    info += line(t['cleaned'].format(n=plan['redacted']),sheet['redacted_rows'])
+    if sheet['missing_timezone']:
+        info += line(t['skipped_times'],sheet['missing_timezone'])
+    permission = t['batch_needed' if sheet.get('statement') else 'per_row']
+    return f'<section class="recognition">{info}<p>{permission} {t["check_contacts"]}</p></section>'
+
+
 def _preview(t, session, csrf):
     current = session.pending
     plan = current['plan']
@@ -199,6 +259,10 @@ def _preview(t, session, csrf):
         rows.append(f'<li data-outcome="{row["outcome"]}" data-reason="{key}">'
                     f'<b>{row["row"]} · {h(row["ref"])}{_ticket_label(t,row)}</b><span dir="auto">{h(row["excerpt"]) or "—"}</span>'
                     f'<em>{h(text)}</em></li>')
+    consent = ''
+    if plan.get('sheet',{}).get('statement'):
+        consent = f"""<label class="permission hold"><input type="checkbox" name="confirm_batch" value="yes" required>
+        <span>{t['batch_check']}</span></label>"""
     hold = ''
     if plan['new_holds']:
         warning = t['preview_changes'].format(n=plan['new_holds'],hide=plan['would_hide'],
@@ -213,12 +277,12 @@ def _preview(t, session, csrf):
         <label class="permission"><input type="checkbox" name="confirm_holds" value="yes" required>
         <span>{t['confirm_holds']}</span></label></div>"""
     return f"""<section class="panel"><h2>{t['preview_heading']}</h2><p>{t['expires_in']}</p>
-    {_metrics(t,plan,True)}
+    {_metrics(t,plan,True)}{_recognition(t,plan)}
     <div class="preview-grid">
     <ol class="results" aria-label="{t['show_plan']}" tabindex="0">{''.join(rows)}</ol>
     <section class="confirm-panel"><h3>{t['review_changes']}</h3>
     <p>{t['will_add'].format(n=plan['would_add'])}</p>
-    <form action="./intake-apply" method="post" id="commit">{csrf}{ticket}{hold}
+    <form action="./intake-apply" method="post" id="commit">{csrf}{ticket}{consent}{hold}
     {_updates(t,plan,current['rows'])}</form>
     <div class="confirm-row"><form action="./intake-cancel" method="post">{csrf}{ticket}
     <button type="submit" class="btn">{t['cancel_intake']}</button></form>
@@ -244,8 +308,18 @@ def _error(t, error, back):
     key = {'source_conflict':'old_source','plan_changed':'stale_plan','confirm_holds_required':'requires_hold',
            'confirm_updates_required':'requires_update','revision_conflict':'version_issue',
            'invalid_encoding':'bad_encoding','choose_one_input':'one_input'}.get(code, 'check_input')
+    details = error.details if isinstance(error,core.Problem) else {}
+    reason = code.split(':')[-1]
+    if details.get('headers'):
+        key = 'private_column' if reason=='private_column' else 'bad_headers'
+        issues += '<p>'+h(', '.join(details['headers']))+'</p><p>'+h(', '.join(details['fields']))+'</p>'
+    elif reason in ('invalid_offset','phone_reference','save_csv_utf8','invalid_csv','invalid_permission','split_sheet'):
+        key = reason
+    elif reason=='confirm_batch_required':
+        key = 'batch_needed'
+    message = t[key].format(**details) if key=='split_sheet' else t[key]
     public = code if re.fullmatch(r'(?:row_\d+:)?[a-z_0-9]{1,48}',code) else 'invalid_form'
-    return (f'<section class="panel" role="alert"><h2>{t[key]}</h2><p><code>{h(public)}</code></p>{issues}'
+    return (f'<section class="panel" role="alert"><h2>{message}</h2><p><code>{h(public)}</code></p>{issues}'
             f'<a class="btn" href="{back}">← {t["again"]}</a></section>')
 
 

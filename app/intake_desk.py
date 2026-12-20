@@ -6,6 +6,7 @@ import time
 
 import core
 import intake
+import leads
 import selection
 import support
 from core import require
@@ -13,6 +14,7 @@ from core import require
 MAX_BODY = intake.LIMIT + 16384
 LIFETIME = 300
 FIELDS = {'csrf', 'ui', 'allowed', 'fmt', 'mapping', 'upload', 'pasted'}
+SHEET_FIELDS = FIELDS-{'allowed'} | {'offset'}
 BOUNDARY = re.compile(r'multipart/form-data;[ \t]*boundary=(?:"([a-zA-Z0-9._+-]{1,70})"|([a-zA-Z0-9._+-]{1,70}))', re.I)
 PART = re.compile(rb'Content-Disposition: form-data; name="([a-z]{2,12})"'
                   rb'(?:; filename="([^"\x00-\x1f\x7f]{0,1024})")?', re.I)
@@ -36,7 +38,7 @@ def form(raw, content_type):
         disp = PART.fullmatch(headers[0])
         require(disp, 'invalid_upload')
         key = disp[1].decode('ascii')
-        require(key in FIELDS and key not in fields, 'invalid_upload')
+        require(key in FIELDS | SHEET_FIELDS and key not in fields, 'invalid_upload')
         if key == 'upload':
             require(disp[2] is not None and (disp[2] or not payload)
                     and (len(headers)==1 or (len(headers)==2 and FILE_MIME.fullmatch(headers[1]))),
@@ -45,7 +47,7 @@ def form(raw, content_type):
             require(disp[2] is None and len(headers)==1, 'invalid_upload')
         require(len(payload) <= (intake.LIMIT if key in ('upload','pasted') else 4096), 'size_limit')
         fields[key] = [payload if key == 'upload' else payload.decode('utf-8')]
-    require(set(fields)==FIELDS, 'invalid_upload')
+    require(set(fields)==(SHEET_FIELDS if fields.get('fmt')==['leads'] else FIELDS), 'invalid_upload')
     return fields
 
 
@@ -99,20 +101,25 @@ class Session:
             require(set(fields) == {'sample'}, 'invalid_sample')
             batch = provider.Batch(provider.sample(fields['sample']), 'csv')
         else:
-            require(set(fields) == FIELDS-{'ui','csrf'}, 'invalid_upload')
-            require(fields['allowed']=='yes', 'permission_required')
+            sheet = fields.get('fmt')=='leads' and self.kind=='form'
+            require(set(fields) == (SHEET_FIELDS if sheet else FIELDS)-{'ui','csrf'}, 'invalid_upload')
+            require(sheet or fields['allowed']=='yes', 'permission_required')
             require(bool(fields['upload']) != bool(fields['pasted']), 'choose_one_input')
             mapping = None
             if fields['mapping'].strip():
                 mapping = core.decode(fields['mapping'])
                 require(isinstance(mapping,dict), 'invalid_mapping')
             payload = fields['upload'] or fields['pasted']
-            if isinstance(payload, bytes):
-                try:
-                    payload = payload.decode('utf-8')
-                except UnicodeDecodeError:
-                    raise core.Problem('invalid_encoding') from None
-            batch = provider.Batch(payload, fields['fmt'], mapping)
+            if sheet:
+                data = payload if isinstance(payload,bytes) else payload.encode('utf-8')
+                batch = leads.Batch(data,mapping=mapping,offset=fields['offset'] or None)
+            else:
+                if isinstance(payload,bytes):
+                    try:
+                        payload = payload.decode('utf-8')
+                    except UnicodeDecodeError:
+                        raise core.Problem('invalid_encoding') from None
+                batch = provider.Batch(payload, fields['fmt'], mapping)
         snippets = []
         version = self._version()
         plan = batch.run(self.db,self.task,self.source,self.basis,preview_rows=snippets)
@@ -125,6 +132,8 @@ class Session:
         permitted = {'ticket'}
         if action == 'apply':
             permitted.add('confirm_holds')
+            if self.pending and self.pending['plan'].get('sheet',{}).get('statement'):
+                permitted.add('confirm_batch')
             if self.kind == 'support':
                 permitted.add('confirm_updates')
         require(action in ('apply','cancel') and 'ticket' in fields and set(fields) <= permitted
@@ -140,6 +149,8 @@ class Session:
                     'plan_changed')
 
         options = {}
+        if pending['plan'].get('sheet'):
+            options['confirm_batch'] = fields.get('confirm_batch')=='yes'
         if self.kind == 'support':
             options['confirm_updates'] = fields.get('confirm_updates')=='yes'
         return pending['batch'].run(self.db,self.task,self.source,self.basis,

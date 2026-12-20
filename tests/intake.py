@@ -728,6 +728,9 @@ class Native(unittest.TestCase):
                 pages.append(dict(kind='intake-'+kind,language=ui,html=body.replace('<head>','<head>'+policy)))
             add('start')
             add('file',upload)
+            upload.preview(dict(fmt='leads',offset='',mapping='',pasted='',
+                                upload=(ROOT/'examples/leads.csv').read_bytes()))
+            add('review',upload)
             session.preview({'sample':'inquiries'})
             add('review')
             ack=session.finish('apply',{'ticket':session.pending['ticket'],'confirm_holds':'yes'})
@@ -741,7 +744,7 @@ class Native(unittest.TestCase):
                     text=True,input=json.dumps(pages),capture_output=True,timeout=45)
             self.assertEqual(p.returncode,0,p.stderr[:180])
             result=json.loads(p.stdout)
-            self.assertEqual(result['checks'],54)
+            self.assertEqual(result['checks'],63)
             self.assertFalse(result['issues'],result['issues'][:4])
 
     @unittest.skipUnless(sys.platform=='darwin' and Path('/usr/bin/osascript').is_file(),
@@ -781,6 +784,39 @@ class Native(unittest.TestCase):
 
 
 class Web(unittest.TestCase):
+    def test_lead_upload(self):
+        raw = (ROOT/'examples/leads.csv').read_text(encoding='utf-8').encode('utf-16')
+        def form(data):
+            return self.form(fmt='leads',upload=data).replace(b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n')
+        def preview(data):
+            page = self.request('/intake-preview',form(data))
+            return page,dict(ticket=self.session.pending['ticket'])
+        self.assertIn('name="offset"',self.request('/intake?ui=ko'))
+        page,ticket = preview(raw)
+        for term in ['UTF-16','昵称','source_id','XS001','confirm_batch','[contact removed]','UTC']:
+            self.assertIn(term,page)
+        for term in ['FAKE_NICK','fake_wx000','13800000000','example_wx123']:
+            self.assertNotIn(term,page+str(self.session.pending)+str(vars(self.session.pending['batch'])))
+        self.assertIn('confirm_batch_required',self.request('/intake-apply',ticket,status=400))
+        page,ticket = preview(raw)
+        self.assertIn('data-added="3"',self.request('/intake-apply',dict(ticket,confirm_batch='yes')))
+        page,ticket = preview(raw)
+        self.assertEqual(self.session.pending['plan']['duplicates'],4)
+        self.request('/intake-apply',dict(ticket,confirm_batch='yes'))
+        self.request('/review',dict(ids='1',status='approved',expected='pending'))
+        self.request('/review',dict(ids='2',status='approved',expected='pending'))
+        page,ticket = preview(b'id,message,permission\nXS001,,withdrawn')
+        self.assertNotIn('name="confirm_batch"',page)
+        self.request('/intake-apply',dict(ticket,confirm_holds='yes'))
+        self.assertEqual([x['source_id'] for x in json.loads(self.request('/export'))['items']],['xs001'])
+        for data,term in [(b'id,text,message\n1,a,b','message'),(b'PK\x03\x04','CSV UTF-8'),
+                          (b'id,text\n'+b'1,a\n'*503,'503'),(b'id,text\n13800000000,a','phone')]:
+            page = self.request('/intake-preview',form(data),status=400)
+            self.assertIn(term,page)
+            self.assertNotIn('13800000000',page)
+        for token in [b'FAKE_NICK',b'13800000000',b'fake_wx000',b'example_wx123']:
+            self.assertNotIn(token,self.path.read_bytes())
+
     """Real HTTP messages to a loopback listener, with an isolated synthetic store."""
     mime = 'multipart/form-data; boundary="Rune.Test-01"'
 

@@ -41,11 +41,15 @@ function inspect(kind, language) {
         button('[data-sample=withdrawals]');
       }
     } else if (kind === 'intake-file') {
-      const form=find('.file-form');
+      const form=find('.panel > .file-form');
       check(form && form.enctype==='multipart/form-data' && !form.checkValidity(),'file gate');
       find('details summary').click();
       fit(form, 'form');
-      button('.file-form button');
+      button('.panel > .file-form button');
+      if (!ticket) {
+        fit(find('.sheet .file-form'),'lead upload');
+        button('.sheet .file-form button');
+      }
     } else if (['intake-review','intake-hold','intake-update','intake-mixed'].includes(kind)) {
       if (ticket) {
         fit(find('.row-counts'),'ticket counters');
