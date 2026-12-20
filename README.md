@@ -1,7 +1,6 @@
 **简体中文** · [English](README.en.md) · [한국어](README.ko.md)
 
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
-
 RUNE 帮销售和小团队从获准使用的询问里挑出值得跟进的线索，核对原文后导出清单。
 
 **开发版 0.2.0-dev.20261220**。不会自动去平台找客户，也不会发消息。平台接入仍在计划中。公开版 `v0.1.0` 不含下列新功能。
@@ -10,6 +9,9 @@ RUNE 帮销售和小团队从获准使用的询问里挑出值得跟进的线索
 | --- | --- |
 | 导入 CSV、去重、按行业词初筛 | 登录平台、监控新评论 |
 | 查看证据、人工审核、导出通过的摘要 | 判断成交概率、自动联系客户 |
+| 导入广告线索表、记跟进结果、导出新通过的线索 | 读取广告账号、自动判断成交 |
+
+从项目目录运行 `python3 -I -S -B run.py leads sales`，与插件共用目录。首次选择行业，每次输入许可依据。上传已去除个人信息的 CSV，核对许可与编号后确认，审核通过再记跟进或导出新批次。不同广告账号用不同的 `--source`，防止同号误撤回。按 `Ctrl+C` 退出。
 ## 装进你的 agent
 用 macOS 或 Linux，确保应用能找到带 SQLite 的 `python3` 3.9 以上版本。选一款，在终端运行对应命令。
 
@@ -46,7 +48,6 @@ codex mcp get rune --json
 agy plugin list --json
 ```
 确认列表有 `rune` 且已启用。重启应用，亲自检查信任提示，然后说“用 RUNE 调用 `list_tasks`”。能返回列表就连上了，首次可以为空。
-
 2026-12-19 在隔离配置中安装实测。Claude Code 显示 `plugin:rune:rune … ✔ Connected`。Codex 0.178.0 列出 6 个插件工具。Antigravity 仅确认安装和注册，连接未证实。[测试范围](docs/host-tests.md#observe)
 
 - “建一个跨境物流任务，叫 cargo，保留待确认记录。”
@@ -170,7 +171,6 @@ echo "${BACKUP:?}"
 插件没有在线平台连接。独立终端命令 [`connect-instagram`](docs/connect-instagram.md) 和 [`connect-youtube`](docs/connect-youtube.md) 需本人凭据和确认，尚未实测。不要把凭据交给模型。应用可能把工具结果发给模型，纯离线请用本地命令或浏览器演示。
 ## 更多文档、贡献与许可
 [操作手册与演练](docs/guide.md#preflight)涵盖[表单](docs/intake.md)、[工单](docs/support.md)、[渠道样例](docs/channels.md)、[TED](docs/ted-search.md) 和[浏览器选文](docs/browser.md)。 [广告线索表](docs/intake.md#leads) · [编号查找、跟进与新通过批次](docs/guide.md#follow) · `intake --lead-sheet` · 仅用合成数据，未用真实平台导出验证。仅由用户确认许可，MCP 不读取文件路径。
-
 [给 agent 看的英文技能说明](skills/local-review/SKILL.md) · [腾讯工具](docs/agents.md#tencent) · [功能范围](docs/coverage.md) · [路线图](docs/milestones.md)
 
 请先读[贡献指南](CONTRIBUTING.md#zh)。只提交合成样本和可复现测试。请勿提交真实材料、账号配置、数据库、密钥或导出文件。

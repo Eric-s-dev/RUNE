@@ -564,7 +564,8 @@ class Plugin(unittest.TestCase):
     def test_skill_covers_assessment_and_human_authority(self):
         skill=(self.install/'skills/local-review/SKILL.md').read_text()
         for term in ('assessment=none','next_after_id','status=unmatched','order=arrival',
-                     'assess','--allow-assess','unverified','review','export_approved'):
+                     'assess','--allow-assess','unverified','review','export_approved',
+                     'complete=true','leads sales','rescore_command','Never run'):
             self.assertIn(term,skill)
 
     def test_follow_grant(self):

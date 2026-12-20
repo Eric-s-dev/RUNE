@@ -1,7 +1,6 @@
 [简体中文](README.md) · **English** · [한국어](README.ko.md)
 
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
-
 RUNE helps sales teams turn inquiries they have permission to use into a shortlist for follow-up, with the original text for every decision.
 
 **Development build 0.2.0-dev.20261220**. RUNE does not search platforms for customers or send messages. Platform integrations are planned. The public `v0.1.0` release predates these features.
@@ -10,6 +9,9 @@ RUNE helps sales teams turn inquiries they have permission to use into a shortli
 | --- | --- |
 | Import CSV files, remove duplicates and filter by industry terms | Sign in to platforms or monitor comments |
 | Check the original, review each lead and export approved summaries | Predict conversions or contact leads |
+| Import ad lead sheets, record follow-up and export new approvals | Access ad accounts or infer sales |
+
+From the project root run `python3 -I -S -B run.py leads sales` in the plugin’s shared store. Choose the industry on first use and enter your permission reference each time. Upload a CSV without personal data. Check permissions and IDs, confirm, review, then record follow-up or export new approvals. Use distinct `--source` names per ad account to avoid withdrawing the wrong ID. Stop with `Ctrl+C`.
 ## Install in your agent
 Use macOS or Linux with `python3` 3.9 or later and SQLite available to your app. Pick one app and run its commands in a terminal.
 
@@ -46,7 +48,6 @@ codex mcp get rune --json
 agy plugin list --json
 ```
 Look for an enabled `rune` entry. Restart the app, review any trust prompts and ask “Use RUNE to call `list_tasks`.” A response with a list, even an empty one, confirms the connection.
-
 Installation was tested on 2026-12-19 with isolated settings. Claude Code showed `plugin:rune:rune … ✔ Connected`. Codex 0.178.0 listed 6 plugin tools. Antigravity installed and registered the plugin. Its connection is unverified. [Test details](docs/host-tests.en.md#observe)
 
 - “Create a cross-border logistics task called cargo. Keep unmatched inquiries.”
@@ -170,7 +171,6 @@ Starting empty, the backup contains 2 tasks, 4 records and 1 review. It excludes
 The plugin has no live platform connections. Separate terminal commands [`connect-instagram`](docs/connect-instagram.en.md) and [`connect-youtube`](docs/connect-youtube.en.md) require your own credentials and confirmation. Neither has been tested live. Keep credentials out of chat. Apps may share tool results with models. For offline use, stick to local commands or the browser demo.
 ## Guides, contributions and license
 The [operator guide and exercises](docs/guide.en.md#preflight) cover [forms](docs/intake.en.md), [tickets](docs/support.en.md), [channel samples](docs/channels.en.md), [TED](docs/ted-search.en.md) and [browser selections](docs/browser.en.md). [Lead sheets](docs/intake.en.md#leads) · [ID lookup, follow-up and batches](docs/guide.en.md#follow) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths.
-
 [English skill instructions for agents](skills/local-review/SKILL.md) · [Tencent tools](docs/agents.en.md#tencent) · [Coverage](docs/coverage.en.md) · [Roadmap](docs/milestones.en.md)
 
 Read the [contributor guide](CONTRIBUTING.md#en) first. Use synthetic examples and reproducible tests. Keep real material, account settings, databases, secrets and exports out of commits.

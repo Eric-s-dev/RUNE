@@ -4,6 +4,8 @@
 
 [Lead sheets](intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths.
 
+Run `python3 -I -S -B run.py leads sales` yourself. It shares plugin storage and enables local import, review, follow-up and export for this desk only. Open the printed URL if needed. Noninteractive synthetic example only — `python3 -I -S -B run.py leads sales --business geo --basis synthetic --source ads`. Existing tasks need no industry. Enter real permission references privately in the terminal. The default source is `ads`. Keep a distinct stable name per ad account to prevent ID collisions, false duplicates or mistaken withdrawals. Above 500 rows, split with repeated headers or separate JSON arrays and process refusals and withdrawals first.
+
 Run from the repository root after checking Python in the [README](guide.en.md#preflight). All steps use bundled examples or the fabricated input below. No SDK, account, installation or external request is needed.
 
 **Scope** · The program builds unsigned read plans, parses several response shapes, checks resources, timestamps and pagination, and deduplicates events. It never dispatches requests, registers callbacks or verifies a live grant. Custom samples produce diagnostics only and cannot enter a task. Keep real responses, credentials, conversations and personal data out.

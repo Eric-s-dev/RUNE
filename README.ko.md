@@ -1,7 +1,6 @@
 [简体中文](README.md) · [English](README.en.md) · **한국어**
 
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
-
 RUNE은 영업 담당자가 사용 허가를 받은 문의의 원문을 확인하고, 후속 상담이 필요한 건만 골라 목록으로 저장하도록 돕습니다.
 
 **개발판 0.2.0-dev.20261220**입니다. 플랫폼에서 고객을 자동으로 찾거나 메시지를 보내지 않습니다. 플랫폼 연동은 추후 계획입니다. 공개판 `v0.1.0`에는 아래 새 기능이 없습니다.
@@ -10,6 +9,9 @@ RUNE은 영업 담당자가 사용 허가를 받은 문의의 원문을 확인�
 | --- | --- |
 | CSV 가져오기, 중복 제거, 업종별 키워드 분류 | 플랫폼 로그인, 새 댓글 모니터링 |
 | 원문 확인, 직접 검토, 승인한 요약 내보내기 | 계약 가능성 예측, 고객에게 자동 연락 |
+| 광고 리드 표 가져오기, 후속 관리, 신규 승인 내보내기 | 광고 계정 접근, 계약 여부 자동 판단 |
+
+프로젝트 폴더에서 `python3 -I -S -B run.py leads sales`를 실행하면 플러그인 저장소를 공유합니다. 처음에 업종을 고르고 매번 허가 근거를 입력하세요. 개인 정보를 지운 CSV를 올려 허가와 번호를 확인한 뒤 저장하세요. 승인 후 후속 관리와 신규 승인 내보내기가 가능합니다. 다른 계정의 같은 번호가 철회되지 않게 계정별로 `--source`를 구분하세요. `Ctrl+C`로 종료합니다.
 ## 에이전트에 설치하기
 macOS 또는 Linux에서 앱이 SQLite를 지원하는 `python3` 3.9 이상을 찾을 수 있어야 합니다. 사용하는 앱의 명령만 터미널에서 실행하세요.
 
@@ -46,7 +48,6 @@ codex mcp get rune --json
 agy plugin list --json
 ```
 목록에서 `rune`이 활성화됐는지 확인하세요. 앱을 다시 열고 신뢰 요청을 직접 확인한 뒤 “RUNE으로 `list_tasks`를 호출해 줘”라고 하세요. 빈 목록이라도 반환되면 연결된 것입니다.
-
 2026-12-19에 격리된 설정에서 설치를 시험했습니다. Claude Code에 `plugin:rune:rune … ✔ Connected`가 표시됐습니다. Codex 0.178.0에는 플러그인 도구가 6개 표시됐습니다. Antigravity는 설치와 등록까지만 확인했습니다. [시험 범위](docs/host-tests.ko.md#observe)
 
 - “해외 물류 작업을 cargo라는 이름으로 만들고 확인이 필요한 문의도 남겨 줘.”
@@ -170,7 +171,6 @@ echo "${BACKUP:?}"
 플러그인은 온라인 플랫폼에 연결되지 않습니다. 별도 터미널 명령 [`connect-instagram`](docs/connect-instagram.ko.md)과 [`connect-youtube`](docs/connect-youtube.ko.md)는 본인의 인증 정보와 확인이 필요하며 실서비스에서는 아직 시험하지 않았습니다. 인증 정보는 모델에 주지 마세요. 앱이 결과를 모델에 보낼 수 있으니 오프라인에서는 로컬 명령이나 브라우저 데모를 쓰세요.
 ## 추가 문서, 기여와 라이선스
 [사용 설명서와 실습](docs/guide.ko.md#preflight)에서 [양식](docs/intake.ko.md), [상담 티켓](docs/support.ko.md), [채널 예시](docs/channels.ko.md), [TED](docs/ted-search.ko.md), [브라우저 선택문](docs/browser.ko.md)을 다룹니다. [광고 리드 표](docs/intake.ko.md#leads) · [번호 검색, 후속 관리 및 신규 승인](docs/guide.ko.md#follow) · `intake --lead-sheet` · 가상 자료만 사용했고 실제 플랫폼 파일은 검증하지 않았습니다. 사용자만 허가를 확인하며 MCP는 파일 경로를 열지 않습니다.
-
 [에이전트용 영문 스킬 안내](skills/local-review/SKILL.md) · [텐센트 도구](docs/agents.ko.md#tencent) · [기능 범위](docs/coverage.ko.md) · [계획](docs/milestones.ko.md)
 
 먼저 [기여 가이드](CONTRIBUTING.md#ko)를 읽어 주세요. 가상 데이터와 재현 가능한 테스트만 사용하세요. 실제 자료, 계정 설정, 데이터베이스, 비밀 정보, 내보낸 파일은 커밋에서 제외합니다.
