@@ -591,7 +591,8 @@ class Plugin(unittest.TestCase):
         skill=(self.install/'skills/local-review/SKILL.md').read_text()
         for term in ('assessment=none','next_after_id','status=unmatched','order=arrival',
                      'assess','--allow-assess','unverified','review','export_approved',
-                     'complete=true','leads sales','rescore_command','Never run'):
+                     'complete=true','leads sales','rescore_command','Never run',
+                     'preview_profile','from_task','use_common','plan_id','synthetic samples','topics'):
             self.assertIn(term,skill)
 
     def test_follow_grant(self):
