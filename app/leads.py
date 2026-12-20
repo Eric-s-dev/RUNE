@@ -168,6 +168,8 @@ def project(raw, fmt, mapping, *, not_permission=()):
         named = [n for n in names if n.strip()]
         start = stream.tell()
         refusals = set()
+        populated = set()
+        boolean = set(named)
         numbers = []
         count = 0
         blanks = leading
@@ -184,7 +186,13 @@ def project(raw, fmt, mapping, *, not_permission=()):
             if count<=intake.MAX_ROWS and len(cells)==len(names):
                 numbers.append(line)
                 for name,cell in zip(names,cells):
-                    if core.norm(cell) in REFUSALS:
+                    value = core.norm(cell)
+                    if not value:
+                        continue
+                    populated.add(name)
+                    if value not in BOOLEANS:
+                        boolean.discard(name)
+                    if value in REFUSALS:
                         refusals.add(name)
         if count>intake.MAX_ROWS:
             raise Problem('split_sheet',received=count,limit=intake.MAX_ROWS)
@@ -194,6 +202,10 @@ def project(raw, fmt, mapping, *, not_permission=()):
         meta = dict(format=fmt,mapping=resolved,dropped=[n for n in named if n not in resolved.values()],
                     empty_columns=[i+1 for i in unnamed],blank_rows=blanks,row_numbers=numbers,
                     not_permission=[n for n in names if n in not_permission])
+        flags = [n for n in meta['dropped'] if n in boolean and n in populated and not permission_candidate(n)]
+        if flags:
+            meta.update(boolean_columns=flags,
+                        boolean_notice='Ignored yes/no columns. Check that they are unrelated to permission.')
         # Re-read the bounded input so that no discarded cells are cached.
         stream.seek(start)
         rows = [{field:cells[i] for field,i in indexes.items()} for cells in reader if any(c.strip() for c in cells)]
@@ -228,7 +240,8 @@ STATES = {
 PERMISSIONS = {word:state for state,words in STATES.items() for word in words}
 
 
-REFUSALS = set(STATES['declined']+STATES['withdrawn']) - {'no','n','false','否','아니오'}
+BOOLEANS = {'yes','no','true','false','y','n','是','否','예','아니오','아니요'}
+REFUSALS = set(STATES['declined']+STATES['withdrawn']) - BOOLEANS
 
 
 LOCAL_TIME = re.compile(

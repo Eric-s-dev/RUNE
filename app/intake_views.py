@@ -44,6 +44,8 @@ TEXT = {
                        '{column}열에 값이 있습니다. 머리글을 입력하거나 열을 삭제하세요.'),
     'empty_columns': ('已忽略的空列序号','Empty columns ignored by position','제외된 빈 열 번호'),
     'blank_rows': ('忽略空白行','Blank rows ignored','무시한 빈 행'),
+    'boolean_columns': ('已忽略以下是/否列，请确认与是否同意无关','Ignored yes/no columns. Check that they are unrelated to permission.',
+                        '제외한 예/아니요 열이 동의 여부와 무관한지 확인하세요'),
     'dropped': ('已忽略的列','Dropped columns','제외한 열'),
     'cleaned': ('联系方式已替换 · {n} 行','Contacts replaced · {n} rows','연락처 대체 · {n}행'),
     'check_contacts': ('识别可能遗漏，请逐行检查原表。','Detection can miss details. Check the original rows.','누락이 있을 수 있으니 원본을 행별로 확인하세요.'),
@@ -293,6 +295,8 @@ def _recognition(t,plan):
     if sheet['missing_text_rows']:
         info += line(t['missing_text_rows'].format(n=len(sheet['missing_text_rows'])),sheet['missing_text_rows'])
     info += line(t['dropped'],sheet['dropped'])
+    if sheet.get('boolean_columns'):
+        info += line(t['boolean_columns'],sheet['boolean_columns'])
     info += line(t['cleaned'].format(n=plan['redacted']),sheet['redacted_rows'])
     if sheet['omitted_times']:
         info += line(t['omitted_times'],sheet['omitted_times'])

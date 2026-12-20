@@ -708,6 +708,16 @@ class Intake(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
+    def test_sheet_boolean_columns(self):
+        args = ['intake','sales','-','--lead-sheet','--source','ads','--basis','synthetic']
+        raw = ('id,message,是否新客,Trial,Read,Other,Empty,Consent,Single\n'
+               'A,GEO,是, YES ,TRUE,No,,Yes,是\nB,GEO,否,no,false,FAKE_OTHER,,N,').encode('utf-8-sig')
+        plan = self.invoke(*args,stdin=raw)
+        self.assertEqual(plan['sheet']['boolean_columns'],['是否新客','Trial','Read','Single'])
+        self.assertIn('permission',plan['sheet']['boolean_notice'])
+        self.assertEqual(plan['would_add'],1)
+        self.assertNotIn('FAKE_OTHER',str(plan))
+
     def test_reverse_permission_cli(self):
         args = ['intake','sales','-','--lead-sheet','--source','ads','--basis','synthetic']
         data = b'id,message,Do not contact\nOne,GEO,yes\nTwo,GEO,no'
@@ -1079,6 +1089,17 @@ class Native(unittest.TestCase):
 
 
 class Web(unittest.TestCase):
+    def test_boolean_upload_warning(self):
+        raw = 'id,message,是否新客,Other\nA,GEO,是,FAKE_OTHER'.encode('utf-8-sig')
+        form = self.form(fmt='leads',upload=raw,ui='zh')
+        form = form.replace(b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n')
+        page = self.request('/intake-preview',form)
+        self.assertIn('请确认与是否同意无关',page)
+        self.assertIn('Ignored yes/no',self.request('/intake?ui=en'))
+        self.assertIn('예/아니요',self.request('/intake?ui=ko'))
+        self.assertNotIn('FAKE_OTHER',page+str(self.session.pending))
+        self.assertIn('name="confirm_batch"',page)
+
     def test_refusal_picker_protects_private_columns(self):
         raw = 'id,message,Other,Nickname\nA,GEO,REFUSED,拒绝'.encode('utf-8-sig')
         def upload(status=400,**choices):
