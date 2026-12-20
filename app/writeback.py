@@ -1,6 +1,7 @@
 """Local operator only. Join an explicit second upload under the review lock."""
 from collections import Counter
 import os
+import portable
 from pathlib import Path
 
 import ad_labels
@@ -33,14 +34,13 @@ def _headers(header,t):
 def _publish(path,data):
     require(path.suffix.lower()=='.xlsx','export_extension')
     try:
-        fd = os.open(path,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
+        stream = portable.new_file(path, exact=True)
     except FileExistsError:
         raise core.Problem('export_exists') from None
-    with os.fdopen(fd,'wb') as out:
-        os.fchmod(fd,0o600)
+    with stream as out:
         out.write(data)
         out.flush()
-        os.fsync(fd)
+        os.fsync(out.fileno())
 
 
 def _warnings(graph,batch,t):

@@ -30,5 +30,82 @@ class Policy(unittest.TestCase):
                          "& 'D:\\路 径&%!()''\\python.exe' 'a$b' ''")
 
 
+import subprocess
+import tempfile
+from contextlib import closing
+import core
+import storage
+import permissions
+import adkey
+
+
+class Native(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.folder = self.root/"中 文&%TEMP%!()'한"
+        portable.mkdir(self.folder)
+
+    def expose(self, path):
+        if portable.WINDOWS:
+            subprocess.run(['icacls', str(path), '/grant', '*S-1-5-32-545:(R)'], check=True,
+                           capture_output=True)
+        else:
+            path.chmod(0o755 if path.is_dir() else 0o644)
+
+    def test_directory_and_database(self):
+        path = storage.database_path(self.folder)
+        with closing(core.database(path)) as db:
+            self.assertFalse(db.in_transaction)
+            if portable.WINDOWS:
+                with self.assertRaises(PermissionError):
+                    path.unlink()
+        other = self.folder/'alias'
+        os.link(path, other)
+        with self.assertRaisesRegex(core.Problem, 'unsafe_database'):
+            storage.database_path(self.folder)
+        other.unlink()
+        self.expose(path)
+        with self.assertRaisesRegex(core.Problem, 'unsafe_database'):
+            storage.database_path(self.folder)
+        self.expose(self.folder)
+        with self.assertRaisesRegex(core.Problem, 'private_state_required'):
+            storage.private_directory(self.folder)
+
+    def test_key_and_grants(self):
+        self.assertEqual(len(adkey.read(self.folder, create=True)), 32)
+        self.expose(self.folder/adkey.NAME)
+        with self.assertRaises(core.Problem):
+            adkey.read(self.folder)
+        path = self.folder/permissions.FILE
+        with portable.new_file(path, exact=True) as stream:
+            stream.write(core.dumps(dict.fromkeys(permissions.FLAGS, False) |
+                         dict(operator=None, import_basis='', selection_basis='')).encode())
+        self.assertFalse(permissions.load(self.folder)['allow_follow'])
+        self.expose(path)
+        with self.assertRaises(core.Problem):
+            permissions.load(self.folder)
+
+    def test_redirect(self):
+        alias = self.root/'alias'
+        if portable.WINDOWS:
+            subprocess.run(['cmd.exe','/d','/c','mklink','/j','alias', 'target'],
+                           cwd=self.root, check=True, capture_output=True)
+            self.folder.rename(self.root/'target')
+        else:
+            alias.symlink_to(self.folder, target_is_directory=True)
+        with self.assertRaises(core.Problem):
+            storage.database_path(alias)
+
+
+    def test_local_app_data(self):
+        base = str(self.folder)
+        self.assertEqual(portable.local_data({'LOCALAPPDATA':base}), self.folder/'rune')
+        for env in ({'USERPROFILE':base}, {'LOCALAPPDATA':'relative'}):
+            with self.assertRaisesRegex(core.Problem,'local_app_data_required'):
+                portable.local_data(env)
+
+
 if __name__ == '__main__':
     unittest.main()

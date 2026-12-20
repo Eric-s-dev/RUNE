@@ -1,0 +1,228 @@
+"""Local Windows files only. Inspect reparse flags, owner, DACL and links by handle."""
+from contextlib import contextmanager, ExitStack
+import ctypes as c
+from ctypes.wintypes import BOOL, DWORD, HANDLE, LPCWSTR
+from functools import lru_cache
+import msvcrt
+import os
+from pathlib import Path
+import sqlite3
+
+from core import Problem, require
+from portable import private_acl, retry, win_component
+
+kernel = c.WinDLL('kernel32', use_last_error=True)
+security = c.WinDLL('advapi32', use_last_error=True)
+P = c.c_void_p
+OUT = c.POINTER(P)
+DOUT = c.POINTER(DWORD)
+
+
+def api(lib, name, result, *args):
+    fn = getattr(lib, name)
+    fn.argtypes, fn.restype = args, result
+    return fn
+
+
+process = api(kernel, 'GetCurrentProcess', HANDLE)
+close = api(kernel, 'CloseHandle', BOOL, HANDLE)
+free = api(kernel, 'LocalFree', P, P)
+token = api(security, 'OpenProcessToken', BOOL, HANDLE, DWORD, OUT)
+query = api(security, 'GetTokenInformation', BOOL, HANDLE, DWORD, P, DWORD, DOUT)
+string_sid = api(security, 'ConvertSidToStringSidW', BOOL, P, OUT)
+descriptor = api(security, 'ConvertStringSecurityDescriptorToSecurityDescriptorW',
+                 BOOL, LPCWSTR, DWORD, OUT, DOUT)
+acl = api(security, 'GetSecurityInfo', DWORD, HANDLE, DWORD, DWORD, OUT, OUT, OUT, OUT, OUT)
+ace = api(security, 'GetAce', BOOL, P, DWORD, OUT)
+make_directory = api(kernel, 'CreateDirectoryW', BOOL, LPCWSTR, P)
+open_handle = api(kernel, 'CreateFileW', HANDLE, LPCWSTR, DWORD, DWORD, P, DWORD, DWORD, HANDLE)
+info = api(kernel, 'GetFileInformationByHandle', BOOL, HANDLE, P)
+volume = api(kernel, 'GetVolumeInformationW', BOOL, LPCWSTR, P, DWORD, DOUT, DOUT, DOUT, P, DWORD)
+drive_type = api(kernel, 'GetDriveTypeW', DWORD, LPCWSTR)
+peek = api(kernel, 'PeekNamedPipe', BOOL, HANDLE, P, DWORD, DOUT, DOUT, DOUT)
+
+READ_CONTROL = 0x20000
+ATTRIBUTES = 0x80
+READ, WRITE = 0x80000000, 0x40000000
+OPEN_REPARSE = 0x00200000
+BACKUP_SEMANTICS = 0x02000000
+CREATE_NEW, OPEN_EXISTING, OPEN_ALWAYS = 1, 3, 4
+
+
+class Attributes(c.Structure):
+    _fields_ = [('length', DWORD), ('descriptor', P), ('inherit', BOOL)]
+
+
+class FileInfo(c.Structure):
+    _fields_ = [('attributes', DWORD), ('times', DWORD*6), ('serial', DWORD),
+                ('size', DWORD*2), ('links', DWORD), ('index', DWORD*2)]
+
+
+def check(ok):
+    if not ok:
+        raise c.WinError(c.get_last_error())
+
+
+def sid(ptr):
+    result = P()
+    check(string_sid(ptr, c.byref(result)))
+    try:
+        return c.wstring_at(result)
+    finally:
+        free(result)
+
+
+@lru_cache(maxsize=1)
+def current_user():
+    handle, size = P(), DWORD()
+    check(token(process(), 8, c.byref(handle)))
+    try:
+        query(handle, 1, None, 0, c.byref(size))
+        data = c.create_string_buffer(size.value)
+        check(query(handle, 1, data, size, c.byref(size)))
+        return sid(P.from_buffer(data))
+    finally:
+        close(handle)
+
+
+@contextmanager
+def protection(folder):
+    # Explicit protected DACL at creation, including inheritable permissions for
+    # SQLite's own transient journal files. Never rely on the parent default.
+    flags = 'OICI' if folder else ''
+    grants = ''.join(f'(A;{flags};FA;;;{who})' for who in (current_user(), 'SY', 'BA'))
+    sd = P()
+    check(descriptor('D:P'+grants, 1, c.byref(sd), None))
+    try:
+        yield c.byref(Attributes(c.sizeof(Attributes), sd, False))
+    finally:
+        free(sd)
+
+
+def permissions(handle, code, folder):
+    owner, dacl, sd = P(), P(), P()
+    # SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION
+    status = acl(handle, 1, 5, c.byref(owner), None, c.byref(dacl), None, c.byref(sd))
+    require(not status, code)
+    try:
+        require(owner and dacl, code)
+        grants, children = [], []
+        count = c.c_ushort.from_address(dacl.value+4).value
+        for i in range(count):
+            entry = P()
+            check(ace(dacl, i, c.byref(entry)))
+            kind, flags = (c.c_ubyte*2).from_address(entry.value)
+            if kind == 1:  # ACCESS_DENIED_ACE cannot grant rights.
+                continue
+            # Reject unknown/object/callback grants and unsafe inherit-only ACEs.
+            require(kind == 0, code)
+            who = sid(entry.value+8)
+            grants.append(who)
+            if flags & 3 == 3 and not flags & 4:
+                children.append(who)
+        user = current_user()
+        require(private_acl(user, sid(owner), grants), code)
+        require(not folder or user in children, code)
+    finally:
+        free(sd)
+
+
+def local(path):
+    path = Path(path)
+    require(not path.drive or path.is_absolute(), 'unsafe_windows_path')
+    require(not path.root or path.drive, 'unsafe_windows_path')
+    require(all(part == '..' or win_component(part) for part in path.parts[bool(path.anchor):]),
+            'unsafe_windows_path')
+    path = Path(os.path.abspath(path))
+    require(len(path.drive) == 2 and drive_type(path.anchor) in (2, 3, 6), 'local_drive_required')
+    flags = DWORD()
+    check(volume(path.anchor, None, 0, None, None, c.byref(flags), None, 0))
+    require(flags.value & 8, 'persistent_acl_required')
+    return path
+
+
+def obtain(path, code, *, folder=False, private=True, access=0, disposition=OPEN_EXISTING, sa=None):
+    rights = ATTRIBUTES | access | (READ_CONTROL if private else 0)
+    flags = OPEN_REPARSE | (BACKUP_SEMANTICS if folder else 0)
+    # SHARE_READ | SHARE_WRITE, never SHARE_DELETE. The object cannot be
+    # replaced between inspection and the path-based SQLite open.
+    h = open_handle(str(path), rights, 3, sa, disposition, flags, None)
+    if h == P(-1).value:
+        raise c.WinError(c.get_last_error())
+    try:
+        meta = FileInfo()
+        check(info(h, c.byref(meta)))
+        require(not meta.attributes & 0x400 and bool(meta.attributes & 16) == folder, code)
+        require(folder or meta.links == 1, code)
+        if private:
+            permissions(h, code, folder)
+        return h
+    except BaseException:
+        close(h)
+        raise
+
+
+@contextmanager
+def directory(path, create=False, private=True):
+    path = local(path)
+    with ExitStack() as stack:
+        for parent in [*reversed(path.parents), path]:
+            if parent == Path(path.anchor) and parent != path:
+                continue
+            if create:
+                try:
+                    with protection(True) as sa:
+                        check(make_directory(str(parent), sa))
+                except FileExistsError:
+                    pass
+            h = obtain(parent, 'private_state_required', folder=True, private=private and parent == path)
+            stack.callback(close, h)
+        yield path
+
+
+@contextmanager
+def checked(path, code, new=False):
+    with directory(path.parent) as folder:
+        path = folder/path.name
+        if new:
+            with protection(False) as sa:
+                handle = obtain(path, code, disposition=OPEN_ALWAYS, sa=sa)
+        else:
+            handle = obtain(path, code)
+        try:
+            yield path
+        finally:
+            close(handle)
+
+
+def database(path, mode, **kwargs):
+    with checked(path, 'unsafe_database', mode == 'rwc') as pinned:
+        for suffix in ('-journal', '-wal', '-shm'):
+            try:
+                close(obtain(str(pinned)+suffix, 'unsafe_database'))
+            except FileNotFoundError:
+                pass
+        return sqlite3.connect(pinned.as_uri()+'?mode='+mode, uri=True, **kwargs)
+
+
+def stream(path, mode, code, private=True):
+    path = local(path)
+    access, disposition, flags = {
+        'rb': (READ, OPEN_EXISTING, os.O_RDONLY),
+        'wb': (WRITE, CREATE_NEW, os.O_WRONLY),
+        'a+b': (READ|WRITE, OPEN_ALWAYS, os.O_RDWR|os.O_APPEND),
+    }[mode]
+    with directory(path.parent, private=private and mode != 'wb'):
+        with protection(False) as sa:
+            handle = retry(obtain, path, code, private=private, access=access,
+                           disposition=disposition, sa=sa if mode != 'rb' else None)
+        try:
+            fd = msvcrt.open_osfhandle(handle, flags|os.O_BINARY)
+        except BaseException:
+            close(handle)
+            raise
+        try:
+            return os.fdopen(fd, mode)
+        except BaseException:
+            os.close(fd)
+            raise

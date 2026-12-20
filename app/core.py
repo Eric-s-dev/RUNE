@@ -36,6 +36,11 @@ def validating(name, expected):
 TIME_FORMAT = 'ISO 8601 with seconds and UTC offset, e.g. 2026-01-01T00:00:00Z'
 URL_FORMAT = 'HTTPS without query, fragment or @ account. Use source_id instead or preview eligible queries with --strip-query.'
 HINTS = {
+    'unsafe_windows_path': 'Choose a regular local filename without device names, trailing dots or spaces.',
+    'local_drive_required': 'Use a local drive with persistent ACLs.',
+    'persistent_acl_required': 'Use NTFS with persistent access controls. FAT and exFAT cannot protect private data.',
+    'local_app_data_required': 'Pass the existing absolute LOCALAPPDATA directory to the host.',
+    'sheet_busy': '先在 Excel 里关掉这张表。Close this sheet in Excel first. Excel에서 이 파일을 먼저 닫으세요.',
     'invalid_group': 'With --apply use --set-group NUMBER STATUS. Choose waiting, contacted, interested, won or invalid_lead.',
     'missing_marker': '这张表缺少有效的 RUNE 标识列，请重新生成电话表。Regenerate the call sheet with its RUNE marker.',
     'calls_xlsx': '请另存为 XLSX 再导回。Save the call sheet as XLSX.',
@@ -96,6 +101,13 @@ HINTS = {
     'database_changed_reconnect': 'State was replaced. Reconnect to the current database.',
     'database_recovery_required': 'Restore owner write access to the private directory and database, then retry. Keep the journal intact.',
 }
+
+
+import portable
+if portable.WINDOWS:
+    HINTS.update(private_state_required='Use a private local directory with inheritable access for your account only, SYSTEM and Administrators.',
+                 unsafe_user_state='Keep LOCALAPPDATA outside plugin and host data directories.',
+                 unsafe_ad_key='Restore the original private ad.key file.')
 
 
 def error_detail(error):
@@ -685,8 +697,8 @@ def preview_add(row,scored,report):
 
 def database(path):
     memory = str(path) == ':memory:'
-    target = ':memory:' if memory else Path(path).resolve().as_uri()+'?mode=rwc'
-    db = sqlite3.connect(target, uri=not memory, timeout=3, factory=ledger.Connection)
+    import portable
+    db = portable.database(path, 'memory' if memory else 'rwc', timeout=3, factory=ledger.Connection)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     db.executescript("""

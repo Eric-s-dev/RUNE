@@ -1,6 +1,6 @@
-"""Interactive macOS launcher. All settings live in the private task database."""
+"""Interactive desktop launcher. All settings live in the private task database."""
 from contextlib import closing
-import fcntl
+import portable
 import os
 import sys
 
@@ -40,9 +40,9 @@ def prompt(message,default=''):
 def launch(args,lead_desk,ask_industry):
     folder = args.state = permissions.user_state()
     storage.database_path(folder)
-    with os.fdopen(os.open(folder/'.desk.lock',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_NONBLOCK,0o600),'rb') as lock:
+    with portable.lock_file(folder/'.desk.lock') as lock:
         try:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            portable.lock(lock)
         except BlockingIOError:
             print('工作台已打开，请回到原窗口。Workbench already open. 이미 열려 있습니다.',file=sys.stderr)
             return

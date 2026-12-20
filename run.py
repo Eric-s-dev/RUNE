@@ -29,6 +29,7 @@ import performance
 import industry
 import notice
 import permissions
+import portable
 
 
 def read_bytes(path,limit=2**20):
@@ -37,7 +38,7 @@ def read_bytes(path,limit=2**20):
     else:
         target = Path(path)
         core.require(target.is_file() and not target.is_symlink(), 'expected_regular_file')
-        with target.open('rb') as f:
+        with portable.input_file(target) as f:
             data = f.read(limit + 1)
     core.require(len(data) <= limit, 'size_limit')
     return data
@@ -508,7 +509,7 @@ def execute(db, args):
         except (OSError,core.Problem) as exc:
             if 'batch' not in report:
                 raise
-            code = str(exc) if isinstance(exc,core.Problem) else 'invalid_input_or_storage'
+            code = str(exc) if isinstance(exc,core.Problem) else portable.failure(exc)
             raise core.Problem(code,batch=report['batch'],remaining=report['remaining'],
                                retry='export TASK --batch '+str(report['batch'])) from None
         return exports.receipt(report, args.format, data)
@@ -884,5 +885,5 @@ if __name__ == '__main__':
     except KeyboardInterrupt:
         sys.exit(130)
     except (ValueError,OSError,sqlite3.Error,csv.Error,TypeError,OverflowError) as err:
-        print(core.dumps(core.error_detail(err if isinstance(err,core.Problem) else 'invalid_input_or_storage')),file=sys.stderr)
+        print(core.dumps(core.error_detail(err if isinstance(err,core.Problem) else portable.failure(err))),file=sys.stderr)
         sys.exit(2)

@@ -75,24 +75,15 @@ def reserve(folder, actor, report, *, clock=time.time):
 def journal(folder, actor, report, name, *, clock=time.time, prepare=None):
     """Single operator-owned journal. A reservation is durable before DNS or navigation."""
     core.require(name in ('eu-title','instagram','youtube'),'invalid_journal')
-    import fcntl
-    import stat
+    import portable
     core.require(folder and ledger.operator(actor),'guard_and_operator_required')
     folder = Path(folder)
     core.require(folder.is_absolute() and folder.resolve(strict=True)==folder,'unsafe_guard')
     private_directory(folder)
-    directory = os.open(folder,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
-    try:
-        fd = os.open(name+'.jsonl',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_APPEND|os.O_NONBLOCK,
-                     0o600,dir_fd=directory)
-    finally:
-        os.close(directory)
-    with os.fdopen(fd,'a+b') as log:
-        info = os.fstat(fd)
-        core.require(stat.S_ISREG(info.st_mode) and info.st_nlink==1 and info.st_uid==os.getuid()
-                     and not info.st_mode & 0o077,'unsafe_guard')
+    with portable.lock_file(folder/(name+'.jsonl'), journal=True) as log:
+        fd = log.fileno()
         try:
-            fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            portable.lock(log, journal=True)
         except BlockingIOError:
             raise core.Problem('busy') from None
         log.seek(0)

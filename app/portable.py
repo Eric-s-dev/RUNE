@@ -148,3 +148,62 @@ def lock(file, journal=False):
         require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.getuid()
                 and not info.st_mode & 0o077, 'unsafe_guard')
     fcntl.flock(file.fileno(), fcntl.LOCK_EX|fcntl.LOCK_NB)
+
+
+def local_data(env):
+    from core import require
+    base = Path(env.get('LOCALAPPDATA', ''))
+    require(base.is_absolute() and base.is_dir(), 'local_app_data_required')
+    return base/'rune'
+
+
+def state_folder():
+    from core import require
+    if WINDOWS:
+        return local_data(os.environ)
+    home = Path(os.environ.get('HOME', ''))
+    require(home.is_absolute() and home.is_dir() and home.stat().st_mode & 0o222
+            and os.access(home, os.W_OK | os.X_OK), 'writable_home_required')
+    base = Path(os.environ.get('XDG_DATA_HOME', ''))
+    return (base if base.is_absolute() else home/'.local/share')/'rune'
+
+
+@contextmanager
+def stage(folder, prefix):
+    import tempfile
+    if not WINDOWS:
+        with tempfile.TemporaryDirectory(dir=folder, prefix=prefix) as tmp:
+            yield Path(tmp)
+        return
+    import secrets
+    import winfiles
+    with directory(folder) as base:
+        tmp = base/(prefix+secrets.token_hex(12))
+        with winfiles.protection(True) as sa:
+            winfiles.check(winfiles.make_directory(str(tmp), sa))
+        try:
+            with directory(tmp):
+                yield tmp
+        finally:
+            for entry in tmp.iterdir():
+                retry(entry.unlink)
+            retry(tmp.rmdir)
+
+
+def input_file(path):
+    if WINDOWS:
+        import winfiles
+        return winfiles.stream(path, 'rb', 'expected_regular_file', private=False)
+    return path.open('rb')
+
+
+def check_target(path):
+    if WINDOWS:
+        import winfiles
+        winfiles.local(path)
+
+
+def failure(exc):
+    if getattr(exc, 'winerror', None) in (32, 33):
+        return 'sheet_busy'
+    return 'invalid_input_or_storage'

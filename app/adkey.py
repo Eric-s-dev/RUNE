@@ -4,7 +4,7 @@ import hmac
 import os
 from pathlib import Path
 import secrets
-import stat
+import portable
 
 import core
 import ledger
@@ -21,16 +21,13 @@ def read(folder, *, create=False):
     try:
         if create:
             try:
-                with os.fdopen(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'wb') as f:
+                with portable.new_file(path) as f:
                     f.write(secrets.token_bytes(32))
                     f.flush()
                     os.fsync(f.fileno())
             except FileExistsError:
                 pass
-        with os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),'rb') as f:
-            info = os.fstat(f.fileno())
-            core.require(stat.S_ISREG(info.st_mode) and info.st_nlink==1 and
-                         stat.S_IMODE(info.st_mode)==0o600 and info.st_uid==os.getuid(),'unsafe_ad_key')
+        with portable.secret(path, 'unsafe_ad_key') as f:
             value = f.read(33)
             core.require(len(value)==32,'unsafe_ad_key')
             return value
@@ -77,5 +74,5 @@ def backup(saved,source,destination):
         secret = read(source)
         if known:
             verify(saved,secret)
-        with os.fdopen(os.open(destination/NAME,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'wb') as f:
+        with portable.new_file(destination/NAME) as f:
             f.write(secret)
