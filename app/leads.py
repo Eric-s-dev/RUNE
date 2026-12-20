@@ -59,6 +59,7 @@ ALIASES = {
     'permission':('permission consent consent_status processing_permission authorization contact_consent '
                   'consent_to_contact contact_permission opt_in agreed agree marketing_consent '
                   '授权状态 处理许可状态 是否授权 许可 处理许可 授权 是否同意 同意 处理授权 是否同意联系 同意联系 '
+                  '是否愿意被联系 是否愿意联系 是否愿意回访 是否愿意接受回访 可否回访 能否回访 可否联系 能否联系 '
                   '是否允许联系 允许联系 联系许可 联系授权 是否授权联系 是否同意接收营销信息 '
                   '개인정보수집동의 동의 동의여부 처리동의 개인정보처리동의 수신동의 수신동의여부 마케팅수신동의'),
 }
@@ -88,7 +89,8 @@ REVERSE_PERMISSION = re.compile(
 
 
 PERMISSION_HINT = re.compile(
-    r'同意|授权|授權|许可|許可|允许|接受联系|退订|撤回|拒绝|consent|permission|agree|optin|optout|'
+    r'愿意|願意|可否|能否|回访|回訪|接收|订阅|訂閱|subscrib|willing|원함|희망|'
+    r'同意|授权|授權|许可|許可|允许|接受联系|consent|permission|agree|optin|'
     r'authori[sz]|allowcontact|donotcontact|동의|수신|허용|철회')
 
 
@@ -207,9 +209,9 @@ def reference(value):
 
 STATEMENT = 'I verified permission for local review of every row in this batch.'
 STATES = {
-    'allowed':('allowed','yes','y','true','同意','已同意','允许','已授权','是','동의','허용','예'),
+    'allowed':('allowed','yes','y','true','愿意','可以','同意','已同意','允许','已授权','是','동의','허용','예'),
     'unknown':('','unknown','未知','不明','미확인'),
-    'declined':('declined','no','n','false','拒绝','否','不同意','未同意','未授权','不允许','거절','미동의','아니오'),
+    'declined':('declined','no','n','false','不愿意','不可以','拒绝','否','不同意','未同意','未授权','不允许','거절','미동의','아니오'),
     'withdrawn':('withdrawn','撤回','已撤回','철회'),
 }
 PERMISSIONS = {word:state for state,words in STATES.items() for word in words}

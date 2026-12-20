@@ -34,6 +34,23 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_willingness_and_callback_headers(self):
+        import leads
+        args = self.db,'sales','web','synthetic'
+        for header in ['是否愿意被联系','可否回访','能否回访']:
+            data = f'id,text,{header}\nA,GEO,愿意\nB,NEVER,不愿意\nC,GEO,可以\nD,NEVER,不可以'
+            batch = leads.Batch(data.encode('utf-8-sig'))
+            plan = batch.run(*args)
+            self.assertEqual(plan['filtered'],{'declined':2})
+            self.assertEqual(plan['would_add'],2)
+            self.assertNotIn('NEVER',str(vars(batch)))
+            with self.assertRaisesRegex(core.Problem,'invalid_permission'):
+                leads.Batch(f'id,text,{header}\nA,GEO,maybe'.encode('utf-8-sig'))
+        for header in ['愿意程度','可否咨询','能否咨询','回访情况','接收选项','订阅确认','Subscribed',
+                       'Willing to discuss','연락 원함','희망 사항']:
+            with self.assertRaisesRegex(core.Problem,'permission_column'):
+                leads.Batch(f'id,text,{header}\nA,GEO,N'.encode('utf-8-sig'))
+
     def test_reverse_permission_headers_stop_before_mapping(self):
         import leads
         for name in ['是否退订','是否拒绝回访','已撤回','勿扰','是否免打扰','不要联系我','不同意接收消息',
