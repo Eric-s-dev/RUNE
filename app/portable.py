@@ -1,0 +1,150 @@
+"""OS boundary for the offline tools. Keep Unix modes and lock semantics intact."""
+from contextlib import contextmanager, nullcontext
+import os
+from pathlib import Path
+import re
+import shlex
+import stat
+import sys
+import time
+
+WINDOWS = os.name == 'nt'
+
+
+def private_acl(user, owner, grants):
+    trusted = {user, 'S-1-5-18', 'S-1-5-32-544'}
+    return owner in trusted and user in grants and all(sid in trusted for sid in grants)
+
+
+def win_component(name):
+    stem = name.partition('.')[0].rstrip(' ')
+    return bool(name and not name.endswith((' ', '.')) and
+                not re.search(r'[<>:"/\\|?*\x00-\x1f]', name) and
+                not re.fullmatch(r'CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]', stem, re.I))
+
+
+def powershell(argv):
+    return '& ' + ' '.join("'" + arg.replace("'", "''") + "'" for arg in argv)
+
+
+def command(argv):
+    return powershell([sys.executable, *argv[1:]]) if WINDOWS else shlex.join(argv)
+
+
+def retry(operation, *args, **kwargs):
+    for attempt in range(5):
+        try:
+            return operation(*args, **kwargs)
+        except OSError as exc:
+            if not WINDOWS or attempt == 4 or getattr(exc, 'winerror', None) not in (5, 32, 33):
+                raise
+            time.sleep(0.025 * (attempt+1))
+
+
+def mkdir(folder):
+    if WINDOWS:
+        import winfiles
+        with winfiles.directory(folder, create=True):
+            return
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+
+def directory(folder):
+    if WINDOWS:
+        import winfiles
+        return winfiles.directory(folder)
+    return nullcontext()
+
+
+def private_directory(folder):
+    from core import require
+    if WINDOWS:
+        with directory(folder):
+            return
+    require(not folder.is_symlink() and folder.is_dir(), 'private_state_required')
+    metadata = folder.stat()
+    require(metadata.st_uid == os.getuid() and not metadata.st_mode & 0o077,
+            'private_state_required')
+
+
+def private_file(path, code):
+    from core import require
+    if WINDOWS:
+        import winfiles
+        with winfiles.checked(path, code):
+            return
+    info = path.lstat()
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.getuid()
+            and not info.st_mode & 0o077, code)
+
+
+def database(path, mode, **kwargs):
+    import sqlite3
+    if WINDOWS and mode != 'memory':
+        import winfiles
+        return winfiles.database(Path(path), mode, **kwargs)
+    memory = mode == 'memory'
+    target = ':memory:' if memory else Path(path).resolve().as_uri()+'?mode='+mode
+    return sqlite3.connect(target, uri=not memory, **kwargs)
+
+
+def new_file(path, exact=False):
+    if WINDOWS:
+        import winfiles
+        return winfiles.stream(path, 'wb', 'unsafe_output')
+    f = os.fdopen(os.open(path, os.O_WRONLY|os.O_CREAT|os.O_EXCL, 0o600), 'wb')
+    if exact:
+        try:
+            os.fchmod(f.fileno(), 0o600)
+        except BaseException:
+            f.close()
+            raise
+    return f
+
+
+@contextmanager
+def secret(path, code):
+    from core import require
+    if WINDOWS:
+        import winfiles
+        with winfiles.stream(path, 'rb', code) as f:
+            yield f
+        return
+    with os.fdopen(os.open(path, os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK), 'rb') as f:
+        info = os.fstat(f.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+                and info.st_nlink == 1 and stat.S_IMODE(info.st_mode) == 0o600, code)
+        yield f
+
+
+def lock_file(path, journal=False):
+    if WINDOWS:
+        import winfiles
+        return winfiles.stream(path, 'a+b', 'unsafe_guard')
+    flags = os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_NONBLOCK
+    if not journal:
+        return os.fdopen(os.open(path, flags, 0o600), 'rb')
+    parent = os.open(path.parent, os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        fd = os.open(path.name, flags|os.O_APPEND, 0o600, dir_fd=parent)
+    finally:
+        os.close(parent)
+    return os.fdopen(fd, 'a+b')
+
+
+def lock(file, journal=False):
+    if WINDOWS:
+        import msvcrt
+        file.seek(0)
+        try:
+            msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+        except PermissionError:
+            raise BlockingIOError from None
+        return
+    import fcntl
+    from core import require
+    if journal:
+        info = os.fstat(file.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.getuid()
+                and not info.st_mode & 0o077, 'unsafe_guard')
+    fcntl.flock(file.fileno(), fcntl.LOCK_EX|fcntl.LOCK_NB)
