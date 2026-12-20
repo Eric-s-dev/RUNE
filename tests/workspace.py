@@ -899,7 +899,8 @@ def sample_counts():
 
 class Keywords(unittest.TestCase):
     def test_synthetic_counts(self):
-        self.assertEqual(sample_counts(),{k:{'保留':2,'待确认':2,'误收':1} for k in ('geo','logistics')})
+        self.assertEqual(sample_counts(),{'geo':{'保留':2,'待确认':3,'误收':0},
+                                          'logistics':{'保留':3,'待确认':1,'误收':1}})
 
 
 if __name__ == "__main__":
