@@ -61,8 +61,7 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t):
     for ident,info in graph.info.items():
         if info.get('follow') not in (None,'waiting'):
             contacted[graph.root(ident)] = info
-    if known:
-        core.check_intake_links(db,task)
+    checked = []
     advice_rows = ledger.exists(db,'assessments')
     follows = ledger.exists(db,'followups')
     held = {r[0] for r in db.execute('SELECT ref FROM intake_holds WHERE task=?',(task,))} if known else set()
@@ -113,6 +112,7 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t):
                         reason = 'contact_changed'
                     elif seal['other']!=current['other']:
                         reason = 'changed'
+                    checked.append(ident)
                     follow = None
                     if status=='approved':
                         history = db.execute('SELECT current FROM history WHERE lead=? ORDER BY rowid DESC LIMIT 1',(ident,)).fetchone()
@@ -144,6 +144,8 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t):
                                          ' · '.join(t[key] for key in basis),t.get(reason,'')])
         if reason:
             reported.setdefault(reason,[]).append(number)
+    for start in range(0,len(checked),400):
+        core.check_intake_links(db,task,checked[start:start+400])
     for index,(group,prior,n) in enumerate(annotations,1):
         positions = output_rows[group]
         label = ''

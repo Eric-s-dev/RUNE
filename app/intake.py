@@ -275,9 +275,10 @@ def _apply(db, task, source, basis, prepared, affected, pending, summary):
     for digest,reason in pending:
         db.execute('INSERT INTO intake_holds VALUES(?,?,?,?)', (task,digest,when,reason))
     _hide(db,task,affected,when,'intake_hold')
+    if prepared:
+        outcome = core._insert(db,task,[row for row,_ in prepared],'intake:'+source,basis)
+        require(outcome['added']==len(prepared),'plan_changed')
     for assessed,ref in prepared:
-        outcome = core._insert(db,task,[assessed],'intake:'+source,basis)
-        require(outcome['added'] == 1, 'plan_changed')
         linked = db.execute("""INSERT INTO intake_keys(lead,task,ref)
                             SELECT id,task,? FROM leads WHERE task=? AND fingerprint=?""",
                             (ref,task,assessed[2]))
@@ -459,6 +460,10 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         require(expected == plan, 'plan_changed')
         require(not pending or confirm_holds, 'confirm_holds_required')
         require(not statement or confirm_batch,'confirm_batch_required')
+        # The lock may have taken time. Recheck the desk ticket on this connection
+        # after BEGIN IMMEDIATE and plan evaluation, before any DDL or mutation.
+        if before_write is not None:
+            before_write()
         counts.pop('sheet',None)
         counts['added'] = counts.pop('would_add')
         counts['hidden'] = counts.pop('would_hide')
@@ -472,10 +477,6 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                 summary['not_permission'] = batch.sheet['not_permission']
             if statement:
                 summary.update(permission='confirmed',confirmation=dict(statement=statement))
-        # The lock may have taken time. Recheck the desk ticket on this connection
-        # after BEGIN IMMEDIATE and plan evaluation, before any DDL or mutation.
-        if before_write is not None:
-            before_write()
         if batch.sheet and batch.key_check:
             import adkey
             adkey.bind(db,batch.key_check)

@@ -309,6 +309,16 @@ class Customers:
             # copies need the whole task, including links via other accounts.
             selected = ''
             args = [task]+params
+            if batch and len(batch.rows)<=800:
+                subset = set()
+                for table,column,values in [
+                    ('intake_keys','ref',[core.digest([task,source,r['source_id']]) for _,r in batch.rows]),
+                    ('ad_people','token',[v for tokens in batch.people.values() for _,v in tokens])]:
+                    for i in range(0,len(values),400):
+                        group = values[i:i+400]
+                        slots = ','.join('?' for _ in group)
+                        subset.update(r[0] for r in db.execute(
+                            f'SELECT lead FROM {table} WHERE task=? AND {column} IN ({slots})',[task]+group))
             if subset is not None:
                 seen = set()
                 todo = set(subset)
@@ -317,20 +327,22 @@ class Customers:
                     seen.update(ids)
                     todo.difference_update(ids)
                     slots = ','.join('?' for _ in ids)
-                    peers = db.execute(f"""SELECT DISTINCT b.lead FROM ad_people a JOIN ad_people b
+                    peers = db.execute(f"""SELECT DISTINCT b.lead FROM ad_people a INDEXED BY sqlite_autoindex_ad_people_1 CROSS JOIN ad_people b
                         ON b.task=a.task AND b.token=a.token WHERE a.task=? AND a.lead IN ({slots})""",[task]+ids)
                     todo.update(r[0] for r in peers if r[0] not in seen)
-                    if len(seen)+len(todo)>400:
+                    if len(seen)+len(todo)>900:
                         seen.clear()
                         break
+                if not subset:
+                    selected = ' AND 0'
                 if seen:
-                    selected = ' AND l.id IN ('+','.join('?' for _ in seen)+')'
+                    selected = ' AND k.lead IN ('+','.join('?' for _ in seen)+')'
                     args.extend(seen)
             follow = ledger.exists(db,'followups')
             join = ' LEFT JOIN followups f ON f.lead=l.id ' if follow else ''
             field = 'f.status' if follow else 'NULL'
             rows = db.execute(f"""SELECT l.id,k.ref,l.status,{field},p.role,p.token
-                FROM intake_keys k JOIN leads l ON k.lead=l.id
+                FROM intake_keys k NOT INDEXED CROSS JOIN leads l ON k.lead=l.id
                 LEFT JOIN ad_people p ON p.lead=l.id {join}
                 WHERE k.task=? AND l.status!='withheld'"""+scope+selected,args)
             for ident,key,status,outcome,role,token in rows:
@@ -351,6 +363,7 @@ class Customers:
                 if state in ('declined','withdrawn') or n in batch.stops:
                     self.denied[key] = -n
         self.groups,self.blocks = defaultdict(list),{}
+        self.summaries = {}
         for node,key in self.keys.items():
             group = self.root(node)
             self.groups[group].append(node)
@@ -391,19 +404,26 @@ class Customers:
                 item['refusal_row'] = -trigger+self.batch.sheet['header_row']
             else:
                 item['refusal_lead'] = trigger
-        members = self.groups[group]
-        others = [x for x in members if x>0 and self.keys[x]!=self.keys[node]]
+        if group not in self.summaries:
+            members = self.groups[group]
+            seen = set()
+            related,positions = [],[]
+            for x in sorted(members,key=lambda x:(x<0,abs(x))):
+                if self.keys[x] in seen:
+                    continue
+                seen.add(self.keys[x])
+                (related if x>0 else positions).append(x)
+            self.summaries[group] = related[:31],positions[:31],len(seen)
+        related,positions,count = self.summaries[group]
+        others = [self.info[x] for x in related if self.keys[x]!=self.keys[node]]
         if others:
-            item['related'] = [self.info[x] for x in sorted(others)[:30]]
+            item['related'] = others[:30]
         if node<0:
-            positions = [x for x in members if x<0 and self.keys[x]!=self.keys[node] and
-                         not any(y>0 for y in self.owners[self.keys[x]])]
-            if positions:
-                item['related_rows'] = sorted(self.batch.sheet['header_row']-x for x in positions)[:30]
-        if len(members)>1:
-            count = len({self.keys[x] for x in members})
-            if count>1:
-                item['customer_count'] = count
+            numbers = [self.batch.sheet['header_row']-x for x in positions if self.keys[x]!=self.keys[node]]
+            if numbers:
+                item['related_rows'] = numbers[:30]
+        if count>1:
+            item['customer_count'] = count
         if any(any(self.root(x)!=group for x in self.shared[token]) for token in self.weak[node]):
             item['possible_customer'] = True
 

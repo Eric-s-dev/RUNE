@@ -290,7 +290,7 @@ def table(t, params, result, writable):
         signals = tags(terms,2)
         if item['matches'].get('promotion'):
             signals = f'<small>{t["promotion"]}</small>'+tags(item['matches']['promotion'],2)
-        source = h(item['platform'])+customer(t,item,params['ui'])
+        source = h(item['platform'])+customer(t,item,params.get('ui','zh'))
         if item.get('source_id'):
             ref = item['source_id']
             if ref.startswith('ad-') and len(ref)==27:

@@ -183,6 +183,51 @@ no more discounts
             self.assertNotIn('related',item)
             self.assertEqual(bool(item.get('possible_customer')),i<7)
 
+    def test_requeue_and_stale(self):
+        import assessment
+        self.apply(self.sheet('id,text\na,招聘\nb,hi'))
+        self.assertEqual(core.get(self.db,'sales',1)['status'],'unmatched')
+        assessment.save(self.db,'sales',[dict(id=1,category='seller',reason='check',expected=0)])
+        day = self.sheet('id,text\na,想要报价\nb,招聘')
+        def confirm(plan):
+            day.run(*self.args,expected=plan['plan_id'],confirm_batch=True,confirm_updates=True)
+        stale = day.run(*self.args)
+        core.review(self.db,'sales',[2],'approved')
+        with self.assertRaisesRegex(core.Problem,'plan_changed'):
+            confirm(stale)
+        p = day.run(*self.args)
+        confirm(p)
+        with self.assertRaisesRegex(core.Problem,'plan_changed'):
+            confirm(p)
+        item = core.get(self.db,'sales',1)
+        self.assertEqual(item['status'],'pending')
+        self.assertTrue(item['assessment']['before_update'])
+        self.assertEqual(core.search(self.db,'sales',updated='yes')['items'][0]['id'],2)
+        self.assertEqual(core.get(self.db,'sales',2)['status'],'approved')
+
+    def test_linked_copy_and_minute(self):
+        import follow,sheets,tempfile,writeback
+        data = '手机号,创建时间,备注\n13810100001,2026-01-01 11:23:45,询价\n13810100001,2026-01-02 11:24:33,询价'
+        self.apply(self.sheet(data))
+        core.review(self.db,'sales',[1,2],'approved')
+        with tempfile.TemporaryDirectory() as d:
+            def copy(raw,waiting=False):
+                path = Path(d)/'calls.xlsx'
+                report = writeback.run(self.db,'sales','ads',raw.encode('utf-8-sig'),path,waiting_only=waiting)
+                if path.exists():
+                    result = sheets.read(path.read_bytes())[0]
+                    path.unlink()
+                    return result
+                return report
+            today = data.replace(':45,',',').replace(':33,',',')
+            self.assertIn('同一客户，另见第 3 行',copy(today))
+            follow.save(self.db,'sales',[dict(id=1,status='contacted',expected=0)])
+            self.assertIn('线索 #1 联系过',copy(today))
+            self.assertEqual(copy(today,True)['rows']['customer_contacted'],[3])
+            self.assertEqual(copy(today.replace('询价','请勿联系',1))['written'],0)
+            self.apply(self.sheet(today.replace('询价','请勿联系',1)))
+            self.assertEqual(copy(data)['written'],0)
+
     def test_page_transactions(self):
         import queue_review as review
         self.apply(leads.Batch(b'id,text\na,hello\nb,hello\nc,hello'))

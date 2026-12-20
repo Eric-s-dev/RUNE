@@ -1581,6 +1581,44 @@ class Web(unittest.TestCase):
             self.assertIn('#3 · 缺少创建时间',body)
             self.assertIn('跳过 1 行',body)
 
+    def test_daily_change(self):
+        from html import unescape
+        import sheets
+        rows = [['id','手机号','备注','线索标签','留言','许可'],['A','13820260001','本人','','询价','是'],
+                ['B','13820260002','记录','','hello','是'],['C','13820260003','','','报价','是']]
+        def send(path,**opts):
+            return self.request('/intake-'+path,self.sheet_upload(sheets.write(rows),**opts))
+        send('preview')
+        self.request('/intake-apply',dict(ticket=self.session.pending['ticket']))
+        for i in range(1,4):
+            self.request('/review',dict(ids=str(i),status='approved',expected='pending'))
+        first = self.path.with_name('day1.xlsx')
+        send('writeback',output=str(first))
+        self.assertTrue(first.exists())
+        page = self.request('/?id=1')
+        queue = unescape(re.search('name="queue" value="([^"]+)"',page)[1])
+        self.request('/follow',dict(ids='1:0',status='contacted',queue=queue,note='later'))
+        rows[1][2]='老板 要报价'
+        rows[2][3]='客户要求不要再联系'
+        rows[3][1]='13820260004'
+        rows.append(['D','13820260001','新','','问价','是'])
+        page=send('preview')
+        self.assertIn('name="confirm_updates" value="yes" checked',page)
+        self.assertIn('本人 → 老板 要报价',page)
+        self.assertIn('同一客户',page)
+        self.assertIn('不要再联系',page)
+        self.assertNotIn('1382026',page+str(vars(self.session.pending['batch'])))
+        self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],confirm_updates='yes'))
+        self.request('/review',dict(ids='4',status='approved',expected='pending'))
+        self.assertIn('审核后有更新',self.request('/?updated=yes&ui=zh'))
+        second = self.path.with_name('day2.xlsx')
+        result=send('writeback',output=str(second),allrows='waiting')
+        self.assertNotIn('1382026',result)
+        self.assertNotIn('联系方式与导入时不同',result)
+        self.assertIn('同一客户已跟进',result)
+        self.assertEqual(sheets.read(second.read_bytes())[0].count('1382026'),1)
+        self.assertIn('13820260004',sheets.read(second.read_bytes())[0])
+
     def test_workbook_return(self):
         import sheets
         output = self.path.with_name('calls.xlsx')
@@ -1667,7 +1705,7 @@ class Web(unittest.TestCase):
         self.request('/intake-apply',dict(ticket,confirm_holds='yes'))
         self.assertEqual([x['source_id'] for x in json.loads(self.request('/export?status=approved'))['items']],['xs001'])
         for data,term in [(b'id,text,message\n1,a,b','message'),(b'PK\x03\x04','CSV UTF-8'),
-                          (b'id,text\n'+b'1,a\n'*503,'503'),(b'id,text\n13800000000,a','phone')]:
+                          (b'id,text\n'+b'1,a\n'*5003,'5003'),(b'id,text\n13800000000,a','phone')]:
             page = self.request('/intake-preview',form(data),status=400)
             self.assertIn(term,page)
             self.assertNotIn('13800000000',page)
