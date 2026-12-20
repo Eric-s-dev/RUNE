@@ -21,7 +21,7 @@ python3 -I -S -B run.py --state "${LEAD_DIR:?}" create leads geo
 python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake leads examples/leads.csv --lead-sheet --source ads --basis synthetic
 ```
 
-检查 `examples/leads.csv` 的预览。UTF-8，输入 4 行，新增 3（含待确认 1），重复 1，过滤 0。忽略昵称、手机号、微信号 3 列。第 1 行替换了联系方式，第 1–3 行缺时区，跳过时间。无许可列，尚未入库。复制 `plan_id` 的 64 位值，去掉引号。先单独运行下一段首行，粘贴该值并回车，再运行余下三行。
+检查 `examples/leads.csv` 的预览。UTF-8，输入 5 行，另忽略末尾空行 1 行。新增 3（含待确认 1），重复 1，过滤 1（第 5 行无留言）。忽略昵称、手机号、微信号 3 列。第 1 行替换了联系方式，第 1–3 行缺时区，跳过时间。无许可列，尚未入库。复制 `plan_id` 的 64 位值，去掉引号。先单独运行下一段首行，粘贴该值并回车，再运行余下三行。
 
 <!-- example: leadConfirm -->
 ```sh
@@ -31,7 +31,7 @@ python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake leads examples/leads.csv 
 python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake-log leads
 ```
 
-确认后新增 3，再预览新增 0、重复 4。日志 1 批，含确认声明和 UTC 时间。也可在下方本机文件工作台展开「广告线索表」，选同一样例、留空偏移、预览并勾选确认。该工作台练习启用 `--discard-unmatched`，首次新增 2、重复 1、过滤 1。取消或关闭工作台可放弃预览。
+确认后新增 3，再预览新增 0、重复 4、过滤 1。日志 1 批，含确认声明和 UTC 时间。也可在下方本机文件工作台展开「广告线索表」，选同一样例、留空偏移、预览并勾选确认。该工作台练习启用 `--discard-unmatched`，首次新增 2、重复 1、过滤 2（未命中和无留言各 1）。取消或关闭工作台可放弃预览。
 
 - 仅在 `--lead-sheet` 下自动识别 CSV/TSV，最多 1 MiB、500 行、128 列。支持 UTF-8、GB18030、带 BOM 的 UTF-16。编码不确定或 Excel、HTML 文件请另存为带 BOM 的 CSV UTF-8。超限时保留表头拆分，先处理撤回。无时区的时间需提供 `--utc-offset=+09:00` 等真实偏移。文件、映射、偏移等变化须重新预览。
 - 自动对应 `source_id`、`text`、`context`、`region`、`language`、`published`、`permission`。前两列必有。缺列或候选冲突时，按报错中的实际表头写 UTF-8 映射文件，例如 `{"text":"咨询原文"}`，用 `--mapping` 指定。相同列名先改名。列名会显示，请勿含个人资料。身份和联系列禁止映射。核对忽略列，尤其是自定义许可列。

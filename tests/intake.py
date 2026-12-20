@@ -218,13 +218,17 @@ class Intake(unittest.TestCase):
         import leads
         db = self.db
         core.create(db,'practice',core.task_config(PROFILES,'geo'))
-        batch = leads.Batch((ROOT/'examples/leads.csv').read_bytes())
+        data = (ROOT/'examples/leads.csv').read_bytes()
+        self.assertTrue(data.replace(b'\r\n',b'\n').endswith(b'\n\n'))
+        batch = leads.Batch(data)
         args = db,'practice','ads','synthetic'
         plan = batch.run(*args)
         self.assertIn('time_notice',plan['sheet'])
         self.assertIn('redaction_notice',plan['sheet'])
         self.assertEqual((plan['received'],plan['would_add'],plan['unmatched'],plan['duplicates'],
-                          plan['filtered'],plan['redacted']),(4,3,1,1,{},1))
+                          plan['filtered'],plan['redacted']),(5,3,1,1,{'missing_text':1},1))
+        self.assertEqual(plan['sheet']['missing_text_rows'],[5])
+        self.assertEqual(plan['sheet']['blank_rows'],1)
         self.assertEqual(plan['sheet']['dropped'],['昵称','手机号','微信号'])
         batch.run(*args,expected=plan['plan_id'],confirm_batch=True)
         self.assertEqual(batch.run(*args)['duplicates'],4)

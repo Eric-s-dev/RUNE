@@ -21,7 +21,7 @@ python3 -I -S -B run.py --state "${LEAD_DIR:?}" create leads geo
 python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake leads examples/leads.csv --lead-sheet --source ads --basis synthetic
 ```
 
-Check the `examples/leads.csv` preview. UTF-8, 4 rows, 3 additions including 1 unmatched, 1 duplicate, 0 filtered. Nickname, mobile and WeChat columns are dropped. Row 1 has a redaction. Rows 1–3 lack offsets, so their timestamps are omitted. No permission column. Nothing saved yet. Copy the 64 characters of `plan_id` without quotes. Run just the first line below, paste the value and press Enter. Then run the remaining three lines.
+Check the `examples/leads.csv` preview. UTF-8, 5 rows plus 1 ignored trailing blank, 3 additions including 1 unmatched, 1 duplicate, 1 filtered (no message on row 5). Nickname, mobile and WeChat columns are dropped. Row 1 has a redaction. Rows 1–3 lack offsets, so their timestamps are omitted. No permission column. Nothing saved yet. Copy the 64 characters of `plan_id` without quotes. Run just the first line below, paste the value and press Enter. Then run the remaining three lines.
 
 <!-- example: leadConfirm -->
 ```sh
@@ -31,7 +31,7 @@ python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake leads examples/leads.csv 
 python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake-log leads
 ```
 
-Expect 3 saved, then 0 new and 4 duplicates on replay. One log entry records the statement and UTC time. Alternatively open Lead sheet in the local file desk below, choose the sample, leave the offset blank, preview and confirm. That desk exercise uses `--discard-unmatched`, so expect 2 additions, 1 duplicate and 1 filtered. Cancel or close the desk to abandon the preview.
+Expect 3 saved, then 0 new, 4 duplicates and 1 filtered on replay. One log entry records the statement and UTC time. Alternatively open Lead sheet in the local file desk below, choose the sample, leave the offset blank, preview and confirm. That desk exercise uses `--discard-unmatched`, so expect 2 additions, 1 duplicate and 2 filtered (one unmatched and one without a message). Cancel or close the desk to abandon the preview.
 
 - Only `--lead-sheet` detects CSV/TSV automatically. Limit 1 MiB, 500 rows, 128 columns. Use UTF-8, GB18030 or UTF-16 with BOM. For ambiguous encodings, Excel or HTML, save as CSV UTF-8 with BOM. Split larger batches with headers and process withdrawals first. For local times supply the actual offset such as `--utc-offset=+09:00`. Preview again after changing the file, mapping or offset.
 - Auto-detected fields are `source_id`, `text`, `context`, `region`, `language`, `published`, `permission`. The first two are required. For missing or competing headers, use the reported names in a UTF-8 file such as `{"text":"咨询原文"}` and pass it with `--mapping`. Rename identical headers first. Keep displayed headers free of personal data. Identity and contact columns cannot be mapped. Check dropped columns for custom permission fields.

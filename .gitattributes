@@ -1,2 +1,4 @@
 /LICENSE text eol=lf
 /NOTICE text eol=lf
+# The lead-sheet regression fixture ends with an intentional empty CSV record.
+/examples/leads.csv text eol=lf whitespace=-blank-at-eof
