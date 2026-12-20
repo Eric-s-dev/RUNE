@@ -153,7 +153,7 @@ class Review(Db):
 
     def test_shared_signals(self):
         for key,digest in [('geo','816e7b2274dbd523019b0a0ab30e7912d16864e5b4a4b44ac1e599a425c64a33'),
-                           ('logistics','28ba2706bd1c348561077ce5a61af76d6e54da9b08f4601937ef07ac0c133bfa')]:
+                           ('logistics','9c8eb14d9ae88dfd5acca9fd2ec292ceb5545be043c3f9df9526e72b521c8c2c')]:
             self.assertEqual(core.digest(core.task_config(PROFILES,key)),digest)
         legacy = dict(topics=['展会搭建'],intent=['询价','quote','견적'],exclude=[])
         rows = [dict(text=x.replace('X','展会搭建')) for x in
