@@ -22,14 +22,27 @@ def decode(data):
             break
     else:
         choices = [('utf-8','UTF-8'),('gb18030','GB18030')]
+    candidates = {}
     for codec,label in choices:
         try:
             raw = data.decode(codec)
         except UnicodeDecodeError:
             continue
         require(not re.search(r'[\x00\ufffd]|^\s*<',raw),'save_csv_utf8')
-        return raw,label
-    raise Problem('save_csv_utf8')
+        candidates.setdefault(raw,label)
+    require(candidates,'save_csv_utf8')
+    if len(candidates)>1:
+        # Both strict codecs accepted the bytes but disagree on the text.
+        # Only recognized headers can disambiguate. Never infer from messages.
+        scores = {}
+        for raw in candidates:
+            header = re.split(r'[,\t]',raw.split('\n',1)[0])
+            scores[raw] = sum(key(n) in HEADER_KEYS for n in header)
+        require(len(set(scores.values()))>1,'save_csv_utf8')
+        raw = max(scores,key=scores.get)
+    else:
+        raw = next(iter(candidates))
+    return raw,candidates[raw]
 
 
 def key(name):
@@ -43,15 +56,16 @@ ALIASES = {
     'region':'region area city province country 地区 区域 国家 省份 城市 지역 국가 도시',
     'language':'language lang locale 语言 语种 언어',
     'published':'published created_at create_time submitted_at timestamp date time 创建时间 提交时间 发布时间 时间 留资时间 생성시간 생성일시 제출시간 등록일시 작성일시',
-    'permission':'permission consent processing_permission authorization 许可 处理许可 授权 是否同意 同意 处理授权 동의 동의여부 처리동의 개인정보처리동의',
+    'permission':'permission consent consent_status processing_permission authorization 授权状态 处理许可状态 是否授权 개인정보수집동의 许可 处理许可 授权 是否同意 同意 处理授权 동의 동의여부 처리동의 개인정보처리동의',
 }
 KEYS = {field:{key(s) for s in words.split()} for field,words in ALIASES.items()}
 
 
+HEADER_KEYS = set().union(*KEYS.values())
 PRIVATE = re.compile(
     r'手机|电话|座机|联系|微信|微讯|微号|邮箱|邮件|电邮|姓名|名字|昵称|称呼|称谓|地址|住址|街道|邮编|'
-    r'证件|身份证|护照|账号|帐号|用户id|客户id|个人id|用户名称|性别|生日|出生|银行卡|'
-    r'phone|mobile|cellular|contact|wechat|weixin|wx|vx|qq|email|mailbox|name|address|street|'
+    r'证件|身份证|护照|账号|帐号|用户id|客户id|个人id|用户名称|客户名称|客户名|联系人|账户|用户昵称|姓名|姓名拼音|真实名|性别|生日|出生|银行卡|'
+    r'phone|mobile|telnumber|telphone|telephone|eaddress|nickname|mailaddress|birthdate|userhandle|cellular|contact|wechat|weixin|wx|vx|qq|email|mailbox|name|address|street|'
     r'passport|identity|nationalid|idcard|userid|customerid|openid|unionid|account|handle|'
     r'whatsapp|kakao|telegram|gender|birth|postal|zipcode|socialsecurity|'
     r'휴대|핸드폰|전화|연락|이메일|메일|이름|성명|닉네임|고객명|신청자명|주소|우편번호|'

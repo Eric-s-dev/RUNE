@@ -34,6 +34,21 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_sheet_ambiguous_bytes_and_permissions(self):
+        import leads
+        ambiguous = 'id,message\n1,é'.encode()
+        with self.assertRaisesRegex(core.Problem,'save_csv_utf8'):
+            leads.decode(ambiguous)
+        self.assertEqual(leads.decode(b'\xef\xbb\xbf'+ambiguous)[0],ambiguous.decode())
+        with self.assertRaisesRegex(core.Problem,'choose_headers'):
+            leads.Batch(b'id,message,consent,permission\n1,GEO quote,no,yes')
+        with self.assertRaisesRegex(core.Problem,'private_column'):
+            leads.columns(['id','message','客户名称'],{'region':'客户名称'})
+        with self.assertRaisesRegex(core.Problem,'private_column'):
+            leads.columns(['id','message','联系电话（备用）'],{'text':'联系电话（备用）'})
+        for extra in ['授权状态','处理许可状态','是否授权','Consent status','개인정보 수집 동의']:
+            self.assertEqual(leads.columns(['id','message',extra])['permission'],extra)
+
     def test_sheet_example(self):
         import leads
         db = self.db

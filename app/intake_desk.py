@@ -111,7 +111,7 @@ class Session:
                 require(isinstance(mapping,dict), 'invalid_mapping')
             payload = fields['upload'] or fields['pasted']
             if sheet:
-                data = payload if isinstance(payload,bytes) else payload.encode('utf-8')
+                data = payload if isinstance(payload,bytes) else payload.encode('utf-8-sig')
                 batch = leads.Batch(data,mapping=mapping,offset=fields['offset'] or None)
             else:
                 if isinstance(payload,bytes):
