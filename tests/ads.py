@@ -132,6 +132,30 @@ no more discounts
         with self.assertRaisesRegex(core.Problem,'ambiguous_minute'):
             self.sheet(raw+',hi').run(*self.args)
 
+    def test_customer_guard(self):
+        import writeback, tempfile, mcp
+        head = 'id,手机号,备注,线索标签\n'
+        data = head+'a,+86 138-1000-0001,,\nb,13810000001,,'
+        self.apply(self.sheet(data))
+        core.review(self.db,'sales',[1,2],'approved')
+        changed = data.replace('0001,,','0001,请不要再打电话,',1)
+        with tempfile.TemporaryDirectory() as d:
+            def copy(s):
+                return writeback.run(self.db,'sales','ads',s.encode('utf-8-sig'),Path(d)/'copy.xlsx')
+            self.assertEqual(copy(changed)['written'],0)
+            self.apply(self.sheet(changed))
+            self.assertEqual(core.get(self.db,'sales',1)['status'],'rejected')
+            self.assertEqual(copy(data)['written'],0)
+            with self.assertRaisesRegex(core.Problem,'local_operator_required'):
+                mcp.Server(self.db,'sales',writable=True).invoke('review',dict(id=1,status='approved',expected='rejected'))
+            self.db.via='library'
+            core.review(self.db,'sales',[1],'approved',expected='rejected')
+            self.assertEqual(copy(data)['written'],2)
+            (Path(d)/'copy.xlsx').unlink()
+            p = self.apply(self.sheet(head+'a,13810000001,,拒绝联系'))
+            self.assertEqual(p['approved_to_hide'],1)
+            self.assertEqual(copy(data)['written'],0)
+
     def test_large_ads(self):
         self.assertEqual(len(leads.Batch(b'id,text\n'+b'a,hi\n'*5000).rows),5000)
 

@@ -1,5 +1,14 @@
 """Operator guidance for in-memory ad spreadsheets."""
 TEXT = {
+    'customer_link': ('同一客户','Same customer','동일 고객'),
+    'staff_refusal': ('客服备注或标签拒绝联系','Refusal in staff notes or tags','메모 또는 태그에서 연락 거부'),
+    'customer_refusal': ('同一客户已拒绝联系','Customer declined contact','동일 고객 연락 거부'),
+    'customer_contacted': ('同一客户已跟进','Customer already followed up','이미 연락한 고객'),
+    'same_row': ('同一客户，另见第 {n} 行','Same customer, see row {n}','동일 고객, {n}행 참고'),
+    'same_lead': ('同一客户，另见线索 #{id}','Same customer, see #{id}','동일 고객, #{id} 참고'),
+    'seen_customer': ('该客户已在线索 #{id} 联系过（{status}）','Already contacted on #{id} ({status})','#{id}에서 이미 연락함 ({status})'),
+    'possible_customer': ('可能是同一客户','Possible match','동일 고객일 수 있음'),
+    'ambiguous_minute': ('同一分钟有多条线索，请带秒或线索编号重新导出。','Multiple records in one minute. Export seconds or lead IDs.','같은 분에 여러 건이 있습니다. 초 또는 리드 번호를 포함해 다시 내보내세요.'),
     'split_ads': ('共 {received} 行。按日期分段下载，每份最多 5000 行，先处理拒绝。','{received} rows. Download by date in groups of up to 5000 rows. Process refusals first.','총 {received}행. 날짜별로 최대 5000행씩 내려받고 거부 건부터 처리하세요.'),
     'choose_sheet': ('选择工作表，再次拖入原文件','Select a worksheet and drop the original file again','시트를 선택하고 원본 파일을 다시 끌어 놓으세요'),
     'worksheet': ('工作表','Worksheet','시트'),
