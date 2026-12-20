@@ -40,6 +40,17 @@ function inspect(kind, language) {
         button('[data-sample=inquiries]');
         button('[data-sample=withdrawals]');
       }
+    } else if (kind === 'intake-picker') {
+      const pick=find('.sheet form');
+      fit(pick,'picker');
+      check(!pick.checkValidity(),'require choices');
+      for (const name of ['mapid','maptext','decision0']) {
+        const select=find('select[name='+name+']');
+        check(select && select.required && select.options.length>1,'choose '+name);
+        select.selectedIndex=1;
+      }
+      check(pick.checkValidity(),'choices selected');
+      button('.sheet button');
     } else if (kind === 'intake-file') {
       const form=find('.panel > .file-form');
       check(form && form.enctype==='multipart/form-data' && !form.checkValidity(),'file gate');

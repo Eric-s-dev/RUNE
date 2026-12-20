@@ -919,6 +919,10 @@ class Native(unittest.TestCase):
                 pages.append(dict(kind='intake-'+kind,language=ui,html=body.replace('<head>','<head>'+policy)))
             add('start')
             add('file',upload)
+            with self.assertRaises(core.Problem) as err:
+                upload.preview(dict(fmt='leads',offset='+09:00',mapping='',pasted='',
+                                    upload=('序号,需求,手机号,'+'长'*70+'许可\na,GEO,13800000000,N').encode('utf-8-sig')))
+            add('picker',upload,error=err.exception)
             upload.preview(dict(fmt='leads',offset='',mapping='',pasted='',
                                 upload=(ROOT/'examples/leads.csv').read_bytes()))
             add('review',upload)
@@ -935,7 +939,7 @@ class Native(unittest.TestCase):
                     text=True,input=json.dumps(pages),capture_output=True,timeout=45)
             self.assertEqual(p.returncode,0,p.stderr[:180])
             result=json.loads(p.stdout)
-            self.assertEqual(result['checks'],63)
+            self.assertEqual(result['checks'],72)
             self.assertFalse(result['issues'],result['issues'][:4])
 
     @unittest.skipUnless(sys.platform=='darwin' and Path('/usr/bin/osascript').is_file(),
@@ -981,6 +985,8 @@ class Web(unittest.TestCase):
             form = self.form(fmt='leads',upload=raw,ui='zh',**choices)
             form = form.replace(b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n')
             return self.request('/intake-preview',form,status=status)
+        cp949 = upload(400,raw='번호,문의내용\n1,GEO'.encode('cp949'))
+        self.assertLess(cp949.index('CSV UTF-8'),cp949.index('<select name="mapid"'))
         page = upload(400)
         self.assertIn('CSV UTF-8',page)
         self.assertIn('重新选择文件',page)
@@ -988,6 +994,9 @@ class Web(unittest.TestCase):
             self.assertNotIn(term,page)
         for control in ['mapid','maptext','decision0']:
             self.assertIn('<select name="'+control+'"',page)
+        known = upload(400,raw='id,message,是否同意联系,授权日期\n1,GEO,N,Y'.encode('utf-8-sig'))
+        self.assertNotIn('ignore:是否同意联系',known)
+        self.assertIn('ignore:授权日期',known)
         choices = dict(mapid='序号',maptext='需求')
         page = upload(**choices,decision0='use:授权日期')
         self.assertIn('许可 ← 授权日期',page)

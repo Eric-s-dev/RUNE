@@ -26,9 +26,9 @@ TEXT = {
     'pick_again': ('缺少对应列或有多个候选。请从表头中选择，再重新选择文件或粘贴表格并预览。',
                    'A column is missing or ambiguous. Choose from the headers, then reselect the file or paste the table and preview again.',
                    '맞는 열이 없거나 후보가 여러 개입니다. 머리글을 선택하고 파일을 다시 고르거나 표를 붙여 넣어 미리보세요.'),
-    'pick_permission': ('请选择这一列的用途','Choose the purpose of this column','열의 용도를 선택하세요'),
+    'pick_permission': ('请选择这一列的用途','Choose its purpose','열의 용도를 선택하세요'),
     'use_permission': ('按这一列逐行判断许可','Use for row permissions','이 열로 행별 허가 판단'),
-    'ignore_permission': ('我确认这不是许可列','I confirm this is not a permission column','허가 열이 아님을 확인합니다'),
+    'ignore_permission': ('我确认这不是许可列','Not a permission column','허가 열이 아님을 확인합니다'),
     'leads': ('广告线索表','Lead sheet','광고 리드 표'),
     'lead_help': ('仅上传可在本机处理的 CSV 或 TSV。自动忽略联系方式列。先预览再确认许可。',
                   'Choose CSV or TSV you may process locally. Contact columns are dropped. Check permission after preview.',
@@ -365,9 +365,13 @@ def _pick_headers(t,details,csrf,back):
             controls += (f'<label>{t["lead_"+field]}<select name="{name}" required>'
                          f'<option value="">{t["pick_column"]}</option>{choices}</select></label>')
     if 'permission' in fields:
+        known = [n for n in possible if leads.key(n) in leads.KEYS['permission']]
         for i,header in enumerate(possible):
             title = h(header)
-            controls += (f'<label>{t["lead_permission"]} · {title}<select name="decision{i}" required>'
+            if known==[header]:
+                controls += f'<p>{t["per_row"]} · {title}</p>'
+                continue
+            controls += (f'<label>{t["lead_permission"]} · <bdi>{title}</bdi><select name="decision{i}" required>'
                          f'<option value="">{t["pick_permission"]}</option>'
                          f'<option value="use:{title}">{t["use_permission"]}</option>'
                          f'<option value="ignore:{title}">{t["ignore_permission"]}</option></select></label>')
