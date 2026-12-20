@@ -416,7 +416,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                     core.preview_add(outcome,score,counts)
                     prepared.append((assessed,keys[ref]))
                     snippet = record['text'][:160]
-                    if record.get('staff_note'):
+                    if not record.get('text') and record.get('staff_note'):
                         outcome['staff_note'] = True
                         snippet = record['staff_note'][:160]
             if reason:
@@ -486,4 +486,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         if batch.sheet:
             calls.save_times(db,task,source,batch)
             people.save(outcomes,confirm_updates)
+        if affected:
+            import calls
+            calls.withdraw(db,task,affected)
         return dict(summary, task=task, source=source)

@@ -112,6 +112,12 @@ def _erase(db,task,rows,registry,plan,mode):
         ident = row['id']
         db.execute('INSERT INTO erased_leads VALUES(?,?,?)',(ident,task,row['fingerprint']))
         if row['ref'] is not None:
+            # Keep precision aliases only for the non-reimportable reference
+            # tombstones. Ordinary expiry removes the entire minute mapping.
+            if mode=='expired' and not row['held'] and ledger.exists(db,'ad_minutes'):
+                origin,raw = db.execute('SELECT origin,evidence FROM leads WHERE id=?',(ident,)).fetchone()
+                db.execute('DELETE FROM ad_minutes WHERE task=? AND source=? AND ref=?',
+                           (task,origin[7:],core.decode(raw)['source_id']))
             if registry:
                 db.execute("""UPDATE support_cases SET lead=NULL,identity='',turns='[]'
                               WHERE task=? AND lead=?""",(task,ident))

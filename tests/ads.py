@@ -722,6 +722,38 @@ no more discounts
                               '--lang','ko','--waiting-only',data=raw)
                 self.assertEqual(result['written'],2)
                 self.assertIn('연락 전',sheets.read(extra.read_bytes())[0])
+                for token, in peer.execute('SELECT token FROM ad_people'):
+                    self.assertFalse(any(token.encode() in data for data in captured))
+                call('follow','sales','contacted','1','--expected','0','--note','later')
+                today = [row[:] for row in rows]
+                today[1][5] = 'Winter'
+                today[1][2] = '13800006667'
+                today.append(['2026-01-03 12:00','Customer','13800006668','WXTHIRD','REDTHIRD','Plan','不要再打了'])
+                raw = sheets.write(today)
+                plan = call(*args,data=raw)
+                self.assertEqual(plan['contact_changed_rows'],[2])
+                self.assertEqual(plan['staff_refusal_rows'],[4])
+                call(*args,'--apply',plan['plan_id'],'--confirm-batch','--confirm-updates',data=raw)
+                frames = frames[:2]
+                for name,arguments in [('item',dict(id=1)),('list_items',dict(status='rejected')),
+                                       ('review',dict(id=3,status='approved',expected='rejected'))]:
+                    frames.append(dict(method='tools/call',id=len(frames)+1,params=dict(name=name,arguments=arguments)))
+                wire = ''.join(json.dumps(dict(f,jsonrpc='2.0'))+'\n' for f in frames).encode()
+                responses = call('mcp','sales','--allow-review',data=wire,rpc=True)
+                item = json.loads(responses[1]['result']['content'][0]['text'])
+                self.assertEqual(item['related'][0]['id'],2)
+                self.assertTrue(item['assessment']['before_update'])
+                self.assertTrue(responses[-1]['result']['isError'])
+                path = base/'today.xlsx'
+                report = call('writeback','sales','-','--source','ads','--output',str(path),data=raw)
+                self.assertEqual(report['written'],2)
+                self.assertNotIn('contact_changed',report['rows'])
+                self.assertNotIn('13800006668',sheets.read(path.read_bytes())[0])
+                markers.extend(['13800006667','13800006668','WXTHIRD','REDTHIRD'])
+                for table in ('ad_people','ad_stops'):
+                    for token, in peer.execute('SELECT token FROM '+table):
+                        if token:
+                            self.assertFalse(any(token.encode() in data for data in captured))
                 call('audit','sales')
                 call('intake-log','sales')
                 call('export','sales')

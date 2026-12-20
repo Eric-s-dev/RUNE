@@ -1,17 +1,22 @@
 """Local advertising safety checks. Only return the matched instruction."""
+from collections import defaultdict
 import re
 import unicodedata
 
+import core
+import ledger
+import adkey
+
 _STOP = re.compile(
-    r'(?:拒绝|谢绝|不同意|不希望|不愿意?|不想|不接受|不允许|不要|不必|不用|无需|不得|禁止|停止|请勿|勿|别)'
-    r'(?:再|被|给我|给他|给她|给客户|给本人|任何|继续|向我|电话|主动|通过电话|打电话|进行|来){0,5}'
-    r'(?:联系|联络|回访|拨打|来电|致电|打扰|骚扰|(?:接[听收]|收到)(?:短信|电话|营销信息)|发(?:送)?(?:消息|信息|短信)|打(?:电话|给我|过来|了|$)(?!折))'
-    r'|免?打扰模式|勿扰|免打扰|退订|取消订阅|撤[销回](?:授权|同意)|(?:联系|电话|回访|营销)(?:拒绝|禁止|勿扰)'
-    r'|\b(?:(?:do not|don.t|dont|not to|never|no more|stop|no|refuses? to receive|asked to stop) '
+    r'(?:拒绝|谢绝|要求不再|不再|不同意|不希望|不愿意?|不想|不接受|不允许|不要|不能|不准|不许|甭|莫|不必|不用|无需|不得|禁止|停止|请勿|勿|别)'
+    r'(?:再|被|给我|给他|给她|给客户|给本人|给自己|客户|本人|任何|继续|向我|电话|主动|通过电话|打电话|进行|来){0,5}'
+    r'(?:联系|联络|回访|拨打|来电|来电话|致电|打扰|骚扰|(?:接[听收]|收到)(?:短信|电话|营销信息)|发(?:送)?(?:消息|信息|短信)|打(?:电话|给我|过来|了|(?=[，。！,!.]|$))(?!折))'
+    r'|拉黑勿联|禁止外呼|拒绝外呼|勿扰|免打扰|退订|取消订阅|撤[销回](?:授权|同意)|(?:联系|电话|回访|营销)(?:拒绝|禁止|勿扰)'
+    r'|\b(?:(?:do not|don.t|dont|not to|never|no further|no more|stop|no|refuses? to receive|asked to stop) '
     r'(?:ever )?(?:contact(?:ing)?|phon(?:e|ing)|call(?:s|ing)?|text(?:s|ing)?|email(?:s|ing)?|disturb|reach out)'
     r'|(?:doesn.t|does not|don.t|do not) want (?:to be )?(?:contacted|called|calls|contact)'
-    r'|remove (?:me|us|them) from (?:your |the )?(?:mailing |call |contact )?list'
-    r'|withdrawn? consent|consent withdrawn|unsubscrib(?:e|ed)|opt(?:ed)?[ -]out|dnc)\b'
+    r'|(?:remove|take) (?:me|us|them) from (?:your |the )?(?:mailing |call |contact )?list'
+    r'|withdrawn? consent|withdrew consent|consent (?:withdrawn|revoked)|unsubscrib(?:e|ed)|opt(?:ed)?[ -]out|dnc)\b'
     r'|(?:전화|연락|문자|메시지|수신|마케팅|광고|상담|동의|구독)(?:을|를|은|는)?'
     r'(?:다시)?(?:하지마|하지말|보내지마|보내지말|금지|사절|거부|거절요청|차단|철회|취소|원(?:하지|치)않|하지않기를)'
     ,re.I)
@@ -25,21 +30,14 @@ _EXCEPTION = re.compile(
 def refusal(note):
     text = ' '.join(unicodedata.normalize('NFKC',note).split())
     text = re.sub(r'(?<=[가-힣一-鿿]) +(?=[가-힣一-鿿])','',text)
-    if not _EXCEPTION.search(text):
-        match = _STOP.search(text)
-        if match:
+    for match in _STOP.finditer(text):
+        if not _EXCEPTION.search(text[max(0,match.start()-14):match.end()+28]):
             return match[0]
     return ''
 
 
 # The original ad ID hashes :00 for minute-only exports. Keep the first ID as
 # the stable join key, recording precision independently, including explicit :00.
-from collections import defaultdict
-import core
-import ledger
-import adkey
-
-
 def clock(secret,group,value,stamp,precise,legacy):
     def encode(second):
         return 'ad-'+adkey.digest(secret,'identity',group,value,stamp[:17]+second+stamp[19:])[:24]
@@ -183,13 +181,16 @@ class Updates:
         staff(new)
         if diff:
             outcome['changes'] = diff
-        changed = (isinstance(seal,dict) and fresh and self.batch.has_contacts
+        compare = self.batch.has_contacts and n not in self.batch.blank_contacts
+        if fresh and n in self.batch.blank_contacts and isinstance(seal,dict) and seal['contact']!=fresh['contact']:
+            self.counts['ignored_blanks'] = self.counts.get('ignored_blanks',0)+1
+        changed = (isinstance(seal,dict) and fresh and compare
                    and seal['contact']!=fresh['contact'])
         if changed:
             outcome['contact_changed'] = True
             self.counts.setdefault('contact_changed_rows',[]).append(n+self.batch.sheet['header_row'])
         if fresh:
-            if not self.batch.has_contacts and isinstance(seal,dict):
+            if not compare and isinstance(seal,dict):
                 fresh = dict(fresh,contact=seal['contact'])
             new['_blocked_seal' if '_blocked_seal' in old else '_seal'] = fresh
         if not seal and fresh:
@@ -243,8 +244,8 @@ def flags(db,items):
 
 def identity(secret,role,raw):
     value = core.norm(raw).lstrip("'").strip()
-    if (value in ('','无','暂无','空','未知','none','null','n/a','na','unknown','없음','미상')
-            or re.search(r'[*•●…×]|x{3,}',value) or not any(c.isalnum() for c in value)):
+    if (value in ('','无','暂无','未填写','无微信','未提供','--','无效','nil','空','未知','none','null','n/a','na','unknown','없음','미상')
+            or re.search(r'[*•●…×]|x{3,}|^[-_.—]+$',value) or not any(c.isalnum() for c in value)):
         return
     if role==1:
         value = re.sub(r'[ +().-]','',value)
@@ -452,7 +453,7 @@ class Customers:
             hard = state in ('withdrawn','declined')
             soft = n in self.batch.stops and state=='allowed' and ids and row.get('reason')!='withheld'
             if hard or soft:
-                lead = None if hard else ids[0]
+                lead = ids[0] if ids else None
                 tokens = set(self.links[-n])
                 for ident in ids:
                     tokens.update(self.links[ident])
@@ -476,11 +477,32 @@ class Customers:
                 continue
             ident = ids[0]
             if row.get('contact_changed'):
-                db.execute('DELETE FROM ad_people WHERE lead=?',(ident,))
+                for role in {role for role,_ in self.batch.people[n]}:
+                    db.execute('DELETE FROM ad_people WHERE lead=? AND role=?',(ident,role))
             db.executemany('INSERT OR IGNORE INTO ad_people VALUES(?,?,?,?)',
                            [(task,ident,role,t) for role,t in self.batch.people[n]])
         if self.stopped or self.denied:
             guard(db,task)
+
+
+def withdraw(db,task,affected):
+    # An explicit withdrawal can arrive through the strict form path too.
+    if not affected or not ledger.exists(db,'ad_people'):
+        return
+    changed = False
+    for ident,_,_ in affected:
+        tokens = [stop_token(r[0]) for r in db.execute(
+            'SELECT token FROM ad_people WHERE lead=? AND role!=3',(ident,))]
+        if tokens or restricted(db,ident):
+            ref = db.execute('SELECT ref FROM intake_keys WHERE lead=?',(ident,)).fetchone()[0]
+            db.executemany("INSERT OR REPLACE INTO ad_stops VALUES(?,?,?,?,'hold')",
+                           [(task,ref,ident,t) for t in ['']+tokens])
+            changed = True
+        db.execute('DELETE FROM ad_people WHERE lead=?',(ident,))
+        if ledger.exists(db,'ad_changes'):
+            db.execute('DELETE FROM ad_changes WHERE lead=?',(ident,))
+    if changed:
+        guard(db,task)
 
 
 def related(db,task,items):
@@ -488,6 +510,9 @@ def related(db,task,items):
         graph = Customers(db,task,subset=[r['id'] for r in items])
         for row in items:
             graph.describe(row['id'],row)
+            # Do not expose the number of a withdrawn or expired record.
+            if row.get('refusal_lead') and row['refusal_lead'] not in graph.info:
+                row['refusal_lead'] = 0
 
 
 def guard(db,task):

@@ -120,7 +120,9 @@ class Session:
             version = self.db.execute("""SELECT count(DISTINCT l.id),max(l.id),max(h.rowid)
                 FROM leads l LEFT JOIN history h ON h.lead=l.id WHERE l.task=? AND l.origin=?""",
                 (self.task,'intake:'+scope)).fetchone()
-            return (last,*version)
+            audit = self.db.execute('SELECT max(id) FROM audit_events WHERE task=?',(self.task,)).fetchone()[0] if (
+                self.kind=='form' and core.ledger.exists(self.db,'audit_events')) else None
+            return (last,*version,audit)
 
     def expire(self, *, check_changes=False):
         if self.pending is None:

@@ -78,8 +78,8 @@ ALIASES = {
     'context':'context source_note campaign note 上下文 来源笔记 笔记标题 来源 广告名称 출처 맥락 캠페인 광고명',
     'campaign':'广告计划 广告计划名称 计划名称 推广计划 推广计划名称 广告组名称 campaign_name',
     'creative':'创意名称 广告创意 创意标题 creative_name',
-    'remark':'备注 客服备注 线索备注 remark remarks staff_note notes 메모 비고 상담메모',
-    'tag':'线索标签 客户标签 标签 tag tags lead_tag 태그 라벨',
+    'remark':'备注 客服备注 线索备注 remark remarks staff_note staff_notes notes 메모 비고 상담메모 상담내용',
+    'tag':'线索标签 客户标签 标签 tag tags lead_tag lead_tags 태그 라벨 리드태그',
     'region':'region area city province country 地区 区域 国家 省份 城市 지역 국가 도시',
     'language':'language lang locale 语言 语种 언어',
     'published':'published created_at create_time submitted_at timestamp date time 创建时间 线索创建时间 线索生成时间 线索获取时间 线索产生时间 获取时间 线索时间 表单提交时间 线索提交时间 转化时间 留资日期 提交时间 发布时间 时间 留资时间 생성시간 생성일시 제출시간 등록일시 작성일시',
@@ -304,6 +304,8 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
             row['_people'] = [token for n,v in zip(names,cells) if n in roles
                               for token in [calls.identity(secret,roles[n],v)] if token]
             contact = sorted((contacts[n],v) for n,v in zip(names,cells) if n in contacts)
+            if contact and not any(v.strip() for _,v in contact):
+                row['_blank_contacts'] = True
             other = sorted((n,v) for n,v in zip(names,cells) if n not in contacts)
             row['_seal'] = dict(contact=adkey.digest(secret,'contact',contact),
                                 other=adkey.digest(secret,'other',other))
@@ -460,6 +462,7 @@ class Batch(intake.Batch):
         self.fmt = sheet['format']
         self.content_id = core.digest(['leads-v1',hashlib.sha256(data).hexdigest(),fmt,mapping,offset])
         self.people,self.stops,self.times = {},{},{}
+        self.blank_contacts = set()
         self.numbers,complete,self.skipped = [],[],[]
         for i,(n,row) in enumerate(zip(sheet.pop('row_numbers'),rows),1):
             reason = row.get('_error')
@@ -470,6 +473,8 @@ class Batch(intake.Batch):
                 if permission in ('allowed','unknown') and '_stop' not in row:
                     self.skipped.append(dict(row=n,sheet_row=n+sheet['header_row'],reason=reason))
                     continue
+            if row.pop('_blank_contacts',False):
+                self.blank_contacts.add(n)
             self.people[n] = row.pop('_people',[])
             if '_stop' in row:
                 self.stops[n] = row.pop('_stop')
