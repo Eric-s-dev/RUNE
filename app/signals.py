@@ -144,7 +144,7 @@ _OUTBOUND = re.compile(
     r'(?:需要|需求|要不要|有兴趣|感兴趣|了解一下|想了解|要试试|想不想|想要).{0,28}(?:吗|不[?]?|[?])|'
     r'要吗|有需求|有需要|给(?:您|你).{0,5}介绍|介绍.{0,6}(?:我们的|我司)|'
     r'\b(?:would you like|(?:are )?you (?:looking for|interested)|(?:do you|does your \w+) (?:need|want)|'
-    r'(?:need|looking for|interested in) [^?]{1,60}\?|(?:can|could|may) (?:i|we) (?:introduce|show|offer|send you|help you))|'
+    r'(?:need|looking for|interested in) [^?.!。！\n]{1,60}\?|(?:can|could|may) (?:i|we) (?:introduce|show|offer|send you|help you))|'
     r'필요 ?하(?:신|세|십)|관심 ?있으|찾고 ?계|(?:소개|설명|보여|해) ?(?:해 )?드릴까요')
 _SUPPLY = re.compile(
     r'(?:我们(?:公司)?|我司|本公司|本店|我方|本厂|我)(?:可以|能|可|专门|专)?(?:提供|做|供应|承接|帮|为您|代理|生产|主营|有|给你|给您|是专业|是厂家|是团队)|'
