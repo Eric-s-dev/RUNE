@@ -50,6 +50,7 @@ HINTS = {
     'split_sheet': 'Split into batches of at most 500 data rows. Repeat CSV/TSV headers or use separate JSON arrays. Process refusals first.',
     'save_csv_utf8': 'Save as CSV UTF-8 with BOM and upload again.',
     'ad_source': 'Choose a source used exclusively for lead sheets. Mixed legacy forms cannot be distinguished.',
+    'missing_directory': 'Choose an existing output directory.',
     'export_exists': 'Choose a new output file. Existing files cannot be overwritten.',
     'export_extension': 'Choose an output path ending in .xlsx.',
     'xlsx_invalid': 'Invalid or damaged workbook. Export a fresh XLSX file.',

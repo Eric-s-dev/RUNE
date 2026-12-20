@@ -1,5 +1,6 @@
 """Server-rendered form and ticket intake in the same three languages as the review desk."""
 from datetime import datetime
+from pathlib import Path
 import re
 
 import core
@@ -190,31 +191,55 @@ def _history(t, session):
             + (f'<ul>{data}</ul>' if data else f'<p>{t["no_changes"]}</p>') + '</section>')
 
 
-def _sheet_form(t,csrf,controls='',*,expanded=False,can_return=False,mode='own_ad',offset=None):
+def _output_path(task):
+    folder = Path.home()/'Downloads'
+    if not folder.is_dir():
+        folder = Path.home()
+    base = f'RUNE-{task}-{datetime.now():%Y%m%d}'
+    path = folder/(base+'.xlsx')
+    index = 1
+    while path.exists() or path.is_symlink():
+        index += 1
+        path = folder/f'{base}-{index}.xlsx'
+    return '~/'+str(path.relative_to(Path.home()))
+
+
+def _output(t,task):
+    return f"""<p>{t['sensitive_copy']}</p><label>{t['output_required']}
+        <input name="output" value="{h(_output_path(task))}" spellcheck="false"></label>
+        <label>{t['status']}<select name="allrows"><option value="no">{t['approved']}</option>
+        <option value="waiting">{t['waiting_only']}</option><option value="yes">{t['allrows']}</option></select></label>
+        <button type="submit" formaction="./intake-writeback">{t['call_sheet']}</button>"""
+
+
+def _sheet_form(t,csrf,controls='',*,task=None,mode='own_ad',offset=None,copy=False):
     if offset is None:
         zone = datetime.now().astimezone().strftime('%z')
         offset = zone[:3]+':'+zone[3:]
-    output = ''
-    if can_return:
-        output = f"""<details><summary>{t['writeback']}</summary>
-        <p>{t['sensitive_copy']}</p><label>{t['output_required']}
-        <input name="output" placeholder="~/calls.xlsx" spellcheck="false"></label>
-        <label>{t['status']}<select name="allrows"><option value="no">{t['approved']}</option>
-        <option value="waiting">{t['waiting_only']}</option><option value="yes">{t['allrows']}</option></select></label>
-        <button type="submit" formaction="./intake-writeback">{t['writeback']}</button></details>"""
     example = '' if controls else h('{"source_id":"Lead ID","text":"Message"}')
-    return f"""<details class="sheet"{" open" if controls or expanded else ""}><summary>{t['leads']} · XLSX / CSV / TSV</summary>
+    upload = f"""<label>{t['local_file']}<input name="upload" type="file" accept=".xlsx,.csv,.tsv"></label>
+    <small>UTF-8 · GB18030 · UTF-16 BOM · 1 MiB · ≤ 500</small>"""
+    mapping = f"""<details><summary>{t['advanced_mapping']}</summary>
+    <textarea name="mapping" aria-label="{t['mapping']}" rows="2" spellcheck="false" maxlength="1024"
+        placeholder="{example}"></textarea></details>"""
+    fields = csrf+hidden('fmt','leads')+controls
+    if copy:
+        return f"""<section class="sheet"><h2>{t['call_sheet']}</h2>
+        <form class="file-form" action="./intake-writeback" method="post" enctype="multipart/form-data"
+            autocomplete="off">{fields}{hidden('pasted','')}{hidden('offset','')}
+        {upload}{mapping}{_output(t,task)}</form></section>"""
+    output = ''
+    if task:
+        output = f'<details><summary>{t["writeback"]}</summary>{_output(t,task)}</details>'
+    return f"""<details class="sheet" open><summary>{t['leads']} · XLSX / CSV / TSV</summary>
     <p>{t['lead_help']}</p>
     <form class="file-form" action="./intake-preview" method="post" enctype="multipart/form-data"
-          autocomplete="off">{csrf}{hidden('fmt','leads')}{controls}
+          autocomplete="off">{fields}
     <label>{t['leads']}<select name="mode"><option value="own_ad">{t['own_ad']}</option><option value="keywords"{" selected" if mode=="keywords" else ""}>{t['keywords']}</option></select></label>
-    <label>{t['local_file']}<input name="upload" type="file" accept=".xlsx,.csv,.tsv"></label>
-    <small>UTF-8 · GB18030 · UTF-16 BOM · 1 MiB · ≤ 500</small>
+    {upload}
     <label>{t['paste']}<textarea name="pasted" rows="2" spellcheck="false"></textarea></label>
     <label>{t['offset']}<input name="offset" value="{h(offset)}" placeholder="+09:00" maxlength="6"></label>
-    <details><summary>{t['advanced_mapping']}</summary>
-    <textarea name="mapping" aria-label="{t['mapping']}" rows="2" spellcheck="false" maxlength="1024"
-        placeholder="{example}"></textarea></details>
+    {mapping}
     <button type="submit">{t['sample_preview']} →</button>{output}</form></details>"""
 
 
@@ -253,7 +278,11 @@ def _start(t, session, csrf):
         <span>{t['permission_check']}</span></label>
         <button type="submit">{t['sample_preview']} →</button></form>"""
         if session.kind=='form':
-            content = _sheet_form(t,csrf,expanded=session.lead_sheet,can_return=session.can_return)+content
+            lead = _sheet_form(t,csrf,task=session.task if session.can_return else None)
+            return (f'<div class="intake-grid"><div class="panel">{lead}'
+                    f'<details class="strict"><summary>{t["strict_form"]}</summary>'
+                    f'<p>{t["use_lead_sheet"]}</p><section class="panel">{content}</section>{_instructions(t,session)}</details></div>'
+                    f'<div>{_history(t,session)}</div></div>')
     return (f'<div class="intake-grid"><section class="panel">{content}</section>'
             f'<div>{_instructions(t,session)}{_history(t,session)}</div></div>')
 
@@ -383,7 +412,7 @@ def _preview(t, session, csrf):
             controls += (f'<label>{t["lead_"+field]}<select name="{name}">'
                          f'<option value="">—</option>{"".join(options)}</select></label>')
         remap = (_columns(t,sheet)+'<details><summary>'+t['remap']+'</summary>'+
-                 _sheet_form(t,csrf,controls,mode=sheet['mode'],offset=sheet['offset'] or '',can_return=session.can_return)+'</details>')
+                 _sheet_form(t,csrf,controls,mode=sheet['mode'],offset=sheet['offset'] or '',task=session.task if session.can_return else None)+'</details>')
     consent = ''
     if plan.get('sheet',{}).get('statement'):
         consent = f"""<label class="permission hold"><input type="checkbox" name="confirm_batch" value="yes" required>
@@ -436,7 +465,7 @@ def _summary(t, result, queue, back):
     <div class="confirm-row"><a class="btn" href="{back}">{t['again']}</a>{queue}</div></section>"""
 
 
-def _pick_headers(t,details,csrf,back):
+def _pick_headers(t,details,csrf,back,task,copy):
     possible = details['permission_candidates']
     fields = details['fields']
     available = [name for name in details['headers']
@@ -464,11 +493,11 @@ def _pick_headers(t,details,csrf,back):
     heading = t['no_headers'] if details['no_matches'] else t['choose_columns']
     labels = ' · '.join(t['lead_'+field] for field in fields)
     return (f'<section class="panel" role="alert"><h2>{heading}</h2><b>{labels}</b>'
-            f'<p>{t["pick_again"]}</p>{_sheet_form(t,csrf,controls)}'
+            f'<p>{t["pick_again"]}</p>{_sheet_form(t,csrf,controls,task=task,copy=copy)}'
             f'<a class="btn" href="{back}">← {t["again"]}</a></section>')
 
 
-def _error(t, error, back, csrf, can_return=False):
+def _error(t, error, back, csrf, task=None, copy=False):
     code = str(error)
     rows = error.details.get('rows',()) if isinstance(error,core.Problem) else ()
     issues = ''.join(f'<p>#{r.get("sheet_row",r["row"])} · {h(r["field"])} · {h(r["reason"])} · {h(r["expected"])}</p>'
@@ -483,13 +512,13 @@ def _error(t, error, back, csrf, can_return=False):
     if code=='choose_sheet':
         options = ''.join(f'<option value="{h(v)}">{h(v)}</option>' for v in details['sheets'])
         pick = f'<label>{t["choose_sheet"]}<select name="sheet" required><option value="">—</option>{options}</select></label>'
-        return _sheet_form(t,csrf,pick,can_return=can_return)
+        return _sheet_form(t,csrf,pick,task=task,copy=copy)
     if code=='reverse_permission':
         names = h(', '.join(details['columns']))
         return (f'<section class="panel" role="alert"><h2>{names}</h2><p>{t["reverse_permission"]}</p>'
                 f'<a class="btn" href="{back}">← {t["again"]}</a></section>')
     if code in ('choose_headers','permission_column') and details.get('headers'):
-        return _pick_headers(t,details,csrf,back)
+        return _pick_headers(t,details,csrf,back,task,copy)
     if details.get('headers'):
         key = 'private_column' if reason=='private_column' else 'bad_headers'
         issues += '<p>'+h(', '.join(details['headers']))+'</p><p>'+h(', '.join(details['fields']))+'</p>'
@@ -514,12 +543,12 @@ def _error(t, error, back, csrf, can_return=False):
             f'<a class="btn" href="{back}">← {t["again"]}</a></section>')
 
 
-def render(session, ui, token, *, result=None, error=None, cancelled=False):
+def render(session, ui, token, *, result=None, error=None, cancelled=False, copy=False):
     with core.read_snapshot(session.db):
-        return _render(session,ui,token,result,error,cancelled)
+        return _render(session,ui,token,result,error,cancelled,copy)
 
 
-def _render(session, ui, token, result, error, cancelled):
+def _render(session, ui, token, result, error, cancelled, copy):
     t = labels(ui)
     index = tuple(LANGUAGES).index(ui)
     t.update({k:v[index] for k,v in TEXT.items()})
@@ -535,15 +564,19 @@ def _render(session, ui, token, result, error, cancelled):
         queue += (f'<a class="btn" href="{href({},ui=ui,status="unmatched")}">'
                   f'{t["unmatched"]} · {unmatched} →</a>')
     back = href({},path='./intake',ui=ui)
+    panel = {'panel':'writeback'} if copy else {}
     langs = '<nav class="langs">'+''.join(
         f'<a lang="{k}" aria-current="{"true" if k==ui else "false"}" '
-        f'href="{href({},path="./intake",ui=k)}">{v}</a>' for k,v in LANGUAGES.items())+'</nav>'
+        f'href="{href(panel,path="./intake",ui=k)}">{v}</a>' for k,v in LANGUAGES.items())+'</nav>'
     session.expire(check_changes=True)
     step = 3 if result else 2 if session.pending else 1
     steps = ''.join(f'<li aria-current="{"step" if idx==step else "false"}"><b>0{idx}</b>'
                     f'<span>{t["step"+str(idx)]}</span></li>' for idx in (1,2,3))
     if error:
-        content = _error(t,error,back,csrf,session.can_return)
+        content = _error(t,error,back,csrf,session.task if session.can_return else None,copy)
+    elif copy:
+        steps = ''
+        content = _sheet_form(t,csrf,task=session.task,copy=True)
     elif result:
         content = _summary(t,result,queue,back)
     elif session.pending:

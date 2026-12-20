@@ -1091,7 +1091,16 @@ class Native(unittest.TestCase):
             page = industry_desk.render('sales',ui,'synthetic',draft,report)
             pages.append(dict(kind='profile',language=ui,html=page))
             add('start')
+            upload.can_return = True
             add('file',upload)
+            add('copy',upload,copy=True)
+            import views
+            import leads
+            batch = leads.Batch('id,备注,广告计划\nA,询价,长计划'.encode('utf-8-sig'),db=db)
+            args = db,'sales','ads','synthetic'
+            batch.run(*args,expected=batch.run(*args)['plan_id'],confirm_batch=True)
+            queue,_ = views.render(db,'sales',dict(ui=ui),'synthetic','',True,allow_export=True,intake_enabled='form')
+            pages.append(dict(kind='ad-queue',language=ui,html=queue))
             with self.assertRaises(core.Problem) as err:
                 upload.preview(dict(fmt='leads',offset='+09:00',mapping='',pasted='',
                                     upload=('序号,需求,手机号,'+'长'*70+'许可\na,GEO,13800000000,N').encode('utf-8-sig')))
@@ -1112,7 +1121,7 @@ class Native(unittest.TestCase):
                     text=True,input=json.dumps(pages),capture_output=True,timeout=45)
             self.assertEqual(p.returncode,0,p.stderr[:180])
             result=json.loads(p.stdout)
-            self.assertEqual(result['checks'],84)
+            self.assertEqual(result['checks'],102)
             self.assertFalse(result['issues'],result['issues'][:4])
 
     @unittest.skipUnless(sys.platform=='darwin' and Path('/usr/bin/osascript').is_file(),
@@ -1413,6 +1422,40 @@ class Web(unittest.TestCase):
         body = self.form(fmt='leads',upload=data,ui='zh',**opts)
         return body.replace(b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n'+offset.encode()).replace(
             b'ignored.csv',b'ignored.xlsx')
+
+    def test_ad_entry(self):
+        from unittest.mock import patch
+        import sheets
+        page = self.request('/intake')
+        self.assertIn('class="sheet" open',page)
+        self.assertLess(page.index('.xlsx,.csv'),page.index('<details class="strict">'))
+        error = self.request('/intake-preview',self.form(ui='zh',upload=sheets.write([['id'],['a']])).replace(
+            b'ignored.csv',b'ignored.xlsx'),status=400)
+        self.assertIn('广告线索表',error)
+        queue = self.request('/')
+        self.assertIn('生成带电话的表',queue)
+        self.assertIn('panel=writeback',queue)
+        with patch.dict('os.environ',HOME=str(self.path.parent)):
+            downloads = self.path.parent/'Downloads'
+            downloads.mkdir()
+            def path():
+                form = self.request('/intake?ui=zh&panel=writeback')
+                self.assertIn('action="./intake-writeback"',form)
+                self.assertIn('只写还没联系的',form)
+                return Path(re.search(r'name="output" value="([^"]+)"',form)[1]).expanduser()
+            first = path()
+            self.assertEqual(first.parent,downloads)
+            self.assertTrue(first.name.startswith('RUNE-sales-'))
+            first.touch()
+            self.assertNotEqual(path(),first)
+            self.assertFalse(path().exists())
+            output = downloads/'absent'/'new.xlsx'
+            error = self.request('/intake-writeback',self.sheet_upload(b'id,text\na,b',output=str(output)),status=400)
+            self.assertIn('目录不存在',error)
+            self.assertNotIn('请填写',error)
+        self.s.allow_export = False
+        self.assertNotIn('panel=writeback',self.request('/'))
+        self.request('/intake?panel=writeback',status=403)
 
     def test_offset_default(self):
         import datetime

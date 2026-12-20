@@ -60,6 +60,8 @@ def form(raw, content_type):
             fields['suffix'] = [suffix]
     else:
         require(set(fields)==FIELDS,'invalid_upload')
+        if suffix=='.xlsx':
+            fields['suffix'] = [suffix]
     return fields
 
 
@@ -148,6 +150,10 @@ class Session:
             require(set(fields) == {'sample'}, 'invalid_sample')
             batch = provider.Batch(provider.sample(fields['sample']), 'csv')
         else:
+            if fields.get('fmt')!='leads' and fields.get('suffix')=='.xlsx':
+                fields = dict(fields)
+                fields.pop('suffix')
+                require(self.kind!='form','use_lead_sheet')
             sheet = fields.get('fmt')=='leads' and self.kind=='form'
             base = set(fields)-EXTRAS-{'suffix'} if sheet else set(fields)
             require(base == (SHEET_FIELDS if sheet else FIELDS)-{'ui','csrf'}, 'invalid_upload')

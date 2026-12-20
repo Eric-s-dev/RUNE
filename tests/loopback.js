@@ -126,6 +126,7 @@ function run(argv) {
     waitFor('.panel > .file-form');
     if (ticket) click('nav.langs a[lang=ko]', 'html[lang=ko] .panel > .file-form');
     const load='('+function(ticket){
+      if (!ticket) document.querySelector('.strict').open=true;
       const form=document.querySelector('.panel > .file-form');
       const bytes=ticket
         ? 'ticket_ref,permission,revision,turn,role,message\n'+
@@ -153,6 +154,7 @@ function run(argv) {
       click('.confirm-row > a:first-child','.panel > .file-form');
     }
     const paste='('+function(ticket){
+      if (!ticket) document.querySelector('.strict').open=true;
       const form=document.querySelector('.panel > .file-form');
       if (ticket) {
         form.elements.fmt.value='json';

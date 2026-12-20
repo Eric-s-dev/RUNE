@@ -28,7 +28,11 @@ function inspect(kind, language) {
   check(document.documentElement.lang === language, 'language');
   check(!find('script,img,iframe,video,audio,link,object,embed'), 'inline document');
   fit(document.documentElement, 'page');
-  if (kind === 'profile') {
+  if (kind === 'ad-queue') {
+    button('[data-writeback]');
+    check(find('.c-excerpt').innerText.includes('询价'),'attributed staff note');
+    check(find('.c-platform').innerText.includes('长计划'),'campaign');
+  } else if (kind === 'profile') {
     fit(find('.file-form'), 'industry');
     button('button[name=language]');
     find('details').open = true;
@@ -62,10 +66,19 @@ function inspect(kind, language) {
       }
       check(pick.checkValidity(),'choices selected');
       button('.sheet button');
+    } else if (kind === 'intake-copy') {
+      fit(find('.sheet form'),'call sheet');
+      button('.sheet button[formaction="./intake-writeback"]');
+      button('select[name=allrows]');
+      check(find('[name=output]').value.endsWith('.xlsx'),'output path');
     } else if (kind === 'intake-file') {
       const form=find('.panel > .file-form');
       check(form && form.enctype==='multipart/form-data' && !form.checkValidity(),'file gate');
-      find('details summary').click();
+      if (!ticket) {
+        check(find('.sheet').open && !find('.strict').open,'lead sheet first');
+        find('.strict summary').click();
+      }
+      form.querySelector('details summary').click();
       fit(form, 'form');
       button('.panel > .file-form button');
       if (!ticket) {

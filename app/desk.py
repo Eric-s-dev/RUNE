@@ -113,10 +113,14 @@ class Page(BaseHTTPRequestHandler):
             core.require(q.get('ui','zh') in LANGUAGES)
             ui = q.get('ui','zh')
             if intake_page:
-                core.require(set(params) <= {'ui'})
+                copy = q.get('panel')=='writeback'
+                core.require(set(params) <= ({'ui','panel'} if copy else {'ui'}))
+                if copy and not (s.intake and s.intake.can_return and s.writable and s.allow_export
+                                 and s.intake.kind=='form'):
+                    return self.reply(403,'Disabled')
                 if s.setup_profile:
                     return self.reply(200,industry_desk.render(s.task,ui,s.token))
-                return self.reply(200, intake_views.render(s.intake,ui,s.token))
+                return self.reply(200, intake_views.render(s.intake,ui,s.token,copy=copy))
             body, result = render(s.db,s.task,q,s.token,s.basis,s.writable,s.demo,s.allow_stop,s.allow_export,
                                   page_export=u.path == s.prefix+'/export',
                                   guided=s.guided,intake_enabled=s.intake.kind if s.intake else None,
@@ -213,7 +217,7 @@ class Page(BaseHTTPRequestHandler):
                     try:
                         result = s.intake.writeback(data,ui)
                     except OSError:
-                        raise core.Problem('output_required') from None
+                        raise core.Problem('output_failed') from None
                 elif action == 'preview':
                     s.intake.preview(data)
                     result = None
@@ -291,7 +295,7 @@ class Page(BaseHTTPRequestHandler):
                 code = str(exc) if isinstance(exc,core.Problem) else 'invalid_input_or_storage'
                 status = 409 if code=='plan_changed' else 413 if code=='size_limit' else 400
                 try:
-                    page = intake_views.render(s.intake,ui,s.token,error=exc if isinstance(exc,core.Problem) else code)
+                    page = intake_views.render(s.intake,ui,s.token,copy=action=='writeback',error=exc if isinstance(exc,core.Problem) else code)
                 except (ValueError,sqlite3.Error):
                     return self.reply(503,'Could not read local state. Check intake-log before retrying.')
                 return self.reply(status, page)

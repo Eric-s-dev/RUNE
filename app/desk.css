@@ -340,8 +340,9 @@ aside[data-panel=license] pre{line-height:1.65}
   .confirm-row button{width:100%}
 }
 .intake .sheet{margin:0 0 20px;padding:14px;border:1px solid var(--green);border-radius:12px}
-.sheet summary{font-weight:650;cursor:pointer}
-.sheet input:not([type=hidden]){display:block;margin-top:6px;width:100%;min-width:0}
+.strict>summary,.sheet summary{font-weight:650;cursor:pointer}
+.sheet input:not([type=hidden]):not([type=checkbox]){display:block;margin-top:6px;width:100%;min-width:0}
+.strict>summary{padding:10px 0}
 .sheet .file-form{grid-template-columns:minmax(0,1fr)}
 .intake .recognition,.intake [role=alert]{overflow-wrap:anywhere}
 .intake .recognition p{margin:5px 0;font-size:14px}

@@ -141,6 +141,7 @@ def run(db,task,source,data,output,*,all_rows=False,waiting_only=False,lang='zh'
     t.update({k:v[index] for k,v in ad_labels.TEXT.items()})
     path = Path(output).expanduser()
     require(path.suffix.lower()=='.xlsx','export_extension')
+    require(path.parent.is_dir(),'missing_directory')
     require(not path.is_symlink() and not path.exists(),'export_exists')
     original = []
     batch = leads.Batch(data,db=db,original=original,create_key=False,**options)

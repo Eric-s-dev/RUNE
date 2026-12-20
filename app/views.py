@@ -626,6 +626,9 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
         approved_link = f'<a href="{href(params,panel="approved_export")}">↓ {t["approved_export"]}</a>'
     if allow_export:
         approved_link += f'<a class="btn" href="{href({},ui=ui,panel="batches")}">{t["batches"]}</a>'
+    if allow_export and writable and intake_enabled=='form' and not intake_demo:
+        target = href({},path='./intake',ui=ui,panel='writeback')
+        approved_link += f'<a class="btn accent" data-writeback href="{target}">{t["call_sheet"]}</a>'
     if writable and approved:
         approved_link += f'<a class="btn" href="{href(params,panel="follow")}">{t["save_follow"]}</a>'
     banner = sample_label(t,demo,params) if demo else ''
