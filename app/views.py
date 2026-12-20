@@ -60,7 +60,11 @@ def field(t, key, value='', prompt=None, required=False):
 def choice(t, key, options, current):
     entries = ''.join(f'<option value="{v}"{" selected" if v == current else ""}>{t[v or "all"]}</option>'
                       for v in options)
-    return f'<select aria-label="{t[key]}" name="{key}">{entries}</select>'
+    required = ''
+    if key == 'expected' and current is None:
+        required = ' required'
+        entries = f'<option value="" disabled selected>{t["choose_state"]}</option>' + entries
+    return f'<select aria-label="{t[key]}" name="{key}"{required}>{entries}</select>'
 
 
 def channel_panel(t, ui, channels):
@@ -619,7 +623,8 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     {page_link}{approved_link}</nav>"""
     grid = table(t,params,result,writable)
     if writable and result['items']:
-        controls = review_controls(t, params['status'] or 'pending')
+        states = {item['status'] for item in result['items']}
+        controls = review_controls(t, states.pop() if len(states)==1 else None)
         grid = f'<form method="post" action="./review">{review_fields}{grid}{controls}</form>'
     license_link = f'<a href="{href(params,panel="license")}">{t["license"]} · {notice.SPDX}</a>'
     body += grid + pager(t,params,result) + f'</section><footer>{t["notice"]} {license_link}</footer></main>'

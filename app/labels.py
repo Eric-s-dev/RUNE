@@ -22,6 +22,7 @@ TEXT = {
     'invalid_lead': ('无效','Invalid','무효'),
     'save_follow': ('更新跟进','Save outcome','후속 상태 저장'),
     'follow_note': ('替换备注，留空保留各自备注。请勿填写联系方式。','Leave blank to keep each note. Omit contact details.','비우면 각 메모가 유지됩니다. 연락처는 입력하지 마세요.'),
+    'choose_state': ('状态不同，请选择当前状态','Mixed states. Select current state','상태가 다릅니다. 현재 상태 선택'),
     'clear_note': ('清除所选记录的备注','Clear selected notes','선택한 메모 삭제'),
     'priority': ('综合排序','Priority','종합순'),
     'assessment': ('初判','Assessment','예비 판단'),
