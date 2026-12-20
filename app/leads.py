@@ -235,9 +235,13 @@ STATEMENT = 'I verified permission for local review of every row in this batch.'
 STATES = {
     'allowed':('allowed','yes','y','true','愿意','可以','同意','已同意','允许','已授权','是','동의','허용','예'),
     'unknown':('','unknown','未知','不明','미확인'),
-    'declined':('declined','refused','do not contact','do not call','no','n','false','不愿意','不可以','拒绝',
-                '否','不同意','未同意','未授权','不允许','勿扰','免打扰','不要联系','거부','거절','미동의','아니오','원하지 않음'),
-    'withdrawn':('withdrawn','opt out','opt-out','opted out','unsubscribed','退订','已退订','撤回','已撤回','철회'),
+    'declined':('declined','refused','denied','disagree','no consent','do not contact','do not call',
+                'do not disturb','no','n','false','不愿意','不可以','拒绝','已拒绝','拒收','不接受','不愿联系',
+                '不愿被联系','不愿意被联系','拒绝联系','请勿联系','否','不同意','未同意','未授权','不允许',
+                '勿扰','免打扰','不要联系','거부','거절','미동의','아니오','아니요','원하지 않음','원하지않음',
+                '수신 거부','수신거부','거부함','거절함'),
+    'withdrawn':('withdrawn','opt out','opt-out','opted out','opted-out','unsubscribed','退订','已退订',
+                 '取消订阅','撤回','已撤回','철회'),
 }
 PERMISSIONS = {word:state for state,words in STATES.items() for word in words}
 

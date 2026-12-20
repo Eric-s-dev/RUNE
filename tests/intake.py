@@ -73,7 +73,10 @@ class Intake(unittest.TestCase):
         import leads
         args = self.db,'sales','web','synthetic'
         for value in ['不愿意','不同意','拒绝','不可以','不允许','勿扰','退订','declined',' REFUSED ',
-                      'Opt Out','opt-out','do not contact','거부','거절','미동의','원하지 않음','withdrawn','撤回']:
+                      'Opt Out','opt-out','do not contact','거부','거절','미동의','원하지 않음','withdrawn','撤回',
+                      '已拒绝','不愿联系','不接受','请勿联系','拒收','拒绝联系','不愿被联系','取消订阅',
+                      'do not disturb','unsubscribed','opted-out','denied','disagree','no consent',
+                      '수신 거부','수신거부','원하지않음','거절함']:
             raw = f'id,message,Other,Nickname\na,GEO,Yes,FAKE_NICK\nb,NEVER,{value},FAKE_NICK'.encode('utf-8-sig')
             with self.subTest(value=value):
                 with self.assertRaisesRegex(core.Problem,'permission_column') as err:
