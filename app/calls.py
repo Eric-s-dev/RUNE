@@ -484,9 +484,9 @@ def release(db,task,changes):
                 # A pre-upgrade stop may have only redacted evidence.
                 record = core.decode(db.execute('SELECT evidence FROM leads WHERE id=?',(ident,)).fetchone()[0])
                 secret = adkey.get(db,create=False)
-                for field in ('remark','tag','text'):
+                for field in ('remark','tag'):
                     note = record.get(field,'').strip()
-                    if note and secret and refusal(note):
+                    if note and secret and any(classify(note)):
                         db.execute("INSERT OR REPLACE INTO ad_notes VALUES(?,?,?,?,'allow')",
                                    (task,ident,field,adkey.digest(secret,'note',field,note)))
             reset = True

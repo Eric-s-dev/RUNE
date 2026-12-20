@@ -57,3 +57,19 @@ for i,(header,values) in enumerate(cases):
         errors.append((i,header,str(e)))
 print(ref,stage,len(cases),errors,flush=True)
 assert not errors
+
+if ref=='9726200':
+    raw='id,备注\ncustom,以前说过别联系，这周自己又来咨询GEO'.encode('utf-8-sig')
+    batch=leads.Batch(raw,db=db)
+    args=db,'t','corrected','synthetic'
+    if before:
+        plan=batch.run(*args)
+        batch.run(*args,expected=plan['plan_id'],confirm_batch=True)
+        assert core.get(db,'t',11)['status']=='rejected'
+    else:
+        core.review(db,'t',[11],'approved',expected='rejected')
+        plan=batch.run(*args)
+        assert not plan['rows'][0].get('possible_refusal')
+        assert not plan.get('staff_refusal_rows')
+        assert writeback.run(*args[:3],raw,Path(folder)/'corrected.xlsx')['written']==1
+        print('Pre-upgrade correction retained')
