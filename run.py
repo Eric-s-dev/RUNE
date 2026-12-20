@@ -178,6 +178,14 @@ def parser():
     intake.add_argument('--confirm-holds', action='store_true', help='Accept the previewed reference holds')
     intake.add_argument('--confirm-updates', action='store_true',
                         help='Accept removal of older ticket versions from review and exports')
+    output = command('writeback','Join an original lead sheet with reviews and create a private XLSX copy')
+    output.add_argument('file')
+    output.add_argument('--source',required=True)
+    output.add_argument('--output',required=True,type=Path)
+    output.add_argument('--all',action='store_true',help='Also include pending and unmatched leads')
+    output.add_argument('--sheet')
+    output.add_argument('--mapping')
+    output.add_argument('--not-permission',action='append',default=[])
     command('intake-log', 'Show the last 100 local intake summaries without excerpts')
     notice_file = command('notice-file', 'Import one cleared, non-personal TED eForms procedure title')
     notice_file.add_argument('file')
@@ -335,6 +343,12 @@ def execute(db, args):
                                    ignore_extra_columns=args.ignore_extra_columns,
                                    skip_invalid_rows=args.skip_invalid_rows,
                                    direct=not args.dry_run and args.expect_plan is None)
+    if op=='writeback':
+        import writeback
+        return writeback.run(db,t,args.source,read_bytes(args.file),args.output,all_rows=args.all,
+                             suffix=Path(args.file).suffix,sheet_name=args.sheet,
+                             mapping=core.decode(read(args.mapping)) if args.mapping else None,
+                             not_permission=args.not_permission)
     if op in ('intake','intake-log'):
         import intake
         if op == 'intake-log':

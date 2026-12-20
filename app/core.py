@@ -49,6 +49,8 @@ HINTS = {
     'row_permission': 'Remove --confirm-batch. The permission column controls each row.',
     'split_sheet': 'Split into batches of at most 500 data rows. Repeat CSV/TSV headers or use separate JSON arrays. Process refusals first.',
     'save_csv_utf8': 'Save as CSV UTF-8 with BOM and upload again.',
+    'export_exists': 'Choose a new output file. Existing files cannot be overwritten.',
+    'export_extension': 'Choose an output path ending in .xlsx.',
     'xlsx_invalid': 'Invalid or damaged workbook. Export a fresh XLSX file.',
     'xlsx_limit': 'Split this workbook into smaller XLSX files with at most 128 columns.',
     'xlsx_unsafe': 'Unsafe XML or archive path. Export a clean workbook.',

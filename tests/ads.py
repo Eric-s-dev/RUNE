@@ -156,5 +156,50 @@ class Ads(unittest.TestCase):
             with self.assertRaisesRegex(core.Problem,code):
                 leads.Batch(b'\xd0\xcf\x11\xe0',suffix=suffix)
 
+    def test_writeback(self):
+        import assessment
+        import follow
+        import sheets
+        import tempfile
+        import writeback
+        rows = [['id','phone','Name','text','consent'],['001','01000000000','=cmd','多少钱','Y'],
+                ['002','+10000000002','+x','','Y'],['003','10000000003','-x','Hi','Y'],
+                ['004','10000000004','@x','Hi','Y'],['005','10000000005','x','Hi','N']]
+        self.apply(leads.Batch(sheets.write(rows),db=self.db))
+        assessment.save(self.db,'sales',[dict(id=1,category='customer',reason='quote',expected=0)])
+        core.review(self.db,'sales',[1],'approved')
+        follow.save(self.db,'sales',[dict(id=1,expected=0,status='won')])
+        core.review(self.db,'sales',[3],'rejected')
+        self.apply(leads.Batch(b'id,consent\n004,withdrawn',db=self.db))
+        def copy(path,raw=rows,source='ads',**kw):
+            return writeback.run(self.db,'sales',source,sheets.write(raw),path,**kw)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'copy.xlsx'
+            report = copy(path)
+            self.assertEqual(report['written'],1)
+            self.assertEqual(report['rows']['withheld'],[5,6])
+            self.assertEqual(report['rows']['rejected'],[4])
+            self.assertEqual(path.stat().st_mode & 0o777,0o600)
+            contents = sheets.read(path.read_bytes())[0]
+            self.assertIn('001,01000000000,=cmd',contents)
+            self.assertIn('won',contents)
+            self.assertIn('customer',contents)
+            with self.assertRaisesRegex(core.Problem,'export_exists'):
+                copy(path)
+            path.unlink()
+            self.assertEqual(copy(path,source='bad')['rows']['wrong_source'],[2,3,4,5,6])
+            self.assertFalse(path.exists())
+            self.assertEqual(copy(path,all_rows=True)['written'],2)
+            contents = sheets.read(path.read_bytes())[0]
+            self.assertIn('+10000000002',contents)
+            self.assertNotIn('10000000003',contents)
+            path.unlink()
+            modified = [rows[0],rows[1],rows[1],['002','20000000000',*rows[2][2:]],['999','','','','Y']]
+            report = copy(path,modified,all_rows=True)
+            self.assertEqual(report['rows']['duplicate'],[2,3])
+            self.assertEqual(report['rows']['changed'],[4])
+            self.assertEqual(report['rows']['unmatched'],[5])
+            self.assertFalse(path.exists())
+
 if __name__ == '__main__':
     unittest.main()
