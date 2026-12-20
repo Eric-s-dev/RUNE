@@ -4,6 +4,8 @@
 
 [Lead sheets](intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths.
 
+Drop XLSX into the lead desk. Own ads supply topic context by default. Distinguish missing messages from staff notes. Only the operator uses `adopt-ads` for migration or `writeback` for copies with phones. Keep both files away from agents. Approval grants no contact permission.
+
 Run `python3 -I -S -B run.py leads sales` yourself. It shares plugin storage and enables local import, review, follow-up and export for this desk only. Open the printed URL if needed. Noninteractive synthetic example only — `python3 -I -S -B run.py leads sales --business geo --basis synthetic --source ads`. Existing tasks need no industry. Enter real permission references privately in the terminal. The default source is `ads`. Keep a distinct stable name per ad account to prevent ID collisions, false duplicates or mistaken withdrawals. Above 500 rows, split with repeated headers or separate JSON arrays and process refusals and withdrawals first.
 
 **Memory mode**　Append `--ephemeral geo` or `--ephemeral logistics` after `mcp TASK`. The process ignores `--state` and rejects `--browser-run`. The task expires on exit. See [local selection verification](title-bridge.en.md).

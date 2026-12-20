@@ -170,7 +170,7 @@ def parser():
     intake.add_argument('--not-permission',action='append',default=[],metavar='HEADER',
                         help='Explicitly exclude a possible permission header. Repeat for each non-permission column.')
     intake.add_argument('--keywords',action='store_true',help='Apply topic filters to third-party lead sheets')
-    intake.add_argument('--lead-sheet',action='store_true',help='Form only. Detect lead CSV/TSV, headers and encoding')
+    intake.add_argument('--lead-sheet',action='store_true',help='Form only. Detect XLSX or CSV/TSV, headers and encoding')
     intake.add_argument('--utc-offset',help='Lead sheet local time, e.g. --utc-offset=+09:00')
     intake.add_argument('--confirm-batch',action='store_true',
                         help='With --apply only. I verified local review permission for every row without a permission column')

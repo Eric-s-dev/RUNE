@@ -3,6 +3,7 @@
 <a name="zh"></a>
 # RUNE 安全政策与数据边界
 
+- **广告表。** 经授权的原表仅在内存解析，不缓存联系方式列、不写上传临时文件。姓名、电话、微信、用户账号不作为证据，原值仅进入本人指定的新副本。库中保留原始线索编号或假名编号、脱敏后的留言或标明来源的客服备注、广告背景和计划、地区、时间、许可及审核信息和带密钥的行摘要。自由文本可能漏检，表头及工作表名会显示，请勿放个人资料。预览可在库目录创建随机 `ad.key`（0600），首次确认时登记校验值。身份和创建时间经 HMAC 生成的编号属于假名化，不是匿名化。用 `snapshot` 连同密钥备份，限制副本访问。丢失密钥无法重建相同编号、校验写回或按该编号关联后续撤回，须从同一快照恢复库和密钥。写回只记录数量与摘要，不向 MCP 提供文件。工作台响应为 `no-store`。本机副本含原始联系方式，仅本人可读写，妥善保管并及时删除。审核不等于获准联系。
 - 主程序和 MCP 不发起公网请求。独立工具可在显式确认后发起一次公开请求，请先检查许可和保留范围。 **[受限公开标题核对](docs/title-bridge.md)**　可选的 macOS 工具。一次匿名实测返回 `access_denied`，0 条导入。只有回环合成样本成功。
 - [TED 公告分类检索](docs/ted-search.md)提供独立请求预览与合成演示。一次线上响应在本地分类校验处停止，未导入。默认主程序不联网，独立工具仅在另行确认后请求一个公开结果。
 
@@ -23,6 +24,7 @@
 <a name="en"></a>
 # RUNE security policy and data boundaries
 
+- **Ad sheets.** Authorized files are parsed in memory. No contact columns are cached and no upload temp file is written. Names, phones, WeChat and account values are excluded from evidence and pass only to the operator’s new copy. Stored data includes original lead IDs or pseudonyms, redacted messages or attributed staff notes, ad context, campaign, area, time, permission and review data and keyed row digests. Free text detection can miss details. Displayed headers and worksheet names must be nonpersonal. Preview can create a random `ad.key` (0600) in the store, with its checksum registered on confirmation. HMAC over identity and creation time provides pseudonymization, not anonymity. Protect the key and its `snapshot` backup. Losing it prevents reproducing IDs, verifying copies and linking later withdrawals by generated ID. Restore key and store from the same snapshot. Writeback logs counts and digest only. MCP has no file access through these tools. Desk responses use `no-store`. Protect the owner-only contact copy and delete promptly. Approval grants no contact permission.
 - The main program and MCP make no public requests. A separate utility can send one explicitly confirmed request. Check permission and retention first. **[Restricted public title check](docs/title-bridge.en.md)**　Optional macOS utility. One anonymous attempt returned `access_denied` with zero imports. Only synthetic loopback cases succeeded.
 - The separate [TED category search](docs/ted-search.en.md) provides a request preview and synthetic demo. One live response failed local classification validation. Nothing was imported. The main program stays offline. The utility requires separate confirmation for a single public result.
 
@@ -43,6 +45,7 @@ Stop the process on unexpected access, traffic or writes. Use [GitHub private vu
 <a name="ko"></a>
 # RUNE 보안 정책과 데이터 처리 범위
 
+- **광고 표.** 허가된 파일은 메모리에서만 분석하며 연락처 열을 캐시하거나 임시 파일을 만들지 않습니다. 이름, 전화, 위챗과 계정 값은 근거에서 제외하고 운영자가 지정한 새 사본에만 씁니다. 저장소에는 원래 리드 번호 또는 가명, 마스킹한 메시지나 출처를 표시한 상담원 메모, 광고 배경과 계획, 지역, 시각, 허가 및 검토 정보, 키 기반 행 요약값을 보관합니다. 자유 서술은 탐지 누락이 가능하며 열 및 시트 이름이 표시되므로 개인정보를 넣지 마세요. 미리보기 시 저장소에 무작위 `ad.key`(0600)를 생성하고 확정 시 검증값을 등록할 수 있습니다. 식별 값과 생성 시각의 HMAC은 가명 처리이며 익명성을 보장하지 않습니다. 키와 `snapshot` 백업을 보호하세요. 키가 사라지면 같은 번호 생성, 사본 검증, 가명으로 이후 철회 연결이 불가능하므로 동일 백업에서 저장소와 키를 복원하세요. 사본 작업은 수량과 요약값만 기록합니다. MCP 도구는 파일에 접근하지 못합니다. 작업대 응답은 `no-store`입니다. 본인 전용 연락처 사본은 안전하게 관리하고 즉시 삭제하세요. 승인은 연락 허가가 아닙니다.
 - 기본 프로그램과 MCP는 외부 공개 요청을 보내지 않습니다. 별도 도구로 명시적인 승인 후 한 건을 요청할 수 있습니다. 먼저 권한과 보관 범위를 확인하세요. **[제한된 공개 제목 확인](docs/title-bridge.ko.md)**　선택형 macOS 도구입니다. 익명 조회 한 번에서 `access_denied`가 반환되어 가져온 항목이 없었습니다. 루프백 가상 자료만 성공했습니다.
 - 별도의 [TED 분류 검색](docs/ted-search.ko.md)에서 요청 미리보기와 가상 실습을 제공합니다. 실제 응답 한 건이 로컬 분류 검사에서 중단되어 가져오지 않았습니다. 기본 프로그램은 오프라인이며 별도 확인 후 공개 결과 한 건만 요청할 수 있습니다.
 

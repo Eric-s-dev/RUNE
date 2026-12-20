@@ -4,6 +4,8 @@
 
 [广告线索表](intake.md#leads) · `intake --lead-sheet` · 仅用合成数据，未用真实平台导出验证。仅由用户确认许可，MCP 不读取文件路径。
 
+广告表可直接拖入 XLSX。自家广告默认已有业务背景，空留言和客服备注须分开看。仅操作人可运行 `adopt-ads` 迁移或用 `writeback` 生成带电话的副本。不要把原表或副本交给 agent。审核不授权联系。
+
 仅由本人运行 `python3 -I -S -B run.py leads sales`。默认与插件共用目录，打开本次可导入、审核、跟进和导出的本地工作台，不改插件权限。未自动打开时复制终端地址。非交互示例 `python3 -I -S -B run.py leads sales --business geo --basis synthetic --source ads` 只用于合成练习。已有任务无需行业。真实许可依据请在终端输入。来源默认 `ads`，每个广告账号固定一个名称，避免编号碰撞、误去重或误撤回。超过 500 行按表头拆分或分成多个 JSON 数组，先处理拒绝与撤回。
 
 **内存模式**　在 `mcp TASK` 后加 `--ephemeral geo` 或 `--ephemeral logistics`。仅本次进程有效，忽略 `--state`，不能与 `--browser-run` 同用。参见[本地选文验证](title-bridge.md)。

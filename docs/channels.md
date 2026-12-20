@@ -4,6 +4,8 @@
 
 [广告线索表](intake.md#leads) · `intake --lead-sheet` · 仅用合成数据，未用真实平台导出验证。仅由用户确认许可，MCP 不读取文件路径。
 
+广告表可直接拖入 XLSX。自家广告默认已有业务背景，空留言和客服备注须分开看。仅操作人可运行 `adopt-ads` 迁移或用 `writeback` 生成带电话的副本。不要把原表或副本交给 agent。审核不授权联系。
+
 仅由本人运行 `python3 -I -S -B run.py leads sales`。默认与插件共用目录，打开本次可导入、审核、跟进和导出的本地工作台，不改插件权限。未自动打开时复制终端地址。非交互示例 `python3 -I -S -B run.py leads sales --business geo --basis synthetic --source ads` 只用于合成练习。已有任务无需行业。真实许可依据请在终端输入。来源默认 `ads`，每个广告账号固定一个名称，避免编号碰撞、误去重或误撤回。超过 500 行按表头拆分或分成多个 JSON 数组，先处理拒绝与撤回。 新建时选“其他行业”或传 `--business other`，可在本地试词。CSV 引号错误的 `line` 是该条记录的起始行。混合状态页的两个审核选项均需选择。 在已有任务上用 `rescore TASK --add-topic WORD` 或 `--remove-topic WORD` 预览，先备份，确认后加 `--apply PLAN_ID`。
 
 从仓库根目录运行。先按 [README](guide.md#preflight) 检查 Python 环境。所有步骤只用仓库自制样例或下面的虚构输入。没有 SDK、账户、安装或外部请求。

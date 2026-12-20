@@ -4,6 +4,8 @@
 
 [Lead sheets](intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths.
 
+Drop XLSX into the lead desk. Own ads supply topic context by default. Distinguish missing messages from staff notes. Only the operator uses `adopt-ads` for migration or `writeback` for copies with phones. Keep both files away from agents. Approval grants no contact permission.
+
 Run `python3 -I -S -B run.py leads sales` yourself. It shares plugin storage and enables local import, review, follow-up and export for this desk only. Open the printed URL if needed. Noninteractive synthetic example only — `python3 -I -S -B run.py leads sales --business geo --basis synthetic --source ads`. Existing tasks need no industry. Enter real permission references privately in the terminal. The default source is `ads`. Keep a distinct stable name per ad account to prevent ID collisions, false duplicates or mistaken withdrawals. Above 500 rows, split with repeated headers or separate JSON arrays and process refusals and withdrawals first. Choose Other industry or pass `--business other` to try terms locally. For CSV quoting errors, `line` identifies the start of the record. Mixed pages require both review selections. Back up before previewing `rescore TASK --add-topic WORD` or `--remove-topic WORD` on an existing task. After confirmation append `--apply PLAN_ID`.
 
 Run from the repository root after checking Python in the [README](guide.en.md#preflight). All steps use bundled examples or the fabricated input below. No SDK, account, installation or external request is needed.

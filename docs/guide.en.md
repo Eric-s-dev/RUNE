@@ -4,6 +4,8 @@
 
 [Lead sheets](intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths. Use `--not-permission` only for confirmed unrelated columns.
 
+Drop XLSX into the lead desk. Own ads supply topic context by default. Distinguish missing messages from staff notes. Only the operator uses `adopt-ads` for migration or `writeback` for copies with phones. Keep both files away from agents. Approval grants no contact permission.
+
 Exercises in sections 1–10 use `--discard-unmatched` to preserve example IDs and counts. Omit it for new tasks to retain permitted keyword misses as `unmatched`. See the [default queue](../README.en.md#queue).
 
 No table migration is required. New task rules store `keep_unmatched`. Older tasks without it still filter `off_topic`. Never open upgraded stores or snapshots with `v0.1.0`. Its default list includes misses, its review cannot process them, and it ignores withdrawals. Run `python3 -I -S -B tests/workspace.py --sample` on the [synthetic trilingual data](../examples/keyword-review.csv). 保留 counts inquiries on the default list, 待确认 all misses, and 误收 unrelated default hits. Regression only, with no accuracy estimate.

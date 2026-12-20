@@ -1,7 +1,7 @@
 [简体中文](README.md) · **English** · [한국어](README.ko.md)
 
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
-RUNE helps sales teams turn inquiries they have permission to use into a shortlist for follow-up, with the original text for every decision.
+Drop the downloaded ad lead sheet straight into the desk. Review inquiries by intent, then select the original again for an Excel copy with phone numbers.
 
 **Development build 0.2.0-dev.20261222**. RUNE does not search platforms for customers or send messages. Platform integrations are planned. The public `v0.1.0` release predates these features.
 
@@ -11,7 +11,7 @@ RUNE helps sales teams turn inquiries they have permission to use into a shortli
 | Check the original, review each lead and export approved summaries | Predict conversions or contact leads |
 | Import ad lead sheets, record follow-up and export new approvals | Access ad accounts or infer sales |
 
-From the project root run `python3 -I -S -B run.py leads sales` in the plugin’s shared store. Choose the industry on first use and enter your permission reference each time. Upload a CSV without personal data. Check permissions and IDs, confirm, review, then record follow-up or export new approvals. Use distinct `--source` names per ad account to avoid withdrawing the wrong ID. Stop with `Ctrl+C`.
+Run `python3 -I -S -B run.py leads sales` from the project root to share the plugin store. Select an industry once and enter permission each time. Drop XLSX, CSV or TSV. Check headers, permission and IDs. Choose keyword filtering for external sheets. Give each account its own `--source`. Only approvals are copied by default. Approval grants no contact permission. Protect and delete the copy after use. Stop with `Ctrl+C`.
 ## Install in your agent
 Use macOS or Linux with `python3` 3.9 or later and SQLite available to your app. Pick one app and run its commands in a terminal.
 
