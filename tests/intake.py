@@ -984,8 +984,11 @@ class Web(unittest.TestCase):
             return page,dict(ticket=self.session.pending['ticket'])
         self.assertIn('name="offset"',self.request('/intake?ui=ko'))
         page,ticket = preview(raw)
-        for term in ['UTF-16','昵称','source_id','XS001','confirm_batch','[contact removed]','UTC']:
+        for term in ['UTF-16','昵称','Column matches','Lead ID ← 线索ID','XS001','confirm_batch','[contact removed]','UTC']:
             self.assertIn(term,page)
+        self.assertNotIn('source_id',page)
+        self.assertIn('编号 ← 线索ID',self.request('/intake?ui=zh'))
+        self.assertIn('번호 ← 线索ID',self.request('/intake?ui=ko'))
         for term in ['FAKE_NICK','fake_wx000','13800000000','example_wx123']:
             self.assertNotIn(term,page+str(self.session.pending)+str(vars(self.session.pending['batch'])))
         self.assertIn('confirm_batch_required',self.request('/intake-apply',ticket,status=400))

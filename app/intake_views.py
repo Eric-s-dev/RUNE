@@ -8,6 +8,16 @@ from labels import LANGUAGES, labels
 from views import MARK, h, hidden, href, page
 
 TEXT = {
+    'column_matches': ('列的对应关系','Column matches','열 연결'),
+    'lead_source_id': ('编号','Lead ID','번호'),
+    'lead_text': ('留言','Message','문의 내용'),
+    'lead_context': ('上下文','Context','맥락'),
+    'lead_region': ('地区','Region','지역'),
+    'lead_language': ('语言','Language','언어'),
+    'lead_published': ('时间','Time','시각'),
+    'lead_permission': ('许可','Permission','허가'),
+    'not_permission': ('已确认非许可列','Confirmed unrelated to permission','허가 열이 아님을 확인'),
+    'advanced_mapping': ('高级选项 · 自定义列名（JSON）','Advanced · Custom columns (JSON)','고급 설정 · 열 이름 지정 (JSON)'),
     'leads': ('广告线索表','Lead sheet','광고 리드 표'),
     'lead_help': ('仅上传可在本机处理的 CSV 或 TSV。自动忽略联系方式列。先预览再确认许可。',
                   'Choose CSV or TSV you may process locally. Contact columns are dropped. Check permission after preview.',
@@ -167,8 +177,9 @@ def _sheet_form(t,csrf):
     <small>UTF-8 · GB18030 · UTF-16 BOM · 1 MiB · ≤ 500</small>
     <label>{t['paste']}<textarea name="pasted" rows="2" spellcheck="false"></textarea></label>
     <label>{t['offset']}<input name="offset" placeholder="+09:00" maxlength="6"></label>
-    <label>{t['mapping']}<textarea name="mapping" rows="2" spellcheck="false" maxlength="1024"
-        placeholder="{example}"></textarea></label>
+    <details><summary>{t['advanced_mapping']}</summary>
+    <textarea name="mapping" aria-label="{t['mapping']}" rows="2" spellcheck="false" maxlength="1024"
+        placeholder="{example}"></textarea></details>
     <button type="submit">{t['sample_preview']} →</button></form></details>"""
 
 
@@ -259,7 +270,9 @@ def _recognition(t,plan):
     if not sheet:
         return ''
     info = line(sheet['encoding'],[sheet['format'].upper(),sheet['offset'] or '—'])
-    info += line(t['mapping'],[f'{k} ← {v}' for k,v in sheet['mapping'].items()])
+    info += line(t['column_matches'],[f'{t["lead_"+k]} ← {v}' for k,v in sheet['mapping'].items()])
+    if sheet['not_permission']:
+        info += line(t['not_permission'],sheet['not_permission'])
     if sheet['empty_columns']:
         info += line(t['empty_columns'],sheet['empty_columns'])
     info += line(t['blank_rows'],[sheet['blank_rows']])
