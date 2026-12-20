@@ -158,5 +158,48 @@ class Native(unittest.TestCase):
         self.assertIn('先在 Excel',core.error_detail(portable.failure(error))['hint'])
 
 
+    def test_launchers(self):
+        import shutil
+        install = self.folder
+        for name in ('Workbench.cmd','Demo.cmd','app/launch.cmd'):
+            text = (ROOT/name).read_text('ascii')
+            self.assertIn('DisableDelayedExpansion',text)
+            self.assertNotIn('py.exe',text)
+        if not portable.WINDOWS:
+            return
+        for name in ('Workbench.cmd','Demo.cmd','profiles.json','run.py'):
+            shutil.copyfile(ROOT/name,install/name)
+        for name in ('app','examples'):
+            shutil.copytree(ROOT/name,install/name)
+        data = self.root/'data'
+        data.mkdir()
+        env = portable.child_env(data)
+        env['PATH'] = str(Path(sys.executable).parent)+';'+env['PATH']
+        # Stub only the system browser. Never put a capability in test output.
+        with (install/'app/portable.py').open('a',encoding='utf-8') as f:
+            f.write("\ndef open_browser(address):\n    print('started', flush=True)\n    sys.stdin.readline()\n    raise KeyboardInterrupt\n")
+        def launch(name):
+            return subprocess.Popen(['cmd.exe','/d','/v:off','/c',name+'.cmd'],cwd=install,env=env,
+                                    stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+        for name in ('Demo','Workbench','Workbench'):
+            with launch(name) as process:
+                try:
+                    if name=='Workbench':
+                        process.stdin.write(b'sales\ngeo\nshop\nsynthetic\n' if not (data/'rune/local.sqlite').exists() else b'')
+                        process.stdin.flush()
+                    self.assertTrue(portable.pipe_ready(process.stdout,20))
+                    self.assertEqual(process.stdout.readline().strip(),b'started')
+                    if name=='Workbench':
+                        with launch(name) as second:
+                            out,err=second.communicate(b'',timeout=12)
+                            self.assertIn(b'already open',err)
+                            self.assertNotIn(b'http://',out+err)
+                finally:
+                    out,err=process.communicate(b'\n',timeout=12)
+                    self.assertNotIn(b'http://',out+err)
+        with closing(storage.open_existing(data/'rune',readonly=True)) as db:
+            self.assertEqual(db.execute('pragma quick_check').fetchone()[0],'ok')
+
+
 if __name__ == '__main__':
     unittest.main()

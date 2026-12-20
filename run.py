@@ -88,6 +88,7 @@ def parser():
         sub.add_argument('task',nargs='?' if name in ('mcp','preview') else None)
         return sub
     demo = commands.add_parser('demo',help='Offline, temporary synthetic review workspace', allow_abbrev=False)
+    demo.add_argument('--open-browser',action='store_true',help='Open the demo in the default browser')
     demo.add_argument('--guided',action='store_true',
                       help='Start empty and confirm the built-in sample twice before review and export')
     demo.add_argument('business',choices=['geo','logistics'],nargs='?',default='geo')
@@ -793,13 +794,15 @@ def main():
                     active = [adapters.lookup(args.channel, args.capability)]
                 rows = [r for a in active for r in adapters.demo_rows(a.platform, a.capability)]
             if args.guided:
-                return desk.serve(db,t,'',True,allow_export=True,guided=rows)
+                return desk.serve(db,t,'',True,allow_export=True,guided=rows,
+                                  launch='auto' if args.open_browser else None)
             counts = core.ingest(db,t,rows,'fixture','synthetic')
             if args.channel:
                 selected = {(a.platform, a.capability) for a in active}
                 counts['channels'] = [dict(item, active=(item['platform'], item['capability']) in selected)
                                       for item in adapters.reports()]
-            return desk.serve(db,t,'仅限合成示例',True,counts,allow_export=True)
+            return desk.serve(db,t,'仅限合成示例',True,counts,allow_export=True,
+                              launch='auto' if args.open_browser else None)
         finally:
             db.close()
     if args.action == 'feed':

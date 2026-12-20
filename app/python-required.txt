@@ -1,0 +1,2 @@
+请从 python.org 安装带 SQLite 的 Python 3.9 或更新版本，再双击启动。如果已安装在自选位置，请用 python.exe 完整路径运行 run.py。
+python.org에서 SQLite가 포함된 Python 3.9 이상을 설치하고 다시 여세요. 별도 폴더에 설치했다면 python.exe 전체 경로로 run.py를 실행하세요.
