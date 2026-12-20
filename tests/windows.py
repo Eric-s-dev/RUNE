@@ -367,6 +367,12 @@ class Native(unittest.TestCase):
             self.assertIn('DisableDelayedExpansion',text)
             self.assertNotIn('py.exe',text)
             self.assertNotIn('%%~$PATH:P',text)
+        prompt = (ROOT/'app/python-required.txt').read_text('utf-8')
+        for lang in ('安装管理器','install manager','설치 관리자'):
+            self.assertTrue(any(lang in line and 'py install 3.13' in line
+                                for line in prompt.splitlines()),lang)
+        self.assertIn('python-required.txt',text)
+        self.assertNotIn('py install',text)
         steps = ["& $python -I -S -B (Join-Path $root 'run.py') grant "+op for op in
                  ('set --allow-review --allow-export --operator desk-a','show','revoke')]
         for guide in (ROOT/'docs').glob('agents*.md'):
