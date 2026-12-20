@@ -168,6 +168,7 @@ def parser():
     intake.add_argument('--mapping', help='Optional local JSON mapping of field names to headers')
     intake.add_argument('--not-permission',action='append',default=[],metavar='HEADER',
                         help='Explicitly exclude a possible permission header. Repeat for each non-permission column.')
+    intake.add_argument('--keywords',action='store_true',help='Apply topic filters to third-party lead sheets')
     intake.add_argument('--lead-sheet',action='store_true',help='Form only. Detect lead CSV/TSV, headers and encoding')
     intake.add_argument('--utc-offset',help='Lead sheet local time, e.g. --utc-offset=+09:00')
     intake.add_argument('--confirm-batch',action='store_true',
@@ -348,10 +349,10 @@ def execute(db, args):
             core.require(args.kind=='form' and not args.confirm_updates,'form_only')
             core.require(Path(args.file).suffix.lower() not in ('.xls','.xlsx','.html','.htm'),'save_csv_utf8')
             batch = leads.Batch(read_bytes(args.file),args.format,mapping,offset=args.utc_offset,
-                                not_permission=args.not_permission)
+                                not_permission=args.not_permission,owned=not args.keywords)
             return batch.run(db,t,args.source,args.basis,expected=args.apply,
                              confirm_batch=args.confirm_batch,confirm_holds=args.confirm_holds)
-        core.require(args.utc_offset is None and not args.confirm_batch and not args.not_permission,'lead_sheet_required')
+        core.require(not args.keywords and args.utc_offset is None and not args.confirm_batch and not args.not_permission,'lead_sheet_required')
         if args.kind=='support':
             import support
             batch = support.Batch(read(args.file),fmt,mapping)

@@ -73,7 +73,7 @@ TEXT = {
                      'Check the date and offset, e.g. 2026-12-18T10:20:31+09:00.',
                      '날짜와 시차를 확인하세요. 예시 2026-12-18T10:20:31+09:00.'),
     'plan_missing_text': ('没有留言，跳过','No message, skipped','메시지가 없어 제외'),
-    'missing_text_rows': ('无留言跳过 {n} 行','Skipped {n} rows without messages','메시지 없는 {n}행 제외'),
+    'missing_text_rows': ('没有留言 {n} 行','{n} rows without messages','메시지 없는 {n}행'),
     'missing_text': ('请为获准行填写留言正文。','Add message text for each permitted row.','허가된 행마다 문의 본문을 입력하세요.'),
     'invalid_sheet_header': ('请保留 1–128 列，每列写一个非空标题，最多 100 字。',
                              'Use 1–128 columns with a nonblank header of up to 100 characters each.',
@@ -189,6 +189,7 @@ def _sheet_form(t,csrf,controls='',*,expanded=False):
     <p>{t['lead_help']}</p>
     <form class="file-form" action="./intake-preview" method="post" enctype="multipart/form-data"
           autocomplete="off">{csrf}{hidden('fmt','leads')}{controls}
+    <label>{t['leads']}<select name="mode"><option value="own_ad">{t['own_ad']}</option><option value="keywords">{t['keywords']}</option></select></label>
     <label>{t['local_file']}<input name="upload" type="file" accept=".csv,.tsv"></label>
     <small>UTF-8 · GB18030 · UTF-16 BOM · 1 MiB · ≤ 500</small>
     <label>{t['paste']}<textarea name="pasted" rows="2" spellcheck="false"></textarea></label>
@@ -285,7 +286,8 @@ def _recognition(t,plan):
     sheet = plan.get('sheet')
     if not sheet:
         return ''
-    info = line(sheet['encoding'],[sheet['format'].upper(),sheet['offset'] or '—'])
+    info = line(t['leads'],[t[sheet['mode']]])
+    info += line(sheet['encoding'],[sheet['format'].upper(),sheet['offset'] or '—'])
     info += line(t['column_matches'],[f'{t["lead_"+k]} ← {v}' for k,v in sheet['mapping'].items()])
     if sheet['not_permission']:
         info += line(t['not_permission'],sheet['not_permission'])
@@ -316,6 +318,8 @@ def _preview(t, session, csrf):
         text = t[key] if key in ('declined','withdrawn','unknown','withheld') else t['plan_'+key].format(**row)
         if row.get('status')=='unmatched':
             text += ' · '+t['unmatched']
+        if row.get('exclude'):
+            text += ' · '+t['exclude']+' '+', '.join(row['exclude'])
         rows.append(f'<li data-outcome="{row["outcome"]}" data-reason="{key}">'
                     f'<b>{row["row"]} · {h(row["ref"])}{_ticket_label(t,row)}</b><span dir="auto">{h(row["excerpt"]) or "—"}</span>'
                     f'<em>{h(text)}</em></li>')

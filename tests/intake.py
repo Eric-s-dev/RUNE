@@ -192,7 +192,7 @@ class Intake(unittest.TestCase):
     def test_skip_missing_messages_but_apply_refusals(self):
         import leads
         args = self.db,'sales','web','synthetic'
-        blank = leads.Batch(b'id,message,phone\na,GEO,\n,,13800000000')
+        blank = leads.Batch(b'id,message,phone\na,GEO,\n,,13800000000',owned=False)
         self.assertEqual(blank.run(*args)['filtered'],{'missing_text':1})
         self.assertNotIn('13800000000',str(vars(blank)))
         with self.assertRaisesRegex(core.Problem,'invalid_reference'):
@@ -200,7 +200,7 @@ class Intake(unittest.TestCase):
         with self.assertRaisesRegex(core.Problem,'row_2:scientific_reference'):
             leads.Batch(b'id,message,time\na,GEO 13800000000,--\n7.31e18,GEO,')
         data = b'id,message,permission,context\na,GEO,y,\nb, ,Y,NEVER\n\nc,,N,\nd,,withdrawn,\ne,,,'
-        batch = leads.Batch(data)
+        batch = leads.Batch(data,owned=False)
         plan = batch.run(*args)
         self.assertEqual(plan['sheet']['missing_text_rows'],[2])
         self.assertEqual(plan['filtered'],dict(missing_text=1,declined=1,withdrawn=1,unknown=1))
@@ -338,7 +338,7 @@ class Intake(unittest.TestCase):
         core.create(db,'practice',core.task_config(PROFILES,'geo'))
         data = (ROOT/'examples/leads.csv').read_bytes()
         self.assertTrue(data.replace(b'\r\n',b'\n').endswith(b'\n\n'))
-        batch = leads.Batch(data)
+        batch = leads.Batch(data,owned=False)
         args = db,'practice','ads','synthetic'
         plan = batch.run(*args)
         self.assertIn('time_notice',plan['sheet'])
@@ -809,7 +809,7 @@ class Cli(unittest.TestCase):
         self.assertIn('--not-permission',json.loads(conflict.stderr)['hint'])
 
     def test_lead_cli(self):
-        args = ['intake','sales','-','--lead-sheet','--source','ads','--basis','synthetic','--utc-offset=+09:00']
+        args = ['intake','sales','-','--lead-sheet','--keywords','--source','ads','--basis','synthetic','--utc-offset=+09:00']
         raw = (ROOT/'examples/leads.csv').read_text(encoding='utf-8').encode('gb18030')
         outputs = []
         def run(*flags,data=raw):
@@ -1427,16 +1427,16 @@ class Web(unittest.TestCase):
             self.assertNotIn(term,page+str(self.session.pending)+str(vars(self.session.pending['batch'])))
         self.assertIn('confirm_batch_required',self.request('/intake-apply',ticket,status=400))
         page,ticket = preview(raw)
-        self.assertIn('data-added="3"',self.request('/intake-apply',dict(ticket,confirm_batch='yes')))
+        self.assertIn('data-added="4"',self.request('/intake-apply',dict(ticket,confirm_batch='yes')))
         page,ticket = preview(raw)
-        self.assertEqual(self.session.pending['plan']['duplicates'],4)
+        self.assertEqual(self.session.pending['plan']['duplicates'],5)
         self.request('/intake-apply',dict(ticket,confirm_batch='yes'))
         self.request('/review',dict(ids='1',status='approved',expected='pending'))
         self.request('/review',dict(ids='2',status='approved',expected='pending'))
         page,ticket = preview(b'id,message,permission\nXS001,,withdrawn')
         self.assertNotIn('name="confirm_batch"',page)
         self.request('/intake-apply',dict(ticket,confirm_holds='yes'))
-        self.assertEqual([x['source_id'] for x in json.loads(self.request('/export'))['items']],['xs001'])
+        self.assertEqual([x['source_id'] for x in json.loads(self.request('/export?status=approved'))['items']],['xs001'])
         for data,term in [(b'id,text,message\n1,a,b','message'),(b'PK\x03\x04','CSV UTF-8'),
                           (b'id,text\n'+b'1,a\n'*503,'503'),(b'id,text\n13800000000,a','phone')]:
             page = self.request('/intake-preview',form(data),status=400)

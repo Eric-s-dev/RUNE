@@ -302,7 +302,7 @@ IG_INTERACTION = INTAKE_PREFIX + 'instagram_interaction'
 
 
 PROFILE_FIELDS = frozenset(('alias','bio','author_ref'))
-VISIBLE_FIELDS = frozenset(('context_truncated','platform','source_id','url','text','context','region','language','published','heat'))
+VISIBLE_FIELDS = frozenset(('own_ad','no_message','staff_note','campaign','context_truncated','platform','source_id','url','text','context','region','language','published','heat'))
 
 
 def review_evidence(record):
@@ -337,7 +337,7 @@ def reject_rows(errors):
         raise Problem(f"row_{first['row']}:{first['reason']}",rows=errors)
 
 
-def record(obj, *, warn_only=False):
+def record(obj, *, warn_only=False, allow_empty=False):
     require(isinstance(obj,dict),'unknown_field')
     for key in obj:
         if key not in FIELDS:
@@ -359,7 +359,10 @@ def record(obj, *, warn_only=False):
     with validating('platform','letter followed by up to 39 ASCII letters, digits, _ or -'):
         r['platform'] = tag(clean(r.get('platform')).lower())
     with validating('text','nonblank text up to 4000 characters'):
-        clean(r.get('text'), 4000)
+        if allow_empty and 'text' not in r:
+            r['text'] = ''
+        else:
+            clean(r.get('text'), 4000)
     with validating('source_id','source_id or clean HTTPS url'):
         require(r.get("url") or r.get("source_id"), "missing_source")
     if "author_ref" in r:
@@ -519,15 +522,16 @@ def score(r, cfg, *, retained=False, known_context=()):
                        for start in _term_starts(term, text))
         return [w for w in cfg[key] if present(w)]
 
+    owned = r.get('own_ad')
     region = norm(r.get('region',''))
-    if cfg['regions'] and region not in cfg['regions']:
+    if not owned and cfg['regions'] and region not in cfg['regions']:
         if region not in UNKNOWN_REGIONS:
             return 'region'
         if not cfg.get('include_unknown_region'):
             return 'region_unknown'
     # For tickets, context comes only from earlier permitted customer turns.
     customer_context = r.get('platform','').startswith(SUPPORT_PREFIX)
-    if (hits("block", body) or hits("block", alias) or hits("alias_block", alias)
+    if not owned and (hits("block", body) or hits("block", alias) or hits("alias_block", alias)
             or (customer_context and hits("block", context))):
         return "blocked"
     ignored, limits = _intent_limits(body, cfg.get('intent_ignore', ()))
@@ -538,11 +542,17 @@ def score(r, cfg, *, retained=False, known_context=()):
         why['context'] = sorted(set(why['context']) | set(known_context).intersection(cfg['topics']))
     if ignored:
         why['intent_ignore'] = ignored
-    if cfg['triggers'] and not why['triggers']:
+    if owned:
+        retained = True
+        why['exclude'] += [w for w in hits('block',body) if w not in why['exclude']]
+    if not owned and cfg['triggers'] and not why['triggers']:
         return "trigger"
     points = {"topics": 50 if why['topics'] else 0,
               "context": 30 if why['context'] and not why['topics'] else 0,
               "intent": 50 if why['intent'] else 0}
+    if owned:
+        points.update(topics=0, context=0, own_ad=50)
+        why['own_ad'] = ['own_ad']
     context_exclude = hits("exclude", context) if customer_context else []
     if (why["exclude"] or context_exclude) and not retained:
         return "excluded"
@@ -565,7 +575,7 @@ def score(r, cfg, *, retained=False, known_context=()):
         why['promotion'] = promotion
         # An on-topic inquiry must rank at least as high as a bare topic,
         # including when the only topic evidence comes from context.
-        on_topic = why['topics'] or why['context']
+        on_topic = owned or why['topics'] or why['context']
         floor = 50 if on_topic and (why['intent'] or buyer) else 0
         points['promotion'] = -min(sum(points.values()) - floor, 15 if buyer else 50)
 
@@ -573,12 +583,16 @@ def score(r, cfg, *, retained=False, known_context=()):
 
 
 def initial_status(why):
+    if why.get('own_ad'):
+        return 'unmatched' if why['exclude'] else 'pending'
     return 'pending' if why['topics'] or why['context'] else 'unmatched'
 
 
 def preview_add(row,scored,report):
     points,why = scored
     row.update(outcome='would_add',score=points,points=why['points'])
+    if why.get('own_ad') and why['exclude']:
+        row.update(exclude=why['exclude'])
     if initial_status(why)=='unmatched':
         row['status'] = 'unmatched'
         report['unmatched'] = report.get('unmatched',0)+1

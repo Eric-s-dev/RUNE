@@ -159,7 +159,7 @@ def _collect(items,mapping,convert,numbers=None):
 
 def _validate(row, platform, *, customer=False, sheet=False):
     with core.validating('text','nonblank customer message up to 4000 characters'):
-        require(row.get('text'), 'missing_text')
+        require(sheet or row.get('text'), 'missing_text')
     for key, value in row.items():
         if value == '' or key in ('published','source_id'):
             continue
@@ -183,7 +183,7 @@ def _validate(row, platform, *, customer=False, sheet=False):
             require(value.isprintable() and value.strip()==value and len(value)<=64, 'invalid_label')
             selection.excerpt(value,64)
             core.safe_prefix(value)
-    return core.record(dict(row, platform=platform),warn_only=sheet)
+    return core.record(dict(row, platform=platform),warn_only=sheet,allow_empty=sheet)
 
 
 def _initialized(db):
@@ -364,6 +364,10 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                 if batch.sheet:
                     # Already projected and checked above. The strict number gate
                     # would reject preserved business identifiers such as PO numbers.
+                    if batch.sheet['mode']=='own_ad':
+                        record['own_ad'] = True
+                        if not record['text']:
+                            record['no_message'] = True
                     assessed = record,core.score(record,cfg),core.fingerprint(record)
                 else:
                     if any(core.chat_contact(record.get(k,'')) for k in ('text','context')):

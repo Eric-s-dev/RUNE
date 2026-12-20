@@ -30,6 +30,10 @@ def _summary(task, row):
     points = core.decode(row['reasons'])['points']
     core.require(sum(points.values()) == row['score'], 'score_mismatch')
     text = evidence['text']
+    if evidence.get('own_ad'):
+        text = '[Own ad form] '+(text or '[No message]')
+        if evidence.get('staff_note'):
+            text += ' [Staff note] '+evidence['staff_note']
     if evidence['platform']==core.IG_INTERACTION:
         # Preserve the existing CSV and JSON schemas and hash the original evidence.
         text = '[Instagram interaction only. No marketing consent.] '+text

@@ -260,7 +260,7 @@ def table(t, params, result, writable):
     for item in result['items']:
         i = item['id']
         check = f'<input type="checkbox" name="ids" value="{i}" aria-label="{t["id"]} {i}">' if writable else ''
-        terms = list(dict.fromkeys(w for words in item['matches'].values() for w in words))
+        terms = list(dict.fromkeys(t['own_ad'] if k=='own_ad' else w for k,words in item['matches'].items() for w in words))
         signals = tags(terms,2)
         if item['matches'].get('promotion'):
             signals = f'<small>{t["promotion"]}</small>'+tags(item['matches']['promotion'],2)
@@ -273,7 +273,7 @@ def table(t, params, result, writable):
         score = item['score']
         values = [
             f'<label>{check}{i}</label>', source,
-            '<div dir="auto">'+h(item['excerpt'])+'</div>'+suggestion(t,item), signals,
+            '<div dir="auto">'+(t['no_message'] if item.get('no_message') else h(item['excerpt']))+'</div>'+suggestion(t,item), signals,
             f'<b class="score{" high" if score >= 80 else ""}">{score}</b>',
             h(item.get('heat','—')), h(item.get('region','—')), time_cell(item.get('published')),
             f'<span class="state {state}">{t[state]}</span>'+outcome(t,item),
@@ -385,6 +385,10 @@ def evidence_panel(t, item):
     record, reasons = item['evidence'], item['reasons']
     why = reasons['points']
     body = f'<h2>{t["evidence"]} #{item["id"]}</h2><blockquote dir="auto">{h(record["text"])}</blockquote>'
+    if record.get('no_message'):
+        body += '<b>'+t['no_message']+'</b>'
+    if record.get('staff_note'):
+        body += '<p>'+t['staff_note']+' · '+h(record['staff_note'])+'</p>'
     body += suggestion(t,item,detail=True)+outcome(t,item)
     if record['platform']==core.IG_INTERACTION:
         body+='<p>'+h(t['ig_notice'])+'</p>'
@@ -392,6 +396,10 @@ def evidence_panel(t, item):
         label = t['context_truncated' if record.get('context_truncated') else 'context']
         body += f'<small>{label}</small><p dir="auto">{h(record["context"])}</p>'
     body += '<section class="points"><b>'+t['points'].format(n=item['score'])+'</b>'
+    if 'own_ad' in why:
+        body += f'<div>{t["own_ad"]} +{why["own_ad"]}</div>'
+        if reasons['exclude']:
+            body += t['exclude']+tags(reasons['exclude'])
     for field_name, label in [('topics','body'),('context','context'),('intent','demand')]:
         body += f'<div><span>{t[label]} +{why[field_name]}</span>{tags(reasons[field_name])}</div>'
     for key in ('buyer','promotion'):

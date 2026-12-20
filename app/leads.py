@@ -278,12 +278,14 @@ def publication(row,n,sheet):
 
 
 class Batch(intake.Batch):
-    def __init__(self,data,fmt=None,mapping=None,*,offset=None,not_permission=()):
+    def __init__(self,data,fmt=None,mapping=None,*,offset=None,not_permission=(),owned=True):
         require(offset is None or re.fullmatch(r'[+-](?:0[0-9]|1[0-4]):[0-5][0-9]',offset)
                 and (offset[1:3]!='14' or offset.endswith(':00')),'invalid_offset')
         raw,encoding = decode(data)
         sheet,rows = project(raw,fmt,mapping,not_permission=not_permission)
         sheet.update(encoding=encoding,offset=offset,missing_timezone=[],omitted_times=[],permission='per_row')
+        self.owned = owned
+        sheet['mode'] = 'own_ad' if owned else 'keywords'
         self.mapping = sheet['mapping']
         if 'permission' not in self.mapping:
             sheet.update(permission='confirmation_required',statement=STATEMENT)
@@ -295,7 +297,8 @@ class Batch(intake.Batch):
 
         sheet['redaction_notice'] = 'Check original rows manually. Contact detection can miss details.'
         sheet['redacted_rows'] = []
-        sheet['missing_text_rows'] = [n for n,(state,_) in zip(self.numbers,self.rows) if state=='missing_text']
+        sheet['missing_text_rows'] = [n for n,(state,r) in zip(self.numbers,self.rows)
+                                      if state=='missing_text' or (state=='allowed' and 'text' in r and not r['text'])]
         for n,(_,row) in zip(self.numbers,self.rows):
             changed = False
             for field in ('text','context','region','language'):
@@ -319,7 +322,9 @@ class Batch(intake.Batch):
             require(state,'invalid_permission')
             # Only permitted records can be skipped for lack of a message.
             # A refusal or withdrawal still has to establish the hold.
-            row['permission'] = 'missing_text' if state=='allowed' and not row['text'].strip() else state
+            if not row.get('text','').strip():
+                row['text'] = ''
+            row['permission'] = 'missing_text' if not self.owned and state=='allowed' and not row['text'] else state
         if row['permission']=='missing_text' and not row['source_id'].strip():
             return dict(source_id='',permission='missing_text')
         with core.validating('source_id','Original ID matching [A-Za-z0-9][A-Za-z0-9_.-]{0,63}, never a phone number.'):

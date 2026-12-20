@@ -18,7 +18,7 @@ SHEET_FIELDS = FIELDS-{'allowed'} | {'offset'}
 MAP_FIELDS = {'mapid':'source_id','maptext':'text','mapcontext':'context','mapregion':'region',
               'maplang':'language','maptime':'published','mappermit':'permission'}
 DECISIONS = {f'decision{i}' for i in range(128)}
-EXTRAS = set(MAP_FIELDS) | DECISIONS
+EXTRAS = set(MAP_FIELDS) | DECISIONS | {'mode'}
 BOUNDARY = re.compile(r'multipart/form-data;[ \t]*boundary=(?:"([a-zA-Z0-9._+-]{1,70})"|([a-zA-Z0-9._+-]{1,70}))', re.I)
 PART = re.compile(rb'Content-Disposition: form-data; name="([a-z0-9]{2,12})"'
                   rb'(?:; filename="([^"\x00-\x1f\x7f]{0,1024})")?', re.I)
@@ -66,7 +66,7 @@ def sheet_choices(fields,mapping):
     def use(field,name):
         require(field not in selected or selected[field]==name,'invalid_mapping')
         selected[field] = name
-    for key in EXTRAS.intersection(fields):
+    for key in (set(MAP_FIELDS)|DECISIONS).intersection(fields):
         value = fields[key]
         if key in MAP_FIELDS:
             if value:
@@ -145,7 +145,10 @@ class Session:
             if sheet:
                 data = payload if isinstance(payload,bytes) else payload.encode('utf-8-sig')
                 mapping,excluded = sheet_choices(fields,mapping)
-                batch = leads.Batch(data,mapping=mapping,offset=fields['offset'] or None,not_permission=excluded)
+                mode = fields.get('mode','own_ad')
+                require(mode in ('own_ad','keywords'),'invalid_mapping')
+                batch = leads.Batch(data,mapping=mapping,offset=fields['offset'] or None,
+                                    not_permission=excluded,owned=mode=='own_ad')
             else:
                 if isinstance(payload,bytes):
                     try:

@@ -5,6 +5,10 @@ LANGUAGES = {'zh': '简体中文', 'en': 'English', 'ko': '한국어'}
 
 # Chinese, English and Korean, in the order above.
 TEXT = {
+    'own_ad': ('来自自己的广告表单','From your own ad form','자사 광고 양식에서 접수'),
+    'keywords': ('其他来源，按词筛选','Other sources, filter by keywords','기타 출처, 키워드로 필터링'),
+    'no_message': ('没有留言','No message','메시지 없음'),
+    'staff_note': ('来自客服备注或标签','Staff note or tag','상담원 메모 또는 태그'),
     'batches': ('新通过与历史批次','New approvals and batches','신규 승인 및 내보내기 기록'),
     'new_batch': ('只导出上次之后新通过的','Export new approvals','이전 내보내기 이후 신규 승인만'),
     'batch_scope': ('按通过顺序建立本任务的批次，忽略列表筛选。下载时重新检查资格，文件名标明减少条数。',
