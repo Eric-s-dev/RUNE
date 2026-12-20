@@ -57,5 +57,19 @@ class Follow(unittest.TestCase):
         core.review(db,'t',[3],'approved')
         self.assertEqual(core.get(db,'t',3)['follow']['note'],'call again')
 
+    def test_conflicts(self):
+        db = self.db
+        for bad in (change(4,expected=1),change(expected=1),change(1),change(expected=True)):
+            before = ledger.events(db,'t')
+            with self.assertRaises(core.Problem):
+                follow.save(db,'t',[change(),bad])
+            self.assertEqual(ledger.events(db,'t'),before)
+            self.assertFalse(ledger.exists(db,'followups'))
+        follow.save(db,'t',[change(),change(4)])
+        follow.save(db,'t',[change(status='waiting',expected=1)])
+        with self.assertRaisesRegex(core.Problem,'stale_follow'):
+            follow.save(db,'t',[change(4,'won',1),change()])
+        self.assertEqual(core.get(db,'t',4)['follow']['status'],'contacted')
+
 if __name__ == '__main__':
     unittest.main()

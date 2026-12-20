@@ -27,8 +27,15 @@ def save(db,task,items):
         db.execute("""CREATE TABLE IF NOT EXISTS followups(
             lead INTEGER PRIMARY KEY REFERENCES leads(id) ON DELETE CASCADE,
             status TEXT NOT NULL, note TEXT NOT NULL, version INTEGER NOT NULL, at TEXT NOT NULL)""")
-        for entry in items:
-            prior = _check(db,task,entry)
+        seen = set()
+        for index,entry in enumerate(items,1):
+            try:
+                prior = _check(db,task,entry)
+                require(entry['id'] not in seen,'duplicate_id')
+                seen.add(entry['id'])
+            except core.Problem as error:
+                error.details['row'] = index
+                raise
             db.execute("""INSERT INTO followups VALUES(?,?,?,?,?) ON CONFLICT(lead)
                           DO UPDATE SET status=excluded.status,note=excluded.note,
                           version=excluded.version,at=excluded.at""",
