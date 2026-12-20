@@ -34,6 +34,15 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_chat_business_terms(self):
+        import leads
+        import assessment
+        for value in ['wechat marketing 怎么收费','wechat service quote','微信 marketing','WeChat account setup',
+                      '加v认证怎么做','V 型','抖音号怎么做 GEO','wechat official account']:
+            self.assertEqual(leads.redact(value),value)
+            self.assertNotIn('possible_contact_rows',self.plan(dict(ONE,service_request='GEO '+value)))
+            assessment._validate(dict(id=1,category='customer',reason=value,expected=0))
+
     def test_sheet_amounts_dates_and_contracts(self):
         import assessment
         import leads
