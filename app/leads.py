@@ -113,3 +113,13 @@ def project(raw, fmt, mapping):
         return meta,rows
     except csv.Error:
         raise Problem('invalid_csv') from None
+
+
+def reference(value):
+    normalized = core.norm(value)
+    if re.fullmatch(r'[+\d ().-]+',normalized):
+        digits = re.sub(r'\D','',normalized)
+        require(not (9<=len(digits)<=11 or re.fullmatch(r'(?:00)?(?:86|82|1)\d{9,11}',digits)
+                     or (12<=len(digits)<=15 and not normalized.isdigit())),'phone_reference')
+    require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}',value),'invalid_reference')
+    return value

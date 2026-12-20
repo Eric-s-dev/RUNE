@@ -34,6 +34,19 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_sheet_reference(self):
+        import leads
+        for value in ('XS001','xs001','A-b_9.0','202612180001'):
+            self.assertEqual(leads.reference(value),value)
+        for value in ('010-0000-0000','13800000000','+82 10 0000 0000','02-000-0000'):
+            with self.assertRaisesRegex(core.Problem,'phone_reference'):
+                leads.reference(value)
+        for value in ('=formula',' XS001','a/b','x'*65):
+            with self.assertRaisesRegex(core.Problem,'invalid_reference'):
+                leads.reference(value)
+        with self.assertRaisesRegex(core.Problem,'invalid_reference'):
+            self.plan(dict(ONE,submission_ref='XS001'))
+
     def test_sheet_limit(self):
         import leads
         for n in [500,501,637]:
