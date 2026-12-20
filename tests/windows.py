@@ -310,7 +310,9 @@ class Native(unittest.TestCase):
             path = self.folder/name
             shutil.copyfile(ROOT/name,path)
             text = path.read_text('ascii')
-            self.assertIn(r'if not exist "%~dp0app\launch.cmd"',text)
+            self.assertIn(r'if not exist "%~dp0app\launch.cmd" goto missing',text.splitlines())
+            self.assertEqual(text.splitlines().count(':missing'),1)
+            self.assertLess(text.index('set "RUNE_ACTION='),text.index(':missing'))
             self.assertIn('pause',text)
             self.assertIn('Extract the entire folder first',text)
             codes = text.split('[char[]](')[1].split(')')[0]
