@@ -305,6 +305,13 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
         if secret:
             row['_people'] = [token for n,v in zip(names,cells) if n in roles
                               for token in [calls.identity(secret,roles[n],v)] if token]
+            # Keep WeChat and telephone bindings independently replaceable.
+            # Role 4 carries the mobile key supplied through the WeChat field.
+            for name in identity:
+                if roles[name]==2:
+                    mobile = calls.identity(secret,1,cells[names.index(name)])
+                    if mobile and mobile[0]==1:
+                        row['_people'].append((4,mobile[1]))
             contact = sorted((contacts[n],v) for n,v in zip(names,cells) if n in contacts)
             if contact and not any(v.strip() for _,v in contact):
                 row['_blank_contacts'] = True

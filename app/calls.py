@@ -518,7 +518,10 @@ class Customers:
                 continue
             ident = ids[0]
             if row.get('contact_changed'):
-                for role in {role for role,_ in self.batch.people[n]}:
+                roles = {role for role,_ in self.batch.people[n]}
+                if 2 in roles:
+                    roles.add(4)
+                for role in roles:
                     db.execute('DELETE FROM ad_people WHERE lead=? AND role=?',(ident,role))
             db.executemany('INSERT OR IGNORE INTO ad_people VALUES(?,?,?,?)',
                            [(task,ident,role,t) for role,t in self.batch.people[n]])

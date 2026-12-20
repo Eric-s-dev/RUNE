@@ -106,6 +106,11 @@ no more discounts
         self.assertEqual(err.exception.details['rows'][0]['sheet_row'],2)
         self.assertEqual(self.sheet(data.replace('redX','redZ')).run(*self.args)['would_add'],0)
 
+    def test_numeric_wechat(self):
+        p = self.apply(self.sheet('id,微信号,手机号\na,+86 138-0000-1234,\nb,,13800001234'))
+        self.assertEqual(p['rows'][0]['customer_count'],2)
+        self.assertEqual(core.get(self.db,'sales',1)['related'][0]['id'],2)
+
     def test_cumulative(self):
         import follow
         first = 'id,text,广告名称,备注,线索标签,手机号\na,想做GEO,广告,本人,一般,13810000001'
