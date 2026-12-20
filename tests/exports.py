@@ -273,6 +273,28 @@ class Download(HTMLParser):
 
 
 class Workflow(unittest.TestCase):
+    def test_daily_stdio(self):
+        for start,end,ids,refs in [(0,5,[3,4],['A002','A003']),(5,7,[1,6],['A000','A005'])]:
+            sheet = 'lead_id,text,permission\n'+''.join(
+                f'A00{i},GEO quote,allowed\n' for i in range(start,end))
+            args = ('intake','sales','-','--lead-sheet','--source','ads','--basis','synthetic')
+            plan = self.run_cli(*args,data=sheet.encode())
+            self.run_cli(*args,'--apply',plan['plan_id'],data=sheet.encode())
+            calls = [('review',dict(id=i,expected='pending',status='approved')) for i in ids]
+            _,changes = self.call(['--allow-review'],calls)
+            self.assertEqual([r['updated'] for r in changes],[1,1])
+            batch = self.run_cli('export','sales','--new')
+            self.assertEqual([i['source_id'] for i in batch['items']],refs)
+            calls = [('list_items',dict(source_id=refs[0].lower())),
+                     ('follow',dict(items=[dict(id=i,status='contacted',expected=0) for i in ids])),
+                     ('export_approved',dict(follow='contacted')),
+                     ('export_approved',dict(new=True))]
+            _,(page,change,export,error) = self.call(['--allow-follow','--allow-export'],calls)
+            self.assertEqual(page['items'][0]['source_id'],refs[0])
+            self.assertEqual(change['updated'],2)
+            self.assertEqual(export['total'],2 if not start else 4)
+            self.assertEqual(error,-32602)
+
     def test_follow_desk(self):
         self.run_cli('import','sales','-','--basis','synthetic',
                      data=json.dumps([dict(SAMPLE,source_id='XS'+str(i)) for i in range(2)]).encode())
