@@ -215,7 +215,7 @@ aside[data-panel=license] pre{line-height:1.65}
     .advanced,.review{gap:9px}
     .review input{flex-basis:100%}
     .review button{width:100%}
-    .review label{min-width:0}
+    .review label{min-width:0;flex-basis:170px;grid-template-columns:minmax(0,1fr)}
     aside{padding:18px;width:100%}
     .points{padding:12px}
     .selection label input,.selection textarea{font-size:16px}
