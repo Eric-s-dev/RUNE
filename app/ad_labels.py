@@ -1,5 +1,8 @@
 """Operator guidance for in-memory ad spreadsheets."""
 TEXT = {
+    'possible_skipped': ('{n} 条留言或备注可能是拒绝，没有写电话。看过原文后点确认，再生成一次。','Phone numbers omitted for {n} possible refusals. Check the original messages or notes, confirm each decision and generate the sheet again.','문의나 메모에 거부 가능성이 있어 {n}건의 전화번호를 뺐습니다. 원문을 보고 판단을 확정한 후 다시 만드세요.'),
+    'possible_peer': ('同一客户的线索 #{id} 可能是拒绝，先看原文','Possible refusal on lead #{id} for this customer. Check the original.','동일 고객 리드 #{id}에 거부 가능성 · 원문 확인'),
+    'possible_row': ('同一客户在原表第 {n} 行可能是拒绝，先看原文','Possible refusal by this customer on source row {n}. Check the original.','동일 고객 원본 {n}행에 거부 가능성 · 원문 확인'),
     'would_update': ('有更新','With updates','변경 있음'),
     'applied_updates': ('已更新','Updated','변경됨'),
     'omitted_updates': ('未更新','Not updated','변경 안 함'),

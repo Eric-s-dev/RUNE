@@ -155,7 +155,10 @@ no more discounts
         core.review(self.db,'sales',[1],'approved')
         with tempfile.TemporaryDirectory() as d:
             path = Path(d)/'calls.xlsx'
-            writeback.run(self.db,'sales','ads',raw.encode('utf-8-sig'),path)
+            report = writeback.run(self.db,'sales','ads',raw.encode('utf-8-sig'),path)
+            self.assertEqual(report['written'],0)
+            self.assertFalse(path.exists())
+            writeback.run(self.db,'sales','ads',raw.encode('utf-8-sig'),path,include_possible=True)
             self.assertIn('先看原文',str(sheets.read(path.read_bytes())[0]))
         version = calls.note_version(self.db,'sales',1)
         calls.decide(self.db,'sales',1,version,'allow')
@@ -840,6 +843,54 @@ no more discounts
         self.assertEqual(leads.adopt(self.db,'sales','ads')['to_pending'],0)
         with self.assertRaisesRegex(core.Problem,'ad_source'):
             leads.adopt(self.db,'sales','other')
+
+    def test_uncertain_calls(self):
+        import subprocess, tempfile, json, sheets
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            def cli(*args,data=b'',fail=False):
+                cmd = [sys.executable,'-ISB',str(ROOT/'run.py'),'--state',str(base/'store'),*args]
+                p = subprocess.run(cmd,input=data,capture_output=True,timeout=12)
+                if fail:
+                    self.assertNotEqual(p.returncode,0)
+                    return
+                self.assertEqual(p.returncode,0,p.stderr[:180])
+                return json.loads(p.stdout)
+            def sheet(note):
+                return sheets.write([['id','phone','微信号','备注'],['A','13844440001','abc123',note],
+                                     ['B','13844440002','abc123','']])
+            cli('create','sales','geo')
+            args = ['intake','sales','-','--source','ads','--basis','synthetic','--lead-sheet']
+            raw = sheet('ok')
+            p = cli(*args,data=raw)
+            cli(*args,'--apply',p['plan_id'],'--confirm-batch',data=raw)
+            cli('review','sales','approved','1','2')
+            path = base/'next.xlsx'
+            def copy(data,*opts):
+                if path.exists():
+                    path.unlink()
+                return cli('writeback','sales','-','--source','ads','--output',str(path),*opts,data=data)
+            warned = sheet('投诉骚扰，勿再致电')
+            r = copy(warned)
+            self.assertEqual(r['written'],1)
+            self.assertEqual(r['rows']['possible_refusal'],[2])
+            self.assertIn('没有写电话',r['notice'])
+            text = sheets.read(path.read_bytes())[0]
+            self.assertIn('线索 #1',text)
+            self.assertNotIn('13844440001',text)
+            self.assertEqual(copy(raw,'--all')['written'],1)
+            self.assertEqual(copy(warned,'--include-possible-refusals')['written'],2)
+            self.assertIn('先看原文',sheets.read(path.read_bytes())[0])
+            self.assertEqual(cli('list','sales','--possible-refusal')['total'],1)
+            version = cli('show','sales','1')['note_version']
+            decision = ['note-decision','sales','1','allow','--expected',version]
+            cli(*decision)
+            cli(*decision,fail=True)
+            self.assertEqual(copy(warned)['written'],2)
+            self.assertEqual(copy(sheet('do not call again per customer'))['written'],1)
+            self.assertEqual(copy(sheet('请勿联系'),'--include-possible-refusals')['written'],0)
+            cli('note-decision','sales','1','stop','--expected',cli('show','sales','1')['note_version'])
+            self.assertEqual(copy(raw,'--include-possible-refusals')['written'],0)
 
     def test_two_days(self):
         import json

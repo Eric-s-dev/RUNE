@@ -201,6 +201,12 @@ def parser():
     scope = output.add_mutually_exclusive_group()
     scope.add_argument('--waiting-only',action='store_true',help='Only approved leads still waiting for contact')
     scope.add_argument('--all',action='store_true',help='Also include pending and unmatched leads')
+    output.add_argument('--include-possible-refusals',action='store_true',
+                        help='Include unresolved possible refusals with a warning, without confirming them')
+    decision = command('note-decision','Confirm a possible refusal after checking the original sheet')
+    decision.add_argument('id',type=int)
+    decision.add_argument('decision',choices=('allow','stop'))
+    decision.add_argument('--expected',required=True,help='Use note_version from show TASK ID')
     output.add_argument('--sheet')
     output.add_argument('--mapping')
     output.add_argument('--not-permission',action='append',default=[])
@@ -377,10 +383,14 @@ def execute(db, args):
     if op=='adopt-ads':
         import leads
         return leads.adopt(db,t,args.source,args.apply)
+    if op=='note-decision':
+        import calls
+        core.require(core.in_range('id',args.id),'invalid_id')
+        return calls.decide(db,t,args.id,args.expected,args.decision)
     if op=='writeback':
         import writeback
         return writeback.run(db,t,args.source,read_bytes(args.file,writeback.sheets.LIMIT),args.output,all_rows=args.all,
-                             waiting_only=args.waiting_only,lang=args.lang,
+                             waiting_only=args.waiting_only,include_possible=args.include_possible_refusals,lang=args.lang,
                              suffix=Path(args.file).suffix,sheet_name=args.sheet,
                              mapping=core.decode(read(args.mapping)) if args.mapping else None,
                              not_permission=args.not_permission)
@@ -482,7 +492,12 @@ def execute(db, args):
                                retry='export TASK --batch '+str(report['batch'])) from None
         return exports.receipt(report, args.format, data)
     if op == 'show':
-        return core.get(db,t,args.id)
+        import calls
+        with core.read_snapshot(db):
+            item = core.get(db,t,args.id)
+            if item.get('possible_refusal'):
+                item['note_version'] = calls.note_version(db,t,args.id)
+            return item
     if op == 'list':
         return core.search(db,t,**{k:v for k,v in vars(args).items() if k not in ('state','action','task','operator')})
     if op == 'follow':

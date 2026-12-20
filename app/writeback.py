@@ -43,7 +43,35 @@ def _publish(path,data):
         os.fsync(fd)
 
 
-def _join(db,task,source,batch,original,all_rows,waiting_only,t):
+def _warnings(graph,batch,t):
+    # Keep at most two distinct references per customer. A peer is advisory
+    # even when the only evidence is a different row in today's upload.
+    possible = batch.pending_refs | {graph.keys[-n] for n in batch.possible}
+    peers = {}
+    for node,key in graph.keys.items():
+        if key in possible:
+            group = peers.setdefault(graph.root(node),{})
+            if len(group)<2 and key not in group:
+                group[key] = (t['possible_peer'].format(id=node) if node>0 else
+                              t['possible_row'].format(n=batch.sheet['header_row']-node))
+    return possible,peers
+
+
+def _remember(db,task,ident,batch,n):
+    # Make a previously unseen warning actionable without importing evidence.
+    # Clear wording in a different copy never cancels an unresolved warning.
+    import calls,adkey
+    for field,token,decision in batch.note_changes.get(n,()):
+        if decision=='possible' and token:
+            if not ledger.exists(db,'ad_notes'):
+                adkey.bind(db,batch.key_check)
+                calls.schema(db)
+                calls.note_schema(db)
+            db.execute("INSERT OR REPLACE INTO ad_notes VALUES(?,?,?,?,'possible')",
+                       (task,ident,field,token))
+
+
+def _join(db,task,source,batch,original,all_rows,waiting_only,t,include_possible):
     import calls
     calls.resolve(db,task,source,batch)
     header = original[0]
@@ -57,6 +85,7 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t):
     known = 'leads' in kinds
     ad_only = kinds-{'calls_guard'}=={'leads'}
     graph = calls.Customers(db,task,source,batch)
+    possible,peers = _warnings(graph,batch,t)
     contacted,output_rows,annotations = {},{},[]
     for ident,info in graph.info.items():
         if info.get('follow') not in (None,'waiting'):
@@ -116,10 +145,13 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t):
                     elif seal['other']!=current['other']:
                         reason = 'changed'
                     check = t.get(reason,'')
-                    if n in batch.possible:
-                        check = ' · '.join(filter(None,[t['possible_refusal'],check]))
-                        reported.setdefault('possible_refusal',[]).append(number)
                     checked.append(ident)
+                    if key in possible:
+                        _remember(db,task,ident,batch,n)
+                        if not include_possible:
+                            reported.setdefault('possible_refusal',[]).append(number)
+                            continue
+                        check = ' · '.join(filter(None,[t['possible_refusal'],check]))
                     follow = None
                     if status=='approved':
                         history = db.execute('SELECT current FROM history WHERE lead=? ORDER BY rowid DESC LIMIT 1',(ident,)).fetchone()
@@ -137,6 +169,10 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t):
                     if waiting_only and prior:
                         reported.setdefault('customer_contacted',[]).append(number)
                         continue
+                    if key in possible:
+                        reported.setdefault('included_possible',[]).append(number)
+                    peer = next((msg for other,msg in peers.get(group,{}).items() if other!=key),'')
+                    check = ' · '.join(filter(None,[check,peer]))
                     entry = db.execute('SELECT category,reason FROM assessments WHERE lead=?',(ident,)).fetchone() if advice_rows else None
                     advice = dict(entry) if entry else {}
                     output_rows.setdefault(group,[]).append(len(result)+1)
@@ -182,10 +218,14 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t):
     report = dict(received=len(batch.rows)+len(batch.skipped),written=len(result)-1,rows=reported,
                   counts={k:len(v) for k,v in reported.items()},missing_approved=missing,missing_count=len(missing),
                   notice=t['sensitive_copy']+(' '+t['missing_approved'] if missing else ''))
+    if 'possible_refusal' in reported:
+        positions = reported['possible_refusal']
+        report['notice'] = (t['possible_skipped'].format(n=len(positions))+' '+
+                            t['sheet_positions'].format(positions=', '.join(map(str,positions)))+' '+report['notice'])
     return report,result
 
 
-def run(db,task,source,data,output,*,all_rows=False,waiting_only=False,lang='zh',**options):
+def run(db,task,source,data,output,*,all_rows=False,waiting_only=False,include_possible=False,lang='zh',**options):
     require(not db.in_transaction and db.via!='mcp','local_operator_required')
     intake.source_name(source)
     require(not (all_rows and waiting_only),'invalid_filter')
@@ -198,10 +238,14 @@ def run(db,task,source,data,output,*,all_rows=False,waiting_only=False,lang='zh'
     require(not path.is_symlink() and not path.exists(),'export_exists')
     original = []
     batch = leads.Batch(data,db=db,original=original,create_key=False,**options)
+    if not batch.key_check and any(maybe for signals in batch.signals.values() for _,_,_,maybe in signals):
+        # Older explicit-ID stores may not have a key for note decisions yet.
+        original = []
+        batch = leads.Batch(data,db=db,original=original,create_key=True,**options)
     with db:
         db.execute('BEGIN IMMEDIATE')
         core.config(db,task)
-        report,rows = _join(db,task,source,batch,original,all_rows,waiting_only,t)
+        report,rows = _join(db,task,source,batch,original,all_rows,waiting_only,t,include_possible)
         ledger.log(db,task,'writeback',amount=report['written'],receipt=core.digest([batch.content_id,report]))
         if report['written']:
             _publish(path,sheets.write(rows))

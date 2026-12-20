@@ -429,6 +429,7 @@ def note_checks(db,task,source,batch):
             decisions[ref,field,token] = decision
             if decision=='possible':
                 pending[ref].add(field)
+    batch.pending_refs = set(pending)
     batch.stops,batch.possible,batch.note_changes,batch.stop_fields = {},set(),{},{}
     for n,(state,row) in zip(batch.numbers,batch.rows):
         if state!='allowed':
@@ -702,6 +703,8 @@ class Customers:
                     counts['note_approved'] = counts.get('note_approved',0)+prior.count('approved')
             if n in self.batch.possible:
                 row['possible_refusal'] = True
+                counts.setdefault('possible_refusal_rows',[]).append(row['sheet_row'])
+                counts['possible_refusals'] = len(counts['possible_refusal_rows'])
             self.describe(-n,row)
             if n in previews:
                 previews[n].update(row)
