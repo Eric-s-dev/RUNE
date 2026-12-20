@@ -257,7 +257,7 @@ ID 2 stays pending with an empty history. Re-read records before resolving a con
 
 Close other sessions and back up with `snapshot`. For plugin storage preview with `python3 -I -S -B run.py --user-state rescore sales`. For other stores copy the command from `info`, `task_info` or the desk rules panel (`rescore_command`). Custom terms can also trigger this warning. Optionally add `--profiles FILE`. Repeat the same command with `--apply PLAN_ID` using the preview’s `plan_id`. Preview again after any task change. Identical terms cause no writes. MCP only offers the command.
 
-Check added and removed terms, counts of higher and lower scores, moves between pending and unmatched, sample local IDs and `excluded_ids`. Manually review retained exclusion hits. Previously filtered inputs were never stored and cannot be recovered. Region, trigger, block and future unmatched settings stay unchanged. Only visible rows are rescored. Approvals, rejections, history, assessments, follow-up, notes, evidence and batches survive. The audit records both profile digests. Reconnect afterwards. Build 8924162 reads updated scores and terms and exports ordinary summaries. It ignores outcomes and batches. Avoid purging with that build.
+Check added and removed terms, counts of higher and lower scores, moves between pending and unmatched, sample local IDs and `excluded_ids`. Manually review retained exclusion hits. Previously filtered inputs were never stored and cannot be recovered. `truncated_context_ids` lists tickets with partial context. Matching prior topics carry over, but new terms cannot be checked against discarded text. Region, trigger, block and future unmatched settings stay unchanged. Only visible rows are rescored. Approvals, rejections, history, assessments, follow-up, notes, evidence and batches survive. The audit records both profile digests. Reconnect afterwards. Build 8924162 reads updated scores and terms and exports ordinary summaries. It ignores outcomes and batches. Avoid purging with that build.
 
 <a name="follow"></a>
 ### Daily exports of newly approved leads
@@ -694,7 +694,7 @@ See the [offline MCP check](guide.en.md#mcp) and [host configuration matrix](age
 python3 -I -S -B verify.py
 ```
 
-Quick mode stops at the first failing suite. With `--full`, all 15 suites run (454 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
+Quick mode stops at the first failing suite. With `--full`, all 15 suites run (455 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
 
 <!-- example: verify -->
 ```sh

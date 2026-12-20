@@ -34,13 +34,13 @@ python3 -I -S -B tests/guides.py
 | [sources.py](../tests/sources.py) | 20 | OK |
 | [exports.py](../tests/exports.py) | 29 | OK |
 | [intake.py](../tests/intake.py) | 68 | OK |
-| [support.py](../tests/support.py) | 33 | OK |
+| [support.py](../tests/support.py) | 34 | OK |
 | [lifecycle.py](../tests/lifecycle.py) | 19 | OK |
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [ted.py](../tests/ted.py) | 11 | OK |
 | [connectors.py](../tests/connectors.py) | 15 | OK |
 | [guides.py](../tests/guides.py) | 34 | OK |
-| **Total** | **454** | **OK** |
+| **Total** | **455** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录

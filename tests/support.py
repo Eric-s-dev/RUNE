@@ -137,9 +137,28 @@ class Tickets(unittest.TestCase):
         self.assertEqual(item['score'],30)
         self.assertTrue(item['evidence']['context_truncated'])
         self.assertEqual(item['evidence']['context'],first['message'][-1024:])
+        import rescore
+        profiles = dict(geo=dict(PROFILES['geo'],exclude=['other']))
+        plan = rescore.run(self.db,'sales',profiles)
+        self.assertEqual(plan['truncated_context_ids'],[2])
+        rescore.run(self.db,'sales',profiles,plan['plan_id'])
+        self.assertEqual(core.get(self.db,'sales',2)['score'],30)
         rows[0]['message'] = 'GEO y'+first['message'][5:]
         with self.assertRaisesRegex(core.Problem,'revision_conflict'):
             self.run_batch(rows)
+
+    def test_rescore_filtered_ticket(self):
+        import rescore
+        data = dict(BASE,message='newterm')
+        self.assertEqual(self.apply(data)['filtered'],dict(off_topic=1))
+        profiles = dict(geo=dict(topics=['newterm'],intent=['quote'],exclude=[]))
+        p = rescore.run(self.db,'sales',profiles)
+        rescore.run(self.db,'sales',profiles,p['plan_id'])
+        self.assertEqual(core.details(self.db,'sales')['total'],0)
+        self.assertEqual(self.apply(data)['added'],1)
+        self.assertEqual(self.apply(data)['duplicates'],1)
+        self.apply(STOP)
+        self.assertEqual(self.apply(data)['filtered'],dict(withheld=1))
 
     def test_approved_update_retires_old_version_and_requires_new_review(self):
         self.apply(BASE)

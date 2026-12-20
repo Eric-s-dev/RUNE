@@ -70,7 +70,7 @@ def run(db,task,profiles,expected=None):
                 changes[key] = dict(added=sorted(b-a),removed=sorted(a-b))
         result = dict(task=task,old_sha256=core.digest(old),new_sha256=core.digest(new),
                       changes=changes,up=0,down=0,to_pending=0,to_unmatched=0,
-                      sample_ids=[],excluded_ids=[],applied=False,
+                      sample_ids=[],excluded_ids=[],truncated_context_ids=[],applied=False,
                       warning='Previously filtered inputs were never stored and cannot be recovered. '
                               'Excluded IDs stay available for manual review. Take a snapshot before applying.')
         scope,params = ledger.visible(db,task)
@@ -79,7 +79,13 @@ def run(db,task,profiles,expected=None):
         updates = []
         for ident,status,score,reasons,raw in rows:
             evidence = core.decode(raw)
-            points,why = core.score(evidence,cfg,retained=True)
+            known = ()
+            if evidence.get('context_truncated'):
+                # The original score used all customer turns. Carry forward
+                # verified topic hits that still belong to the new profile.
+                result['truncated_context_ids'].append(ident)
+                known = core.decode(reasons)['context']
+            points,why = core.score(evidence,cfg,retained=True,known_context=known)
             if why['exclude'] or why.get('context_exclude'):
                 result['excluded_ids'].append(ident)
             state = core.initial_status(why) if status in ('pending','unmatched') else status
@@ -91,6 +97,8 @@ def run(db,task,profiles,expected=None):
             if (points,encoded,state)!=(score,reasons,status) and len(result['sample_ids'])<20:
                 result['sample_ids'].append(ident)
             updates.append((points,encoded,state,ident))
+        if result['truncated_context_ids']:
+            result['warning'] += ' New terms cannot be checked against discarded ticket context.'
         result.update(total=len(updates),excluded=len(result['excluded_ids']))
         plan = core.digest(['rescore',db.store_id,_revision(db,task),result,updates])
         result['plan_id'] = plan

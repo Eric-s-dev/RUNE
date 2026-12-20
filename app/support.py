@@ -226,18 +226,15 @@ class Batch:
                                     (revision==current['revision'] and current['identity']=='')):
                         # An expired current revision retains just a watermark against replay.
                         reason = 'stale_revision'
-                    elif current and identity == current['identity']:
-                        if current['lead'] is None:
-                            # A filtered revision leaves only a digest, never a stored lead.
-                            reason = core.score(record,cfg)
-                            require(isinstance(reason,str),'source_conflict')
-                        else:
-                            counts['duplicates'] += 1
-                            outcome['outcome'] = 'already_stored'
+                    elif current and identity == current['identity'] and current['lead'] is not None:
+                        counts['duplicates'] += 1
+                        outcome['outcome'] = 'already_stored'
                         if revision > current['revision']:
                             changes.append((key,revision,identity,turns,current['lead'],None))
                     else:
-                        if current and revision<=current['revision']:
+                        # A filtered revision stores only a digest. An explicit
+                        # re-import may now qualify after a profile change.
+                        if current and revision<=current['revision'] and identity!=current['identity']:
                             errors.extend(core.row_problem(line,Problem('revision_conflict'),
                                           'revision','higher revision for changed content')
                                           for line,_ in group['customer'])
@@ -264,7 +261,8 @@ class Batch:
                             counts['would_add'] += 1
                             core.preview_add(outcome,score,counts)
                             snippet = record['text'][:160]
-                        changes.append((key,revision,identity,turns,None,fingerprint))
+                        if fingerprint or not current or revision>current['revision']:
+                            changes.append((key,revision,identity,turns,None,fingerprint))
                 if reason:
                     counts['filtered'][reason] = counts['filtered'].get(reason,0)+1
                     outcome.update(outcome='filtered',reason=reason)

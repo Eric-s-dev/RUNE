@@ -486,7 +486,7 @@ def _provider_phrases(body, topics, prefixes):
                 break
 
 
-def score(r, cfg, *, retained=False):
+def score(r, cfg, *, retained=False, known_context=()):
     body, alias = norm(r['text']), norm(r.get('alias', ''))
     context = norm(r.get('context', ''))
 
@@ -511,6 +511,8 @@ def score(r, cfg, *, retained=False):
     why = {"topics": hits("topics", body), "context": hits("topics", context),
            "intent": hits("intent", body, limits), "triggers": hits("triggers", body),
            "exclude": hits("exclude", body)}
+    if known_context:
+        why['context'] = sorted(set(why['context']) | set(known_context).intersection(cfg['topics']))
     if ignored:
         why['intent_ignore'] = ignored
     if cfg['triggers'] and not why['triggers']:
