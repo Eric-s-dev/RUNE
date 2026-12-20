@@ -217,7 +217,7 @@ def _sheet_form(t,csrf,controls='',*,task=None,mode='own_ad',offset=None,copy=Fa
         zone = datetime.now().astimezone().strftime('%z')
         offset = zone[:3]+':'+zone[3:]
     example = '' if controls else h('{"source_id":"Lead ID","text":"Message"}')
-    upload = f"""<label>{t['local_file']}<input name="upload" type="file" accept=".xlsx,.csv,.tsv"></label>
+    upload = f"""<label>{t['original_file' if copy else 'local_file']}<input name="upload" type="file" accept=".xlsx,.csv,.tsv"></label>
     <small>UTF-8 · GB18030 · UTF-16 BOM · 1 MiB · ≤ 500</small>"""
     mapping = f"""<details><summary>{t['advanced_mapping']}</summary>
     <textarea name="mapping" aria-label="{t['mapping']}" rows="2" spellcheck="false" maxlength="1024"
@@ -239,7 +239,7 @@ def _sheet_form(t,csrf,controls='',*,task=None,mode='own_ad',offset=None,copy=Fa
     {upload}
     <label>{t['paste']}<textarea name="pasted" rows="2" spellcheck="false"></textarea></label>
     <label>{t['offset']}<input name="offset" value="{h(offset)}" placeholder="+09:00" maxlength="6"></label>
-    {mapping}
+    <small>{t["offset_help"]}</small>{mapping}
     <button type="submit">{t['sample_preview']} →</button>{output}</form></details>"""
 
 
@@ -451,11 +451,15 @@ def _summary(t, result, queue, back):
         title = t['written'].format(n=result['written']) if result['written'] else t['no_copy']
         rows = ''.join(f'<p>{t["not_found_row" if k=="unmatched" else k]} ({len(v)}) · {", ".join(map(str,v))}</p>'
                        for k,v in result['rows'].items())
+        if result.get('output'):
+            rows = f'<pre>{h(result["output"])}</pre>'+rows
+        if result['rows'].get('unmatched'):
+            rows += '<p>'+t['not_imported'].format(n=len(result['rows']['unmatched']))+'</p>'
         if result.get('missing_count'):
             rows += (f'<p>{t["missing_approved"]} ({result["missing_count"]}) · '
                      f'{h(", ".join(result["missing_approved"]))}</p>')
         return (f'<section class="panel"><h2>{title}</h2><p>{t["sensitive_copy"]}</p>{rows}'
-                f'<a class="btn" href="{back}">{t["again"]}</a>{queue}</section>')
+                f'<div class="confirm-row"><a class="btn" href="{back}">{t["again"]}</a>{queue}</div></section>')
     message = t['result_changes'].format(n=result['new_holds'],hide=result['hidden'],approved=result['approved_hidden'])
     if 'replaced' in result:
         message += ' · '+t['result_updates'].format(**result)

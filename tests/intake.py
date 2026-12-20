@@ -1474,6 +1474,7 @@ class Web(unittest.TestCase):
         import sheets
         data = sheets.write([['创建时间','小红书号'],['2026-12-01 12:35','TESTONLY']])
         page = self.request('/intake')
+        self.assertIn('按导出平台的时区填',page)
         offset = re.search(r'name="offset" value="([^"]+)"',page)[1]
         self.assertEqual(offset.replace(':',''),datetime.datetime.now().astimezone().strftime('%z'))
         raw = leads.Batch(data,db=self.db)
@@ -1495,7 +1496,12 @@ class Web(unittest.TestCase):
         self.assertLess(page.index('缺少创建时间'),page.index('列的对应关系'))
         self.assertLess(page.index('确认并写入'),page.index('列的对应关系'))
         self.assertIn('2 · ad-',page)
+        ref = self.session.pending['batch'].rows[0][1]['source_id']
         result = self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],ui='zh',confirm_batch='yes'))
+        queue = self.request('/?query='+ref)
+        self.assertIn('title="'+ref+'"',queue)
+        self.assertIn('12:35</small>',queue)
+        self.assertIn('value="'+ref+'"',self.request('/?id=1'))
         for body in (page,result):
             self.assertIn('#3 · 缺少创建时间',body)
             self.assertIn('跳过 1 行',body)
@@ -1530,6 +1536,7 @@ class Web(unittest.TestCase):
         self.s.allow_export = True
         page = self.request('/intake-writeback',workbook(output=str(output)))
         self.assertIn('1 row',page)
+        self.assertIn(str(output),page)
         self.assertNotIn('13800000000',page)
         self.assertIn('13800000000',sheets.read(output.read_bytes())[0])
         self.assertIn('Uncertain',sheets.read(output.read_bytes())[0])
@@ -1543,6 +1550,9 @@ class Web(unittest.TestCase):
         self.request('/intake-writeback',workbook(output=str(output)),status=400)
         data = sheets.write([['创建时间','手机号','备注','广告计划'],['2026-12-01 12:35','13800000000','怎么收费','A'],
                              ['2026-12-02 12:35','13800000001','','A']])
+        missing = self.request('/intake-writeback',workbook(output=str(dest),ui='zh'))
+        self.assertIn('这份表有 1 行还没导入，先导入并审核',missing)
+        self.assertIn('./intake?ui=zh',missing)
         self.request('/intake-preview',workbook())
         self.assertEqual(self.session.pending['plan']['duplicates'],1)
         self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],confirm_batch='yes'))

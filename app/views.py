@@ -215,7 +215,7 @@ def time_cell(value):
     if not value:
         return '—'
     day, _, tm = value.partition('T')
-    return f'<time datetime="{h(value)}">{h(day)}<small>{h(tm)}</small></time>'
+    return f'<time datetime="{h(value)}">{h(day)}<small>{h(tm[:5])}</small></time>'
 
 
 def suggestion(t, item, *, detail=False):
@@ -267,7 +267,11 @@ def table(t, params, result, writable):
             signals = f'<small>{t["promotion"]}</small>'+tags(item['matches']['promotion'],2)
         source = h(item['platform'])
         if item.get('source_id'):
-            source += '<small><bdi>'+h(item['source_id'])+'</bdi></small>'
+            ref = item['source_id']
+            if ref.startswith('ad-') and len(ref)==27:
+                source += f'<small><bdi title="{h(ref)}">{h(ref[:7])}…{h(ref[-4:])}</bdi></small>'
+            else:
+                source += '<small><bdi>'+h(ref)+'</bdi></small>'
         if item.get('campaign'):
             source += f'<small>{t["campaign"]} · <bdi>{h(item["campaign"])}</bdi></small>'
         excerpt = h(item['excerpt'])
@@ -424,7 +428,8 @@ def evidence_panel(t, item):
         body += kv(t['intent_ignore'],tags(reasons['intent_ignore']))
     body += kv(t['origin'], h(item['origin'])+' · '+h(record['platform']))
     if record.get('source_id'):
-        body += kv(t['id'], h(record['source_id']))
+        ref = h(record['source_id'])
+        body += kv(t['id'], f'<input aria-label="{t["id"]}" readonly value="{ref}">' if ref.startswith('ad-') else ref)
     if 'support' in item:
         body += kv(t['revision'], h(item['support']['revision']))
         body += kv(t['customer_turns'], h(', '.join(map(str,item['support']['customer_turns']))))
