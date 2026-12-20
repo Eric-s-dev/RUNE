@@ -162,10 +162,14 @@ def mask_business(value):
     return BUSINESS_ID.sub(identifier,INTERVAL.sub(interval,value))
 
 
+# Plain words need an explicit account marker. Keep common business
+# phrases after a colon visible, e.g. "WeChat: marketing strategy".
 CHAT = re.compile(
-    r'(?:(?:(?:加我?|我的?)?(?:微信|微訊|薇信|v信|抖音号|위챗|카톡|카카오톡|'
-    r'(?<![a-z])(?:wechat|weixin|wx|vx|telegram|kakaotalk))|(?:加我?|\+)\s*v)'
-    r'\s*(?:(?:号|id(?![a-z])|아이디)\s*[:=@-]?\s*|@\s*|[:=]?\s*(?=[a-z]*[0-9_-]))'
+    r'(?:(?:(?:加我?|我的?)?(?:微信|微訊|薇信|v信|抖音号|小红书号|위챗|카톡|카카오톡|'
+    r'(?<![a-z])(?:wechat|weixin|wx|vx|telegram|kakao(?:talk)?|line))|加我?微|(?:加我?|\+)\s*v)'
+    r'\s*(?:(?:号(?:\s*是)?|是|id(?![a-z])|아이디[는가은]?)\s*(?:[:=-]\s*)?(?:@\s*)?|'
+    r'@\s*|[:=]\s*(?:@\s*|(?!(?:marketing|service|official|account|advertising|integration|'
+    r'campaign|business|strategy|support|channel)(?![a-z0-9_-])))|(?=[a-z]*[0-9_-]))'
     r'[a-z0-9_][a-z0-9_-]{4,}|'
     r'(?<![a-z])qq\s*(?:号|号码|id)?\s*[:=@-]?\s*[0-9]{5,})',re.I)
 

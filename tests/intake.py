@@ -34,6 +34,26 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_chat_account_markers(self):
+        import assessment
+        import leads
+        for value in ['微信号是zqabc123','我的微信是 zqabc123','wechat: zqabc','telegram: @zqabc',
+                      'kakao: zqabc123','카톡 아이디는 zqabc123','加微 zqabc123','line id zqabc123',
+                      '小红书号 987650001','加我微：zqabc123','LINE ID: zqabc','微信号是：zqabc',
+                      '카카오톡 아이디는: zqabc','我的微信是zqabc','ＷｅＣｈａｔ：ｚｑａｂｃ']:
+            with self.subTest(value=value):
+                self.assertEqual(leads.redact('GEO '+value+'，急'),'GEO '+leads.MARK+'，急')
+                self.assertEqual(self.plan(dict(ONE,service_request='GEO '+value))['possible_contact_rows'],[1])
+                with self.assertRaises(core.Problem):
+                    assessment._validate(dict(id=1,category='customer',reason='GEO '+value,expected=0))
+        for value in ['line 广告','telegram 群','微信是怎么排名的','微信视频号 GEO','WeChat Pay integration',
+                      'kakao 广告怎么投','加微商城小程序','小红书号怎么做 GEO','online id setup',
+                      'wechat: service quote','Line identity check','wechat: marketing strategy']:
+            with self.subTest(term=value):
+                self.assertEqual(leads.redact(value),value)
+                self.assertNotIn('possible_contact_rows',self.plan(dict(ONE,service_request='GEO '+value)))
+                assessment._validate(dict(id=1,category='customer',reason=value,expected=0))
+
     def test_refusal_cells_in_dropped_columns(self):
         import leads
         args = self.db,'sales','web','synthetic'
