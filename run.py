@@ -254,6 +254,7 @@ def parser():
     ls.add_argument('--source-id',help='Whole original ID, ignoring case and queue status')
     ls.add_argument('--possible-refusal',action='store_const',const='yes',default='',help='Check ambiguous contact language')
     ls.add_argument('--updated',action='store_const',const='yes',default='',help='Changed after human review')
+    ls.add_argument('--due',action='store_const',const='yes',default='',help='Due through today, oldest first')
     ls.add_argument('--follow',choices=core.FOLLOW,default='')
     ls.add_argument('--assessment',choices=core.ASSESSMENT_FILTERS,default='')
     ls.add_argument('--order',choices=list(core.SORTS),default='score')
@@ -278,6 +279,7 @@ def parser():
     outcome.add_argument('ids',nargs='+',type=int)
     outcome.add_argument('--expected',type=int,nargs='+',required=True,
                          help='One shared version or one per ID in the same order')
+    outcome.add_argument('--next-contact',help='Local YYYY-MM-DD, empty string to clear')
     notes = outcome.add_mutually_exclusive_group()
     notes.add_argument('--note',help='Replace each note without contact data. Omit to keep existing notes')
     notes.add_argument('--clear-note',action='store_true',help='Erase each selected follow-up note')
@@ -504,6 +506,8 @@ def execute(db, args):
         versions = args.expected if len(args.expected)>1 else args.expected*len(args.ids)
         core.require(len(versions)==len(args.ids),'invalid_version')
         note = dict(note='') if args.clear_note else dict(note=args.note) if args.note else {}
+        if args.next_contact is not None:
+            note['next_contact'] = args.next_contact
         return follow.save(db,t,[dict(id=i,status=args.status,expected=v,**note)
                                  for i,v in zip(args.ids,versions)])
     if op == 'review':

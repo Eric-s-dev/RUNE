@@ -165,7 +165,7 @@ def toolbar(t, info, params, basis, browser=False, intake_enabled=False):
     for key, count in dict(all=info['total']-counts.get('unmatched',0), **counts).items():
         value = '' if key == 'all' else key
         selected = 'true' if value == params['status'] else 'false'
-        link = href(params, status=value, offset=0, follow='')
+        link = href(params, status=value, offset=0, follow='', due='')
         label = t['main_list'] if key=='all' and 'unmatched' in counts else t[key]
         result += f'<a href="{link}" aria-current="{selected}">{label} <b>{count}</b></a>'
     if 'unmatched' in counts:
@@ -182,6 +182,7 @@ def toolbar(t, info, params, basis, browser=False, intake_enabled=False):
         result += f'<a class="btn accent" href="{href(params,panel="selection")}">＋ {t["import"]}</a>'
     links = ''.join(f'<a href="{href({},ui=params["ui"],status="approved",follow=k)}">'
                     f'{t[k]} <b>{v}</b></a>' for k,v in info['follow_counts'].items())
+    links += f'<a href="{href({},ui=params["ui"],due="yes")}">{t["due"]} <b>{info.get("due",0)}</b></a>'
     return result + f'</nav><nav class="tabs">{t["follow"]} {links}</nav></div>'
 
 
@@ -200,6 +201,7 @@ def filters(t, params):
     <a href="{href({},ui=ui)}">{t['clear']}</a></div>
     <label class="assessment-filter">{t["assessment"]}
     {choice(t,"assessment",core.ASSESSMENT_FILTERS,params["assessment"])}</label>
+    <label><input type="checkbox" name="due" value="yes"{' checked' if params.get('due') else ''}> {t['due']}</label>
     <label class="assessment-filter">{t["follow"]}
     {choice(t,"follow",("",*core.FOLLOW),params["follow"])}</label>
     <label class="assessment-filter"><input type="checkbox" name="updated" value="yes"{' checked' if params.get('updated') else ''}> {t['updated']}</label>
@@ -235,7 +237,7 @@ def outcome(t,item):
     entry = item.get('follow')
     if not entry:
         return ''
-    return f'<small><b>{t[entry["status"]]}</b> <bdi>{h(entry["note"])}</bdi></small>'
+    return f'<small><b>{t[entry["status"]]}</b> <bdi>{h(entry.get("next_contact",""))} {h(entry["note"])}</bdi></small>'
 
 
 def follow_form(t,items,fields,*,single=False):
@@ -256,6 +258,8 @@ def follow_form(t,items,fields,*,single=False):
         <h2>{t["follow"]}</h2>{entries}{options}
         <label>{t["follow_note"]}<input name="note" maxlength="240"></label>
         <label><input type="checkbox" name="clear_note" value="yes">{t["clear_note"]}</label>
+        <label>{t["next_contact"]}<input name="day" type="date"></label>
+        {choice(dict(t,all=t["keep_date"]),"shortcut",("","tomorrow","three_days","monday","clear_date"),"")}
         <button>{t["save_follow"]}</button></form>"""
 
 
@@ -623,7 +627,7 @@ def summary_panel(t,db,task,q,ui):
 
 
 def check_query(q, *, page_export=False):
-    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status', 'assessment','follow','updated','possible_refusal'}
+    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status', 'assessment','follow','updated','possible_refusal','due'}
     core.require(not page_export or q.get('status')!='unmatched','invalid_filter')
     if not page_export:
         fields.update(('panel', 'id'))
@@ -655,7 +659,7 @@ def review_return(db, task, raw, ids, expected):
 
 def queue_args(raw):
     args = core.decode(raw)
-    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order','assessment','follow','updated','possible_refusal'}
+    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order','assessment','follow','updated','possible_refusal','due'}
     core.require(isinstance(args,dict) and set(args)==fields and
                  all(type(v) is (int if k in NUMERIC else str) for k,v in args.items()))
     return args
@@ -719,11 +723,12 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     ui = q.get('ui','zh')
     t = labels(ui)
     info = core.details(db,task)
+    info['due'] = core.search(db,task,due='yes',limit=1)['total'] if core.ledger.exists(db,'follow_dates') else 0
     cfg = info['config']
-    args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status','assessment','follow','updated','possible_refusal') if k not in NUMERIC}
+    args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status','assessment','follow','updated','possible_refusal','due') if k not in NUMERIC}
     args.update({k:int(q.get(k,v)) for k,v in NUMERIC.items()})
     args['order'] = q.get('order','priority')
-    if args['follow']:
+    if args['follow'] or args['due']:
         args['status'] = 'approved'
     result = core.search(db,task,desk_search=not page_export,**args)
     params = dict(args,ui=ui)

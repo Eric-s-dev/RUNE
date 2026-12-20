@@ -8,7 +8,7 @@ import secrets
 import sqlite3
 import unicodedata
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from functools import wraps
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
@@ -870,6 +870,9 @@ def _follow(db,items):
         for row in db.execute(f'SELECT * FROM followups WHERE lead IN ({slots})',list(approved)):
             entry = dict(row)
             approved[entry.pop('lead')]['follow'] = entry
+        if ledger.exists(db,'follow_dates'):
+            for ident,day in db.execute(f'SELECT * FROM follow_dates WHERE lead IN ({slots})',list(approved)):
+                approved[ident]['follow']['next_contact'] = day
 
 
 @consistent_read
@@ -1221,7 +1224,7 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
 def search(db, task, status='', region='', platform='', query='', alias='', bio='',
            since='', until='', order='score', limit=20, offset=0, minimum=0,
            work_url='', author_ref='', after_id=0, assessment='', follow='', source_id=None, desk_search=False,
-           agent_page=False, updated='', possible_refusal=''):
+           agent_page=False, updated='', possible_refusal='', due=''):
     require(assessment in ASSESSMENT_FILTERS,'invalid_filter')
     require(in_range('limit', limit) and in_range('offset', offset), "invalid_range")
     require(order in SORTS, "invalid_filter")
@@ -1247,11 +1250,21 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
     elif assessment not in ('','none'):
         where += ' AND 0'
     sort = SORTS[order]
-    if order == 'priority' and available and not assessment:
+    require(due in ('','yes'),'invalid_filter')
+    if due:
+        if ledger.exists(db,'follow_dates'):
+            where += """ AND status='approved' AND id IN (
+                SELECT d.lead FROM follow_dates d JOIN followups f ON d.lead=f.lead
+                WHERE d.day<=? AND f.status NOT IN ('won','invalid_lead'))"""
+            bind.append(date.today().isoformat())
+            sort = '(SELECT day FROM follow_dates WHERE lead=id), id'
+        else:
+            where += ' AND 0'
+    if not due and order == 'priority' and available and not assessment:
         sort = ("""CASE (SELECT category FROM assessments WHERE lead=id)
                    WHEN 'customer' THEN 0 WHEN 'seller' THEN 2 WHEN 'irrelevant' THEN 3
                    ELSE 1 END, """ + sort)
-    if desk_search and query and order=='priority':
+    if not due and desk_search and query and order=='priority':
         sort = "desk_lookup(evidence,status) DESC, " + sort
     total = db.execute("SELECT count(*)" + where, bind).fetchone()[0]
     rows = db.execute("SELECT id,status,score,evidence,reasons,observed" + where +

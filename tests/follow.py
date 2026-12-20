@@ -57,6 +57,27 @@ class Follow(unittest.TestCase):
         core.review(db,'t',[3],'approved')
         self.assertEqual(core.get(db,'t',3)['follow']['note'],'call again')
 
+    def test_dates(self):
+        import mcp, views
+        db = self.db
+        for bad in ('2027-02-29','20261231',123,None):
+            with self.assertRaises(core.Problem):
+                follow.save(db,'t',[dict(change(),next_contact=bad)])
+        follow.save(db,'t',[dict(change(),next_contact='2001-01-02'),
+                            dict(change(4),next_contact='2001-01-01')])
+        self.assertEqual([r['id'] for r in core.search(db,'t',due='yes')['items']],[4,3])
+        self.assertIn('今天该联系',views.render(db,'t',{},'test','',True)[0])
+        self.assertIn('due',mcp.schema('list_items',due='s'))
+        for v,state in enumerate(('won','invalid_lead','interested'),1):
+            follow.save(db,'t',[change(3,state,v)])
+            self.assertEqual(core.search(db,'t',due='yes')['total'],2 if v==3 else 1)
+        core.review(db,'t',[3],'rejected',expected='approved')
+        self.assertEqual(core.search(db,'t',due='yes')['total'],1)
+        core.review(db,'t',[3],'approved',expected='rejected')
+        self.assertEqual(core.search(db,'t',due='yes')['total'],2)
+        follow.save(db,'t',[dict(change(3,expected=4),next_contact='')])
+        self.assertNotIn('next_contact',core.get(db,'t',3)['follow'])
+
     def test_rescore(self):
         import assessment, rescore
         db = self.db

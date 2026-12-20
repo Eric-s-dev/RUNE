@@ -5,6 +5,14 @@ LANGUAGES = {'zh': '简体中文', 'en': 'English', 'ko': '한국어'}
 
 # Chinese, English and Korean, in the order above.
 TEXT = {
+    'shortcut': ('日期快捷选项','Date shortcut','날짜 바로 선택'),
+    'keep_date': ('手动选择或保留','Pick a date or keep','직접 선택 또는 유지'),
+    'due': ('今天该联系','Due today or earlier','오늘까지 연락'),
+    'next_contact': ('下次联系','Next contact','다음 연락일'),
+    'tomorrow': ('明天','Tomorrow','내일'),
+    'three_days': ('3 天后','In 3 days','3일 후'),
+    'monday': ('下周一','Next Monday','다음 월요일'),
+    'clear_date': ('清除日期','Clear date','날짜 지우기'),
     'possible_total': ('{n} 条可能是拒绝','{n} possible refusals','거부 의심 {n}건'),
     'possible_batch': ('批量通过不会确认这些提醒。请逐条看原表，确认前不会写电话。','Bulk approval leaves these warnings open. Check each original row before including its phone number.','일괄 승인해도 경고는 남습니다. 원본을 한 건씩 확인할 때까지 전화번호를 뺍니다.'),
     'possible_detail': ('请以最新原表为准，库中内容可能更早。详情页点通过也表示确认并未拒绝。','Check the latest source sheet. Saved text may be older. Approving here also confirms no refusal.','저장된 내용이 이전 버전일 수 있으니 최신 원본을 확인하세요. 여기서 승인하면 거부가 아닌 것으로 확정합니다.'),

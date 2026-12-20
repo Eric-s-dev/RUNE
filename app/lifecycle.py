@@ -151,7 +151,7 @@ def purge(db,task,mode,*,ident=None,expected=None,confirm=False):
         members = ledger.exists(db,'approval_members')
         outcomes = ledger.exists(db,'followups')
         history = hashlib.sha256()
-        tables = [t for t in ('ad_people','ad_changes','ad_stops','ad_notes') if ledger.exists(db,t)]
+        tables = [t for t in ('follow_dates','ad_people','ad_changes','ad_stops','ad_notes') if ledger.exists(db,t)]
         for row in rows:
             for table in tables:
                 for entry in db.execute(f'SELECT * FROM {table} WHERE lead=? ORDER BY rowid',(row['id'],)):

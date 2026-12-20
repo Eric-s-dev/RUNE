@@ -344,11 +344,16 @@ class Page(BaseHTTPRequestHandler):
                 core.require(not ids and set(data) == {'run'})
                 result = handoff.operate(s.db, s.task, data['run'], 'stop')
             elif self.path == s.prefix+'/follow' and s.writable:
-                core.require(set(data)-{'clear_note','note'}=={'status','queue'})
+                core.require(set(data)-{'clear_note','note','day','shortcut'}=={'status','queue'})
                 clear = 'clear_note' in data
                 value = data.get('note','')
                 core.require(not clear or (data['clear_note']=='yes' and not value))
                 note = dict(note=value) if clear or value else {}
+                shortcut = data.get('shortcut')
+                core.require(not (shortcut and data.get('day')))
+                if shortcut or data.get('day'):
+                    note['next_contact'] = ('' if shortcut=='clear_date' else
+                                            follow.shortcut(shortcut) if shortcut else data['day'])
                 items = []
                 for value in ids:
                     core.require(re.fullmatch(r'[1-9][0-9]{0,18}:[0-9]{1,19}',value))
