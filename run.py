@@ -650,7 +650,7 @@ def lead_desk(args):
     if not args.basis:
         prompts['basis'] = 'Permission reference / 许可依据 / 허가 근거 (no personal data)'
     missing = ['--'+key for key in prompts]
-    if missing and not sys.stdin.isatty():
+    if missing and not portable.console(sys.stdin):
         command = ['python3','-I','-S','-B',str(ROOT/'run.py'),'--state',str(folder),'leads',task]
         if not existing:
             command.extend(['--business',args.business or 'geo'])

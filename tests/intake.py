@@ -34,6 +34,21 @@ ONE = dict(submission_ref='demo_a', permission='allowed', service_request='GEO q
 STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
+def headless(cli):
+    # Fail the test before any native browser call, even if console detection regresses.
+    guard = '''import runpy, sys
+from pathlib import Path
+sys.argv.pop(0)
+sys.path.insert(0,str(Path(sys.argv[0]).parent/'app'))
+import portable
+def forbidden(address):
+    raise AssertionError('unexpected browser launch')
+portable.open_browser = forbidden
+runpy.run_path(sys.argv[0],run_name='__main__')
+'''
+    return cli[:-1]+['-c',guard,cli[-1]]
+
+
 class Intake(unittest.TestCase):
     def test_csv_line(self):
         import leads
@@ -1151,7 +1166,7 @@ class Native(unittest.TestCase):
                     args=['desk','sales','--intake-basis','synthetic','--intake-source','web']
                 else:
                     args=['intake-demo']
-                server=subprocess.Popen(command+args,cwd=temp,env=env,stdin=subprocess.DEVNULL,
+                server=subprocess.Popen(headless(CLI)+command[len(CLI):]+args,cwd=temp,env=env,stdin=subprocess.DEVNULL,
                                         stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
                 try:
                     self.assertTrue(testenv.pipe_ready(server.stderr,8))
@@ -1268,7 +1283,7 @@ class Web(unittest.TestCase):
         import select
         with testenv.TemporaryDirectory() as home:
             cmd = CLI+['--state',str(Path(home)/'new')]
-            server = subprocess.Popen(cmd+['leads','sales','--business','other','--basis','synthetic'],
+            server = subprocess.Popen(headless(CLI)+cmd[len(CLI):]+['leads','sales','--business','other','--basis','synthetic'],
                                       stdin=subprocess.DEVNULL,stderr=subprocess.PIPE)
             try:
                 self.assertTrue(testenv.pipe_ready(server.stderr,8))
@@ -1491,8 +1506,8 @@ class Web(unittest.TestCase):
             for filename in ('run.py','profiles.json'):
                 shutil.copyfile(ROOT/filename,install/filename)
             cli = CLI[:-1]+[str(install/'run.py')]
-            command = cli+['leads','sales']
-            missing = subprocess.run(command,env=env,input=b'',capture_output=True,timeout=8)
+            command = headless(cli)+['leads','sales']
+            missing = subprocess.run(command,env=env,stdin=subprocess.DEVNULL,capture_output=True,timeout=8)
             self.assertEqual(json.loads(missing.stderr)['missing'],['--business','--basis'])
             self.assertIn('leads sales --business geo --basis',json.loads(missing.stderr)['hint'].replace("'", ''))
             self.assertFalse((Path(home)/'.local').exists())
@@ -1523,7 +1538,7 @@ class Web(unittest.TestCase):
                 self.assertEqual(result['items'][0]['follow'],'won')
                 info = subprocess.check_output(cli+['--user-state','info','sales'],env=env,timeout=8)
                 self.assertEqual(json.loads(info)['total'],2)
-                missing = subprocess.run(command,env=env,input=b'',capture_output=True,timeout=8)
+                missing = subprocess.run(command,env=env,stdin=subprocess.DEVNULL,capture_output=True,timeout=8)
                 self.assertEqual(json.loads(missing.stderr)['missing'],['--basis'])
             finally:
                 server.terminate()

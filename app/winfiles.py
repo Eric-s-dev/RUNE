@@ -235,6 +235,12 @@ def stream(path, mode, code, private=True):
             raise
 
 
+def console(fd):
+    # The CRT also marks character devices such as NUL as TTYs.
+    mode = api(kernel, 'GetConsoleMode', BOOL, HANDLE, DOUT)
+    return bool(mode(msvcrt.get_osfhandle(fd), c.byref(DWORD())))
+
+
 def system_root():
     get_root = api(kernel, 'GetSystemWindowsDirectoryW', DWORD, c.c_wchar_p, DWORD)
     buf = c.create_unicode_buffer(32768)

@@ -589,12 +589,12 @@ def _start(s,launch):
     entry = '/intake' if intake is not None or s.setup_profile else '/'
     address = 'http://'+s.host+s.prefix+entry
     interactive = s.setup_profile or (intake and intake.lead_sheet)
-    if launch=='auto' or (launch is None and interactive and sys.stdin.isatty()):
+    if launch=='auto' or (launch is None and interactive and portable.console(sys.stdin)):
         if not portable.open_browser(address):
-            if not sys.stderr.isatty():
+            if not portable.console(sys.stderr):
                 raise core.Problem('browser_unavailable')
             print(address,file=sys.stderr,flush=True)
     else:
-        core.require(not launch or sys.stderr.isatty(),'interactive_terminal_required')
+        core.require(not launch or portable.console(sys.stderr),'interactive_terminal_required')
         print(address,file=sys.stderr,flush=True)
     s.serve_forever()

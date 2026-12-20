@@ -33,6 +33,20 @@ class Policy(unittest.TestCase):
         self.assertEqual(ci.failures({'suites':[row,dict(row,ok=False,suite='ads'),
                                                 dict(row,ok=False,suite='other')]}),['ads'])
 
+    def test_output_location(self):
+        from pathlib import PureWindowsPath as Win, PurePosixPath as Posix
+        for target in [Win(r'C:\表 格\one.xlsx'),Win('D:/one.xlsx'),Win(r'~\one.xlsx'),
+                       Posix('/tmp/one.xlsx'),Posix('~/one.xlsx')]:
+            self.assertTrue(portable.output_location(target))
+        for target in [Win('C:one.xlsx'),Win('/one.xlsx'),Win('one.xlsx'),Posix('one.xlsx')]:
+            self.assertFalse(portable.output_location(target))
+
+    def test_no_console(self):
+        with open(os.devnull,'rb') as null:
+            self.assertFalse(portable.console(null))
+        with tempfile.TemporaryFile() as file:
+            self.assertFalse(portable.console(file))
+
     def test_acl(self):
         user, admin, system = 'S-1-5-21-1', 'S-1-5-32-544', 'S-1-5-18'
         for owner in (user, admin, system):

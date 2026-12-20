@@ -6,11 +6,12 @@ import sys
 import warnings
 
 import core
+import portable
 from core import require
 
 
 def terminal():
-    require(all(stream.isatty() for stream in (sys.stdin,sys.stdout,sys.stderr)), 'tty_required')
+    require(all(portable.console(stream) for stream in (sys.stdin,sys.stdout,sys.stderr)), 'tty_required')
 
 
 def keychain(platform, action):

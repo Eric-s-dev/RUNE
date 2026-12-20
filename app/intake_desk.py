@@ -5,6 +5,7 @@ import sqlite3
 import time
 
 import core
+import portable
 import intake
 import leads
 import ledger
@@ -198,9 +199,9 @@ class Session:
     def writeback(self,fields,ui='zh'):
         import writeback
         require(fields.get('fmt')=='leads' and fields.get('upload') and not fields['pasted'],'choose_one_input')
-        require(fields.get('output','').startswith(('/','~/')),'output_required')
-        mapping,excluded = sheet_choices(fields,core.decode(fields['mapping']) if fields['mapping'].strip() else None)
         from pathlib import Path
+        require(portable.output_location(Path(fields.get('output',''))),'output_required')
+        mapping,excluded = sheet_choices(fields,core.decode(fields['mapping']) if fields['mapping'].strip() else None)
         result = writeback.run(self.db,self.task,self.source,fields['upload'],fields['output'],
                              check_source=self.other_source if self.lead_sheet and fields.get('verified')!='yes' else None,
                              all_rows=fields.get('allrows')=='yes',lang=ui,

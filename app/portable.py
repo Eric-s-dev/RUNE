@@ -211,10 +211,20 @@ def failure(exc, *, sheet=False):
     return 'invalid_input_or_storage'
 
 
+def console(stream):
+    if not WINDOWS:
+        return stream.isatty()
+    import winfiles
+    try:
+        return winfiles.console(stream.fileno())
+    except (OSError,ValueError):
+        return False
+
+
 def stdio():
     if WINDOWS:
         for stream in (sys.stdin, sys.stdout, sys.stderr):
-            if hasattr(stream, 'reconfigure') and not stream.isatty():
+            if hasattr(stream, 'reconfigure') and not console(stream):
                 stream.reconfigure(encoding='utf-8', newline=None if stream is sys.stdin else '\n')
 
 
@@ -263,6 +273,10 @@ def download_home():
         return Path.home()
     except RuntimeError:
         return None
+
+
+def output_location(path):
+    return path.is_absolute() or (len(path.parts) > 1 and path.parts[0] == '~')
 
 
 def expand_output(value):
