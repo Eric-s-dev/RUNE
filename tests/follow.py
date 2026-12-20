@@ -75,6 +75,23 @@ class Follow(unittest.TestCase):
         self.assertIsNone(take())
         self.assertEqual(db.execute('SELECT count(*) FROM approval_batches').fetchone()[0],4)
 
+    def test_replay(self):
+        import lifecycle
+        db = self.db
+        ledger.bind(db,'op','cli')
+        batch = exports.new_batch(db,'t')['batch']
+        follow.save(db,'t',[change()])
+        self.assertEqual(exports.replay(db,'t',batch)['items'][0]['follow'],'contacted')
+        core.review(db,'t',[4],'pending',expected='approved')
+        self.assertEqual(exports.replay(db,'t',batch)['skipped'],1)
+        core.review(db,'t',[4],'approved')
+        self.assertEqual(exports.replay(db,'t',batch)['skipped'],1)
+        plan = lifecycle.purge(db,'t','id',ident=3)
+        lifecycle.purge(db,'t','id',ident=3,expected=plan['plan_id'],confirm=True)
+        self.assertEqual(exports.replay(db,'t',batch)['skipped'],2)
+        self.assertEqual(exports.batches(db,'t')[0]['total'],2)
+        self.assertEqual(exports.new_batch(db,'t')['total'],1)
+
     def test_byte_limit(self):
         from unittest.mock import patch
         with patch.object(exports,'MAX_BYTES',1100):

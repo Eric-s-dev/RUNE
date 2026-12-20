@@ -34,6 +34,7 @@ class Lifecycle(unittest.TestCase):
         core.review(db,'demo',[1,2,3],'approved')
         items = [dict(id=i,status='won',expected=0,note='synthetic outcome') for i in (1,2,3)]
         follow.save(db,'demo',items)
+        batch = exports.new_batch(db,'demo')['batch']
         self.ticket(2)
         core.review(db,'demo',[4],'approved')
         self.assertEqual(core.get(db,'demo',4)['follow']['version'],0)
@@ -43,6 +44,9 @@ class Lifecycle(unittest.TestCase):
         policy = lifecycle.retention(db,'demo',days=1)
         lifecycle.retention(db,'demo',days=1,expected=policy['plan_id'])
         self.assertEqual(core.details(db,'demo')['follow_counts']['won'],0)
+        self.assertEqual(exports.replay(db,'demo',batch)['skipped'],3)
+        for ref in ('form_a',ITEM['source_id']):
+            self.assertEqual(core.search(db,'demo',source_id=ref)['total'],0)
         for item in items:
             with self.assertRaisesRegex(core.Problem,'not_found'):
                 follow.save(db,'demo',[dict(item,expected=1)])

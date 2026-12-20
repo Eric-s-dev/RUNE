@@ -142,9 +142,13 @@ def purge(db,task,mode,*,ident=None,expected=None,confirm=False):
                       more=more,ids_truncated=len(rows)>500,
                       approved=sum(r['status']=='approved' for r in rows))
         advice = ledger.exists(db,'assessments')
+        members = ledger.exists(db,'approval_members')
         outcomes = ledger.exists(db,'followups')
         history = hashlib.sha256()
         for row in rows:
+            if members:
+                for entry in db.execute('SELECT * FROM approval_members WHERE lead=? ORDER BY version',(row['id'],)):
+                    history.update(core.dumps(['batch',*entry]).encode()+b'\n')
             if outcomes:
                 for entry in db.execute('SELECT * FROM followups WHERE lead=?',(row['id'],)):
                     report['followups'] = report.get('followups',0)+1

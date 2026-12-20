@@ -236,3 +236,25 @@ def new_batch(db,task,*,limit=None):
         ledger.log(db,task,'batch',amount=len(members),receipt=str(batch))
         db.check_store()
     return report
+
+
+@core.consistent_read
+def batches(db,task,*,before=None):
+    core.config(db,task)
+    core.require(before is None or core.in_range('id',before),'invalid_cursor')
+    if not ledger.exists(db,'approval_batches'):
+        return []
+    return [dict(row) for row in db.execute("""SELECT batch,at,total FROM approval_batches
+            WHERE task=? AND (? IS NULL OR batch<?) ORDER BY batch DESC LIMIT 20""",
+            (task,before,before))]
+
+
+@core.consistent_read
+def replay(db,task,batch):
+    core.config(db,task)
+    core.require(core.in_range('id',batch) and ledger.exists(db,'approval_batches'),'not_found')
+    row = db.execute('SELECT total FROM approval_batches WHERE task=? AND batch=?',(task,batch)).fetchone()
+    core.require(row,'not_found')
+    where,params = _eligible(db,task,batch)
+    report,_ = _assemble(db,task,batch,where,params,row[0],row[0],original=row[0])
+    return report
