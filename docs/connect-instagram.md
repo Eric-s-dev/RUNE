@@ -2,7 +2,7 @@
 
 # Instagram 自有媒体评论
 
-Windows 待验证。原生标题读取、WebKit 演示和钥匙串需要 macOS。Windows 禁用账号联网和 TED 实时检索，无法沿用 POSIX 总时限。可用 `python3 -I -S -B browser/ted_search.py --demo` 离线练习。
+**Windows 功能限制**　原生标题读取、WebKit 演示、钥匙串和账号连接需要 macOS。TED 实时检索需要 POSIX 总时限，Windows 上可用 `python3 -I -S -B browser/ted_search.py --demo` 离线练习。
 
 已实现，待真实账号实测。仅限审核互动。分数反映文字与任务规则的匹配程度。评论和审核批准都不代表同意营销。仅在有权处理非个人内容时继续。工作台和 MCP 不能联网或取得凭据。
 

@@ -2,7 +2,7 @@
 
 # YouTube 公开视频连接验证
 
-Windows 待验证。原生标题读取、WebKit 演示和钥匙串需要 macOS。Windows 禁用账号联网和 TED 实时检索，无法沿用 POSIX 总时限。可用 `python3 -I -S -B browser/ted_search.py --demo` 离线练习。
+**Windows 功能限制**　原生标题读取、WebKit 演示、钥匙串和账号连接需要 macOS。TED 实时检索需要 POSIX 总时限，Windows 上可用 `python3 -I -S -B browser/ted_search.py --demo` 离线练习。
 
 已实现，待真实项目实测。仅供项目所有者在本机检查。只调用一次 videos.list 验证指定视频为公开状态。无评论、作者、名单、评分、合并或导出。若只需获客功能，可跳过整个流程。
 

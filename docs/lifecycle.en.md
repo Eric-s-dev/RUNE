@@ -2,7 +2,7 @@
 
 # Auditing, retention and erasure
 
-Windows pending verification. The desk and CLI default to local ACLs at `%LOCALAPPDATA%\rune`. Mode bits apply to macOS/Linux only. Launching the default browser may expose the temporary URL in its arguments or history. Use a trusted personal machine. Close all sessions and verify the path before deleting only your own data directory.
+On Windows, the desk and CLI default to local ACLs at `%LOCALAPPDATA%\rune`. Mode bits apply to macOS/Linux only. Launching the default browser may expose the temporary URL in its arguments or history. Use a trusted personal machine. Close all sessions and verify the path before deleting only your own data directory.
 
 `Workbench.command` records the last task and source in `desk_settings`. The desk remembers the permission basis by task and source in `ad_sources`. Use non-personal labels only. Settings live in the private local database `local.sqlite` with mode `0600`. A `snapshot` includes settings, dates, outcomes and the verification key. It excludes `.desk.lock` and call sheets. Protect backups. Task deletion removes its settings. Removing an individual lead retains the account basis.
 

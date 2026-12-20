@@ -2,13 +2,25 @@
 
 # 操作手册
 
-**Windows 10/11 待验证。** 从 [Python 官网](https://www.python.org/downloads/windows/) 安装含 SQLite 的 Python 3.9 或更新版本。解压可信 ZIP，先双击 `Demo.cmd` 练习，再用 `Workbench.cmd` 打开工作台。默认浏览器可能把含临时凭据的地址放进进程参数或历史记录。仅在个人电脑使用，别分享链接。按 `Ctrl+C` 退出，重复启动时回到原窗口。Excel 提示占用时先关闭表格。
+<a name="windows"></a>
+
+## Windows 10/11 安装
+
+1. 从 [Python 官网](https://www.python.org/downloads/windows/) 下载并安装 Python 安装管理器。打开「终端」或 PowerShell，输入 `py install 3.13`，按回车，等安装完成。已有带 SQLite 的 Python 3.9 或更新版本可跳过这一步。RUNE 不会自动安装 Python。
+2. 右键点击可信的 RUNE ZIP，选择「全部解压」，再打开解压后的文件夹。
+3. 双击 `Workbench.cmd` 打开工作台。想先用虚构数据练习可双击 `Demo.cmd`。保留终端窗口，重复打开时回到原窗口，结束时按 `Ctrl+C`。
+
+默认浏览器可能在进程参数或历史记录中保留含临时凭据的地址。仅在个人电脑使用，不要分享链接。写电话表时检查完整保存路径，若为空请填入本机新文件的完整路径。提示占用时先在 Excel 里关掉这张表。
 
 Windows 普通命令、工作台和插件默认共用 `%LOCALAPPDATA%\rune`。在本地 NTFS 磁盘上使用，避开同步目录、链接和共享目录。目录及文件的访问权限仅限本人、SYSTEM 和 Administrators。FAT/exFAT 不提供所需访问控制。导出和快照请选择已有的私有目录，快照目录须为空。下文的权限位、点目录和 shell 语法适用于 macOS/Linux。PowerShell 用户见[安装与授权](agents.md#windows)。
 
-只读输入表格可选映射盘、UNC 共享或 exFAT。写出电话表仍需本地持久 ACL。OneDrive 同步目录中的表格可能上传到云端，请先核对共享范围。私有库会拒绝已识别的 OneDrive 目录及云占位符，无法识别所有同步工具。检测到目录重定向时会停止，请改用 python.org 的 Python。上述共享盘、移动盘、OneDrive 和商店版 Python 均未实测。
+只读输入表格可选映射盘、UNC 共享或 exFAT。写出电话表仍需本地持久 ACL。OneDrive 同步目录中的表格可能上传到云端，请先核对共享范围。私有库会拒绝已识别的 OneDrive 目录及云占位符，无法识别所有同步工具。检测到目录重定向时会停止，请改用 python.org 的 Python。
 
-Windows 待验证。原生标题读取、WebKit 演示和钥匙串需要 macOS。Windows 禁用账号联网和 TED 实时检索，无法沿用 POSIX 总时限。可用 `python3 -I -S -B browser/ted_search.py --demo` 离线练习。
+**Windows 功能限制**　原生标题读取、WebKit 演示、钥匙串和账号连接需要 macOS。TED 实时检索需要 POSIX 总时限，Windows 上可用 `python3 -I -S -B browser/ted_search.py --demo` 离线练习。
+
+**自动测试范围**　GitHub 在 Windows Server 2025（Python 3.9、3.13）和 Windows 11 ARM（3.13）上运行测试。合成数据验收覆盖了含中文、`&`、`%` 的 ZIP 解压路径、普通账户启动和跨账户隔离。另一个普通账户无法列出目录或读取资料。UNC 共享和映射盘里的表格可读，Windows 云文件接口创建的占位符可读写。用 python.org 安装管理器 26.5 安装 Python 3.13 后，双击入口 `Workbench.cmd` 和插件清单命令 `python3` 都能启动并使用同一份数据。
+
+未在 Windows 10 上测试，未在实体电脑上双击，未使用真实 Excel、WPS、OneDrive 客户端、exFAT 移动盘或微软商店版 Python。
 
 [广告线索表](intake.md#leads) · `intake --lead-sheet` · 仅用合成数据，未用真实平台导出验证。仅由用户确认许可，MCP 不读取文件路径。 仅在确认疑似许可列无关时才用 `--not-permission`。
 

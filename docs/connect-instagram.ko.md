@@ -2,7 +2,7 @@
 
 # Instagram 소유 미디어 댓글
 
-Windows 검증 대기 중입니다. 기본 제목 읽기, WebKit 데모, 키체인은 macOS 전용입니다. Windows에서는 POSIX 전체 시간 제한을 적용할 수 없어 계정 연결과 TED 실시간 검색이 비활성화됩니다. `python3 -I -S -B browser/ted_search.py --demo`로 오프라인 연습을 하세요.
+**Windows 기능 제한** 네이티브 제목 읽기, WebKit 데모, 키체인, 계정 연결에는 macOS가 필요합니다. TED 실시간 검색에는 POSIX 전체 시간 제한이 필요합니다. Windows에서는 `python3 -I -S -B browser/ted_search.py --demo`로 오프라인 연습을 하세요.
 
 구현 완료, 실제 계정 검증 전입니다. 상호작용 검토 전용입니다. 점수는 텍스트와 작업 규칙의 일치도를 나타냅니다. 댓글과 검토 승인은 마케팅 동의를 의미하지 않습니다. 비개인 자료 처리 권한이 있을 때만 진행하세요. 작업대와 MCP는 연결하거나 인증 정보를 읽을 수 없습니다.
 

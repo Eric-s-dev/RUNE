@@ -2,7 +2,7 @@
 
 # 仅验证一个已知的采购标题
 
-Windows 待验证。原生标题读取、WebKit 演示和钥匙串需要 macOS。Windows 禁用账号联网和 TED 实时检索，无法沿用 POSIX 总时限。可用 `python3 -I -S -B browser/ted_search.py --demo` 离线练习。
+**Windows 功能限制**　原生标题读取、WebKit 演示、钥匙串和账号连接需要 macOS。TED 实时检索需要 POSIX 总时限，Windows 上可用 `python3 -I -S -B browser/ted_search.py --demo` 离线练习。
 
 先由操作人选定有复用许可、无个人信息的英文标题和欧盟出版物办公室固定链接。独立的[读取程序](../browser/eu_title.py)只核对这一页是否仍显示同一标题。它不发现新客户，也不产生联系许可。默认的 CLI、MCP 和工作台均不调用它。
 

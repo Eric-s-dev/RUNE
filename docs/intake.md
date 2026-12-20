@@ -10,11 +10,19 @@
 
 <a name="leads"></a>
 
-**Windows 10/11 待验证。** 从 [Python 官网](https://www.python.org/downloads/windows/) 安装含 SQLite 的 Python 3.9 或更新版本。解压可信 ZIP，先双击 `Demo.cmd` 练习，再用 `Workbench.cmd` 打开工作台。默认浏览器可能把含临时凭据的地址放进进程参数或历史记录。仅在个人电脑使用，别分享链接。按 `Ctrl+C` 退出，重复启动时回到原窗口。Excel 提示占用时先关闭表格。
+**Windows 10/11**
+
+1. 从 [Python 官网](https://www.python.org/downloads/windows/) 下载并安装 Python 安装管理器。打开「终端」或 PowerShell，输入 `py install 3.13`，按回车，等安装完成。已有带 SQLite 的 Python 3.9 或更新版本可跳过这一步。RUNE 不会自动安装 Python。
+2. 右键点击可信的 RUNE ZIP，选择「全部解压」，再打开解压后的文件夹。
+3. 双击 `Workbench.cmd` 打开工作台。想先用虚构数据练习可双击 `Demo.cmd`。保留终端窗口，重复打开时回到原窗口，结束时按 `Ctrl+C`。
+
+默认浏览器可能在进程参数或历史记录中保留含临时凭据的地址。仅在个人电脑使用，不要分享链接。写电话表时检查完整保存路径，若为空请填入本机新文件的完整路径。提示占用时先在 Excel 里关掉这张表。
 
 Windows 普通命令、工作台和插件默认共用 `%LOCALAPPDATA%\rune`。在本地 NTFS 磁盘上使用，避开同步目录、链接和共享目录。目录及文件的访问权限仅限本人、SYSTEM 和 Administrators。FAT/exFAT 不提供所需访问控制。导出和快照请选择已有的私有目录，快照目录须为空。下文的权限位、点目录和 shell 语法适用于 macOS/Linux。PowerShell 用户见[安装与授权](agents.md#windows)。
 
-只读输入表格可选映射盘、UNC 共享或 exFAT。写出电话表仍需本地持久 ACL。OneDrive 同步目录中的表格可能上传到云端，请先核对共享范围。私有库会拒绝已识别的 OneDrive 目录及云占位符，无法识别所有同步工具。检测到目录重定向时会停止，请改用 python.org 的 Python。上述共享盘、移动盘、OneDrive 和商店版 Python 均未实测。
+只读输入表格可选映射盘、UNC 共享或 exFAT。写出电话表仍需本地持久 ACL。OneDrive 同步目录中的表格可能上传到云端，请先核对共享范围。私有库会拒绝已识别的 OneDrive 目录及云占位符，无法识别所有同步工具。检测到目录重定向时会停止，请改用 python.org 的 Python。
+
+[功能限制和自动测试范围](guide.md#windows)
 
 ## 广告线索表
 

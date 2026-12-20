@@ -2,7 +2,7 @@
 
 # Verify one known procurement title
 
-Windows pending verification. Native title reading, the WebKit demo and Keychain require macOS. Windows disables account connections and live TED searches because the POSIX total timeout is unavailable. Practice offline with `python3 -I -S -B browser/ted_search.py --demo`.
+**Windows limits** Native title reading, the WebKit demo, Keychain and account connections require macOS. Live TED search requires a POSIX total timeout. On Windows, practice offline with `python3 -I -S -B browser/ted_search.py --demo`.
 
 An operator selects an English title cleared for reuse without personal information and its permanent Publications Office link. The separate [reader](../browser/eu_title.py) only checks that this page still displays that exact title. It cannot discover new prospects or grant permission to contact anyone. The default CLI, MCP and desk never invoke it.
 

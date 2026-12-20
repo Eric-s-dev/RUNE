@@ -33,9 +33,11 @@
 
 <a name="windows"></a>
 
-### Windows PowerShell（待验证）
+### Windows PowerShell
 
-三个清单都调用 `python3`。先在 [python.org](https://www.python.org/downloads/windows/) 安装运行时。新安装管理器提供这个别名，宿主也必须找得到且已安装解释器。旧完整安装包常只有 `python.exe`，商店占位符和只有 `py` 的环境不够。启动器直接探测 PATH 中带运行库的解释器和默认用户、系统安装目录，不调用可能自动安装的启动器。自选目录未找到时，把可信解释器完整路径赋给 `$python`。无需改 PATH。可用 `& $python -I -S -B .\run.py --user-state preview generic` 生成使用绝对路径的普通 MCP 配置，权限与插件独立。若宿主支持自定义 stdio，要沿用插件权限，可将解释器绝对路径作为命令，依次传入 `-I`、`-S`、`-B`、可信安装目录内 `plugin.py` 的绝对路径和 `plugin`。
+三个插件清单都调用 `python3`。从 [python.org](https://www.python.org/downloads/windows/) 安装 Python 安装管理器，再在终端运行 `py install 3.13`。实测安装管理器 26.5 装好 Python 3.13 后，清单命令与 `Workbench.cmd` 使用同一份数据。宿主也必须能找到这个命令，尚未实测 Windows 上的三个宿主。
+
+旧完整安装包提供 `python.exe`，没有 `python3` 命令。仍可双击启动工作台和演示。若要使用插件，可按上一步安装，或按下文用解释器完整路径配置 stdio。商店占位符和只有 `py` 的环境不够。启动器直接探测 PATH 中带运行库的解释器和默认用户、系统安装目录，不调用可能自动安装的启动器。自选目录未找到时，把可信解释器完整路径赋给 `$python`。无需改 PATH。可用 `& $python -I -S -B .\run.py --user-state preview generic` 生成使用绝对路径的普通 MCP 配置，权限与插件独立。若宿主支持自定义 stdio，要沿用插件权限，可将解释器绝对路径作为命令，依次传入 `-I`、`-S`、`-B`、可信安装目录内 `plugin.py` 的绝对路径和 `plugin`。
 
 宿主须传入已有的绝对 `LOCALAPPDATA`，缺少时停止，不能退到插件目录。无需 `HOME`、`USERPROFILE`。宿主必须传入 `SYSTEMROOT`。Windows 上实测 Python 3.9 缺少它会在插件运行前退出。请与工作台共用 python.org 的 Python。微软商店版可能重定向应用数据，导致两边看到不同的库。检测到目录重定向时会停止，商店版未实测。以下安装、查目录命令各选一组，按需运行，后文的 POSIX 步骤仅供 macOS/Linux。Antigravity 在可信干净的解压目录中操作。
 

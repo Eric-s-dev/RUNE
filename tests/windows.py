@@ -375,8 +375,17 @@ class Native(unittest.TestCase):
         self.assertNotIn('py install',text)
         steps = ["& $python -I -S -B (Join-Path $root 'run.py') grant "+op for op in
                  ('set --allow-review --allow-export --operator desk-a','show','revoke')]
+        for suffix in ('','.en','.ko'):
+            readme = (ROOT/('README'+suffix+'.md')).read_text('utf-8')
+            self.assertLessEqual(len(readme.splitlines()),180)
+            self.assertIn('py install 3.13',readme)
+            manual = (ROOT/'docs'/('guide'+suffix+'.md')).read_text('utf-8')
+            for item in ('Windows Server 2025','Windows 11 ARM','Windows 10','26.5',
+                         'py install 3.13','UNC','OneDrive','WPS','Workbench.cmd'):
+                self.assertIn(item,manual)
         for guide in (ROOT/'docs').glob('agents*.md'):
             body = guide.read_text('utf-8')
+            self.assertIn('py install 3.13',body)
             self.assertIn('SYSTEMROOT',body)
             self.assertIn('3.9',body.split('SYSTEMROOT')[1].split('\n')[0])
             self.assertIn('python.org',body.split('SYSTEMROOT')[1].split('\n')[0])

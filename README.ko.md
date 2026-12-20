@@ -3,7 +3,7 @@
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
 광고 계정에서 내려받은 표를 넣으면 문의 의도순으로 검토하고, 전화 목록과 다음 연락일을 관리하며 계정별 계약 건수를 볼 수 있습니다.
 ## 매일 사용하는 방법
-1. Mac에서 `Workbench.command`(Windows 검증 대기 중, `Workbench.cmd`)를 더블 클릭해 실제 작업대를 열고 처음에 업종, 계정명과 처리 근거를 입력하세요.
+1. Windows 10/11에서는 [설치 안내](docs/guide.ko.md#windows)에 따라 준비한 뒤 `Workbench.cmd`를, Mac에서는 `Workbench.command`를 더블 클릭하세요. 처음에 업종, 계정명과 처리 근거를 입력하세요.
 2. 광고 계정을 고르고 오늘 받은 표를 넣은 뒤 파일별 변경 사항과 허가 범위를 확인하세요.
 3. 문의 내용과 거부 경고를 검토하고 승인한 뒤 원본을 다시 골라 전화번호가 담긴 사본을 만드세요.
 4. 연락 허가를 확인한 뒤 통화하고 사본에 결과, 메모, 다음 연락일을 적어 결과 가져오기에서 변경을 확정하세요.
@@ -18,7 +18,7 @@ python3 -I -S -B run.py leads sales
 ```
 ![가상 리드 5건과 오늘까지 연락 건수](docs/media/desk-ko.png)
 ## 에이전트에 설치하기
-macOS 또는 Linux에서 앱이 SQLite를 지원하는 `python3` 3.9 이상을 찾을 수 있어야 합니다. 사용하는 앱의 명령만 터미널에서 실행하세요. [Windows PowerShell 설치 및 권한](docs/agents.ko.md#windows)
+Windows에서는 [PowerShell 설치 및 권한](docs/agents.ko.md#windows)을 따르세요. macOS나 Linux에서는 앱이 SQLite를 지원하는 `python3` 3.9 이상을 찾을 수 있는지 확인하고 해당 앱의 명령을 실행하세요.
 
 **Claude Code**
 <!-- example: installClaude -->
@@ -161,8 +161,8 @@ echo "${BACKUP:?}"
 ```
 빈 상태에서 연습하면 백업에 작업 2개, 기록 4건, 검토 1건이 들어갑니다. 권한은 제외됩니다. 업데이트하거나 제거해도 `local.sqlite`와 `plugin-grants.json`이 남아 재설치하면 권한도 복원됩니다. 전부 지우려면 앱을 닫고 위치를 확인한 뒤 본인의 `rune` 자료 폴더만 삭제하세요. 입력 파일, 백업과 내보낸 파일은 따로 지우세요. [업데이트와 이전](docs/agents.ko.md#plugins)
 ## 자주 묻는 질문
-- **Windows 10/11 검증 대기 중** [Python 공식 사이트](https://www.python.org/downloads/windows/)의 SQLite 지원 Python 3.9+가 필요합니다. 기본 경로는 `%LOCALAPPDATA%\rune`입니다. 기본 제목 읽기, WebKit, 키체인은 macOS 전용입니다. Windows에서는 TED 실시간 검색과 계정 연결을 사용할 수 없습니다. 전체 폴더를 먼저 푸세요. 폴더 리디렉션이 감지되면 중단합니다. Microsoft Store Python은 미검증입니다.
-- **Python 오류** `python3 --version`을 확인하세요. SQLite 지원 Python 3.9 이상을 앱의 `PATH`에 추가하고 다시 시작하세요.
+- **Windows 10/11** [Python 설치 관리자](https://www.python.org/downloads/windows/)를 설치하고 터미널에서 `py install 3.13`을 실행하세요. ZIP 전체를 풀고 `Workbench.cmd`를 더블 클릭하세요. 기본 저장 위치는 `%LOCALAPPDATA%\rune`입니다. 네이티브 제목 읽기, WebKit 데모, 키체인, 계정 연결, TED 실시간 검색은 지원하지 않습니다. [자동 테스트 범위와 제한](docs/guide.ko.md#windows)
+- **Python을 찾지 못할 때** 구형 전체 설치본도 더블 클릭으로 실행할 수 있습니다. 플러그인은 호스트가 `python3`를 찾아야 합니다. macOS/Linux에서는 `python3 --version`과 앱의 `PATH`를 확인하세요.
 - **도구가 없음** 등록과 활성화 상태, 신뢰 요청을 확인하고 다시 시작하세요. Antigravity 연결은 아직 확인되지 않았습니다.
 - **목록이 비어 있음** 작업, 자료 폴더, 필터와 확인 필요 목록을 보세요. 데모 자료는 종료하면 사라집니다.
 - **권한 거부** 본인이 소유하고 본인만 접근 가능한 폴더인지 확인하세요. 권한을 확인하고 다시 연결하세요.

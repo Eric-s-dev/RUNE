@@ -5,8 +5,8 @@
 
 ## 0.2.0-dev.20261227 · 未发布
 
-- 新增 Windows 工作台和演示启动文件、私有目录访问检查、表格占用提示和 PowerShell 授权示例。Windows 待验证，账号连接和 TED 实时查询在该系统上关闭。
-- 修正 Windows 电话表路径和脚本误开浏览器的问题。启动文件会继续查找可用的 Python，缺文件时提示完整解压。私有目录被重定向时停止。
+- 新增 Windows 工作台和演示启动文件、私有目录访问检查、表格占用提示和 PowerShell 授权示例。Windows 不支持账号连接和 TED 实时检索。
+- 修正 Windows 电话表路径和脚本误开浏览器的问题。启动文件会继续查找可用的 Python，缺文件时提示完整解压。私有目录被重定向时停止。电话表显示完整下载路径，运行中可读取锁文件。修复旧版 SQLite 在启动时无法恢复中断事务的问题。
 - 导回电话表时能看懂“已经签了”“没人接电话”等说法。备注和状态里多检查几种联系方式，旧备注保持原样。
 - 同一份电话表能接着填。看不懂的说法可以成组选，日期填错也能记下成交。即使保留工作台原值，也会处理客户拒绝。请从原表重新生成一次电话表。
 - 双击打开真实工作台，不用重启就能换广告账号。多份表可逐一核对。把电话表里的跟进结果、备注和下次联系日期导回来，遇到冲突自己选。今天该联系谁、哪个账号有成交，打开工作台就能查。
@@ -79,8 +79,8 @@
 
 ## 0.2.0-dev.20261227 · Unreleased
 
-- Added Windows desk and demo launchers, private storage checks, locked sheet messages and PowerShell grant examples. Windows verification is pending. Account connections and live TED searches remain disabled there.
-- Fixed Windows call sheet paths and unintended browser launches from scripts. Launchers look for the next usable Python and prompt for full extraction if files are missing. Redirected private folders stop startup.
+- Added Windows desk and demo launchers, private storage checks, locked sheet messages and PowerShell grant examples. Account connections and live TED searches remain disabled there.
+- Fixed Windows call sheet paths and unintended browser launches from scripts. Launchers look for the next usable Python and prompt for full extraction if files are missing. Redirected private folders stop startup. Call sheets show the full Downloads path. The active lock file stays readable. Older SQLite versions can recover interrupted transactions at startup.
 - Call sheets recognize more conversational outcomes. New notes and unfamiliar statuses get additional contact checks. Existing notes stay unchanged.
 - Reuse the same call sheet. Choose an outcome for each unfamiliar phrase and keep a sale even when the date is invalid. Refusals still apply when keeping desk values. Regenerate older sheets once.
 - Double-click to resume the desk, switch ad accounts and review multiple files in sequence. Bring back outcomes, notes and dates from a call sheet, choose how to handle conflicts and see who is due and which accounts won business.
@@ -153,8 +153,8 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 
 ## 0.2.0-dev.20261227 · 미배포
 
-- Windows 작업대와 연습용 실행 파일, 개인 폴더 접근 검사, 파일 잠금 안내와 PowerShell 권한 예시를 추가했습니다. Windows 검증 대기 중이며 해당 환경의 계정 연결과 TED 실시간 검색은 비활성화됩니다.
-- Windows 전화 목록 경로와 스크립트에서 브라우저가 열리는 문제를 수정했습니다. 실행 파일은 다음 Python 후보를 찾고 파일이 없으면 전체 압축 해제를 안내합니다. 개인 폴더 리디렉션이 감지되면 중단합니다.
+- Windows 작업대와 연습용 실행 파일, 개인 폴더 접근 검사, 파일 잠금 안내와 PowerShell 권한 예시를 추가했습니다. Windows에서는 계정 연결과 TED 실시간 검색을 지원하지 않습니다.
+- Windows 전화 목록 경로와 스크립트에서 브라우저가 열리는 문제를 수정했습니다. 실행 파일은 다음 Python 후보를 찾고 파일이 없으면 전체 압축 해제를 안내합니다. 개인 폴더 리디렉션이 감지되면 중단합니다. 전화 목록에는 전체 다운로드 경로가 표시되고 실행 중에도 잠금 파일을 읽을 수 있습니다. 구형 SQLite의 시작 시 트랜잭션 복구 오류를 수정했습니다.
 - 전화 목록을 가져올 때 더 많은 일상 표현을 인식합니다. 새 메모와 알 수 없는 상태에서 연락처를 더 꼼꼼히 검사하며 기존 메모는 그대로 유지합니다.
 - 같은 전화 목록을 계속 사용하세요. 모르는 문구별로 상태를 고르고 날짜가 틀려도 계약을 기록합니다. 작업대 값을 유지해도 거부는 반영됩니다. 이전 파일은 한 번 다시 만드세요.
 - 더블 클릭으로 작업대를 다시 열고 광고 계정을 바꾸며 여러 파일을 차례로 확인하세요. 전화 목록에서 결과, 메모, 날짜를 가져오고 충돌은 직접 선택합니다. 오늘 연락할 고객과 계정별 계약 현황을 볼 수 있습니다.

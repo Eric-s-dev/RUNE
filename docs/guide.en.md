@@ -2,13 +2,25 @@
 
 # Operator guide
 
-**Windows 10/11 pending verification.** Install Python 3.9 or newer with SQLite from [python.org](https://www.python.org/downloads/windows/). Extract a trusted ZIP, double-click `Demo.cmd` to practice, then open `Workbench.cmd` for real work. The default browser may expose the temporary URL in process arguments or history. Use a personal computer and keep the link private. Return to the existing window on a second launch. Press `Ctrl+C` to exit. Close the sheet in Excel if it is locked.
+<a name="windows"></a>
+
+## Windows 10/11 setup
+
+1. Download and install the Python install manager from [python.org](https://www.python.org/downloads/windows/). Open Terminal or PowerShell, type `py install 3.13`, press Enter and wait for installation to finish. Skip this step if you already have Python 3.9 or later with SQLite. RUNE never installs Python automatically.
+2. Right-click the trusted RUNE ZIP, select **Extract All**, then open the extracted folder.
+3. Double-click `Workbench.cmd` to open the workbench. To practice with sample data, double-click `Demo.cmd`. Keep the terminal open. If the desk is already open, return to that window. Press `Ctrl+C` to exit.
+
+The default browser may retain the temporary access URL in its arguments or history. Use a personal computer and keep the link private. Check the full save path for call sheets. If blank, enter a full path to a new local file. If the sheet is locked, close it in Excel first.
 
 On Windows the CLI, desk and plugin default to `%LOCALAPPDATA%\rune`. Use local NTFS storage outside synced or shared folders and avoid links. Access is limited to you, SYSTEM and Administrators. FAT/exFAT cannot enforce the required permissions. Choose existing private folders for exports and snapshots. The snapshot destination must be empty. Unix modes, dot directories and shell syntax below apply to macOS/Linux. See [PowerShell installation and grants](agents.en.md#windows).
 
-Read-only sheet inputs may use mapped drives, UNC shares or exFAT. Call sheets require a local drive with persistent ACLs. OneDrive may upload sheets, so check who can access them. Private storage rejects recognized OneDrive roots and cloud placeholders. Other sync tools may go undetected. Detected folder redirects stop the operation. Use Python from python.org. Shares, removable drives, OneDrive and Microsoft Store Python remain untested.
+Read-only sheet inputs may use mapped drives, UNC shares or exFAT. Call sheets require a local drive with persistent ACLs. OneDrive may upload sheets, so check who can access them. Private storage rejects recognized OneDrive roots and cloud placeholders. Other sync tools may go undetected. Detected folder redirects stop the operation. Use Python from python.org.
 
-Windows pending verification. Native title reading, the WebKit demo and Keychain require macOS. Windows disables account connections and live TED searches because the POSIX total timeout is unavailable. Practice offline with `python3 -I -S -B browser/ted_search.py --demo`.
+**Windows limits** Native title reading, the WebKit demo, Keychain and account connections require macOS. Live TED search requires a POSIX total timeout. On Windows, practice offline with `python3 -I -S -B browser/ted_search.py --demo`.
+
+**Automated coverage** GitHub runs tests on Windows Server 2025 (Python 3.9 and 3.13) and Windows 11 ARM (3.13). Synthetic checks launched RUNE from an extracted ZIP in a path containing Chinese characters, `&` and `%`. A standard account could use the desk. A second standard account could neither list its private directory nor read the data. Tests read sheets from UNC shares and mapped drives and read and wrote placeholders created through the Windows Cloud Files API. With Python 3.13 installed by the python.org install manager 26.5, the double-click launcher `Workbench.cmd` and the plugin manifest command `python3` both started and used the same data.
+
+Windows 10, double-clicking on a physical PC, Excel, WPS, the OneDrive client, removable exFAT drives and Microsoft Store Python were not tested.
 
 [Lead sheets](intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths. Use `--not-permission` only for confirmed unrelated columns.
 

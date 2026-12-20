@@ -2,7 +2,7 @@
 
 # 공개 조달 분류 한 건 확인하기
 
-Windows 검증 대기 중입니다. 기본 제목 읽기, WebKit 데모, 키체인은 macOS 전용입니다. Windows에서는 POSIX 전체 시간 제한을 적용할 수 없어 계정 연결과 TED 실시간 검색이 비활성화됩니다. `python3 -I -S -B browser/ted_search.py --demo`로 오프라인 연습을 하세요.
+**Windows 기능 제한** 네이티브 제목 읽기, WebKit 데모, 키체인, 계정 연결에는 macOS가 필요합니다. TED 실시간 검색에는 POSIX 전체 시간 제한이 필요합니다. Windows에서는 `python3 -I -S -B browser/ted_search.py --demo`로 오프라인 연습을 하세요.
 
 **상태**　[별도 명령](../browser/ted_search.py)으로 요청을 구성하고 응답을 검증해 구조화된 후보 한 건을 출력할 수 있습니다. 실제 응답 한 건이 로컬 분류 검사에서 중단되어 가져오지 않았습니다. [CPV 트리](https://ted.europa.eu/en/simap/cpv)에 = 기호를 유지합니다. TED 예시에서 30000000과 30*은 같습니다. 해당 노드만 검색하는 전용 구문은 확인하지 못했습니다. 실제 일치한 여덟 자리 코드를 보존합니다. 기본 프로그램, 작업대와 MCP에서는 실행할 수 없습니다. [브라우저 제목 검사](title-bridge.ko.md)의 거부 기록은 여전히 유효합니다. 제한된 페이지를 다시 조회하는 데 사용하지 마세요.
 

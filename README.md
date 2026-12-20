@@ -3,7 +3,7 @@
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
 把广告后台下载的线索表拖进 RUNE，就能按意向审核、生成电话表、记下次联系日期，再看每个账号有多少成交。
 ## 每天怎么用
-1. 在 Mac 上双击 `Workbench.command`（Windows 待验证，入口为 `Workbench.cmd`） 打开真实工作台，首次选行业、填账号代号和许可依据。
+1. [Windows 10/11 初次安装](docs/guide.md#windows)后双击 `Workbench.cmd`，Mac 双击 `Workbench.command`。首次选行业、填账号代号和许可依据。
 2. 选广告账号，拖入当天的表，逐份核对变化和许可后确认。
 3. 看留言、核对拒绝提醒，审核通过后再选原表生成带电话的副本。
 4. 核实联系许可后打电话，在副本里填跟进、备注和下次联系日期，再点「导回跟进」确认变化。
@@ -18,7 +18,7 @@ python3 -I -S -B run.py leads sales
 ```
 ![合成示例，5 条线索和今天该联系的数量](docs/media/desk-zh.png)
 ## 装进你的 agent
-用 macOS 或 Linux，确保应用能找到带 SQLite 的 `python3` 3.9 以上版本。选一款，在终端运行对应命令。 [Windows PowerShell 安装与授权](docs/agents.md#windows)
+Windows 请按 [PowerShell 安装与授权](docs/agents.md#windows)操作。macOS 或 Linux 上，确保应用能找到带 SQLite 的 `python3` 3.9 以上版本，再选一款运行下方命令。
 
 **Claude Code**
 <!-- example: installClaude -->
@@ -161,8 +161,8 @@ echo "${BACKUP:?}"
 ```
 空库从头练习后，备份有 2 个任务、4 条记录、1 次审核，不含授权。升级和卸载保留 `local.sqlite` 和 `plugin-grants.json`，重装会恢复权限。彻底删除时先退出应用，核对位置，仅删除自己的 `rune` 数据目录，另清理输入、备份和导出。[升级与迁移](docs/agents.md#plugins)
 ## 常见问题
-- **Windows 10/11 待验证**　用 [Python 官网](https://www.python.org/downloads/windows/) 的 Python 3.9+ 和 SQLite，数据默认在 `%LOCALAPPDATA%\rune`。原生标题读取、WebKit 和钥匙串仅限 macOS。Windows 不开放 TED 联网和账号连接。 先完整解压。检测到目录重定向时会停止，微软商店版未测。
-- **找不到 Python 或版本过低**　用 `python3 --version` 检查，在应用的 `PATH` 中放入带 SQLite 的 Python 3.9 以上版本，重启。
+- **Windows 10/11**　装好 [Python 安装管理器](https://www.python.org/downloads/windows/)，在终端运行 `py install 3.13`，解压整个 ZIP，再双击 `Workbench.cmd`。数据在 `%LOCALAPPDATA%\rune`。原生标题读取、WebKit 演示、钥匙串、账号连接和 TED 实时检索不可用。[自动测试范围与限制](docs/guide.md#windows)
+- **找不到 Python**　旧完整安装包可双击使用，插件还需宿主能找到 `python3`。macOS/Linux 用 `python3 --version` 检查版本和应用的 `PATH`。
 - **没有工具**　检查安装列表、启用状态和信任提示，重启应用。Antigravity 连接仍待验证。
 - **列表为空**　检查任务、数据目录、筛选和待确认列表。演示退出后不会保留。
 - **权限被拒**　确认目录归自己且仅本人可访问。核对授权后重新连接。

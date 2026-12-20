@@ -2,7 +2,7 @@
 
 # 이미 아는 조달 공고 제목 한 건 확인하기
 
-Windows 검증 대기 중입니다. 기본 제목 읽기, WebKit 데모, 키체인은 macOS 전용입니다. Windows에서는 POSIX 전체 시간 제한을 적용할 수 없어 계정 연결과 TED 실시간 검색이 비활성화됩니다. `python3 -I -S -B browser/ted_search.py --demo`로 오프라인 연습을 하세요.
+**Windows 기능 제한** 네이티브 제목 읽기, WebKit 데모, 키체인, 계정 연결에는 macOS가 필요합니다. TED 실시간 검색에는 POSIX 전체 시간 제한이 필요합니다. Windows에서는 `python3 -I -S -B browser/ted_search.py --demo`로 오프라인 연습을 하세요.
 
 운영자가 재사용이 가능하고 개인정보가 없는 영문 제목과 EU 출판청 영구 링크를 선택합니다. 별도 [확인 프로그램](../browser/eu_title.py)은 해당 페이지에 같은 제목이 표시되는지만 확인합니다. 새 고객을 찾거나 연락 권한을 부여하지 않습니다. 기본 CLI, MCP, 작업대에서 이 프로그램을 호출하지 않습니다.
 

@@ -3,7 +3,7 @@
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
 Drop in a lead sheet from your ad account. Review inquiries by intent, make a call sheet, schedule follow-ups and see wins by account.
 ## Daily routine
-1. On a Mac, double-click `Workbench.command` (Windows pending verification, use `Workbench.cmd`) for real work and enter an industry, account label and permission reference the first time.
+1. On Windows 10/11, [set up RUNE](docs/guide.en.md#windows) and double-click `Workbench.cmd`. On Mac, double-click `Workbench.command`. Choose an industry, account label and permission reference the first time.
 2. Pick the account, drop in today’s sheets and confirm changes and permission for each file.
 3. Read messages and refusal warnings, approve leads and select the original again to make a copy with phone numbers.
 4. Verify permission before calling, fill in outcomes, notes and dates in the copy and choose Import outcomes to confirm changes.
@@ -18,7 +18,7 @@ python3 -I -S -B run.py leads sales
 ```
 ![Synthetic example with 5 leads and a due count](docs/media/desk-en.png)
 ## Install in your agent
-Use macOS or Linux with `python3` 3.9 or later and SQLite available to your app. Pick one app and run its commands in a terminal. [Windows PowerShell installation and grants](docs/agents.en.md#windows)
+On Windows, follow [PowerShell setup and grants](docs/agents.en.md#windows). On macOS or Linux, make sure your app can find `python3` 3.9 or later with SQLite, then run its commands below.
 
 **Claude Code**
 <!-- example: installClaude -->
@@ -161,8 +161,8 @@ echo "${BACKUP:?}"
 ```
 Starting empty, the backup contains 2 tasks, 4 records and 1 review. It excludes grants. Updates and uninstall keep `local.sqlite` and `plugin-grants.json`. Reinstalling restores grants. To erase everything, close the apps, verify the location and delete only your `rune` data folder. Remove inputs, backups and exports separately. [Updates and migration](docs/agents.en.md#plugins)
 ## Troubleshooting
-- **Windows 10/11 pending verification** Use Python 3.9+ with SQLite from [python.org](https://www.python.org/downloads/windows/). Data defaults to `%LOCALAPPDATA%\rune`. Native title reading, WebKit and Keychain require macOS. Live TED and account reads are disabled on Windows. Extract the entire folder first. Detected folder redirects stop startup. Microsoft Store Python is untested.
-- **Missing or old Python** Check `python3 --version`. Put Python 3.9 or later with SQLite on the app’s `PATH` and restart.
+- **Windows 10/11** Install the [Python install manager](https://www.python.org/downloads/windows/), run `py install 3.13` in a terminal, extract the entire ZIP and double-click `Workbench.cmd`. Data defaults to `%LOCALAPPDATA%\rune`. Native title reading, the WebKit demo, Keychain, account connections and live TED search are unavailable. [Test coverage and limits](docs/guide.en.md#windows)
+- **Python missing** Older full installers work for double-click launches. Plugins also need the host to find `python3`. On macOS/Linux check `python3 --version` and the app’s `PATH`.
 - **Missing tools** Check registration, enabled status and trust prompts. Restart the app. Antigravity connectivity remains unverified.
 - **Empty list** Check task, storage location, filters and unmatched items. Demo records disappear on exit.
 - **Access denied** Check that only you own and can access the directory. Verify grants and reconnect.

@@ -10,11 +10,19 @@ For multiple customer turns or ordered revisions use the [ticket workflow](suppo
 
 <a name="leads"></a>
 
-**Windows 10/11 pending verification.** Install Python 3.9 or newer with SQLite from [python.org](https://www.python.org/downloads/windows/). Extract a trusted ZIP, double-click `Demo.cmd` to practice, then open `Workbench.cmd` for real work. The default browser may expose the temporary URL in process arguments or history. Use a personal computer and keep the link private. Return to the existing window on a second launch. Press `Ctrl+C` to exit. Close the sheet in Excel if it is locked.
+**Windows 10/11**
+
+1. Download and install the Python install manager from [python.org](https://www.python.org/downloads/windows/). Open Terminal or PowerShell, type `py install 3.13`, press Enter and wait for installation to finish. Skip this step if you already have Python 3.9 or later with SQLite. RUNE never installs Python automatically.
+2. Right-click the trusted RUNE ZIP, select **Extract All**, then open the extracted folder.
+3. Double-click `Workbench.cmd` to open the workbench. To practice with sample data, double-click `Demo.cmd`. Keep the terminal open. If the desk is already open, return to that window. Press `Ctrl+C` to exit.
+
+The default browser may retain the temporary access URL in its arguments or history. Use a personal computer and keep the link private. Check the full save path for call sheets. If blank, enter a full path to a new local file. If the sheet is locked, close it in Excel first.
 
 On Windows the CLI, desk and plugin default to `%LOCALAPPDATA%\rune`. Use local NTFS storage outside synced or shared folders and avoid links. Access is limited to you, SYSTEM and Administrators. FAT/exFAT cannot enforce the required permissions. Choose existing private folders for exports and snapshots. The snapshot destination must be empty. Unix modes, dot directories and shell syntax below apply to macOS/Linux. See [PowerShell installation and grants](agents.en.md#windows).
 
-Read-only sheet inputs may use mapped drives, UNC shares or exFAT. Call sheets require a local drive with persistent ACLs. OneDrive may upload sheets, so check who can access them. Private storage rejects recognized OneDrive roots and cloud placeholders. Other sync tools may go undetected. Detected folder redirects stop the operation. Use Python from python.org. Shares, removable drives, OneDrive and Microsoft Store Python remain untested.
+Read-only sheet inputs may use mapped drives, UNC shares or exFAT. Call sheets require a local drive with persistent ACLs. OneDrive may upload sheets, so check who can access them. Private storage rejects recognized OneDrive roots and cloud placeholders. Other sync tools may go undetected. Detected folder redirects stop the operation. Use Python from python.org.
+
+[Feature limits and automated coverage](guide.en.md#windows)
 
 ## Lead sheets
 

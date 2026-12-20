@@ -9,7 +9,7 @@ For source comparisons call `task_info` with `summary=true` and `group_by=source
 按来源看当前结果，样本少于 30 条不比较。禁止删除任务。
 출처별 현재 상태를 확인하고 30건 미만은 비교하지 마세요. 작업 삭제는 금지됩니다.
 
-Windows is pending verification. For Windows users link to [PowerShell setup and grants](../../docs/agents.en.md#windows) and quote absolute paths with single quotes, doubling internal apostrophes. Use the PowerShell call operator with a trusted installed interpreter. Never install a runtime, change the host environment or run grants. Windows account connections, live TED searches, native title reading and the WebKit demo are unavailable.
+For Windows 10/11 users link to [PowerShell setup and grants](../../docs/agents.en.md#windows) and quote absolute paths with single quotes, doubling internal apostrophes. Use the PowerShell call operator with a trusted installed interpreter. Never install a runtime, change the host environment or run grants. Windows account connections, Keychain access, live TED searches, native title reading and the WebKit demo are unavailable.
 
 For advertising lead sheets (广告线索表, 광고 리드 표), give the user the complete terminal command `python3 -I -S -B run.py leads sales` from the trusted RUNE root. Use a trusted absolute script path when available and substitute the agreed task. Explain that it enables local intake, review, follow-up and export. The user supplies permission privately in the terminal. Separate accounts with stable `--source` names to avoid ID collisions. Never run it, read the file, request contact details or ask for a permission reference. When task_info reports rescore_command, explain that the profile differs and offer the preview command for the operator to run personally after a snapshot. Never run or confirm rescoring.
 
