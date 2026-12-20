@@ -286,8 +286,6 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
                     break
             else:
                 row['_error'] = 'missing_identity'
-        elif not row['source_id'].strip():
-            row['_error'] = 'missing_identity'
         if any((line+leading+1,i+1) in unsafe for i,n in enumerate(names)
                if n==resolved.get('source_id') or n in identity):
             row['_error'] = 'scientific_reference'
@@ -418,6 +416,8 @@ class Batch(intake.Batch):
         self.numbers,complete,self.skipped = [],[],[]
         for i,(n,row) in enumerate(zip(sheet.pop('row_numbers'),rows),1):
             reason = row.get('_error')
+            if owned and not reason and not row['source_id'].strip():
+                reason = 'missing_identity'
             if reason in ('missing_identity','missing_creation_time'):
                 permission = PERMISSIONS.get(core.norm(row.get('permission','allowed')))
                 if permission in ('allowed','unknown'):
