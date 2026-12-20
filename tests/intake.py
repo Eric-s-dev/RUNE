@@ -34,6 +34,21 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_reverse_permission_headers_stop_before_mapping(self):
+        import leads
+        for name in ['是否退订','是否拒绝回访','已撤回','勿扰','是否免打扰','不要联系我','不同意接收消息',
+                     'Email Opt-out','Unsubscribed','Do not contact','Do_not_call','Opted out','DNC',
+                     '수신 거부 여부','연락거부','동의 철회','수신 거절']:
+            data = f'线索ID,留言,{name}\nN1,NEVER,是\nN2,GEO,否\nN3,GEO,'.encode('utf-8-sig')
+            for opts in [{},{'mapping':{'permission':name}},{'not_permission':[name]},
+                         {'mapping':{'context':name}}]:
+                with self.subTest(name=name,opts=opts):
+                    with self.assertRaisesRegex(core.Problem,'reverse_permission') as err:
+                        leads.Batch(data,**opts)
+                    self.assertNotIn('NEVER',core.dumps(err.exception.details))
+        batch = leads.Batch('编号,留言,授权状态\nA,GEO,允许\nB,,撤回'.encode('utf-8-sig'))
+        self.assertEqual(batch.run(self.db,'sales','web','synthetic')['filtered'],{'withdrawn':1})
+
     def test_sheet_flexible_times(self):
         import leads
         args = self.db,'sales','web','synthetic'
@@ -651,6 +666,16 @@ class Intake(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
+    def test_reverse_permission_cli(self):
+        args = ['intake','sales','-','--lead-sheet','--source','ads','--basis','synthetic']
+        data = b'id,message,Do not contact\nOne,GEO,yes\nTwo,GEO,no'
+        pick = self.root/'map.json'
+        pick.write_text('{"permission":"Do not contact"}',encoding='utf-8')
+        for option in [[],['--mapping',str(pick)],['--not-permission','Do not contact'],
+                       ['--apply','a'*64,'--confirm-batch']]:
+            self.invoke(*args,*option,stdin=data,error='reverse_permission')
+        self.assertFalse(self.invoke('intake-log','sales'))
+
     def test_sheet_permission_override_cli(self):
         args = ['intake','sales','-','--lead-sheet','--source','ads','--basis','synthetic']
         data = b'id,message,Consent date,Marketing opt-in version\na,GEO,N,Y'
@@ -1012,6 +1037,19 @@ class Native(unittest.TestCase):
 
 
 class Web(unittest.TestCase):
+    def test_reverse_permission_upload(self):
+        raw = '线索ID,留言,是否退订\nN1,NEVER,是\nN2,GEO,否'.encode('utf-8-sig')
+        for fields in [{},dict(decision0='use:是否退订'),dict(decision0='ignore:是否退订'),
+                       dict(mapping='{"permission":"是否退订"}')]:
+            form = self.form(fmt='leads',upload=raw,ui='zh',**fields)
+            form = form.replace(b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n')
+            page = self.request('/intake-preview',form,status=400)
+            self.assertIn('是否退订',page)
+            self.assertIn('表示不同意',page)
+            for term in ['NEVER','name="decision0"','name="ticket"']:
+                self.assertNotIn(term,page)
+            self.assertIsNone(self.session.pending)
+
     def test_sheet_picker(self):
         data = '序号,需求,手机号,昵称,授权日期\nA,GEO,13800000000,FAKE_NICK,N'.encode('utf-8-sig')
         def upload(status=200,raw=data,**choices):

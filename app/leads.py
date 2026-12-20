@@ -78,6 +78,15 @@ PRIVATE = re.compile(
     r'^(tel|telno|fax|mail|cell|ssn|dob|zip|uid|im|idno|姓名拼音)$')
 
 
+# These headers ask the opposite question. A yes/no mapping cannot
+# establish permission, even if a separate positive field is present.
+REVERSE_PERMISSION = re.compile(
+    r'退订|退訂|取消订阅|取消訂閱|拒绝|拒絕|撤回|撤销授权|勿扰|勿擾|免打扰|免打擾|'
+    r'不愿意|不同意|不允许|不接受|不希望|不可以|(?:不要|禁止|请勿|不得|不再|无需|谢绝)(?:被|再)?(?:联系|回访|联络|致电|打扰|接收)|'
+    r'opt(?:ed|ing)?out|unsubscrib|(?:donot|dont|never|no)(?:contact|call|disturb|email|sms|marketing)|'
+    r'withdraw|revok|refus|declin|disagree|(?:^|is)dnc(?:flag|status)?$|거부|거절|철회|미동의|원하지않|수신차단')
+
+
 PERMISSION_HINT = re.compile(
     r'同意|授权|授權|许可|許可|允许|接受联系|退订|撤回|拒绝|consent|permission|agree|optin|optout|'
     r'authori[sz]|allowcontact|donotcontact|동의|수신|허용|철회')
@@ -90,6 +99,9 @@ def permission_candidate(name):
 def columns(names, mapping=None, *, not_permission=()):
     require(0 < len(names) <= 128 and all(n.strip() and n.isprintable() and len(n)<=100
                                         for n in names),'invalid_sheet_header')
+    reverse = [n for n in names if REVERSE_PERMISSION.search(key(n))]
+    if reverse:
+        raise Problem('reverse_permission',columns=reverse)
     possible = [n for n in names if permission_candidate(n)]
     known = [n for n in possible if key(n) in KEYS['permission']]
     def fail(code,fields):

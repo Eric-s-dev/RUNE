@@ -29,6 +29,9 @@ TEXT = {
     'pick_permission': ('请选择这一列的用途','Choose its purpose','열의 용도를 선택하세요'),
     'use_permission': ('按这一列逐行判断许可','Use for row permissions','이 열로 행별 허가 판단'),
     'ignore_permission': ('我确认这不是许可列','Not a permission column','허가 열이 아님을 확인합니다'),
+    'reverse_permission': ('这些列是反着问的，写“是”表示不同意。请先在原表副本中排除拒绝或退订的行，再删除这些列并重新导出。“否”或空白也不代表同意。',
+                           'These columns ask about opting out. Yes means refusal. Exclude those rows from a copy first, then remove these columns and export again. No or blank does not grant permission.',
+                           '이 열은 수신 거부 여부를 묻습니다. 예는 거부를 뜻합니다. 원본 사본에서 거부한 행을 먼저 제외한 다음 해당 열을 삭제하고 다시 내보내세요. 아니요나 빈칸도 동의를 뜻하지 않습니다.'),
     'leads': ('广告线索表','Lead sheet','광고 리드 표'),
     'lead_help': ('仅上传可在本机处理的 CSV 或 TSV。自动忽略联系方式列。先预览再确认许可。',
                   'Choose CSV or TSV you may process locally. Contact columns are dropped. Check permission after preview.',
@@ -392,6 +395,10 @@ def _error(t, error, back, csrf):
            'invalid_encoding':'bad_encoding','choose_one_input':'one_input'}.get(code, 'check_input')
     details = error.details if isinstance(error,core.Problem) else {}
     reason = code.split(':')[-1]
+    if code=='reverse_permission':
+        names = h(', '.join(details['columns']))
+        return (f'<section class="panel" role="alert"><h2>{names}</h2><p>{t["reverse_permission"]}</p>'
+                f'<a class="btn" href="{back}">← {t["again"]}</a></section>')
     if code in ('choose_headers','permission_column') and details.get('headers'):
         return _pick_headers(t,details,csrf,back)
     if details.get('headers'):
