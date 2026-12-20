@@ -210,8 +210,15 @@ class Documentation(unittest.TestCase):
                 # No worker can overlap the native build if the pool does not exist yet.
                 pool.assert_not_called()
             self.assertEqual(selected, [])
-            self.assertEqual(env['HOME'], env['TMPDIR'])
-            return dict(suite=name, ok=name != 'titlehost', tests=1, skipped=0, home=env['HOME'])
+            if testenv.WINDOWS and name == 'windows':
+                self.assertNotIn('PSMODULEPATH',env)
+                self.assertEqual(env.get('USERPROFILE'),os.environ.get('USERPROFILE'))
+                home = env['LOCALAPPDATA']
+                self.assertNotEqual(home, os.environ.get('LOCALAPPDATA'))
+            else:
+                self.assertEqual(env['HOME'], env['TMPDIR'])
+                home = env['HOME']
+            return dict(suite=name, ok=name != 'titlehost', tests=1, skipped=0, home=home)
 
         with patch.object(verify, 'ThreadPoolExecutor', wraps=verify.ThreadPoolExecutor) as pool, \
                 patch.object(verify, 'run_suite', fake_suite):
