@@ -429,6 +429,41 @@ def export_options(fields):
     return {key:True for key in EXPORT_OPTIONS if key in fields}
 
 
+def batch_download(t,csrf,row):
+    return f"""<form method="post" action="./batch" class="points">{csrf}
+        {hidden('batch',row['batch'])}<p>{t['batch_count'].format(**row)}</p>
+        <small>{h(row.get('at',''))}</small>
+        <nav><button name="format" value="json">↓ JSON</button>
+        <button name="format" value="csv">↓ CSV</button></nav></form>"""
+
+
+def batch_receipt(ui,token,report):
+    t = labels(ui)
+    content = f'<h1>{t["batches"]}</h1><p>{t["batch_scope"]}</p>'
+    if report:
+        content += batch_download(t,hidden('csrf',token)+hidden('ui',ui),report)
+        if report['remaining']:
+            content += f'<p>{t["remaining"].format(n=report["remaining"])}</p>'
+    else:
+        content += f'<p>{t["no_new"]}</p>'
+    link = href({},ui=ui,panel='batches')
+    return page(ui,t['batches'],f'<main class="receipt">{content}<a class="btn" href="{link}">{t["batches"]}</a></main>')
+
+
+def batch_panel(t,db,task,csrf,q,writable,ui):
+    before = int(q['before']) if 'before' in q else None
+    rows = exports.batches(db,task,before=before)
+    html = f'<h2>{t["batches"]}</h2><p>{t["batch_scope"]}</p>'
+    if writable:
+        html += f'<form method="post" action="./new">{csrf}<button>{t["new_batch"]}</button></form>'
+    for row in rows:
+        html += batch_download(t,csrf,row)
+    if len(rows)==20:
+        target = href({},ui=ui,panel='batches',before=rows[-1]['batch'])
+        html += f'<a class="btn" href="{target}">{t["older"]}</a>'
+    return html
+
+
 def export_panel(t, db, task, params, csrf, q):
     selected = {key:params[key] for key in exports.FILTERS if params.get(key)}
     body = f'<h2>{t["approved_export"]}</h2>'
@@ -467,10 +502,12 @@ def check_query(q, *, page_export=False):
     core.require(not page_export or q.get('status')!='unmatched','invalid_filter')
     if not page_export:
         fields.update(('panel', 'id'))
+        if q.get('panel')=='batches':
+            fields.add('before')
         if q.get('panel')=='approved_export':
             fields.update(EXPORT_OPTIONS)
     core.require(set(q) <= fields)
-    for name in set(NUMERIC) | {'id'}:
+    for name in set(NUMERIC) | {'id','before'}:
         if name in q:
             value = q[name]
             if not value and name in NUMERIC:
@@ -522,11 +559,15 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     approved = [i for i in result['items'] if 'follow' in i]
     if writable and approved:
         panels['follow'] = 'follow'
+    if allow_export:
+        panels['batches'] = 'batches'
     can_export = allow_export and params['status'] == 'approved'
     if can_export:
         panels['approved_export'] = 'approved_export'
     core.require(panel in panels and not (panel and 'id' in q))
     content = ''
+    if panel == 'batches':
+        content = batch_panel(t,db,task,csrf,q,writable,ui)
     if panel == 'follow':
         content = follow_form(t,approved,review_fields)
     if panel == 'license':
@@ -557,6 +598,8 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     approved_link = ''
     if can_export and result['total']:
         approved_link = f'<a href="{href(params,panel="approved_export")}">↓ {t["approved_export"]}</a>'
+    if allow_export:
+        approved_link += f'<a href="{href({},ui=ui,panel="batches")}">{t["batches"]}</a>'
     if writable and approved:
         approved_link += f'<a class="btn" href="{href(params,panel="follow")}">{t["save_follow"]}</a>'
     banner = sample_label(t,demo,params) if demo else ''

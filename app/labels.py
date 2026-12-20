@@ -5,6 +5,15 @@ LANGUAGES = {'zh': '简体中文', 'en': 'English', 'ko': '한국어'}
 
 # Chinese, English and Korean, in the order above.
 TEXT = {
+    'batches': ('新通过与历史批次','New approvals and batches','신규 승인 및 내보내기 기록'),
+    'new_batch': ('只导出上次之后新通过的','Export new approvals','이전 내보내기 이후 신규 승인만'),
+    'batch_scope': ('按通过顺序建立本任务的批次，忽略列表筛选。下载时重新检查资格，文件名标明减少条数。',
+                    'Create a task-wide batch in approval order, ignoring filters. Downloads recheck eligibility. The filename shows how many were omitted.',
+                    '목록 필터와 관계없이 작업 전체에서 승인 순으로 묶습니다. 다운로드 시 대상을 다시 확인하고 제외 건수를 파일명에 표시합니다.'),
+    'batch_count': ('批次 #{batch} · 原有 {total} 条','Batch #{batch} · Originally {total}','묶음 #{batch} · 최초 {total}건'),
+    'remaining': ('还剩 {n} 条，可继续导出下一批。','Remaining {n}. Continue with the next batch.','남은 항목 {n}건. 다음 묶음을 내보내세요.'),
+    'no_new': ('没有新通过的线索','No new approvals','새로 승인된 리드가 없습니다.'),
+    'older': ('更早批次','Older batches','이전 묶음'),
     'follow': ('跟进','Follow-up','후속 관리'),
     'waiting': ('待联系','To contact','연락 전'),
     'contacted': ('已联系','Contacted','연락 완료'),

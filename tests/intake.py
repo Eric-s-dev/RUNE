@@ -1203,6 +1203,31 @@ class Web(unittest.TestCase):
         upload(400,**choices,decision0='ignore:授权日期',unexpected='x')
         self.assertIsNone(self.session.pending)
 
+    def test_daily_desk(self):
+        from html import unescape
+        for day,(start,end,ids,refs) in enumerate([(0,5,(3,4),['A002','A003']),
+                                                   (5,7,(1,6),['A000','A005'])],1):
+            data = 'lead_id,text,permission\n'+''.join(
+                f'A00{i},GEO quote,allowed\n' for i in range(start,end))
+            form = self.form(fmt='leads',upload=data.encode()).replace(
+                b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n')
+            self.request('/intake-preview',form)
+            self.request('/intake-apply',dict(ticket=self.session.pending['ticket']))
+            for ident in ids:
+                self.request('/review',dict(ids=ident,status='approved',expected='pending'))
+            self.assertIn('./new',self.request('/?panel=batches'))
+            self.assertIn('./batch',self.request('/new',{}))
+            report = json.loads(self.request('/batch',dict(batch=day,format='json')))
+            self.assertEqual([i['source_id'] for i in report['items']],refs)
+            self.assertIn('没有新通过的线索',self.request('/new',dict(ui='zh')))
+            page = self.request('/?query='+refs[0].lower()+'&id='+str(ids[0]))
+            self.assertIn(refs[0],page)
+            queue = unescape(re.search(r'name="queue" value="([^"]+)"',page)[1])
+            self.request('/follow',dict(queue=queue,ids=str(ids[0])+':0',status='contacted',note=''))
+            self.assertIn('contacted',self.request('/batch',dict(batch=day,format='csv')))
+        self.request('/review',dict(ids=3,status='pending',expected='approved'))
+        self.assertEqual(json.loads(self.request('/batch',dict(batch=1,format='json')))['skipped'],1)
+
     def test_lead_upload(self):
         raw = (ROOT/'examples/leads.csv').read_text(encoding='utf-8').encode('utf-16')
         def form(data):

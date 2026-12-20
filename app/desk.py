@@ -19,7 +19,7 @@ import intake_desk
 import intake_views
 
 from labels import LANGUAGES
-from views import render, receipt, check_query, review_return, EXPORT_OPTIONS, export_options
+from views import batch_receipt, render, receipt, check_query, review_return, EXPORT_OPTIONS, export_options
 
 
 class GuidedSample:
@@ -64,7 +64,8 @@ class Page(BaseHTTPRequestHandler):
         self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
         mime = 'text/html'
         if attachment:
-            core.require(attachment in ('page.json', 'approved.json', 'approved.csv'))
+            core.require(attachment in ('page.json', 'approved.json', 'approved.csv')
+                         or re.fullmatch(r'batch-[0-9]+-skipped-[0-9]+\.(json|csv)',attachment))
             self.send_header('Content-Disposition', f'attachment; filename="{attachment}"')
             mime = 'text/csv' if attachment.endswith('.csv') else 'application/json'
         self.send_header('Content-Type', mime+'; charset=utf-8')
@@ -196,6 +197,16 @@ class Page(BaseHTTPRequestHandler):
                     if str(err) == 'plan_changed':
                         return self.reply(409, receipt(ui,error='stale_plan'))
                     raise
+            elif self.path == s.prefix+'/new' and s.allow_export and s.writable:
+                core.require(not ids and not data)
+                return self.reply(200,batch_receipt(ui,s.token,exports.new_batch(s.db,s.task)))
+            elif self.path == s.prefix+'/batch' and s.allow_export:
+                core.require(not ids and set(data)=={'batch','format'})
+                core.require(re.fullmatch('[1-9][0-9]{0,18}',data['batch']))
+                report = exports.replay(s.db,s.task,int(data['batch']))
+                raw = exports.serialize(report,data['format'])
+                name = f"batch-{report['batch']}-skipped-{report['skipped']}.{data['format']}"
+                return self.reply(200,raw,name)
             elif self.path == s.prefix+'/approved' and s.allow_export:
                 core.require(not ids and set(data)-EXPORT_OPTIONS.keys() == {'format','filters','expected'})
                 fmt = data['format']
