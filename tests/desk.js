@@ -50,9 +50,16 @@ function inspect(kind, language) {
     button('form[action="./delete-task"] button');
     check(!find('form').checkValidity(),'confirm deletion');
   } else if (kind === 'decision') {
-    fit(find('.receipt li'),'review summary');
+    const first=find('.receipt li');
+    const actions=document.querySelectorAll('form[action="./review-confirm"] button');
+    check(document.querySelectorAll('.receipt li').length===20,'full page');
+    check(window.scrollY===0 && find('h1').getBoundingClientRect().top>=0 &&
+          first.getBoundingClientRect().bottom<=innerHeight,'starts at title');
+    check(actions.length===2 && actions[0].getBoundingClientRect().bottom<innerHeight,'top controls');
+    fit(first,'review summary');
     check(find('.receipt li').innerText.includes('询价'),'staff excerpt');
     button('form[action="./review-confirm"] button');
+    button('form[action="./review-confirm"] nav:last-child button');
   } else if (kind === 'profile') {
     fit(find('.file-form'), 'industry');
     button('button[name=language]');

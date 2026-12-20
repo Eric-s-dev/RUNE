@@ -1106,7 +1106,10 @@ class Native(unittest.TestCase):
                 pages.append(dict(kind=kind,language=ui,html=html))
             plan = dict(task='sales',leads=1,reviews=0,assessments=0,followups=0,imports=1,batches=0,holds=1,erased=0,plan_id='demo')
             pages.append(dict(kind='removal',language=ui,html=views.delete_preview(ui,'demo',plan)))
-            confirm = views.page_confirmation(ui,'demo',core.search(db,'sales')['items'],'approved',{},'demo')
+            rows = core.search(db,'sales')['items']
+            rows.extend(dict(id=i,status='pending',source_id='X'*30,excerpt='long message '*14)
+                        for i in range(2,21))
+            confirm = views.page_confirmation(ui,'demo',rows,'approved',{},'demo')
             pages.append(dict(kind='decision',language=ui,html=confirm))
             with self.assertRaises(core.Problem) as err:
                 upload.preview(dict(fmt='leads',offset='+09:00',mapping='',pasted='',
@@ -1442,6 +1445,8 @@ class Web(unittest.TestCase):
         preview = self.request('/review-page',dict(form(page,'review-page'),status='approved'))
         self.assertIn('#1',preview)
         self.assertIn('#2',preview)
+        self.assertNotIn('autofocus',preview)
+        self.assertEqual(preview.count('<button>确认'),2)
         self.assertIn('GEO',preview.split('<li>')[1].split('</li>')[0])
         import views
         row = dict(id=1,source_id='x',status='pending',no_message=True,staff_note='<test>'+'x'*200)
@@ -1492,7 +1497,7 @@ class Web(unittest.TestCase):
         args = self.db,'sales','web','synthetic'
         batch.run(*args,expected=batch.run(*args)['plan_id'],confirm_batch=True)
         page = self.request('/?panel=summary')
-        for word in ('未记录','ABC','样本不足','通过率','成交率','还没审','最近 7 天','最近 30 天','全部','type="date"','UTC'):
+        for word in ('未记录','ABC','样本不足','通过率','成交率','还没审','最近 7 天','最近 30 天','全部','type="date"','UTC','<button>查看</button>'):
             self.assertIn(word,page)
         self.assertNotIn('ABC',self.request('/?panel=summary&end=2000-01-01T00:00:00Z').split('<aside')[1])
         from datetime import date

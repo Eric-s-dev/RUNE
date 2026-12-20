@@ -567,7 +567,7 @@ def summary_panel(t,db,task,q,ui):
       <p>{t['local_dates']} (UTC{zone})</p>
       <label>{t['first_day']}<input type="date" name="start" value="{start}"></label>
       <label>{t['last_day']}<input type="date" name="end" value="{end}"></label>
-      <button>{t['summary']}</button><nav class="ranges">
+      <button>{t['view_summary']}</button><nav class="ranges">
       <button name="span" value="7" formnovalidate>{t['recent_days'].format(n=7)}</button>
       <button name="span" value="30" formnovalidate>{t['recent_days'].format(n=30)}</button>
       <button name="span" value="all" formnovalidate>{t['all']}</button></nav>{bounds}</form>"""
@@ -643,11 +643,11 @@ def page_confirmation(ui,csrf,rows,status,args,token):
         return (f'<li>#{row["id"]} · <bdi>{h(row.get("source_id",""))}</bdi> · {t[row["status"]]}'
                 f'<div dir="auto">{prefix}<bdi>{snippet}</bdi></div></li>')
     lines = ''.join(line(row) for row in rows)
+    controls = (f'<nav class="decide"><a class="btn" href="{href(args,ui=ui)}">{t["back"]}</a>'
+                f'<button>{title}</button></nav>')
     return page(ui,title,f"""<main class="receipt"><h1>{title}</h1>
-        <ol>{lines}</ol><p>{t['notice']}</p>
         <form method="post" action="./review-confirm">{hidden('csrf',csrf)}{hidden('ui',ui)}
-        {hidden('plan',token)}<nav><a class="btn" autofocus href="{href(args,ui=ui)}">{t['back']}</a>
-        <button>{title}</button></nav></form></main>""")
+        {hidden('plan',token)}{controls}<ol>{lines}</ol><p>{t['notice']}</p>{controls}</form></main>""")
 
 
 def fast_form(t,fields,rows,item=None):

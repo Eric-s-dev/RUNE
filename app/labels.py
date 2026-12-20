@@ -22,6 +22,7 @@ TEXT = {
     'deleted': ('已删除任务，请关闭此窗口。','Task deleted. Close this window.','작업이 삭제되었습니다. 이 창을 닫으세요.'),
     'close_readers': ('请先关闭其他读取此库的程序，再重新预览。','Close other database readers and preview again.','다른 DB 읽기 세션을 닫고 다시 확인하세요.'),
     'deleted_close_readers_checkpoint_required': ('任务已删除，清理未完成。请关闭所有数据库会话。','Task deleted. Cleanup pending. Close all database sessions.','작업은 삭제됐으나 정리가 남았습니다. DB 세션을 모두 종료하세요.'),
+    'view_summary': ('查看','View','조회'),
     'summary': ('来源汇总','Source summary','출처별 집계'),
     'source': ('来源账号','Source account','출처 계정'),
     'local_dates': ('按本机时区，含首尾两天。最近天数含今天。当前偏移','Local dates include both endpoints. Recent days include today. Current offset','기기 시간대로 시작일과 종료일을 포함합니다. 최근 기간은 오늘을 포함합니다. 현재 시차'),
