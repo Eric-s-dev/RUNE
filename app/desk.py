@@ -141,12 +141,12 @@ class Page(BaseHTTPRequestHandler):
 
     def do_POST(self):
         s = self.server
-        action = {s.prefix+'/intake-'+key:key for key in ('preview','apply','cancel')}.get(self.path)
-        multipart = (self.headers.get_content_type()=='multipart/form-data' and action=='preview'
+        action = {s.prefix+'/intake-'+key:key for key in ('preview','apply','cancel','writeback')}.get(self.path)
+        multipart = (self.headers.get_content_type()=='multipart/form-data' and action in ('preview','writeback')
                      and s.intake is not None and not s.intake.synthetic)
         if (not self.same_site(writing=True) or self.headers.get_all('Origin') != ['http://'+s.host]
                 or len(self.headers.get_all('Content-Type', [])) != 1
-                or (action=='preview' and s.intake is not None and not s.intake.synthetic and not multipart)
+                or (action in ('preview','writeback') and s.intake is not None and not s.intake.synthetic and not multipart)
                 or (not multipart and self.headers.get_content_type() != 'application/x-www-form-urlencoded')
                 or self.headers.get('Transfer-Encoding') is not None):
             return self.reply(403,'Forbidden')
@@ -194,6 +194,7 @@ class Page(BaseHTTPRequestHandler):
                         return self.reply(200,industry_desk.render(s.task,ui,s.token,data,report,
                                                                    error=core.Problem('plan_changed')))
                     s.intake = create(cfg)
+                    s.intake.can_return = True
                 except core.Problem as exc:
                     return self.reply(400,industry_desk.render(s.task,ui,s.token,data,error=exc))
                 except (OSError,sqlite3.Error):
@@ -206,7 +207,14 @@ class Page(BaseHTTPRequestHandler):
                 if s.intake is None:
                     return self.reply(403,'Disabled')
                 core.require(not ids)
-                if action == 'preview':
+                if action=='writeback':
+                    if not (s.allow_export and s.writable and s.intake.kind=='form' and multipart):
+                        return self.reply(403,'Disabled')
+                    try:
+                        result = s.intake.writeback(data)
+                    except OSError:
+                        raise core.Problem('output_required') from None
+                elif action == 'preview':
                     s.intake.preview(data)
                     result = None
                 else:
@@ -427,6 +435,8 @@ def _listener(db,task,basis,writable,demo,trial,intake,allow_stop,allow_export):
     s.demo = demo
     s.guided = trial
     s.intake = intake
+    if intake:
+        intake.can_return = writable and allow_export and not intake.synthetic
     s.allow_stop = allow_stop
     s.allow_export = allow_export
     s.host = '127.0.0.1:'+str(s.server_port)

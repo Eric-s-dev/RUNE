@@ -16,9 +16,10 @@ LIFETIME = 300
 FIELDS = {'csrf', 'ui', 'allowed', 'fmt', 'mapping', 'upload', 'pasted'}
 SHEET_FIELDS = FIELDS-{'allowed'} | {'offset'}
 MAP_FIELDS = {'mapid':'source_id','maptext':'text','mapcontext':'context','mapregion':'region',
-              'maplang':'language','maptime':'published','mappermit':'permission'}
+              'maplang':'language','maptime':'published','mappermit':'permission',
+              'mapplan':'campaign','mapcreative':'creative','mapremark':'remark','maptag':'tag'}
 DECISIONS = {f'decision{i}' for i in range(128)}
-EXTRAS = set(MAP_FIELDS) | DECISIONS | {'mode'}
+EXTRAS = set(MAP_FIELDS) | DECISIONS | {'mode','sheet','output','allrows'}
 BOUNDARY = re.compile(r'multipart/form-data;[ \t]*boundary=(?:"([a-zA-Z0-9._+-]{1,70})"|([a-zA-Z0-9._+-]{1,70}))', re.I)
 PART = re.compile(rb'Content-Disposition: form-data; name="([a-z0-9]{2,12})"'
                   rb'(?:; filename="([^"\x00-\x1f\x7f]{0,1024})")?', re.I)
@@ -34,6 +35,7 @@ def form(raw, content_type):
     parts = raw[len(sep):].split(b'\r\n'+sep, len(FIELDS)+len(EXTRAS)+1)
     require(len(parts) >= len(FIELDS)+1 and parts[-1] in (b'--',b'--\r\n'), 'invalid_upload')
     fields = {}
+    suffix = ''
     for part in parts[:-1]:
         require(part.startswith(b'\r\n'), 'invalid_upload')
         headings, blank, payload = part[2:].partition(b'\r\n\r\n')
@@ -47,12 +49,15 @@ def form(raw, content_type):
             require(disp[2] is not None and (disp[2] or not payload)
                     and (len(headers)==1 or (len(headers)==2 and FILE_MIME.fullmatch(headers[1]))),
                     'invalid_upload')
+            suffix = next((s for s in ('.xls','.xlsm','.xlsx') if disp[2].lower().endswith(s.encode())), '')
         else:
             require(disp[2] is None and len(headers)==1, 'invalid_upload')
         require(len(payload) <= (intake.LIMIT if key in ('upload','pasted') else 4096), 'size_limit')
         fields[key] = [payload if key == 'upload' else payload.decode('utf-8')]
     if fields.get('fmt')==['leads']:
         require(set(fields)-EXTRAS==SHEET_FIELDS,'invalid_upload')
+        if suffix:
+            fields['suffix'] = [suffix]
     else:
         require(set(fields)==FIELDS,'invalid_upload')
     return fields
@@ -85,6 +90,7 @@ class Session:
     """One source and permission basis fixed by the local operator, outside page data."""
     def __init__(self, db, task, source, basis, *, synthetic=False, kind='form', lead_sheet=False):
         self.lead_sheet = lead_sheet
+        self.can_return = False
         require(kind in ('form','support'),'invalid_intake_kind')
         self.kind = kind
         intake.source_name(source)
@@ -125,6 +131,15 @@ class Session:
                 self.pending = None
                 raise
 
+    def writeback(self,fields):
+        import writeback
+        require(fields.get('fmt')=='leads' and fields.get('upload') and not fields['pasted'],'choose_one_input')
+        require(fields.get('output','').startswith(('/','~/')),'output_required')
+        mapping,excluded = sheet_choices(fields,core.decode(fields['mapping']) if fields['mapping'].strip() else None)
+        return writeback.run(self.db,self.task,self.source,fields['upload'],fields['output'],
+                             all_rows=fields.get('allrows')=='yes',sheet_name=fields.get('sheet') or None,
+                             suffix=fields.get('suffix',''),mapping=mapping,not_permission=excluded)
+
     def preview(self, fields):
         self.pending = None
         provider = support if self.kind=='support' else intake
@@ -133,7 +148,7 @@ class Session:
             batch = provider.Batch(provider.sample(fields['sample']), 'csv')
         else:
             sheet = fields.get('fmt')=='leads' and self.kind=='form'
-            base = set(fields)-EXTRAS if sheet else set(fields)
+            base = set(fields)-EXTRAS-{'suffix'} if sheet else set(fields)
             require(base == (SHEET_FIELDS if sheet else FIELDS)-{'ui','csrf'}, 'invalid_upload')
             require(sheet or fields['allowed']=='yes', 'permission_required')
             require(bool(fields['upload']) != bool(fields['pasted']), 'choose_one_input')
@@ -148,7 +163,8 @@ class Session:
                 mode = fields.get('mode','own_ad')
                 require(mode in ('own_ad','keywords'),'invalid_mapping')
                 batch = leads.Batch(data,mapping=mapping,db=self.db,offset=fields['offset'] or None,
-                                    not_permission=excluded,owned=mode=='own_ad')
+                                    not_permission=excluded,owned=mode=='own_ad',
+                                    suffix=fields.get('suffix',''),sheet_name=fields.get('sheet') or None)
             else:
                 if isinstance(payload,bytes):
                     try:

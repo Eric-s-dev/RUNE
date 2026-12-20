@@ -419,6 +419,9 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                     core.preview_add(outcome,score,counts)
                     prepared.append((assessed,keys[ref]))
                     snippet = record['text'][:160]
+                    if record.get('staff_note'):
+                        outcome['staff_note'] = True
+                        snippet = record['staff_note'][:160]
             if reason:
                 counts['filtered'][reason] = counts['filtered'].get(reason,0)+1
                 outcome.update(outcome='filtered',reason=reason)

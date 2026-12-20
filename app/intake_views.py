@@ -2,6 +2,7 @@
 import re
 
 import core
+import ad_labels
 import intake
 import leads
 from intake_desk import MAP_FIELDS
@@ -10,6 +11,7 @@ from labels import LANGUAGES, labels
 from views import MARK, h, hidden, href, page
 
 TEXT = {
+    **ad_labels.TEXT,
     'column_matches': ('列的对应关系','Column matches','열 연결'),
     'lead_source_id': ('编号','Lead ID','번호'),
     'lead_campaign': ('广告计划','Campaign','광고 캠페인'),
@@ -37,9 +39,9 @@ TEXT = {
                            'These columns ask about opting out. Yes means refusal. Exclude those rows from a copy first, then remove these columns and export again. No or blank does not grant permission.',
                            '이 열은 수신 거부 여부를 묻습니다. 예는 거부를 뜻합니다. 원본 사본에서 거부한 행을 먼저 제외한 다음 해당 열을 삭제하고 다시 내보내세요. 아니요나 빈칸도 동의를 뜻하지 않습니다.'),
     'leads': ('广告线索表','Lead sheet','광고 리드 표'),
-    'lead_help': ('仅上传可在本机处理的 CSV 或 TSV。自动忽略联系方式列。先预览再确认许可。',
-                  'Choose CSV or TSV you may process locally. Contact columns are dropped. Check permission after preview.',
-                  '로컬 처리가 허용된 CSV 또는 TSV를 선택하세요. 연락처 열은 제외합니다. 미리보기 후 허가를 확인하세요.'),
+    'lead_help': ('把允许本机处理的 XLSX、CSV 或 TSV 拖入文件框。自动忽略联系方式列。先预览再确认许可。',
+                  'Drop an authorized XLSX, CSV or TSV on the file input. Contact columns are dropped. Check permission after preview.',
+                  '로컬 처리가 허용된 XLSX, CSV 또는 TSV를 파일 입력란에 끌어 놓으세요. 연락처 열은 제외합니다. 미리보기 후 허가를 확인하세요.'),
     'offset': ('本地时间的 UTC 偏移（选填）','UTC offset for local times (optional)','현지 시각의 UTC 오프셋 (선택)'),
     'omitted_times': ('时间无效或不完整，以下行不保存时间','Invalid or incomplete times omitted on rows','시각이 잘못되었거나 불완전해 생략한 행'),
     'skipped_times': ('缺少 UTC 偏移，以下行不保存时间','No UTC offset. Times omitted on rows','UTC 오프셋이 없어 시각을 생략한 행'),
@@ -187,21 +189,28 @@ def _history(t, session):
             + (f'<ul>{data}</ul>' if data else f'<p>{t["no_changes"]}</p>') + '</section>')
 
 
-def _sheet_form(t,csrf,controls='',*,expanded=False):
+def _sheet_form(t,csrf,controls='',*,expanded=False,can_return=False,mode='own_ad'):
+    output = ''
+    if can_return:
+        output = f"""<details><summary>{t['writeback']}</summary>
+        <p>{t['sensitive_copy']}</p><label>{t['output_required']}
+        <input name="output" placeholder="~/calls.xlsx" spellcheck="false"></label>
+        <label class="permission"><input type="checkbox" name="allrows" value="yes">{t['allrows']}</label>
+        <button type="submit" formaction="./intake-writeback">{t['writeback']}</button></details>"""
     example = '' if controls else h('{"source_id":"Lead ID","text":"Message"}')
-    return f"""<details class="sheet"{" open" if controls or expanded else ""}><summary>{t['leads']} · CSV / TSV</summary>
+    return f"""<details class="sheet"{" open" if controls or expanded else ""}><summary>{t['leads']} · XLSX / CSV / TSV</summary>
     <p>{t['lead_help']}</p>
     <form class="file-form" action="./intake-preview" method="post" enctype="multipart/form-data"
           autocomplete="off">{csrf}{hidden('fmt','leads')}{controls}
-    <label>{t['leads']}<select name="mode"><option value="own_ad">{t['own_ad']}</option><option value="keywords">{t['keywords']}</option></select></label>
-    <label>{t['local_file']}<input name="upload" type="file" accept=".csv,.tsv"></label>
+    <label>{t['leads']}<select name="mode"><option value="own_ad">{t['own_ad']}</option><option value="keywords"{" selected" if mode=="keywords" else ""}>{t['keywords']}</option></select></label>
+    <label>{t['local_file']}<input name="upload" type="file" accept=".xlsx,.csv,.tsv"></label>
     <small>UTF-8 · GB18030 · UTF-16 BOM · 1 MiB · ≤ 500</small>
     <label>{t['paste']}<textarea name="pasted" rows="2" spellcheck="false"></textarea></label>
     <label>{t['offset']}<input name="offset" placeholder="+09:00" maxlength="6"></label>
     <details><summary>{t['advanced_mapping']}</summary>
     <textarea name="mapping" aria-label="{t['mapping']}" rows="2" spellcheck="false" maxlength="1024"
         placeholder="{example}"></textarea></details>
-    <button type="submit">{t['sample_preview']} →</button></form></details>"""
+    <button type="submit">{t['sample_preview']} →</button>{output}</form></details>"""
 
 
 def _start(t, session, csrf):
@@ -239,7 +248,7 @@ def _start(t, session, csrf):
         <span>{t['permission_check']}</span></label>
         <button type="submit">{t['sample_preview']} →</button></form>"""
         if session.kind=='form':
-            content = _sheet_form(t,csrf,expanded=session.lead_sheet)+content
+            content = _sheet_form(t,csrf,expanded=session.lead_sheet,can_return=session.can_return)+content
     return (f'<div class="intake-grid"><section class="panel">{content}</section>'
             f'<div>{_instructions(t,session)}{_history(t,session)}</div></div>')
 
@@ -293,6 +302,10 @@ def _recognition(t,plan):
     info = line(t['leads'],[t[sheet['mode']]])
     info += line(sheet['encoding'],[sheet['format'].upper(),sheet['offset'] or '—'])
     info += line(t['column_matches'],[f'{t["lead_"+k]} ← {v}' for k,v in sheet['mapping'].items()])
+    for key in ('worksheet','hidden_rows','identity','bind_original_rows'):
+        value = sheet.get(key,plan.get(key))
+        if value:
+            info += line(t[key],value if isinstance(value,list) else [value])
     if sheet['not_permission']:
         info += line(t['not_permission'],sheet['not_permission'])
     if sheet['empty_columns']:
@@ -324,9 +337,30 @@ def _preview(t, session, csrf):
             text += ' · '+t['unmatched']
         if row.get('exclude'):
             text += ' · '+t['exclude']+' '+', '.join(row['exclude'])
+        if row.get('staff_note'):
+            text += ' · '+t['staff_note']
+        if row['row'] in plan.get('sheet',{}).get('missing_text_rows',[]):
+            text += ' · '+t['no_message']
         rows.append(f'<li data-outcome="{row["outcome"]}" data-reason="{key}">'
                     f'<b>{row["row"]} · {h(row["ref"])}{_ticket_label(t,row)}</b><span dir="auto">{h(row["excerpt"]) or "—"}</span>'
                     f'<em>{h(text)}</em></li>')
+    remap = ''
+    if plan.get('sheet'):
+        sheet = plan['sheet']
+        mapping = sheet['mapping']
+        headers = list(mapping.values())+sheet['dropped']
+        controls = hidden('sheet',sheet.get('worksheet',''))
+        for name,field in MAP_FIELDS.items():
+            options = []
+            for column in headers:
+                if leads.private(column) and column!=mapping.get('permission'):
+                    continue
+                selected = ' selected' if column==mapping.get(field) else ''
+                options.append(f'<option value="{h(column)}"{selected}>{h(column)}</option>')
+            controls += (f'<label>{t["lead_"+field]}<select name="{name}">'
+                         f'<option value="">—</option>{"".join(options)}</select></label>')
+        remap = ('<details><summary>'+t['remap']+'</summary>'+
+                 _sheet_form(t,csrf,controls,mode=sheet['mode'],can_return=session.can_return)+'</details>')
     consent = ''
     if plan.get('sheet',{}).get('statement'):
         consent = f"""<label class="permission hold"><input type="checkbox" name="confirm_batch" value="yes" required>
@@ -345,7 +379,7 @@ def _preview(t, session, csrf):
         <label class="permission"><input type="checkbox" name="confirm_holds" value="yes" required>
         <span>{t['confirm_holds']}</span></label></div>"""
     return f"""<section class="panel"><h2>{t['preview_heading']}</h2><p>{t['expires_in']}</p>
-    {_metrics(t,plan,True)}{_recognition(t,plan)}
+    {_metrics(t,plan,True)}{_recognition(t,plan)}{remap}
     <div class="preview-grid">
     <ol class="results" aria-label="{t['show_plan']}" tabindex="0">{''.join(rows)}</ol>
     <section class="confirm-panel"><h3>{t['review_changes']}</h3>
@@ -359,6 +393,12 @@ def _preview(t, session, csrf):
 
 
 def _summary(t, result, queue, back):
+    if 'written' in result:
+        title = t['written'].format(n=result['written']) if result['written'] else t['no_copy']
+        rows = ''.join(f'<p>{t["not_found_row" if k=="unmatched" else k]} ({len(v)}) · {", ".join(map(str,v))}</p>'
+                       for k,v in result['rows'].items())
+        return (f'<section class="panel"><h2>{title}</h2><p>{t["sensitive_copy"]}</p>{rows}'
+                f'<a class="btn" href="{back}">{t["again"]}</a>{queue}</section>')
     message = t['result_changes'].format(n=result['new_holds'],hide=result['hidden'],approved=result['approved_hidden'])
     if 'replaced' in result:
         message += ' · '+t['result_updates'].format(**result)
@@ -400,7 +440,7 @@ def _pick_headers(t,details,csrf,back):
             f'<a class="btn" href="{back}">← {t["again"]}</a></section>')
 
 
-def _error(t, error, back, csrf):
+def _error(t, error, back, csrf, can_return=False):
     code = str(error)
     rows = error.details.get('rows',()) if isinstance(error,core.Problem) else ()
     issues = ''.join(f'<p>#{r["row"]} · {h(r["field"])} · {h(r["reason"])} · {h(r["expected"])}</p>'
@@ -410,6 +450,10 @@ def _error(t, error, back, csrf):
            'invalid_encoding':'bad_encoding','choose_one_input':'one_input'}.get(code, 'check_input')
     details = error.details if isinstance(error,core.Problem) else {}
     reason = code.split(':')[-1]
+    if code=='choose_sheet':
+        options = ''.join(f'<option value="{h(v)}">{h(v)}</option>' for v in details['sheets'])
+        pick = f'<label>{t["choose_sheet"]}<select name="sheet" required><option value="">—</option>{options}</select></label>'
+        return _sheet_form(t,csrf,pick,can_return=can_return)
     if code=='reverse_permission':
         names = h(', '.join(details['columns']))
         return (f'<section class="panel" role="alert"><h2>{names}</h2><p>{t["reverse_permission"]}</p>'
@@ -423,6 +467,8 @@ def _error(t, error, back, csrf):
         key = 'bad_mapping'
     elif reason in ('invalid_reference','invalid_time','missing_text','invalid_sheet_header',
                     'invalid_offset','scientific_reference','phone_reference','save_csv_utf8','invalid_csv','invalid_permission','split_sheet','unnamed_column'):
+        key = reason
+    elif reason in ad_labels.TEXT:
         key = reason
     elif reason=='confirm_batch_required':
         key = 'batch_needed'
@@ -463,7 +509,7 @@ def _render(session, ui, token, result, error, cancelled):
     steps = ''.join(f'<li aria-current="{"step" if idx==step else "false"}"><b>0{idx}</b>'
                     f'<span>{t["step"+str(idx)]}</span></li>' for idx in (1,2,3))
     if error:
-        content = _error(t,error,back,csrf)
+        content = _error(t,error,back,csrf,session.can_return)
     elif result:
         content = _summary(t,result,queue,back)
     elif session.pending:
