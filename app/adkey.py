@@ -69,8 +69,10 @@ def bind(db,expected):
 
 
 def backup(saved,source,destination):
-    if ledger.exists(saved,'ad_key_check'):
+    known = ledger.exists(saved,'ad_key_check')
+    if known or (source/NAME).exists():
         secret = read(source)
-        verify(saved,secret)
+        if known:
+            verify(saved,secret)
         with os.fdopen(os.open(destination/NAME,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'wb') as f:
             f.write(secret)

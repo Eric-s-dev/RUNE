@@ -141,6 +141,8 @@ def columns(names, mapping=None, *, not_permission=(), refusals=()):
             and all(isinstance(v,str) and v in names for v in result.values())):
         fail('invalid_sheet_mapping',[])
     result = result.copy()
+    if alias(result.get('text','')) in KEYS['remark'] | KEYS['tag']:
+        fail('invalid_sheet_mapping',['text'])
     if alias(result.get('permission','')) in FLAGS:
         fail('permission_column',['permission'])
     excluded = set(not_permission)
@@ -148,7 +150,10 @@ def columns(names, mapping=None, *, not_permission=(), refusals=()):
     for field,aliases in KEYS.items():
         if field in result:
             continue
-        candidates = [n for n in names if alias(n) in aliases and not (field=='permission' and n in excluded)]
+        if field in ('remark','tag') and 'text' in result:
+            continue
+        candidates = [n for n in names if alias(n) in aliases and n not in result.values()
+                      and not (field=='permission' and n in excluded)]
         if len(candidates)==1:
             result[field] = candidates[0]
         elif candidates:
@@ -237,8 +242,6 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
                 empty_columns=[i+1 for i in unnamed],blank_rows=blanks,row_numbers=numbers,
                 not_permission=[n for n in names if n in not_permission])
     identity = sorted([n for n in named if alias(n) in IDENTITY],key=lambda n:IDENTITY[alias(n)])
-    if identity and ('source_id' not in resolved or 'published' in resolved):
-        meta['identity'] = identity
     flags = [n for n in meta['dropped'] if n in boolean and n in populated and not permission_candidate(n)]
     if flags:
         meta.update(boolean_columns=flags,
@@ -262,6 +265,9 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
             for name in identity:
                 value = cells[names.index(name)].strip().lstrip("'").strip()
                 if value:
+                    used = meta.setdefault('identity',[])
+                    if name not in used:
+                        used.append(name)
                     if re.fullmatch(r'[+-]?\d+(?:\.\d*)?e[+-]?\d+',core.norm(value)):
                         row['_error'] = 'scientific_reference'
                     group = IDENTITY[alias(name)]

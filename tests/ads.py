@@ -59,10 +59,19 @@ class Ads(unittest.TestCase):
         self.assertEqual(parse(two).rows[0][1]['source_id'],r['source_id'])
         other = parse(two.replace('09:05','09:06'))
         self.assertEqual(self.apply(other)['would_add'],1)
-        self.assertEqual(self.apply(parse(three))['would_add'],1)
+        explicit = parse(three)
+        self.assertNotIn('identity',explicit.sheet)
+        self.assertEqual(self.apply(explicit)['would_add'],1)
+        self.assertEqual(batch.sheet['identity'],['小红书号'])
+        both = parse('线索ID,留言,备注,线索标签\nx,hello,STAFF,TAG')
+        self.assertEqual(both.sheet['dropped'],['备注','线索标签'])
+        self.assertNotIn('STAFF',str(vars(both)))
+        self.assertNotIn('TAG',str(vars(both)))
         self.assertEqual(core.get(self.db,'sales',2)['evidence']['context'],'NOTE\nCREATIVE')
         for token in ['REDONLY','NICK','13800000000','wxONLY','ACCOUNT','TEAM','NUMBER','LINK','NAME']:
             self.assertNotIn(token,str(vars(batch))+str(vars(other))+str(list(map(tuple,self.db.execute('SELECT * FROM leads')))))
+        with self.assertRaisesRegex(core.Problem,'invalid_sheet_mapping'):
+            leads.columns(['id','备注'],{'text':'备注'})
         for name in ['是否开口','是否留资','是否自动识别']:
             with self.assertRaisesRegex(core.Problem,'permission_column'):
                 leads.columns(['id',name],{'permission':name})
