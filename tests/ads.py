@@ -681,6 +681,19 @@ no more discounts
             with self.assertRaisesRegex(core.Problem,code):
                 leads.Batch(b'\xd0\xcf\x11\xe0',suffix=suffix)
 
+    def test_return_words(self):
+        import outcomes
+        for expected,values in {
+                'contacted':'已添加微信|电话打完了|Spoke with client|통화함',
+                'waiting':'没打通|无人应答|No response|미응답',
+                'won':'签约成功|款已付|Paid|계약 성사',
+                'invalid_lead':'号码不存在|不是本人|Bad number|잘못된 번호',
+                'interested':'意向强|想要报价|Very interested|관심 보임',
+                'unknown':'没签|还没加上|能签吗|not signed|没兴趣|成交？|계약 안 함|Not interested',
+                'stop':'请不要再加我','possible':'不方便联系|Take me off'}.items():
+            for value in values.split('|'):
+                self.assertEqual(outcomes.classify(value),expected,value)
+
     def test_return_safety(self):
         import csv, io, tempfile, sheets, writeback, outcomes, calls, follow
         db = self.db

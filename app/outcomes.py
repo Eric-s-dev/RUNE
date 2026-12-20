@@ -29,10 +29,47 @@ STATES = {core.norm(s):k for k,words in ALIASES.items()
           for s in [k,*labels.TEXT[k],*words.split('|')]}
 
 
+# Full cells only. Completion must apply to the action, never a substring
+# of a question, a negation, a forecast or a different outcome.
+PHRASES = {
+    'waiting': (
+        r'(?:电话|对方|客户|打了|暂时|一直|多次|拨打)?(?:没人接听?|无人(?:接听?|应答|回复)|没(?:有)?(?:人接|接听?|接通|打通|联系上|回复)|未(?:能)?(?:接通?|打通|接听|联系上|回复)|无法(?:接通|联系)|打不通|联系不上)|明天再打',
+        r'(?:no (?:reply|response|answer|pickup)|not reached|missed call|unreachable|(?:did not|didn[’\x27]t) (?:answer|pick up)|(?:could not|couldn[’\x27]t) reach(?: client)?)(?: yet)?',
+        r'(?:통화|연결|연락)(?:실패|불가|안됨|못함)|(?:전화)?(?:부재중|미응답|무응답|응답없음|안받음|받지않음)(?:입니다)?'),
+    'contacted': (
+        r'(?:已经?|刚刚?|刚才)?(?:跟客户|和客户|客户)?(?:打(?:过|了)?电话|电话打|致电|拨打|联系|聊(?:天)?|沟通|通话|接通|(?:添加|加)(?:了|过)?(?:微信|好友|微信好友)|(?:微信|好友)(?:已)?加)(?:过|好|完|上|成功|完成|过了|完了|好了|上了|了|完毕)?',
+        r'(?:already )?(?:called|contacted|reached|spoke (?:to|with) (?:the )?(?:client|customer|them)|added (?:on )?wechat|talked|connected)(?: today| by phone)?',
+        r'(?:전화|통화|연락|상담|위챗(?:친구)?추가|친구추가)(?:함|완료|했어요|했습니다|했음|됨|성공|드림|드렸습니다)'),
+    'won': (
+        r'(?:已经?|成功)?(?:签(?:了|好)?(?:合同|单|约)|成交|成单|收款|收钱|收[到]?款项|付款|支付|下单|回款|到账|付清)(?:成功|完成|完毕|了)?|(?:货款|尾款|全款|款项?|定金)(?:已)?(?:付|收|到账|结清|付清|付了|收到)(?:了)?',
+        r'(?:deal closed|signed contract|contract signed|closed (?:the )?deal|paid|payment received|order (?:placed|confirmed)|sale (?:closed|made)|converted|won)',
+        r'(?:수주|계약|결제|입금|판매|구매|주문)(?:성사|완료|체결|함|했음|됨|했습니다|했어요|성공)'),
+    'invalid_lead': (
+        r'(?:电话|手机)?(?:号码?|号)(?:不对|错误|有误|无效|不存在|错了|错)|(?:已(?:经)?)?(?:停机|销号|空号)|打错(?:电话|号码|号)?了?|(?:并)?(?:不是|非)(?:客户)?本人',
+        r'(?:wrong (?:contact|person|phone number)|bad number|disconnected number|(?:number )?(?:disconnected|invalid|out of service|not in service|not in use))',
+        r'(?:잘못된|틀린|없는|사용하지않는)(?:전화)?번호|(?:전화)?번호(?:가)?(?:틀림|오류|없음)|본인아님|결번(?:입니다)?'),
+    'interested': (
+        r'(?:客户)?(?:有(?:点|些|一定|较强|强烈)?(?:兴趣|意愿|意向)|(?:意向|意愿|兴趣)(?:比较|较|很|一般|非常)?(?:强烈?|高|大|低|弱|一般|浓厚)|(?:想要?|需要|要|要求|索要|咨询|让发|请发)(?:报价单?|价格表?)|询价)',
+        r'(?:(?:very|highly|somewhat) interested|(?:some|high|low|strong) interest|(?:wants?|asked for|requested) (?:a )?(?:price|pricing|quote|quotation))',
+        r'(?:관심|흥미)(?:이)?(?:있음|있어요|보임|많음|높음|낮음)|견적(?:서)?(?:요청|문의|원함)'),
+}
+PATTERNS = {key:[re.compile(p) for p in patterns] for key,patterns in PHRASES.items()}
+
+
 def classify(value):
     word = core.norm(value).strip('。.!！')
     if word in STATES:
         return STATES[word]
+    if len(word)<=80:
+        compact = re.sub(r'(?<=[가-힣一-鿿]) +(?=[가-힣一-鿿])','',word)
+        for status,patterns in PATTERNS.items():
+            if any(p.fullmatch(compact) for p in patterns):
+                if status=='contacted' and re.fullmatch(r'(?:跟客户|和客户|客户)?[一-鿿]+',compact) and not re.search(
+                        r'已|刚|了|过|完|好$|上$|成功|接通',compact):
+                    continue
+                if compact in ('付款','收款','支付','下单','回款','签合同','收钱','打错','收款项'):
+                    continue
+                return status
     hit,maybe = calls.classify(value)
     if word in leads.REFUSALS or hit:
         return 'stop'
