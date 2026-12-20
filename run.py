@@ -511,6 +511,9 @@ def ask_industry():
         business = aliases.get(core.norm(raw))
         if business:
             return business
+        print('没有内置这个行业。输入“其他行业”可以自己填词。\n'
+              'No built-in match. Enter other to supply your own terms.\n'
+              '내장 업종에 없습니다. 기타를 입력하면 키워드를 직접 지정할 수 있습니다.',file=sys.stderr)
 
 
 def lead_desk(args):

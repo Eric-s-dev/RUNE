@@ -1235,9 +1235,11 @@ class Web(unittest.TestCase):
         cli = runpy.run_path(str(ROOT/'run.py'))
         for value,expected in [('其他行业','other'),('物流','logistics'),('물류','logistics'),('Logistics','logistics'),
                                ('AI 搜索','geo'),('AI 검색','geo'),('GEO','geo')]:
-            with patch('sys.stdin',io.StringIO('oops\n'+value+'\n')), patch('sys.stderr',io.StringIO()) as out:
+            with patch('sys.stdin',io.StringIO('餐饮\n'+value+'\n')), patch('sys.stderr',io.StringIO()) as out:
                 self.assertEqual(cli['ask_industry'](),expected)
                 self.assertEqual(out.getvalue().count('geo, logistics'),2)
+                self.assertIn('没有内置',out.getvalue())
+                self.assertIn('输入“其他行业”',out.getvalue())
 
     def test_other_leads(self):
         from types import SimpleNamespace
