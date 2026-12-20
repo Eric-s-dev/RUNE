@@ -18,7 +18,8 @@ def _validate(entry):
     require(entry['category'] in CATEGORIES, 'invalid_category')
     require(type(entry['expected']) is int and 0 <= entry['expected'] < 2**63-1,
             'invalid_version')
-    text = selection.excerpt(entry['reason'], REASON)
+    text = selection.excerpt(entry['reason'], REASON, check_digits=False)
+    core.check_numbers(core.mask_business(core.norm(text)))
     core.safe_prefix(text)
     require(not core.chat_contact(text) and text.isprintable() and not re.search(r'[<>@]|https?://|www\.',core.norm(text)),
             'sensitive_or_markup')

@@ -126,6 +126,30 @@ def digest(x):
     return hashlib.sha256(dumps(x).encode()).hexdigest()
 
 
+MOBILE = re.compile(r'1[3-9][0-9]{9}|01[0-9]{8,9}')
+BUSINESS_ID = re.compile(
+    r'(?:(?<![a-z])(?:order|budget|contract|project)\b|编号|合同号|项目号|预算|프로젝트번호|계약번호|예산)'
+    r'\s*(?:no\.?|number|编号|id)?\s*[:#]?\s*[a-z]{0,12}-?([0-9]{10,32})(?!\d)')
+INTERVAL = re.compile(r'(?<![\d.+-])([0-9]{4,9})\s*[-~–—至]\s*([0-9]{4,9})(?![\d-])')
+
+
+def mask_business(value):
+    """Protect numeric spans while keeping positions in the original string."""
+    def interval(m):
+        if len(m[1])==len(m[2])==8:
+            try:
+                for date in m.groups():
+                    datetime(int(date[:4]),int(date[4:6]),int(date[6:]))
+            except ValueError:
+                return m[0]
+        return '/'*len(m[0])
+
+    def identifier(m):
+        return m[0] if MOBILE.fullmatch(m[1]) else '/'*len(m[0])
+
+    return BUSINESS_ID.sub(identifier,INTERVAL.sub(interval,value))
+
+
 CHAT = re.compile(
     r'(?:(?:加我?|我的?)?(?:微信|微[信訊]号|위챗|wechat|weixin|(?<![a-z])(?:wx|vx))'
     r'\s*(?:号|id|아이디)?\s*[:=@-]?\s*[a-z0-9_][a-z0-9_-]{4,}|'
@@ -721,7 +745,7 @@ def _assess(cfg, items, origin, basis, *, skip=False, ignore=False, strip=False,
                         changed.add(i)
             warn_only = origin in ('csv','json')
             r = record(obj,warn_only=warn_only)
-            if warn_only and audit is not None and any(possible_number(value) or chat_contact(value)
+            if warn_only and audit is not None and any(possible_number(mask_business(norm(value))) or chat_contact(value)
                     for value in (r.get('text',''),r.get('context',''))):
                 audit.setdefault('possible_contact_rows',[]).append(i)
             if r['platform'].startswith(INTAKE_PREFIX):

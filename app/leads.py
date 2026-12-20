@@ -258,10 +258,10 @@ def redact(text):
         folded = pattern.sub(remove,folded)
     def business(m):
         digits = re.search(r'\d+$',m[0])[0]
-        if re.fullmatch(r'(?:1[3-9]\d{9}|01[016789]\d{7,8})',digits):
+        if core.MOBILE.fullmatch(digits):
             return m[0]
         return mask(m)
-    folded = BUSINESS.sub(business,folded)
+    folded = BUSINESS.sub(business,core.mask_business(folded))
     folded = re.sub(r'(?<![a-z0-9_-])(?:\+82[ -]?10|010)[ -]?\d{4}[ -]?\d{4}(?!\d)|'
                     +core.SEOUL.pattern,remove,folded)
     folded = re.sub(r'(?<!\d)\d{1,2}:\d{2}(?::\d{2})?(?!\d)',mask,folded)

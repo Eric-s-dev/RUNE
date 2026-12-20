@@ -34,6 +34,22 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_sheet_amounts_dates_and_contracts(self):
+        import assessment
+        import leads
+        for value in ['预算 20000-30000，急','每月 10000-15000 美元','费用 250000 - 400000 元',
+                      'GEO 项目编号 20261218001','合同号 HT20261218001','项目号：AB-20261218002',
+                      '20260101-20260131 数据','20240229 - 20240301','编号 7312345678901234']:
+            with self.subTest(text=value):
+                self.assertEqual(leads.redact(value),value)
+                assessment._validate(dict(id=1,category='customer',reason=value,expected=0))
+                self.assertEqual(leads.redact(value+' 13800000000'),value+' '+leads.MARK)
+                self.assertEqual(leads.redact('010-0000-0000 '+value),leads.MARK+' '+value)
+        for value in ['编号 13800000000','项目号 01000000000','20260231-20260315','010-0000-0000']:
+            self.assertIn(leads.MARK,leads.redact(value))
+            with self.assertRaises(core.Problem):
+                assessment._validate(dict(id=1,category='customer',reason=value,expected=0))
+
     def test_possible_permission_requires_decision(self):
         import leads
         args = self.db,'sales','web','synthetic'
