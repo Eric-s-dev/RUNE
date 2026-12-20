@@ -82,10 +82,12 @@ PRIVATE = re.compile(
 # These headers ask the opposite question. A yes/no mapping cannot
 # establish permission, even if a separate positive field is present.
 REVERSE_PERMISSION = re.compile(
-    r'退订|退訂|取消订阅|取消訂閱|拒绝|拒絕|撤回|撤销授权|勿扰|勿擾|免打扰|免打擾|'
-    r'不愿意|不同意|不允许|不接受|不希望|不可以|(?:不要|禁止|请勿|不得|不再|无需|谢绝)(?:被|再)?(?:联系|回访|联络|致电|打扰|接收)|'
-    r'opt(?:ed|ing)?out|unsubscrib|(?:donot|dont|never|no)(?:contact|call|disturb|email|sms|marketing)|'
-    r'withdraw|revok|refus|declin|disagree|(?:^|is)dnc(?:flag|status)?$|거부|거절|철회|미동의|원하지않|수신차단')
+    r'退订|退訂|取消订阅|取消訂閱|拒绝|拒絕|拒收|拒接|撤回|(?:撤销|取消)授权|勿扰|勿擾|免打扰|免打擾|'
+    r'不愿|不願|不同意|未同意|未授权|不允许|不接受|不希望|不可以|'
+    r'(?:不想|不要|禁止|请勿|不得|不再|无需|谢绝|不)(?:被|再)?(?:联系|回访|联络|致电|打扰|接收)|'
+    r'opt(?:ed|ing)?out|unsubscri|(?:donot|dont|never|not|no)(?:contact|call|disturb|email|sms|marketing|'
+    r'consent|permission|agree|willing|send|wishto|wantto)|unwilling|withdraw|revok|refus|declin|disagree|'
+    r'(?:^|is)dnc(?:flag|status)?$|거부|거절|철회|미동의|원(?:하지|치)않|(?:연락|수신)(?:차단|금지|안함)|(?:동의|구독)취소')
 
 
 PERMISSION_HINT = re.compile(

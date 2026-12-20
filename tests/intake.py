@@ -115,7 +115,10 @@ class Intake(unittest.TestCase):
         import leads
         for name in ['是否退订','是否拒绝回访','已撤回','勿扰','是否免打扰','不要联系我','不同意接收消息',
                      'Email Opt-out','Unsubscribed','Do not contact','Do_not_call','Opted out','DNC',
-                     '수신 거부 여부','연락거부','동의 철회','수신 거절']:
+                     '수신 거부 여부','연락거부','동의 철회','수신 거절','수신 안 함','연락 금지','구독 취소',
+                     '不愿回访','是否拒收','已取消授权','未同意','是否不接收','请勿再联系','是否不想被联系',
+                     'Not willing to be contacted','Unwilling to subscribe','No consent','Consent revoked',
+                     'Do not send marketing','Do not wish to be contacted','연락을 원치 않음']:
             data = f'线索ID,留言,{name}\nN1,NEVER,是\nN2,GEO,否\nN3,GEO,'.encode('utf-8-sig')
             for opts in [{},{'mapping':{'permission':name}},{'not_permission':[name]},
                          {'mapping':{'context':name}}]:
