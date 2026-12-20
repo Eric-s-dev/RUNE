@@ -41,9 +41,9 @@ TEXT = {
                            'These columns ask about opting out. Yes means refusal. Exclude those rows from a copy first, then remove these columns and export again. No or blank does not grant permission.',
                            '이 열은 수신 거부 여부를 묻습니다. 예는 거부를 뜻합니다. 원본 사본에서 거부한 행을 먼저 제외한 다음 해당 열을 삭제하고 다시 내보내세요. 아니요나 빈칸도 동의를 뜻하지 않습니다.'),
     'leads': ('广告线索表','Lead sheet','광고 리드 표'),
-    'lead_help': ('把允许本机处理的 XLSX、CSV 或 TSV 拖入文件框。自动忽略联系方式列。先预览再确认许可。',
-                  'Drop an authorized XLSX, CSV or TSV on the file input. Contact columns are dropped. Check permission after preview.',
-                  '로컬 처리가 허용된 XLSX, CSV 또는 TSV를 파일 입력란에 끌어 놓으세요. 연락처 열은 제외합니다. 미리보기 후 허가를 확인하세요.'),
+    'lead_help': ('把允许本机处理的 XLSX、CSV 或 TSV 拖入文件框。仅留联系方式摘要。先预览再确认许可。',
+                  'Drop an authorized XLSX, CSV or TSV on the file input. Only keyed contact digests are kept. Check permission after preview.',
+                  '로컬 처리가 허용된 XLSX, CSV 또는 TSV를 파일 입력란에 끌어 놓으세요. 연락처는 키 기반 요약값만 보관합니다. 미리보기 후 허가를 확인하세요.'),
     'offset': ('本地时间的 UTC 偏移（选填）','UTC offset for local times (optional)','현지 시각의 UTC 오프셋 (선택)'),
     'omitted_times': ('时间无效或不完整，以下行不保存时间','Invalid or incomplete times omitted on rows','시각이 잘못되었거나 불완전해 생략한 행'),
     'skipped_times': ('缺少 UTC 偏移，以下行不保存时间','No UTC offset. Times omitted on rows','UTC 오프셋이 없어 시각을 생략한 행'),
@@ -390,7 +390,7 @@ def _preview(t, session, csrf, ui):
         if r.get('staff_refusal') or r.get('new_hold'):
             return 0
         return 1 if any(k in r for k in ('changes','contact_changed','customer_count','refusal_row',
-                                        'refusal_lead','possible_customer','legacy_ids')) else 2
+                                        'refusal_lead','refusal_source','possible_customer','legacy_ids')) else 2
     ordered = current['rows']
     missing = set(plan.get('sheet',{}).get('missing_text_rows',[]))
     if plan.get('sheet'):

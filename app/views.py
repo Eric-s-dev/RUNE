@@ -264,6 +264,9 @@ def customer(t,item,ui):
         lines.append(t['updated'])
     if (item.get('assessment') or {}).get('before_update'):
         lines.append(t['old_advice'])
+    if 'refusal_source' in item:
+        lines.append(t['refusal_other']+' · '+h(item['refusal_source']['source'])+
+                     ' #'+str(item['refusal_source']['sheet_row']))
     if 'refusal_lead' in item:
         ident = item['refusal_lead']
         lines.append(t['refusal_origin'].format(n=ident) if ident else t['refusal_other'])

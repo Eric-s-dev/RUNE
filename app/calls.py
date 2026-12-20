@@ -182,10 +182,19 @@ class Updates:
         if diff:
             outcome['changes'] = diff
         compare = self.batch.has_contacts and n not in self.batch.blank_contacts
-        if fresh and n in self.batch.blank_contacts and isinstance(seal,dict) and seal['contact']!=fresh['contact']:
-            self.counts['ignored_blanks'] = self.counts.get('ignored_blanks',0)+1
-        changed = (isinstance(seal,dict) and fresh and compare
-                   and seal['contact']!=fresh['contact'])
+        changed = False
+        if isinstance(seal,dict) and fresh:
+            if 'fields' in seal:
+                previous = seal['fields']
+                blanks = sum(not v and bool(previous.get(k)) for k,v in fresh['fields'].items())
+                supplied = {k:v for k,v in fresh['fields'].items() if v}
+                changed = any(previous.get(k)!=v for k,v in supplied.items())
+                fresh = dict(fresh,fields={**previous,**supplied})
+            else:
+                blanks = int(n in self.batch.blank_contacts and seal['contact']!=fresh['contact'])
+                changed = compare and seal['contact']!=fresh['contact']
+            if blanks:
+                self.counts['ignored_blanks'] = self.counts.get('ignored_blanks',0)+blanks
         if changed:
             outcome['contact_changed'] = True
             self.counts.setdefault('contact_changed_rows',[]).append(n+self.batch.sheet['header_row'])
@@ -242,10 +251,15 @@ def flags(db,items):
                 item['assessment']['before_update'] = True
 
 
+def placeholder(value):
+    return (value in ('','无','暂无','未填写','无微信','未提供','--','无效','nil','空','未知','none','null','n/a','na','unknown','없음','미상')
+            or re.search(r'[*•●…×]|x{3,}|^[-_.—]+$',value) or not any(c.isalnum() for c in value)
+            or (value.isdigit() and len(set(value))==1 and (value=='0' or len(value)>5)))
+
+
 def identity(secret,role,raw):
     value = core.norm(raw).lstrip("'").strip()
-    if (value in ('','无','暂无','未填写','无微信','未提供','--','无效','nil','空','未知','none','null','n/a','na','unknown','없음','미상')
-            or re.search(r'[*•●…×]|x{3,}|^[-_.—]+$',value) or not any(c.isalnum() for c in value)):
+    if placeholder(value):
         return
     if role==1:
         value = re.sub(r'[ +().-]','',value)
@@ -255,7 +269,7 @@ def identity(secret,role,raw):
             return
         if not re.fullmatch(r'1[3-9]\d{9}|010\d{7,8}',value):
             role = 3
-    if value.isdigit() and len(set(value))==1:
+    if placeholder(value):
         return
     return role,adkey.digest(secret,'customer',role,value)
 
@@ -305,7 +319,8 @@ class Customers:
         scope,params = ledger.visible(db,task)
         if ledger.exists(db,'ad_people'):
             for ref,lead,token,reason in db.execute('SELECT ref,lead,token,reason FROM ad_stops WHERE task=?',(task,)):
-                self.stopped[token] = self.denied[ref] = lead or 0
+                origin = reason if reason.startswith('hold:') else lead or 0
+                self.stopped[token] = self.denied[ref] = origin
             # Follow indexed token edges for small list pages. Imports and
             # copies need the whole task, including links via other accounts.
             selected = ''
@@ -401,7 +416,10 @@ class Customers:
         group = self.root(node)
         if group in self.blocks:
             trigger = self.blocks[group]
-            if trigger<0:
+            if isinstance(trigger,str):
+                _,source,pos = trigger.split(':')
+                item['refusal_source'] = dict(source=source,sheet_row=int(pos))
+            elif trigger<0:
                 item['refusal_row'] = -trigger+self.batch.sheet['header_row']
             else:
                 item['refusal_lead'] = trigger
@@ -457,10 +475,11 @@ class Customers:
                 tokens = set(self.links[-n])
                 for ident in ids:
                     tokens.update(self.links[ident])
+                reason = f"hold:{self.source}:{row['sheet_row']}" if hard else 'staff'
                 if hard:
-                    db.execute('DELETE FROM ad_stops WHERE task=? AND ref=?',(task,key))
+                    db.execute('UPDATE ad_stops SET reason=? WHERE task=? AND ref=?',(reason,task,key))
                 db.executemany('INSERT OR REPLACE INTO ad_stops VALUES(?,?,?,?,?)',
-                    [(task,key,lead,token,'hold' if hard else 'staff')
+                    [(task,key,lead,token,reason)
                      for token in ['']+[stop_token(t) for t in tokens]])
                 if soft:
                     for ident in ids:
@@ -495,7 +514,8 @@ def withdraw(db,task,affected):
             'SELECT token FROM ad_people WHERE lead=? AND role!=3',(ident,))]
         if tokens or restricted(db,ident):
             ref = db.execute('SELECT ref FROM intake_keys WHERE lead=?',(ident,)).fetchone()[0]
-            db.executemany("INSERT OR REPLACE INTO ad_stops VALUES(?,?,?,?,'hold')",
+            db.execute("UPDATE ad_stops SET reason='hold' WHERE task=? AND ref=? AND reason='staff'",(task,ref))
+            db.executemany("INSERT OR IGNORE INTO ad_stops VALUES(?,?,?,?,'hold')",
                            [(task,ref,ident,t) for t in ['']+tokens])
             changed = True
         db.execute('DELETE FROM ad_people WHERE lead=?',(ident,))

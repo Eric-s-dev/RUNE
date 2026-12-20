@@ -120,6 +120,13 @@ no more discounts
         p = self.sheet('id,备注\na,  ').run(*self.args)
         self.assertEqual(p['ignored_blanks'],1)
         self.assertFalse(p.get('would_update'))
+        partial = self.sheet('id,手机号,微信号\na,13810000002,wxname')
+        p = partial.run(*self.args)
+        partial.run(*self.args,expected=p['plan_id'],confirm_batch=True,confirm_updates=True)
+        p = self.sheet('id,手机号,微信号\na,13810000002,').run(*self.args)
+        self.assertEqual(p['ignored_blanks'],1)
+        self.assertFalse(p.get('would_update'))
+        self.assertFalse(self.sheet('id,手机号\na,13810000002').run(*self.args).get('would_update'))
 
     def test_precision(self):
         for j,seconds in enumerate((':37','')):
@@ -154,6 +161,7 @@ no more discounts
             (Path(d)/'copy.xlsx').unlink()
             p = self.apply(self.sheet(head+'a,13810000001,,拒绝联系'))
             self.assertEqual(p['approved_to_hide'],1)
+            self.assertEqual(core.get(self.db,'sales',2)['refusal_source'],dict(source='ads',sheet_row=2))
             self.assertEqual(copy(data)['written'],0)
 
     def test_large_ads(self):

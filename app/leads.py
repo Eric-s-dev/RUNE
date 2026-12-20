@@ -308,12 +308,14 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
                 row['_blank_contacts'] = True
             other = sorted((n,v) for n,v in zip(names,cells) if n not in contacts)
             row['_seal'] = dict(contact=adkey.digest(secret,'contact',contact),
-                                other=adkey.digest(secret,'other',other))
+                                other=adkey.digest(secret,'other',other),
+                                fields={role:adkey.digest(secret,'field',role,v) if v.strip() else ''
+                                        for role,v in contact})
         if 'source_id' not in row or (not row['source_id'].strip() and identity and 'published' in row):
             require(secret,'ad_key_required')
             for name in identity:
                 value = cells[names.index(name)].strip().lstrip("'").strip()
-                if value:
+                if value and not calls.placeholder(core.norm(value)):
                     used = meta.setdefault('identity',[])
                     if name not in used:
                         used.append(name)
