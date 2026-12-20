@@ -36,6 +36,7 @@ def validating(name, expected):
 TIME_FORMAT = 'ISO 8601 with seconds and UTC offset, e.g. 2026-01-01T00:00:00Z'
 URL_FORMAT = 'HTTPS without query, fragment or @ account. Use source_id instead or preview eligible queries with --strip-query.'
 HINTS = {
+    'invalid_group': 'With --apply use --set-group NUMBER STATUS. Choose waiting, contacted, interested, won or invalid_lead.',
     'missing_marker': '这张表缺少有效的 RUNE 标识列，请重新生成电话表。Regenerate the call sheet with its RUNE marker.',
     'calls_xlsx': '请另存为 XLSX 再导回。Save the call sheet as XLSX.',
     'mixed_copies': 'Keep only one RUNE call sheet in each workbook.',

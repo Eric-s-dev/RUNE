@@ -200,6 +200,8 @@ def parser():
     results.add_argument('file')
     results.add_argument('--source',required=True)
     results.add_argument('--apply',metavar='PLAN_ID')
+    results.add_argument('--set-group',nargs=2,action='append',default=[],metavar=('NUMBER','STATUS'),
+                         help='With --apply, assign this preview group a follow status for this import only')
     results.add_argument('--accept-rows',nargs='+',type=int,default=[],help='Explicitly choose sheet values for these conflict rows')
     output = command('writeback','Join an original lead sheet with reviews and create a private XLSX copy')
     output.add_argument('file')
@@ -400,7 +402,12 @@ def execute(db, args):
     if op=='return-calls':
         import outcomes
         batch = outcomes.Batch(db,t,args.source,read_bytes(args.file,outcomes.sheets.LIMIT))
-        return batch.run(db,t,args.source,expected=args.apply,accept=args.accept_rows)
+        choices = {}
+        for number,status in args.set_group:
+            core.require(number.isascii() and number.isdigit() and len(number)<=5
+                         and int(number) not in choices and status in core.FOLLOW,'invalid_group')
+            choices[int(number)] = status
+        return batch.run(db,t,args.source,expected=args.apply,accept=args.accept_rows,choices=choices)
     if op=='writeback':
         import writeback
         return writeback.run(db,t,args.source,read_bytes(args.file,writeback.sheets.LIMIT),args.output,all_rows=args.all,

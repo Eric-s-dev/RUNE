@@ -131,7 +131,24 @@ def sign(db,task,source,rows,bindings,mapping):
 
 
 def _date(raw):
-    return re.sub(r'[ T]00:00:00(?:\.0+)?$','',raw.strip()).replace('/','-')
+    value = raw.strip()
+    match = re.fullmatch(
+        r'(\d{4})(?:(\d{2})(\d{2})|[-./年](\d{1,2})[-./月](\d{1,2})日?)'
+        r'(?:[ T](?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)?)?',value)
+    if not match:
+        return value
+    year,m,d,month,day = match.groups()
+    return f'{year}-{(m or month).zfill(2)}-{(d or day).zfill(2)}'
+
+
+def _safe(value,sensitive):
+    try:
+        assessment.validate_reason(value)
+    except core.Problem:
+        return False
+    text = core.norm(value)
+    return not any(text[i:i+size] in values for size,values in sensitive.items()
+                   for i in range(len(text)-size+1))
 
 
 def _signals(secret,fields):
@@ -245,36 +262,28 @@ class Batch:
             state,note,day = cells[state_col],cells[note_col],_date(cells[date_col])
             if base==_baseline(secret,[state,note,day]) and not signals:
                 continue
-            invalid = False
-            try:
-                if note:
-                    assessment.validate_reason(note)
-                    text = core.norm(note)
-                    require(not any(text[i:i+size] in values for size,values in sensitive.items()
-                                    for i in range(len(text)-size+1)),'invalid_note')
-            except core.Problem:
+            if note and not _safe(note,sensitive):
                 self.issues['invalid_note'].append(n)
-                invalid = True
+                note = None
             try:
                 follow.validate_date(day)
             except core.Problem:
                 self.issues['invalid_date'].append(n)
-                invalid = True
+                day = None
             status = classify(state)
+            unknown = None
             if status=='unknown':
                 self.issues['unknown_status'].append(n)
-                invalid = True
-            if invalid:
-                # Invalid edits must not suppress a refusal in the other cell.
-                if not signals:
-                    continue
-                status,note,day = None,None,None
-            self.rows.append((n,ident,rev,version,status,note,day,signals))
+                if state.strip() and _safe(state,sensitive):
+                    unknown = state.strip()
+            self.rows.append((n,ident,rev,version,status,note,day,signals,unknown))
 
-    def run(self,db,task,source,*,expected=None,accept=()):
+    def run(self,db,task,source,*,expected=None,accept=(),choices=None):
         require(db.via!='mcp' and not db.in_transaction,'local_operator_required')
         require((task,source)==(self.task,self.source),'wrong_source')
-        require(expected is not None or not accept,'invalid_form')
+        require(expected is not None or not (accept or choices),'invalid_form')
+        choices = choices or {}
+        groups = {}
         with db:
             db.execute('BEGIN IMMEDIATE' if expected is not None else 'BEGIN')
             core.config(db,self.task)
@@ -304,7 +313,7 @@ class Batch:
             issues = {k:list(v) for k,v in self.issues.items()}
             preview,conflicts,updates,warnings,stops = [],[],[],[],[]
             chosen = set(accept)
-            for n,i,rev,v,state,note,day,signals in self.rows:
+            for n,i,rev,v,state,note,day,signals,unknown in self.rows:
                 if i not in current:
                     issues.setdefault('not_approved',[]).append(n)
                     continue
@@ -313,11 +322,17 @@ class Batch:
                 stop = any(row[-1]=='stop' for row in active)
                 status = state if state in core.FOLLOW else prior['status']
                 before = dict(status=prior['status'],note=prior['note'],next_contact=prior.get('next_contact',''))
-                after = before if state is None else dict(status=status,note=note,next_contact=day)
-                if before==after and not active:
+                after = dict(status=status,note=prior['note'] if note is None else note,
+                             next_contact=before['next_contact'] if day is None else day)
+                group = None
+                if unknown:
+                    match = groups.setdefault(unknown,dict(group=len(groups)+1,value=unknown,rows=[]))
+                    match['rows'].append(n)
+                    group = match['group']
+                if before==after and not active and not group:
                     continue
                 conflict = prior['version'] not in (v,own.get(i)) or rev!=history[i]
-                preview.append(dict(row=n,id=i,before=before,after=after,conflict=conflict,
+                preview.append(dict(row=n,id=i,before=before,after=after,conflict=conflict,group=group,
                                     refusal='stop' if stop else 'possible' if active else ''))
                 warnings.extend(active)
                 if stop:
@@ -326,17 +341,22 @@ class Batch:
                     conflicts.append(n)
                     if n not in chosen:
                         continue
-                if before!=after:
-                    updates.append(dict(id=i,expected=prior['version'],**after))
+                selected = dict(after,status=choices[group]) if group in choices else after
+                if before!=selected:
+                    updates.append(dict(id=i,expected=prior['version'],**selected))
             for values in issues.values():
                 values.sort()
-            report = dict(changes=len(preview),rows=preview,issues=issues,missing=self.missing,conflicts=conflicts)
+            count = sum(r['before']!=r['after'] or bool(r['refusal']) for r in preview)
+            report = dict(changes=count,rows=preview,issues=issues,missing=self.missing,
+                          unknown_groups=list(groups.values()),conflicts=conflicts)
             version = calls.note_version(db,task,0)
             plan = core.digest([db.store_id,self.content,task,source,version,report,history])
             if expected is None:
                 return dict(report,plan_id=plan)
             require(expected==plan,'plan_changed')
             require(chosen<=set(conflicts),'invalid_form')
+            require(all(type(k) is int and 1<=k<=len(groups) and v in core.FOLLOW
+                        for k,v in choices.items()),'invalid_group')
             if updates:
                 follow.write(db,task,updates,current)
                 # Only the last copy that actually wrote this exact version can

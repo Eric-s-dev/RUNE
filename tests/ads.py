@@ -776,6 +776,29 @@ no more discounts
         follow.save(self.db,'sales',[dict(id=1,status='waiting',expected=2)])
         self.assertEqual(read(a)['conflicts'],[2])
 
+    def test_return_fields(self):
+        import outcomes
+        output,read = self.call_fixture()
+        rows = output()
+        for value in ('2026.12.28','2026年12月28日','20261228','2026-12-28 14:37:58','2026-12-28T15:39Z'):
+            self.assertEqual(outcomes._date(value),'2026-12-28')
+        rows[1][-10],rows[1][-2] = '已成交','下周一'
+        rows[2][-10],rows[2][-3],rows[2][-2] = '过几天再看','报价','20261228'
+        rows[3][-10],rows[3][-3] = '签了','13800009001'
+        rows[4][-10] = '过几天再看'
+        p = read(rows)
+        self.assertEqual(p['unknown_groups'],[dict(group=1,value='过几天再看',rows=[3,5])])
+        self.assertEqual(p['issues']['invalid_date'],[2])
+        self.assertEqual(p['issues']['invalid_note'],[4])
+        read(rows,expected=p['plan_id'],choices={1:'interested'})
+        self.assertEqual([core.get(self.db,'sales',i)['follow']['status'] for i in range(1,5)],
+                         ['won','interested','won','interested'])
+        self.assertEqual(core.get(self.db,'sales',2)['follow']['next_contact'],'2026-12-28')
+        self.assertEqual(core.get(self.db,'sales',2)['follow']['note'],'报价')
+        rows[2][-10] = '13800009001'
+        self.assertNotIn('13800009001',str(read(rows)))
+        self.assertEqual(read(rows)['unknown_groups'][0]['rows'],[5])
+
     def test_return_words(self):
         import outcomes
         for expected,values in {
