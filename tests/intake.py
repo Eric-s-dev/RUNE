@@ -34,6 +34,18 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_additional_chat_handles(self):
+        import assessment
+        import leads
+        for value in ['v信:zqabc123','薇信 zqabc123','加v zqabc123','+V：zqabc123','카톡 zqkakao55',
+                      '카카오톡 아이디: zqkakao55','telegram @zqabc','抖音号 zqdouyin1','加我V fake_001',
+                      'Ｔｅｌｅｇｒａｍ ＠ｆａｋｅａ','카톡 ID: fake001','V信：fake001']:
+            with self.subTest(value=value):
+                self.assertEqual(leads.redact(value),leads.MARK)
+                self.assertEqual(self.plan(dict(ONE,service_request='GEO '+value))['possible_contact_rows'],[1])
+                with self.assertRaises(core.Problem):
+                    assessment._validate(dict(id=1,category='customer',reason='GEO '+value,expected=0))
+
     def test_chat_business_terms(self):
         import leads
         import assessment

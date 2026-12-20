@@ -17,7 +17,7 @@ TEXT = {
     'dropped': ('已忽略的列','Dropped columns','제외한 열'),
     'cleaned': ('联系方式已替换 · {n} 行','Contacts replaced · {n} rows','연락처 대체 · {n}행'),
     'check_contacts': ('识别可能遗漏，请逐行检查原表。','Detection can miss details. Check the original rows.','누락이 있을 수 있으니 원본을 행별로 확인하세요.'),
-    'warn_contacts': ('以下行可能含微信号或 QQ 号，未替换','Possible WeChat or QQ details left unchanged on rows','위챗 또는 QQ 정보가 있을 수 있는 행입니다. 원문은 그대로입니다.'),
+    'warn_contacts': ('以下行可能含社交账号，未替换','Possible social handles left unchanged on rows','소셜 계정이 있을 수 있는 행입니다. 원문은 그대로입니다.'),
     'per_row': ('按每行许可处理','Using each row’s permission','각 행의 허가 적용'),
     'batch_needed': ('缺少许可列，写入前须整批确认。','No permission column. Confirm the batch before saving.','허가 열이 없어 저장 전 전체 확인이 필요합니다.'),
     'batch_check': ('我已核实本批每一行均获准在本机审核。','I verified permission for local review of every row in this batch.','모든 행에 대해 로컬 검토 허가를 확인했습니다.'),
