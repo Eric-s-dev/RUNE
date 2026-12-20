@@ -1,5 +1,6 @@
 """Private local storage and whole-database snapshots for the CLI."""
 from contextlib import closing
+from functools import partial
 import os
 from pathlib import Path
 import sqlite3
@@ -63,10 +64,11 @@ def open_existing(folder, *, readonly):
     journal = path.with_name(path.name+'-journal')
     db = None
     try:
-        db = portable.database(path, mode, timeout=3, factory=ledger.Connection)
-        db.row_factory = sqlite3.Row
+        factory = ledger.Connection
         if readonly:
-            db.recover = _recover
+            factory = partial(factory, readonly_path=path, recover=_recover)
+        db = portable.database(path, mode, timeout=3, factory=factory)
+        db.row_factory = sqlite3.Row
         db.execute('PRAGMA foreign_keys=ON')
         if readonly:
             db.execute('PRAGMA query_only=ON')

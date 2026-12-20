@@ -942,22 +942,42 @@ os.kill(os.getpid(),9)
 """,str(path)],timeout=10)
             self.assertEqual(p.returncode,9 if testenv.WINDOWS else -9)
             self.assertTrue((folder/'local.sqlite-journal').is_file())
+        # Put a fault below ledger.Connection.execute, leaving real connections,
+        # native file checks and SQLite's rollback of the crashed writer intact.
+        calls = []
+        class OldSQLite(sqlite3.Connection):
+            def execute(self, sql, *args):
+                calls.append(sql)
+                if len(calls)==1:
+                    raise sqlite3.OperationalError('attempt to write a readonly database')
+                return super().execute(sql,*args)
+
+        class Reader(storage.ledger.Connection, OldSQLite):
+            pass
+
+        before = path.read_bytes()
+        crash()
+        with patch.object(storage.ledger,'Connection',Reader), \
+                patch.object(storage.portable,'database',wraps=storage.portable.database) as connect:
+            with closing(storage.open_existing(folder,readonly=True)) as reader:
+                self.assertEqual(calls[:2],['PRAGMA database_list']*2)
+                self.assertEqual(reader.execute('PRAGMA query_only').fetchone()[0],1)
+                self.assertEqual(reader.execute('SELECT name FROM tasks').fetchone()[0],'one')
+                self.assertEqual(reader.execute('SELECT count(*) FROM history').fetchone()[0],0)
+                self.assertEqual(reader.total_changes,0)
+                self.assertEqual([call.args[1] for call in connect.call_args_list],['ro','rw'])
+        self.assertFalse((folder/'local.sqlite-journal').exists())
+        self.assertEqual(path.read_bytes(),before)
         with closing(storage.open_existing(folder,readonly=True)) as db:
             session = mcp.Server(db,'one')
             crash()
             path.chmod(0o400)
             try:
-                # SQLite builds can surface rollback errors at open or on the
-                # first schema read. Neither should expose a generic CLI error.
-                for phase in ('open','schema'):
-                    failure = sqlite3.OperationalError('disk I/O error')
-                    with patch.object(storage.portable,'database') as connect:
-                        if phase == 'open':
-                            connect.side_effect = failure
-                        else:
-                            connect.return_value.execute.side_effect = [None,None,failure]
-                        with self.assertRaisesRegex(core.Problem,'database_recovery_required'):
-                            storage.open_existing(folder,readonly=True)
+                calls.clear()
+                with patch.object(storage.ledger,'Connection',Reader):
+                    with self.assertRaisesRegex(core.Problem,'database_recovery_required'):
+                        storage.open_existing(folder,readonly=True)
+                self.assertTrue((folder/'local.sqlite-journal').is_file())
                 self.assertEqual(json.loads(self.cmd('info','one',code=2).stderr)['error'],
                                  'database_recovery_required')
             finally:

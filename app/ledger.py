@@ -9,18 +9,31 @@ import core
 
 class Connection(sqlite3.Connection):
     """One trusted local invocation per connection, independent of the input channel."""
-    def __init__(self,*args,**kwargs):
+    def __init__(self,*args,readonly_path=None,recover=None,**kwargs):
+        # Older SQLite can require rollback on the very first PRAGMA. Bind
+        # the checked path before opening, then verify SQLite's own filename.
+        self.recover = recover
+        if readonly_path is not None:
+            self.path = os.path.abspath(readonly_path)
+            info = os.stat(self.path, follow_symlinks=False)
+            self.store_id = (info.st_dev, info.st_ino)
         super().__init__(*args,**kwargs)
-        self.session = 'session-' + secrets.token_hex(8)
-        # Bind previews to the opened file, including on pre-audit stores.
-        # Independent in-memory databases have no persistent file identity.
-        path = self.path = super().execute('PRAGMA database_list').fetchone()[2]
-        self.recover = None
-        if path:
-            stat = os.stat(path)
-            self.store_id = (stat.st_dev, stat.st_ino)
-        else:
-            self.store_id = self.session
+        try:
+            self.session = 'session-' + secrets.token_hex(8)
+            if readonly_path is not None:
+                self.path = self.execute('PRAGMA database_list').fetchone()[2]
+                core.require(self.path, 'database_changed_reconnect')
+                self.check_store()
+            else:
+                self.path = super().execute('PRAGMA database_list').fetchone()[2]
+                if self.path:
+                    info = os.stat(self.path)
+                    self.store_id = (info.st_dev, info.st_ino)
+                else:
+                    self.store_id = self.session
+        except BaseException:
+            self.close()
+            raise
         self.operator = None
         self.via = 'library'
 
