@@ -35,6 +35,8 @@ def validating(name, expected):
 TIME_FORMAT = 'ISO 8601 with seconds and UTC offset, e.g. 2026-01-01T00:00:00Z'
 URL_FORMAT = 'HTTPS without query, fragment or @ account. Use source_id instead or preview eligible queries with --strip-query.'
 HINTS = {
+    'split_sheet': 'Split into files of at most 500 data rows each. Repeat the header and process refusals first.',
+    'save_csv_utf8': 'Save as CSV UTF-8 with BOM and upload again. Excel and HTML files are not supported.',
     'writable_home_required': 'Set HOME to an absolute, existing, writable home directory.',
     'unsafe_user_state': 'Choose XDG_DATA_HOME outside plugin and host plugin data directories.',
     'invalid_grants': 'Run grant revoke in the operator terminal and reconnect.',

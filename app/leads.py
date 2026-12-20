@@ -103,9 +103,13 @@ def project(raw, fmt, mapping):
         indexes = {field:names.index(name) for field,name in resolved.items()}
         meta = dict(format=fmt,mapping=resolved,dropped=[n for n in names if n not in resolved.values()])
         rows = []
-        for cells in reader:
-            require(len(cells)==len(names),'invalid_csv')
-            rows.append({field:cells[i] for field,i in indexes.items()})
+        count = 0
+        for count,cells in enumerate(reader,1):
+            if count<=intake.MAX_ROWS and len(cells)==len(names):
+                rows.append({field:cells[i] for field,i in indexes.items()})
+        if count>intake.MAX_ROWS:
+            raise Problem('split_sheet',received=count,limit=intake.MAX_ROWS)
+        require(count and len(rows)==count,'invalid_csv')
         return meta,rows
     except csv.Error:
         raise Problem('invalid_csv') from None

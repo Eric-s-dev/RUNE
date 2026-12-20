@@ -34,6 +34,17 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_sheet_limit(self):
+        import leads
+        for n in [500,501,637]:
+            raw = 'id,message\n'+'a,"line1\nline2"\n'*n
+            if n==500:
+                self.assertEqual(len(leads.project(raw,None,None)[1]),500)
+            else:
+                with self.assertRaisesRegex(core.Problem,'split_sheet') as err:
+                    leads.project(raw,None,None)
+                self.assertEqual(err.exception.details,dict(received=n,limit=500))
+
     def test_sheet_projection(self):
         import leads
         for name in ['客户手机号','微信号','QQ','昵称','邮箱','联系地址','护照','证件号','姓名','身份证',
