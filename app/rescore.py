@@ -1,0 +1,89 @@
+"""Explicit, task-scoped profile replacement. No re-import or evidence mutation."""
+import hashlib
+
+import core
+import ledger
+
+KEYS = ('topics','intent','exclude','intent_ignore','buyer','promotion','promotion_prefix')
+
+
+def profile(config):
+    return {k:config[k] for k in KEYS if k in config}
+
+
+def _revision(db,task):
+    # Include even a reverted review, an edit without a score change, and
+    # receipts on older stores where individual actions may predate audit.
+    revision = hashlib.sha256()
+    for table in ('tasks','leads','history','assessments','followups','approval_members',
+                  'approval_batches','intake_keys','intake_holds','intake_log','support_cases',
+                  'retention','erased_leads','selections','browser_runs','browser_events','audit_events'):
+        if not ledger.exists(db,table):
+            continue
+        key = 'task'
+        if table == 'tasks':
+            key = 'name'
+        if table in ('history','assessments','followups','approval_members'):
+            key = 'lead IN (SELECT id FROM leads WHERE task=?)'
+        elif table == 'browser_events':
+            key = 'run IN (SELECT run FROM browser_runs WHERE task=?)'
+        if key in ('task','name'):
+            key += '=?'
+        for row in db.execute(f'SELECT * FROM {table} WHERE {key} ORDER BY rowid',(task,)):
+            revision.update(core.dumps([table,*row]).encode())
+    return revision.hexdigest()
+
+
+def run(db,task,profiles,expected=None):
+    core.require(not db.in_transaction,'transaction_in_progress')
+    with db:
+        db.execute('BEGIN' if expected is None else 'BEGIN IMMEDIATE')
+        cfg = core.config(db,task)
+        old = profile(cfg)
+        new = profile(core.task_config(profiles,cfg['business']))
+        if old == new:
+            core.require(expected is None,'stale_plan')
+            return dict(task=task,up_to_date=True,applied=False)
+        cfg = {k:v for k,v in cfg.items() if k not in KEYS}
+        cfg.update(new)
+        core.check_intake_links(db,task)
+        changes = {}
+        for key in KEYS:
+            a,b = set(old.get(key,())),set(new.get(key,()))
+            if a != b or (key in old)!=(key in new):
+                changes[key] = dict(added=sorted(b-a),removed=sorted(a-b))
+        result = dict(task=task,old_sha256=core.digest(old),new_sha256=core.digest(new),
+                      changes=changes,up=0,down=0,to_pending=0,to_unmatched=0,
+                      sample_ids=[],excluded_ids=[],applied=False,
+                      warning='Previously filtered inputs were never stored and cannot be recovered. '
+                              'Excluded IDs stay available for manual review. Take a snapshot before applying.')
+        scope,params = ledger.visible(db,task)
+        rows = db.execute("""SELECT id,status,score,reasons,evidence FROM leads
+                             WHERE task=? AND status!='withheld'"""+scope+' ORDER BY id',[task]+params)
+        updates = []
+        for ident,status,score,reasons,raw in rows:
+            evidence = core.decode(raw)
+            points,why = core.score(evidence,cfg,retained=True)
+            if why['exclude'] or why.get('context_exclude'):
+                result['excluded_ids'].append(ident)
+            state = core.initial_status(why) if status in ('pending','unmatched') else status
+            result['up'] += points>score
+            result['down'] += points<score
+            if state!=status:
+                result['to_'+state] += 1
+            encoded = core.dumps(why)
+            if (points,encoded,state)!=(score,reasons,status) and len(result['sample_ids'])<20:
+                result['sample_ids'].append(ident)
+            updates.append((points,encoded,state,ident))
+        result.update(total=len(updates),excluded=len(result['excluded_ids']))
+        plan = core.digest(['rescore',db.store_id,_revision(db,task),result,updates])
+        result['plan_id'] = plan
+        if expected is not None:
+            core.require(expected==plan,'stale_plan')
+            db.executemany('UPDATE leads SET score=?,reasons=?,status=? WHERE id=?',updates)
+            db.execute('UPDATE tasks SET config=? WHERE name=?',(core.dumps(cfg),task))
+            ledger.log(db,task,'rescore',previous=result['old_sha256'],current=result['new_sha256'],
+                       amount=len(updates),receipt=plan)
+            result['applied'] = True
+        db.check_store()
+    return result

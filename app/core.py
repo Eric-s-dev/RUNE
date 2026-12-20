@@ -472,7 +472,7 @@ def _provider_phrases(body, topics, prefixes):
                 break
 
 
-def score(r, cfg):
+def score(r, cfg, *, retained=False):
     body, alias = norm(r['text']), norm(r.get('alias', ''))
     context = norm(r.get('context', ''))
 
@@ -504,9 +504,12 @@ def score(r, cfg):
     points = {"topics": 50 if why['topics'] else 0,
               "context": 30 if why['context'] and not why['topics'] else 0,
               "intent": 50 if why['intent'] else 0}
-    if why["exclude"] or (customer_context and hits("exclude", context)):
+    context_exclude = hits("exclude", context) if customer_context else []
+    if (why["exclude"] or context_exclude) and not retained:
         return "excluded"
-    if not points["topics"] and not points["context"] and not cfg.get("keep_unmatched"):
+    if context_exclude:
+        why['context_exclude'] = context_exclude
+    if not retained and not points["topics"] and not points["context"] and not cfg.get("keep_unmatched"):
         return "off_topic"
     # Only opt-in profiles have these signals. A request earns the intent
     # allowance once, even if both phrase sets match. Keep the actual debit

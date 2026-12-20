@@ -57,6 +57,43 @@ class Follow(unittest.TestCase):
         core.review(db,'t',[3],'approved')
         self.assertEqual(core.get(db,'t',3)['follow']['note'],'call again')
 
+    def test_rescore(self):
+        import assessment, rescore
+        db = self.db
+        core.ingest(db,'t',[lead('extra','private text zebra')],'json','synthetic')
+        assessment.save(db,'t',[dict(id=6,category='customer',reason='budget',expected=0)])
+        follow.save(db,'t',[change(note='next week')])
+        batch = exports.new_batch(db,'t')['batch']
+        old = core.get(db,'t',3)
+        profiles = dict(geo=dict(topics=['zebra'],intent=['private'],exclude=['quote']))
+        plan = rescore.run(db,'t',profiles)
+        self.assertEqual(plan['excluded_ids'],list(range(1,6)))
+        self.assertEqual([plan[k] for k in ('up','down','to_unmatched','to_pending')],[1,5,3,1])
+        self.assertNotIn('private text',core.dumps(plan))
+        self.assertEqual(core.get(db,'t',3),old)
+        core.review(db,'t',[1],'rejected')
+        core.review(db,'t',[1],'pending',expected='rejected')
+        with self.assertRaisesRegex(core.Problem,'stale_plan'):
+            rescore.run(db,'t',profiles,plan['plan_id'])
+        plan = rescore.run(db,'t',profiles)
+        from unittest.mock import patch
+        with patch.object(ledger,'log',side_effect=RuntimeError),self.assertRaises(RuntimeError):
+            rescore.run(db,'t',profiles,plan['plan_id'])
+        self.assertEqual(core.get(db,'t',3),old)
+        rescore.run(db,'t',profiles,plan['plan_id'])
+        new = core.get(db,'t',3)
+        for key in ('score','reasons'):
+            old.pop(key)
+            new.pop(key)
+        self.assertEqual(old,new)
+        self.assertEqual(core.get(db,'t',6)['assessment']['category'],'customer')
+        self.assertEqual(core.get(db,'t',6)['status'],'pending')
+        self.assertEqual(exports.replay(db,'t',batch)['total'],2)
+        self.assertEqual(ledger.events(db,'t')[-1]['previous'],plan['old_sha256'])
+        count = db.total_changes
+        self.assertTrue(rescore.run(db,'t',profiles)['up_to_date'])
+        self.assertEqual(db.total_changes,count)
+
     def test_new_approvals(self):
         db = self.db
         take = lambda **kw: exports.new_batch(db,'t',**kw)
