@@ -116,7 +116,7 @@ def catalog(allow_selection, writable, allow_export=False, allow_export_context=
     if allow_follow:
         tools.append(tool('follow','Use only when the user explicitly identifies each approved record and its outcome. '
                           'Never infer contact or a sale. Never contact anyone. Use expected=follow.version. '
-                          'Atomic batch. Replace note without contact details. Omitting note clears it.',
+                          'Atomic batch. Replace note without contact details. Omit note to keep it. Use an empty string only on explicit request to clear.',
                           items='!outcomes'))
     if allow_assess:
         tools.append(tool('assess', 'Save unverified host agent suggestions only. Never reviews or exports. '

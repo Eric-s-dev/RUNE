@@ -217,7 +217,9 @@ def parser():
     outcome.add_argument('ids',nargs='+',type=int)
     outcome.add_argument('--expected',type=int,nargs='+',required=True,
                          help='One shared version or one per ID in the same order')
-    outcome.add_argument('--note',default='',help='Replacement note without contact data. Default clears it')
+    notes = outcome.add_mutually_exclusive_group()
+    notes.add_argument('--note',help='Replace each note without contact data. Omit to keep existing notes')
+    notes.add_argument('--clear-note',action='store_true',help='Erase each selected follow-up note')
     rev = command('review','Review records atomically. This never contacts anyone')
     rev.add_argument('status',choices=core.STATES)
     rev.add_argument('ids',nargs='+',type=int)
@@ -399,7 +401,8 @@ def execute(db, args):
     if op == 'follow':
         versions = args.expected if len(args.expected)>1 else args.expected*len(args.ids)
         core.require(len(versions)==len(args.ids),'invalid_version')
-        return follow.save(db,t,[dict(id=i,status=args.status,note=args.note,expected=v)
+        note = dict(note='') if args.clear_note else dict(note=args.note) if args.note else {}
+        return follow.save(db,t,[dict(id=i,status=args.status,expected=v,**note)
                                  for i,v in zip(args.ids,versions)])
     if op == 'review':
         return core.review(db,t,args.ids,args.status,args.note,args.expected)

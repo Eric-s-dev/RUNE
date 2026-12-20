@@ -175,7 +175,7 @@ root=$(agy plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for 
 
 `list_items` 用 `source_id` 跨列表查完整编号，忽略大小写，核对原编号和审核状态。`task_info` 的 `follow_counts` 给各状态数量，列表和导出可按 `follow` 筛选。MCP 不建批次，`after_id` 会漏掉晚通过的旧记录。详见[日常跟进](guide.md#follow)。
 
-只有用户明确指定记录和结果才调用 `follow`，不得推断已联系或成交。示例 `{"items":[{"id":3,"status":"contacted","expected":0}]}`。按 `follow.version` 写入，`stale_follow` 后重读。省略 `note` 清空备注，MCP 不返回备注。`--allow-follow` 单独开启，旧授权缺少 `allow_follow` 默认关闭。写入新键后 8924162 插件会警告并退回只读。
+只有用户明确指定记录和结果才调用 `follow`，不得推断已联系或成交。示例 `{"items":[{"id":3,"status":"contacted","expected":0}]}`。按 `follow.version` 写入，`stale_follow` 后重读。省略 `note` 保留各自备注，只在用户明确要求清除时传空字符串，MCP 不返回备注。`--allow-follow` 单独开启，旧授权缺少 `allow_follow` 默认关闭。写入新键后 8924162 插件会警告并退回只读。
 
 **帮我看看哪些是客户。** 在插件根目录由操作者运行 `python3 -I -S -B run.py grant set --allow-assess`，整份替换后重连。独立服务用 `python3 -I -S -B run.py mcp sales --allow-assess`。旧 `plugin-grants.json` 缺少 `allow_assess` 时默认关闭。新版写入此键后，旧版 9f8844c 会警告并退回只读，连建任务也会关闭。插件默认 6 个工具，单开初判后 7 个，全部可选权限开启后 13 个。
 

@@ -324,7 +324,11 @@ class Workflow(unittest.TestCase):
             page = web('?query=xs0&id=1')
             fields = Download(page,'follow',inside_panel=True).hidden
             self.assertEqual(fields['ids'],'1:1')
+            self.assertIn(b'name="clear_note"',page)
             web('follow',dict(fields,status='won',note=''))
+            self.assertIn(b'waiting again',web('?id=1'))
+            web('follow',dict(fields,ids='1:2',status='won',note='',clear_note='yes'))
+            self.assertNotIn(b'waiting again',web('?id=1&follow=won'))
             self.assertEqual(json.loads(web('export?follow=won'))['total'],1)
             if sys.platform=='darwin':
                 p = subprocess.run(['/usr/bin/osascript','-l','JavaScript',str(ROOT/'tests/desk.js')],

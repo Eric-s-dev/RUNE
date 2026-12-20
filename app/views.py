@@ -239,13 +239,13 @@ def follow_form(t,items,fields,*,single=False):
                         f'<span>#{item["id"]} · {h(item.get("source_id",""))}'
                         f' · {h(item["excerpt"][:60])}{outcome(t,item)}</span></label>')
     status = items[0]['follow']['status'] if single else ''
-    note = h(items[0]['follow']['note']) if single else ''
     options = choice(t,'status',core.FOLLOW,status)
     if not single:
         options = options.replace('><option',' required><option value="">—</option><option',1)
     return f"""<form class="outcome" method="post" action="./follow">{fields}
         <h2>{t["follow"]}</h2>{entries}{options}
-        <label>{t["follow_note"]}<input name="note" maxlength="240" value="{note}"></label>
+        <label>{t["follow_note"]}<input name="note" maxlength="240"></label>
+        <label><input type="checkbox" name="clear_note" value="yes">{t["clear_note"]}</label>
         <button>{t["save_follow"]}</button></form>"""
 
 

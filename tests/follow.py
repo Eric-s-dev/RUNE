@@ -135,6 +135,11 @@ class Follow(unittest.TestCase):
         self.assertEqual(item['follow']['version'],1)
         self.assertNotIn('private outcome',str(item))
 
+        s.invoke('follow',dict(items=[dict(id=3,status='won',expected=1)]))
+        self.assertEqual(core.get(self.db,'t',3)['follow']['note'],'private outcome')
+        s.invoke('follow',dict(items=[change(expected=2,note='')]))
+        self.assertEqual(core.get(self.db,'t',3)['follow']['note'],'')
+
     def test_conflicts(self):
         db = self.db
         for bad in (change(4,expected=1),change(expected=1),change(1),change(expected=True)):
@@ -181,6 +186,14 @@ class Commands(unittest.TestCase):
         page = self.call('list','t','--follow','contacted')
         self.assertEqual(page['total'],2)
         self.assertEqual(self.call('show','t','3')['follow']['version'],1)
+
+        for i in ('3','4'):
+            self.call('follow','t','contacted',i,'--expected','1','--note','next '+i)
+        self.call('follow','t','won','3','4','--expected','2')
+        for i in ('3','4'):
+            self.assertEqual(self.call('show','t',i)['follow']['note'],'next '+i)
+        self.call('follow','t','won','3','--expected','3','--clear-note')
+        self.assertEqual(self.call('show','t','3')['follow']['note'],'')
 
     def test_cli_days(self):
         first = self.call('export','t','--new')

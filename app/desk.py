@@ -225,12 +225,16 @@ class Page(BaseHTTPRequestHandler):
                 core.require(not ids and set(data) == {'run'})
                 result = handoff.operate(s.db, s.task, data['run'], 'stop')
             elif self.path == s.prefix+'/follow' and s.writable:
-                core.require(set(data)=={'status','note','queue'})
+                core.require(set(data)-{'clear_note','note'}=={'status','queue'})
+                clear = 'clear_note' in data
+                value = data.get('note','')
+                core.require(not clear or (data['clear_note']=='yes' and not value))
+                note = dict(note=value) if clear or value else {}
                 items = []
                 for value in ids:
                     core.require(re.fullmatch(r'[1-9][0-9]{0,18}:[0-9]{1,19}',value))
                     ident,version = map(int,value.split(':'))
-                    items.append(dict(id=ident,expected=version,status=data['status'],note=data['note']))
+                    items.append(dict(id=ident,expected=version,status=data['status'],**note))
                 queue = review_return(s.db,s.task,data['queue'],[],None)
                 result = follow.save(s.db,s.task,items)
             elif self.path == s.prefix+'/review' and s.writable:

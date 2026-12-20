@@ -39,7 +39,7 @@ def save(db,task,items):
             db.execute("""INSERT INTO followups VALUES(?,?,?,?,?) ON CONFLICT(lead)
                           DO UPDATE SET status=excluded.status,note=excluded.note,
                           version=excluded.version,at=excluded.at""",
-                       (entry['id'],entry['status'],entry.get('note',''),entry['expected']+1,now))
+                       (entry['id'],entry['status'],entry.get('note',prior['note']),entry['expected']+1,now))
             ledger.log(db,task,'follow',lead=entry['id'],previous=prior['status'],current=entry['status'])
         db.check_store()
     return dict(updated=len(items),at=now)

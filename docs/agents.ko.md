@@ -175,7 +175,7 @@ root=$(agy plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for 
 
 `list_items`에서 `source_id`로 대소문자 구분 없이 전체 번호를 모든 목록에서 조회합니다. 원본 번호와 검토 상태를 확인하세요. `task_info`의 `follow_counts`에서 건수를 보고 목록과 내보내기에 `follow` 필터를 사용합니다. MCP는 묶음을 만들지 않습니다. `after_id`는 이전에 등록하고 늦게 승인한 건을 놓칠 수 있습니다. [일일 후속 관리](guide.ko.md#follow)를 참고하세요.
 
-사용자가 항목과 결과를 명시한 경우에만 `follow`를 사용하세요. 연락이나 계약을 추측하지 마세요. 예시 `{"items":[{"id":3,"status":"contacted","expected":0}]}`. `follow.version`을 전달하고 `stale_follow` 발생 시 다시 조회하세요. `note` 생략 시 메모가 삭제됩니다. MCP는 메모를 반환하지 않습니다. `--allow-follow`를 별도로 켜세요. `allow_follow`가 없으면 비활성입니다. 새 키를 기록하면 8924162 플러그인은 경고 후 읽기 전용으로 전환합니다.
+사용자가 항목과 결과를 명시한 경우에만 `follow`를 사용하세요. 연락이나 계약을 추측하지 마세요. 예시 `{"items":[{"id":3,"status":"contacted","expected":0}]}`. `follow.version`을 전달하고 `stale_follow` 발생 시 다시 조회하세요. `note`를 생략하면 개별 메모가 유지됩니다. 명시적인 삭제 요청에만 빈 문자열을 사용하세요. MCP는 메모를 반환하지 않습니다. `--allow-follow`를 별도로 켜세요. `allow_follow`가 없으면 비활성입니다. 새 키를 기록하면 8924162 플러그인은 경고 후 읽기 전용으로 전환합니다.
 
 **고객 후보 찾기.** 운영자가 플러그인 루트에서 `python3 -I -S -B run.py grant set --allow-assess`로 전체 권한을 교체하고 다시 연결합니다. 독립 실행은 `python3 -I -S -B run.py mcp sales --allow-assess`를 사용하세요. 기존 `plugin-grants.json`에 `allow_assess`가 없으면 비활성 상태입니다. 새 키를 저장하면 9f8844c는 경고 후 읽기 전용으로 전환하고 작업 생성도 차단합니다. 플러그인 도구는 기본 6개, 판단 저장만 추가하면 7개, 전부 켜면 13개입니다.
 
