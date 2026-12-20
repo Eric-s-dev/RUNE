@@ -118,6 +118,7 @@ class Page(BaseHTTPRequestHandler):
                 result.pop('unmatched_customers')
                 for item in result['items']:
                     item.pop('assessment')
+                    item.pop('follow',None)
                     for signal in ('promotion','buyer'):
                         item['matches'].pop(signal,None)
 

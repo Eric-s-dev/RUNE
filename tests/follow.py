@@ -1,0 +1,61 @@
+"""Synthetic post-approval workflow. No user storage or external services."""
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'app'))
+import core
+import ledger
+import follow
+import exports
+
+PROFILES = core.decode((ROOT/'profiles.json').read_text(encoding='utf-8'))
+
+
+def lead(ref, text='GEO quote'):
+    return dict(platform='fixture',source_id=ref,text=text)
+
+
+def change(i=3, status='contacted', expected=0, note=''):
+    return dict(id=i,status=status,expected=expected,note=note)
+
+
+class Follow(unittest.TestCase):
+    def setUp(self):
+        self.db = db = core.database(':memory:')
+        self.addCleanup(db.close)
+        core.create(db,'t',core.task_config(PROFILES,'geo'))
+        core.ingest(db,'t',[lead('A00'+str(i)) for i in range(5)],'json','synthetic')
+        core.review(db,'t',[3,4],'approved')
+
+
+    def test_separate_review(self):
+        db = self.db
+        with self.assertRaises(core.Problem):
+            core.review(db,'t',[3],'contacted')
+        before = core.get(db,'t',3)
+        self.assertEqual(before.pop('follow')['status'],'waiting')
+        self.assertEqual(core.details(db,'t')['follow_counts']['waiting'],2)
+        self.assertFalse(ledger.exists(db,'followups'))
+        for note in ('test@example.invalid','010-1234-5678','<b>','x'*241):
+            with self.assertRaises(core.Problem):
+                follow.save(db,'t',[change(note=note)])
+        self.assertFalse(ledger.exists(db,'followups'))
+        follow.save(db,'t',[change(note='call again')])
+        self.assertNotIn('call again',core.dumps(ledger.events(db,'t')))
+        after = core.get(db,'t',3)
+        self.assertEqual(after.pop('follow')['version'],1)
+        self.assertEqual(before,after)
+        self.assertEqual(core.search(db,'t',follow='contacted')['total'],1)
+        self.assertEqual(core.search(db,'t',follow='waiting')['total'],1)
+        self.assertEqual(core.details(db,'t')['follow_counts']['contacted'],1)
+        core.review(db,'t',[3],'pending',expected='approved')
+        self.assertIsNone(core.get(db,'t',3).get('follow'))
+        with self.assertRaises(core.Problem):
+            follow.save(db,'t',[change(expected=1)])
+        core.review(db,'t',[3],'approved')
+        self.assertEqual(core.get(db,'t',3)['follow']['note'],'call again')
+
+if __name__ == '__main__':
+    unittest.main()

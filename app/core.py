@@ -723,6 +723,20 @@ def _unmatched_customers(db, task, scope, params):
                       [task]+params).fetchone()[0]
 
 
+FOLLOW = ('waiting','contacted','interested','won','invalid_lead')
+
+
+def _follow(db,items):
+    approved = {i['id']:i for i in items if i['status']=='approved'}
+    for item in approved.values():
+        item['follow'] = dict(status='waiting',version=0,note='',at=None)
+    if approved and ledger.exists(db,'followups'):
+        slots = ','.join('?' for _ in approved)
+        for row in db.execute(f'SELECT * FROM followups WHERE lead IN ({slots})',list(approved)):
+            entry = dict(row)
+            approved[entry.pop('lead')]['follow'] = entry
+
+
 @consistent_read
 def details(db, task):
     cfg = config(db, task)
@@ -730,7 +744,15 @@ def details(db, task):
     scope,params = ledger.visible(db,task)
     counts.update(dict(db.execute("SELECT status,count(*) FROM leads WHERE task=? AND status!='withheld'"
                                   + scope + " GROUP BY status", [task]+params)))
-    return dict(task=task, config=cfg, counts=counts, total=sum(counts.values()),
+    follow_counts = dict.fromkeys(FOLLOW,0)
+    follow_counts['waiting'] = counts['approved']
+    if counts['approved'] and ledger.exists(db,'followups'):
+        for state,n in db.execute("""SELECT f.status,count(*) FROM leads JOIN followups f ON f.lead=id
+                                  WHERE task=? AND leads.status='approved'"""+scope+" GROUP BY f.status",
+                                  [task]+params):
+            follow_counts['waiting'] -= n
+            follow_counts[state] += n
+    return dict(task=task, config=cfg, counts=counts, follow_counts=follow_counts, total=sum(counts.values()),
                 unmatched_customers=_unmatched_customers(db,task,scope,params))
 
 
@@ -924,6 +946,7 @@ def get(db, task, id):
     require(row, "not_found")
     check_intake_links(db,task,[id])
     item = dict(row)
+    _follow(db,[item])
     item['assessment'] = None
     if ledger.exists(db,'assessments'):
         advice = db.execute('SELECT category, reason, version, at FROM assessments WHERE lead=?',
@@ -964,7 +987,7 @@ def review(db, task, ids, status, note='', expected='pending'):
 
 
 def matching(db, task, *, status='', region='', platform='', query='', alias='', bio='',
-             since='', until='', minimum=0, work_url='', author_ref='', after_id=0):
+             since='', until='', minimum=0, work_url='', author_ref='', after_id=0, follow=''):
     """A single definition of task scope and filters for the desk, MCP and exports."""
     config(db, task)
     require(in_range('minimum', minimum), "invalid_range")
@@ -975,6 +998,14 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
     bind = [task]+params+[minimum]
     conditions.append("id>?")
     bind.append(after_id)
+    require(follow in ('',*FOLLOW),'invalid_filter')
+    if follow:
+        conditions.append("status='approved'")
+        if ledger.exists(db,'followups'):
+            conditions.append("coalesce((SELECT f.status FROM followups f WHERE lead=id),'waiting')=?")
+            bind.append(follow)
+        elif follow!='waiting':
+            conditions.append('0')
     if work_url:
         with validating('work_url', URL_FORMAT):
             link(work_url)
@@ -1015,13 +1046,13 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
 @consistent_read
 def search(db, task, status='', region='', platform='', query='', alias='', bio='',
            since='', until='', order='score', limit=20, offset=0, minimum=0,
-           work_url='', author_ref='', after_id=0, assessment=''):
+           work_url='', author_ref='', after_id=0, assessment='', follow=''):
     require(assessment in ASSESSMENT_FILTERS,'invalid_filter')
     require(in_range('limit', limit) and in_range('offset', offset), "invalid_range")
     require(order in SORTS, "invalid_filter")
     where, bind = matching(db,task,status=status,region=region,platform=platform,query=query,
                            alias=alias,bio=bio,since=since,until=until,minimum=minimum,
-                           work_url=work_url,author_ref=author_ref,after_id=after_id)
+                           work_url=work_url,author_ref=author_ref,after_id=after_id,follow=follow)
     available = ledger.exists(db,'assessments')
     if assessment and available:
         if assessment == 'none':
@@ -1049,6 +1080,7 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
         item["matches"] = {k:v for k,v in decode(item.pop('reasons')).items()
                            if k not in ("points", "intent_ignore") and v}
         page.append(item)
+    _follow(db,page)
     by_id = {item['id']:item for item in page}
     check_intake_links(db,task,list(by_id))
     if available and by_id:
