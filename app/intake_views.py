@@ -13,6 +13,7 @@ TEXT = {
                   'Choose CSV or TSV you may process locally. Contact columns are dropped. Check permission after preview.',
                   '로컬 처리가 허용된 CSV 또는 TSV를 선택하세요. 연락처 열은 제외합니다. 미리보기 후 허가를 확인하세요.'),
     'offset': ('本地时间的 UTC 偏移（选填）','UTC offset for local times (optional)','현지 시각의 UTC 오프셋 (선택)'),
+    'omitted_times': ('时间无效或不完整，以下行不保存时间','Invalid or incomplete times omitted on rows','시각이 잘못되었거나 불완전해 생략한 행'),
     'skipped_times': ('缺少 UTC 偏移，以下行不保存时间','No UTC offset. Times omitted on rows','UTC 오프셋이 없어 시각을 생략한 행'),
     'unnamed_column': ('第 {column} 列有数据却没有标题，请补上标题或移除这一列。',
                        'Column {column} contains data. Add a header or remove the column.',
@@ -266,6 +267,8 @@ def _recognition(t,plan):
         info += line(t['missing_text_rows'].format(n=len(sheet['missing_text_rows'])),sheet['missing_text_rows'])
     info += line(t['dropped'],sheet['dropped'])
     info += line(t['cleaned'].format(n=plan['redacted']),sheet['redacted_rows'])
+    if sheet['omitted_times']:
+        info += line(t['omitted_times'],sheet['omitted_times'])
     if sheet['missing_timezone']:
         info += line(t['skipped_times'],sheet['missing_timezone'])
     permission = t['batch_needed' if sheet.get('statement') else 'per_row']

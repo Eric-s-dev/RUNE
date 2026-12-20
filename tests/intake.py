@@ -34,6 +34,27 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_sheet_flexible_times(self):
+        import leads
+        args = self.db,'sales','web','synthetic'
+        values = ['2026-12-18','2026年12月18日 10:20','10:20:5','--','2026-12-18 10:20:5',
+                  '2026-02-30 00:00','2026/2/3 4:5:6','2026-12-18T10:20:05+08:00','20261218','']
+        raw = ('id,message,time\n'+'\n'.join(f'X{i},GEO,{v}' for i,v in enumerate(values))).encode('utf-8-sig')
+        zoned = leads.Batch(raw,offset='+09:00')
+        plan = zoned.run(*args)
+        self.assertEqual(plan['would_add'],10)
+        self.assertEqual(plan['sheet']['omitted_times'],[1,3,4,6,9])
+        self.assertEqual(zoned.rows[1][1]['published'],'2026-12-18T10:20:00+09:00')
+        self.assertEqual(zoned.rows[4][1]['published'],'2026-12-18T10:20:05+09:00')
+        self.assertEqual(zoned.rows[6][1]['published'],'2026-02-03T04:05:06+09:00')
+        self.assertEqual(zoned.rows[7][1]['published'],values[7])
+        plain = leads.Batch(raw)
+        self.assertEqual(plain.sheet['missing_timezone'],[2,5,7])
+        self.assertNotIn('published',plain.rows[0][1])
+        self.assertNotIn('--',str(plain.rows))
+        with self.assertRaisesRegex(core.Problem,'invalid_time'):
+            self.plan(dict(ONE,published=values[1]))
+
     def test_wrapped_ids_and_precision(self):
         import leads
         args = self.db,'sales','web','synthetic'
@@ -984,8 +1005,9 @@ class Web(unittest.TestCase):
             page = self.request('/intake-preview',form(data),status=400)
             self.assertIn(term,page)
             self.assertNotIn('13800000000',page)
-        for data,expected in [(b'id,message,time\n1,GEO,bad','date'),
-                              (b'id,message\n=bad,GEO','letters')]:
+        page,_ = preview(b'id,message,time\n1,GEO,bad')
+        self.assertIn('incomplete times',page)
+        for data,expected in [(b'id,message\n=bad,GEO','letters'),(b'id,message\n7E+18,GEO','scientific')]:
             page = self.request('/intake-preview',form(data),status=400)
             self.assertIn(expected,page)
         for token in [b'FAKE_NICK',b'13800000000',b'fake_wx000',b'example_wx123']:

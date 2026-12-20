@@ -203,13 +203,44 @@ STATES = {
 PERMISSIONS = {word:state for state,words in STATES.items() for word in words}
 
 
+LOCAL_TIME = re.compile(
+    r'([0-9]{4})([-/.])([0-9]{1,2})\2([0-9]{1,2})[ T]+'
+    r'([0-9]{1,2}):([0-9]{1,2})(?::([0-9]{1,2})(\.[0-9]{1,6})?)?'
+    r'\s*(Z|[+-][0-9]{2}:[0-9]{2})?')
+
+
+def publication(row,n,sheet):
+    value = row.pop('published','').strip()
+    if not value:
+        return
+    value = value.replace('年','-').replace('月','-').replace('日',' ')
+    stamp = LOCAL_TIME.fullmatch(value)
+    if stamp:
+        zone = stamp[9] or sheet['offset']
+        local = (f'{stamp[1]}-{stamp[3]:0>2}-{stamp[4]:0>2}T{stamp[5]:0>2}:'
+                 f'{stamp[6]:0>2}:{stamp[7] or "00":0>2}{stamp[8] or ""}')
+        try:
+            # Validate the calendar even when no time zone was provided.
+            core.instant(local+(zone or 'Z'))
+        except Problem:
+            pass
+        else:
+            if zone:
+                row['published'] = local+zone
+            else:
+                sheet['missing_timezone'].append(n)
+            return
+    # Neither a date alone nor a time of day locates a publication instant.
+    sheet['omitted_times'].append(n)
+
+
 class Batch(intake.Batch):
     def __init__(self,data,fmt=None,mapping=None,*,offset=None,not_permission=()):
         require(offset is None or re.fullmatch(r'[+-](?:0[0-9]|1[0-4]):[0-5][0-9]',offset)
                 and (offset[1:3]!='14' or offset.endswith(':00')),'invalid_offset')
         raw,encoding = decode(data)
         sheet,rows = project(raw,fmt,mapping,not_permission=not_permission)
-        sheet.update(encoding=encoding,offset=offset,missing_timezone=[],permission='per_row')
+        sheet.update(encoding=encoding,offset=offset,missing_timezone=[],omitted_times=[],permission='per_row')
         self.mapping = sheet['mapping']
         if 'permission' not in self.mapping:
             sheet.update(permission='confirmation_required',statement=STATEMENT)
@@ -232,16 +263,10 @@ class Batch(intake.Batch):
                         changed = True
             if changed:
                 sheet['redacted_rows'].append(n)
-            local = re.fullmatch(r'([0-9]{4})([-/])([0-9]{1,2})\2([0-9]{1,2})[ T]'
-                                 r'([0-9]{1,2}:[0-9]{2})(:[0-9]{2})?',row.get('published',''))
-            if local:
-                if not offset:
-                    sheet['missing_timezone'].append(n)
-                    del row['published']
-                else:
-                    row['published'] = (f'{local[1]}-{local[3]:0>2}-{local[4]:0>2}T'
-                                        f'{local[5]:0>5}{local[6] or ":00"}{offset}')
+            publication(row,n,sheet)
 
+        if sheet['omitted_times']:
+            sheet['omitted_time_notice'] = 'Incomplete or invalid timestamps omitted. Use a full date and time.'
         if sheet['missing_timezone']:
             sheet['time_notice'] = 'Local times omitted. Preview with the correct --utc-offset, e.g. +09:00.'
 
