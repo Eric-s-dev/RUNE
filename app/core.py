@@ -136,7 +136,7 @@ def digest(x):
 
 MOBILE = re.compile(r'1[3-9][0-9]{9}|01[0-9]{8,9}')
 BUSINESS_ID = re.compile(
-    r'(?:(?<![a-z])(?:order|budget|contract|project)\b|编号|合同号|项目号|预算|프로젝트번호|계약번호|예산)'
+    r'(?:(?<![a-z])(?:(?:order|budget|contract|project|model)\b|sku(?![a-z]))|编号|合同号?|型号|项目号|预算|프로젝트번호|계약번호|예산)'
     r'\s*(?:no\.?|number|编号|id)?\s*[:#]?\s*[a-z]{0,12}-?([0-9]{10,32})(?!\d)')
 INTERVAL = re.compile(r'(?<![\d.+-])([0-9]{4,9})\s*[-~–—至]\s*([0-9]{4,9})(?![\d-])')
 

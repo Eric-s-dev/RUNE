@@ -34,6 +34,21 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_contract_sku_and_model_identifiers(self):
+        import assessment
+        import leads
+        for value in ['合同 NO.20261219007','SKU12345678901','型号 A1234567890','合同 No. HT20261219007',
+                      'sku: AB-12345678901','型号：XYZ-12345678901','ＳＫＵ１２３４５６７８９０１']:
+            with self.subTest(value=value):
+                self.assertEqual(leads.redact(value),value)
+                self.assertEqual(leads.redact(value+' 电话 13800000000'),value+' '+leads.MARK)
+                self.assertFalse(core.possible_number(core.mask_business(core.norm(value))))
+                assessment._validate(dict(id=1,category='customer',reason=value,expected=0))
+        for value in ['SKU13800000000','型号 01000000000','合同 NO.13800000000','合同 电话 13800000000']:
+            self.assertIn(leads.MARK,leads.redact(value))
+            with self.assertRaises(core.Problem):
+                assessment._validate(dict(id=1,category='customer',reason=value,expected=0))
+
     def test_chat_account_markers(self):
         import assessment
         import leads
