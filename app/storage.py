@@ -122,6 +122,8 @@ def snapshot(source, destination):
             original.execute("SELECT count(*) FROM sqlite_master").fetchone()
             original.backup(saved, pages=128, progress=progress, sleep=0.05)
             freeze_copy(saved)
+            import adkey
+            adkey.backup(saved,source,destination)
             require(saved.execute('PRAGMA quick_check').fetchall() == [('ok',)]
                     and saved.execute('PRAGMA foreign_key_check').fetchone() is None,
                     'snapshot_check_failed')

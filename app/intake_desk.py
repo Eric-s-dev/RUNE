@@ -147,7 +147,7 @@ class Session:
                 mapping,excluded = sheet_choices(fields,mapping)
                 mode = fields.get('mode','own_ad')
                 require(mode in ('own_ad','keywords'),'invalid_mapping')
-                batch = leads.Batch(data,mapping=mapping,offset=fields['offset'] or None,
+                batch = leads.Batch(data,mapping=mapping,db=self.db,offset=fields['offset'] or None,
                                     not_permission=excluded,owned=mode=='own_ad')
             else:
                 if isinstance(payload,bytes):

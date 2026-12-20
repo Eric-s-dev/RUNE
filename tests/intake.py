@@ -482,7 +482,7 @@ class Intake(unittest.TestCase):
             names = header.split(',')
             self.assertEqual(leads.columns(names),dict(zip(
                 ['source_id','text','context','region','language','published','permission'],names)))
-        for names in [['id','message','text'],['id','body'],['other','留言'],['id','text','text']]:
+        for names in [['id','message','text'],['other','留言'],['id','text','text']]:
             with self.assertRaises(core.Problem) as err:
                 leads.columns(names)
             self.assertEqual(err.exception.details['headers'],names)

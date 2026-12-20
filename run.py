@@ -348,7 +348,7 @@ def execute(db, args):
             import leads
             core.require(args.kind=='form' and not args.confirm_updates,'form_only')
             core.require(Path(args.file).suffix.lower() not in ('.xls','.xlsx','.html','.htm'),'save_csv_utf8')
-            batch = leads.Batch(read_bytes(args.file),args.format,mapping,offset=args.utc_offset,
+            batch = leads.Batch(read_bytes(args.file),args.format,mapping,db=db,offset=args.utc_offset,
                                 not_permission=args.not_permission,owned=not args.keywords)
             return batch.run(db,t,args.source,args.basis,expected=args.apply,
                              confirm_batch=args.confirm_batch,confirm_holds=args.confirm_holds)

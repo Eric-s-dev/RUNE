@@ -6,6 +6,7 @@ import re
 import unicodedata
 
 import core
+import adkey
 import intake
 from core import Problem, require
 
@@ -36,7 +37,7 @@ def decode(data):
         scores = {}
         for raw in candidates:
             header = re.split(r'[,\t]',raw.split('\n',1)[0])
-            scores[raw] = sum(key(n) in HEADER_KEYS for n in header)
+            scores[raw] = sum(alias(n) in HEADER_KEYS for n in header)
         require(len(set(scores.values()))>1,'save_csv_utf8')
         raw = max(scores,key=scores.get)
     else:
@@ -48,13 +49,33 @@ def key(name):
     return re.sub(r'[\W_]+','',core.norm(name))
 
 
+def alias(name):
+    return key(re.sub(r'\([^()]*\)','',unicodedata.normalize('NFKC',name)))
+
+
+IDENTITIES = ('小红书号 用户小红书id 小红书id 用户id 抖音号 openid userid uid',
+              '手机号 手机号码 联系电话 电话号码 电话 手机 客户手机号 phone mobile telephone 휴대폰 전화번호',
+              '微信号 微信 微信id wechat wechatid weixin 위챗')
+IDENTITY = {key(n):i for i,group in enumerate(IDENTITIES) for n in group.split()}
+RESERVED = re.compile(r'小红书id|创意id|计划id|标注客服|链接|url|客服姓名|广告主id|^客服$')
+FLAGS = {'是否开口','是否留资','是否自动识别'}
+
+
+def private(name):
+    return (PRIVATE.search(key(name)) or RESERVED.search(key(name)) or alias(name) in IDENTITY)
+
+
 ALIASES = {
-    'source_id':'id source_id submission_ref lead_id lead_no reference 编号 线索编号 线索id 表单id 提交编号 리드id 리드번호 문의번호 제출번호 번호',
-    'text':'text message comment inquiry service_request 留言 留言内容 咨询内容 需求描述 正文 문의 문의내용 메시지 요청내용 내용',
+    'source_id':'id source_id submission_ref lead_id lead_no reference 编号 线索编号 线索id 线索号 客资id 客资编号 表单编号 咨询id 留资id 商机id 表单id 提交编号 리드id 리드번호 문의번호 제출번호 번호',
+    'text':'text message comment inquiry service_request 留言 留言内容 用户留言 客户留言 咨询留言 留言信息 用户需求 表单留言 线索内容 咨询内容 需求描述 正文 문의 문의내용 메시지 요청내용 내용',
     'context':'context source_note campaign note 上下文 来源笔记 笔记标题 来源 广告名称 출처 맥락 캠페인 광고명',
+    'campaign':'广告计划 广告计划名称 计划名称 推广计划 推广计划名称 广告组名称 campaign_name',
+    'creative':'创意名称 广告创意 创意标题',
+    'remark':'备注 客服备注 线索备注',
+    'tag':'线索标签 客户标签',
     'region':'region area city province country 地区 区域 国家 省份 城市 지역 국가 도시',
     'language':'language lang locale 语言 语种 언어',
-    'published':'published created_at create_time submitted_at timestamp date time 创建时间 提交时间 发布时间 时间 留资时间 생성시간 생성일시 제출시간 등록일시 작성일시',
+    'published':'published created_at create_time submitted_at timestamp date time 创建时间 线索创建时间 线索生成时间 获取时间 线索时间 表单提交时间 线索提交时间 转化时间 留资日期 提交时间 发布时间 时间 留资时间 생성시간 생성일시 제출시간 등록일시 작성일시',
     'permission':('permission consent consent_status processing_permission authorization contact_consent '
                   'consent_to_contact contact_permission opt_in agreed agree marketing_consent '
                   '授权状态 处理许可状态 是否授权 许可 处理许可 授权 是否同意 同意 处理授权 是否同意联系 同意联系 '
@@ -96,7 +117,7 @@ PERMISSION_HINT = re.compile(
 
 
 def permission_candidate(name):
-    return key(name) in KEYS['permission'] or bool(PERMISSION_HINT.search(key(name)))
+    return alias(name) in KEYS['permission'] or bool(PERMISSION_HINT.search(key(name)))
 
 
 def columns(names, mapping=None, *, not_permission=(), refusals=()):
@@ -106,10 +127,10 @@ def columns(names, mapping=None, *, not_permission=(), refusals=()):
     if reverse:
         raise Problem('reverse_permission',columns=reverse)
     possible = [n for n in names if permission_candidate(n)]
-    known = [n for n in possible if key(n) in KEYS['permission']]
+    known = [n for n in possible if alias(n) in KEYS['permission']]
     def fail(code,fields):
         raise Problem(code,headers=names,fields=fields,permission_candidates=possible,
-                      no_matches=not any(key(n) in HEADER_KEYS for n in names))
+                      no_matches=not any(alias(n) in HEADER_KEYS for n in names))
     if len(set(names))!=len(names):
         fail('duplicate_headers',[])
     result = {} if mapping is None else mapping
@@ -122,13 +143,19 @@ def columns(names, mapping=None, *, not_permission=(), refusals=()):
     for field,aliases in KEYS.items():
         if field in result:
             continue
-        candidates = [n for n in names if key(n) in aliases and not (field=='permission' and n in excluded)]
+        candidates = [n for n in names if alias(n) in aliases and not (field=='permission' and n in excluded)]
         if len(candidates)==1:
             result[field] = candidates[0]
-        elif candidates or field in ('source_id','text'):
+        elif candidates:
             unresolved.append(field)
+    identities = sorted((n for n in names if alias(n) in IDENTITY),key=lambda n:IDENTITY[alias(n)])
+    if 'source_id' not in result and 'source_id' not in unresolved:
+        if not (identities and 'published' in result):
+            unresolved.append('source_id')
+            if 'text' not in result and 'text' not in unresolved:
+                unresolved.append('text')
     # Only discarded columns need this fallback. A message may itself be a refusal.
-    possible.extend(n for n in names if n in refusals and n not in result.values() and n not in possible)
+    possible.extend(n for n in names if n in refusals and alias(n) not in FLAGS and n not in result.values() and n not in possible)
     if (not excluded<=set(possible) or excluded.intersection(result.values())
             or (known and set(known)<=excluded)):
         fail('permission_column',['permission'])
@@ -146,12 +173,12 @@ def columns(names, mapping=None, *, not_permission=(), refusals=()):
         # permission parser can consume it, never an evidence field.
         if field=='permission' and permission_candidate(name):
             continue
-        if PRIVATE.search(key(name)):
+        if private(name):
             fail('private_column',[field])
     return result
 
 
-def project(raw, fmt, mapping, *, not_permission=()):
+def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None, unsafe=()):
     if fmt is None:
         first = next((line for line in io.StringIO(raw) if line.strip()),'')
         fmt = 'tsv' if '\t' in first else 'csv'
@@ -202,13 +229,54 @@ def project(raw, fmt, mapping, *, not_permission=()):
     meta = dict(format=fmt,mapping=resolved,dropped=[n for n in named if n not in resolved.values()],
                 empty_columns=[i+1 for i in unnamed],blank_rows=blanks,row_numbers=numbers,
                 not_permission=[n for n in names if n in not_permission])
+    identity = sorted([n for n in named if alias(n) in IDENTITY],key=lambda n:IDENTITY[alias(n)])
+    if 'source_id' not in resolved:
+        meta['identity'] = identity
     flags = [n for n in meta['dropped'] if n in boolean and n in populated and not permission_candidate(n)]
     if flags:
         meta.update(boolean_columns=flags,
                     boolean_notice='Ignored yes/no columns. Check that they are unrelated to permission.')
     # Re-read the bounded input so that no discarded cells are cached.
     stream.seek(start)
-    rows = [{field:cells[i] for field,i in indexes.items()} for cells in core.csv_records(stream,fmt) if any(c.strip() for c in cells)]
+    rows = []
+    if original is not None:
+        original.append(names)
+    for line,cells in enumerate(core.csv_records(stream,fmt),1):
+        if not any(c.strip() for c in cells):
+            continue
+        cells.extend(['']*(len(names)-len(cells)))
+        if original is not None:
+            original.append(cells)
+        row = {field:cells[i] for field,i in indexes.items()}
+        if secret:
+            row['_seal'] = adkey.digest(secret,'row',sorted(zip(names,cells)))
+        if 'source_id' not in row:
+            require(secret,'ad_key_required')
+            for name in identity:
+                value = cells[names.index(name)].strip().lstrip("'").strip()
+                if value:
+                    group = IDENTITY[alias(name)]
+                    if group==1:
+                        value = re.sub(r'[ ()-]','',value)
+                    stamp = canonical_time(row['published'])
+                    row['source_id'] = 'ad-'+adkey.digest(secret,'identity',group,value,stamp)[:24]
+                    if not stamp:
+                        row['_error'] = 'missing_creation_time'
+                    break
+            else:
+                row['_error'] = 'missing_identity'
+        if any((line+leading+1,i+1) in unsafe for i,n in enumerate(names)
+               if n==resolved.get('source_id') or n in identity):
+            row['_error'] = 'scientific_reference'
+        # A known personal value repeated in a note must not become evidence.
+        sensitive = [v.strip() for n,v in zip(names,cells) if private(n) and v.strip() and n!=resolved.get('permission')]
+        for field in ('text','context','region','language','campaign','creative','remark','tag'):
+            if row.get(field):
+                for value in sensitive:
+                    if len(value)>1 and value in row[field]:
+                        row[field] = row[field].replace(value,MARK)
+                        row['_masked'] = True
+        rows.append(row)
     return meta,rows
 
 
@@ -252,6 +320,15 @@ LOCAL_TIME = re.compile(
     r'\s*(Z|[+-][0-9]{2}:[0-9]{2})?')
 
 
+def canonical_time(value):
+    raw = value.strip().replace('年','-').replace('月','-').replace('日',' ')
+    stamp = LOCAL_TIME.fullmatch(raw)
+    if not stamp:
+        return raw
+    return (f'{stamp[1]}-{stamp[3]:0>2}-{stamp[4]:0>2}T{stamp[5]:0>2}:'
+            f'{stamp[6]:0>2}:{stamp[7] or "00":0>2}{(stamp[8] or "").rstrip("0").rstrip(".")}{stamp[9] or ""}')
+
+
 def publication(row,n,sheet):
     value = row.pop('published','').strip()
     if not value:
@@ -278,11 +355,14 @@ def publication(row,n,sheet):
 
 
 class Batch(intake.Batch):
-    def __init__(self,data,fmt=None,mapping=None,*,offset=None,not_permission=(),owned=True):
+    def __init__(self,data,fmt=None,mapping=None,*,offset=None,not_permission=(),owned=True,db=None,original=None,create_key=True):
         require(offset is None or re.fullmatch(r'[+-](?:0[0-9]|1[0-4]):[0-5][0-9]',offset)
                 and (offset[1:3]!='14' or offset.endswith(':00')),'invalid_offset')
         raw,encoding = decode(data)
-        sheet,rows = project(raw,fmt,mapping,not_permission=not_permission)
+        secret = adkey.get(db,create=create_key) if db is not None else None
+        self.key_check = adkey.checksum(secret) if secret else None
+        sheet,rows = project(raw,fmt,mapping,not_permission=not_permission,secret=secret,original=original)
+        self.extras = {}
         sheet.update(encoding=encoding,offset=offset,missing_timezone=[],omitted_times=[],permission='per_row')
         self.owned = owned
         sheet['mode'] = 'own_ad' if owned else 'keywords'
@@ -300,8 +380,8 @@ class Batch(intake.Batch):
         sheet['missing_text_rows'] = [n for n,(state,r) in zip(self.numbers,self.rows)
                                       if state=='missing_text' or (state=='allowed' and 'text' in r and not r['text'])]
         for n,(_,row) in zip(self.numbers,self.rows):
-            changed = False
-            for field in ('text','context','region','language'):
+            changed = row.pop('_masked',False)
+            for field in ('text','context','region','language','campaign','creative','remark','tag'):
                 if row.get(field):
                     value = redact(row[field])
                     if value!=row[field]:
@@ -309,6 +389,15 @@ class Batch(intake.Batch):
                         changed = True
             if changed:
                 sheet['redacted_rows'].append(n)
+            extra = {}
+            for field in ('_seal','campaign','creative'):
+                value = row.pop(field,'')
+                if value:
+                    extra[field] = value
+            notes = [row.pop(k,'') for k in ('remark','tag')]
+            if 'text' not in self.mapping and any(notes):
+                extra['staff_note'] = '\n'.join(filter(None,notes))
+            self.extras[n] = extra
             publication(row,n,sheet)
 
         if sheet['omitted_times']:
@@ -317,6 +406,8 @@ class Batch(intake.Batch):
             sheet['time_notice'] = 'Local times omitted. Preview with the correct --utc-offset, e.g. +09:00.'
 
     def _convert(self,row):
+        if '_error' in row:
+            raise Problem(row['_error'],field='identity',expected='Check identity and creation time. Export identifiers as text.')
         with core.validating('permission','allowed, declined, withdrawn or unknown'):
             state = PERMISSIONS.get(core.norm(row.get('permission','allowed')))
             require(state,'invalid_permission')

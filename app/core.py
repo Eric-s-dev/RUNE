@@ -307,7 +307,10 @@ VISIBLE_FIELDS = frozenset(('own_ad','no_message','staff_note','campaign','conte
 
 def review_evidence(record):
     """Project the same evidence for a local detail, MCP and the export checksum."""
-    return {key:value for key,value in record.items() if key in VISIBLE_FIELDS}
+    visible = {key:value for key,value in record.items() if key in VISIBLE_FIELDS}
+    if record.get('creative'):
+        visible['context'] = '\n'.join(filter(None,[record.get('context'),record['creative']]))
+    return visible
 
 
 def input_lines(obj):
@@ -513,7 +516,7 @@ def _provider_phrases(body, topics, prefixes):
 
 
 def score(r, cfg, *, retained=False, known_context=()):
-    body, alias = norm(r['text']), norm(r.get('alias', ''))
+    body, alias = norm(r['text'] or r.get('staff_note','')), norm(r.get('alias', ''))
     context = norm(r.get('context', ''))
 
     def hits(key, text, limits=()):

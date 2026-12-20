@@ -364,6 +364,11 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                 if batch.sheet:
                     # Already projected and checked above. The strict number gate
                     # would reject preserved business identifiers such as PO numbers.
+                    for field,value in batch.extras[n].items():
+                        if field!='_seal':
+                            with core.validating(field,'plain text up to 1024 characters'):
+                                selection.excerpt(core.input_lines({'context':value})['context'],1024,check_digits=False)
+                    record.update(batch.extras[n])
                     if batch.sheet['mode']=='own_ad':
                         record['own_ad'] = True
                         if not record['text']:
@@ -431,6 +436,9 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         # after BEGIN IMMEDIATE and plan evaluation, before any DDL or mutation.
         if before_write is not None:
             before_write()
+        if batch.sheet and batch.key_check:
+            import adkey
+            adkey.bind(db,batch.key_check)
         if not initialized:
             _create_tables(db)
         _apply(db, task, source, basis, prepared, affected, pending, summary)

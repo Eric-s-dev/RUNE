@@ -12,6 +12,10 @@ from views import MARK, h, hidden, href, page
 TEXT = {
     'column_matches': ('列的对应关系','Column matches','열 연결'),
     'lead_source_id': ('编号','Lead ID','번호'),
+    'lead_campaign': ('广告计划','Campaign','광고 캠페인'),
+    'lead_creative': ('创意名称','Creative','광고 소재'),
+    'lead_remark': ('客服备注','Staff note','상담원 메모'),
+    'lead_tag': ('线索标签','Lead tag','리드 태그'),
     'lead_text': ('留言','Message','문의 내용'),
     'lead_context': ('上下文','Context','맥락'),
     'lead_region': ('地区','Region','지역'),
@@ -368,7 +372,7 @@ def _pick_headers(t,details,csrf,back):
     possible = details['permission_candidates']
     fields = details['fields']
     available = [name for name in details['headers']
-                 if name not in possible and not leads.PRIVATE.search(leads.key(name))]
+                 if name not in possible and not leads.private(name)]
     choices = ''.join(f'<option value="{h(n)}">{h(n)}</option>' for n in available)
     controls = ''
     for name,field in MAP_FIELDS.items():
@@ -383,7 +387,7 @@ def _pick_headers(t,details,csrf,back):
                 controls += f'<p>{t["per_row"]} · {title}</p>'
                 continue
             use = ''
-            if leads.permission_candidate(header) or not leads.PRIVATE.search(leads.key(header)):
+            if leads.permission_candidate(header) or not leads.private(header):
                 use = f'<option value="use:{title}">{t["use_permission"]}</option>'
             controls += (f'<label>{t["lead_permission"]} · <bdi>{title}</bdi><select name="decision{i}" required>'
                          f'<option value="">{t["pick_permission"]}</option>'
