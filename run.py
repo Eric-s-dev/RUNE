@@ -25,6 +25,7 @@ import storage
 import exports
 import follow
 import rescore
+import performance
 import industry
 import notice
 import permissions
@@ -119,6 +120,12 @@ def parser():
     preview = command('preview','Print host configuration, read-only by default. No installation')
     preview.add_argument('host',choices=hosts.HOSTS)
     preview.add_argument('--name',default='local_review')
+    report = command('summary','Compare current form outcomes by source and campaign')
+    report.add_argument('--group-by',choices=('source','campaign'),default='campaign')
+    report.add_argument('--since',default='',help='Creation time inclusive, fallback to intake time')
+    report.add_argument('--until',default='',help='Exclusive end')
+    report.add_argument('--format',choices=('json','csv'),default='json')
+    report.add_argument('--output',type=Path,help='New file in an existing private folder')
     command('info','Show rules and review counts')
     refresh = command('rescore','Preview new industry terms. Take a snapshot before applying')
     replacement = refresh.add_mutually_exclusive_group()
@@ -331,6 +338,14 @@ def execute(db, args):
     if op == 'purge':
         mode = 'id' if args.id is not None else 'expired' if args.expired else 'withdrawn'
         return lifecycle.purge(db,t,mode,ident=args.id,expected=args.apply,confirm=args.confirm_erase)
+    if op == 'summary':
+        report = performance.summary(db,t,group_by=args.group_by,since=args.since,until=args.until)
+        data = performance.csv_bytes(report) if args.format=='csv' else exports.json_bytes(report)
+        if args.output is None:
+            sys.stdout.buffer.write(data)
+            return
+        storage.save_export(args.output,args.format,data)
+        return dict(groups=report['groups'],total=report['total'])
     if op == 'info':
         return rescore.info(db,t)
     if op == 'rescore':
@@ -488,7 +503,7 @@ def task_connection(args):
     """Only create may bootstrap a store. Default agent and desk sessions are read-only."""
     if args.action == 'create':
         return core.database(storage.database_path(args.state))
-    readonly = args.action in ('info', 'tasks', 'list', 'show', 'selection-log', 'export', 'audit')
+    readonly = args.action in ('summary', 'info', 'tasks', 'list', 'show', 'selection-log', 'export', 'audit')
     if args.action in ('export','batches'):
         readonly = not getattr(args,'new',False)
     if args.action == 'import':

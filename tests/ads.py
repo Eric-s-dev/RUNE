@@ -25,6 +25,27 @@ class Ads(unittest.TestCase):
                   confirm_holds=bool(plan['new_holds']))
         return plan
 
+    def test_sources(self):
+        import follow
+        import mcp
+        import performance
+        self.apply(leads.Batch('id,text,广告计划\na,hi,ABC\nb,hi,ABC\nc,hi,'.encode('utf-8-sig')))
+        core.review(self.db,'sales',[1,3],'approved')
+        follow.save(self.db,'sales',[dict(id=1,status='won',expected=0)])
+        args = self.db,'sales'
+        report = performance.summary(*args)
+        self.assertEqual(report['total'],3)
+        self.assertEqual(report['items'][0]['campaign'],'未记录')
+        row = report['items'][1]
+        self.assertEqual((row['source'],row['pending'],row['approved'],row['won']),('ads',1,1,1))
+        self.assertEqual((row['approval_rate'],row['win_rate'],row['small_sample']),(.5,.5,True))
+        self.assertIn('ABC',performance.csv_bytes(report).decode())
+        self.assertEqual(performance.summary(*args,group_by='source')['items'][0]['approved'],2)
+        self.assertEqual(performance.summary(*args,until='2000-01-01T00:00:00Z')['total'],0)
+        self.assertEqual(mcp.Server(*args).invoke('task_info',dict(summary=True)),report)
+        core.review(*args,[1],'rejected',expected='approved')
+        self.assertEqual(performance.summary(*args)['items'][1]['won'],0)
+
     def test_owned(self):
         data = 'id,text\na,多少钱\nb,\nc,欢迎咨询\nd,招聘\ne,你好'.encode('utf-8-sig')
         plan = self.apply(leads.Batch(data))
