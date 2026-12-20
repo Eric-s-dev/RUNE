@@ -3,8 +3,14 @@ import re
 
 import assessment
 import core
-import rescore
 from core import require
+
+KEYS = ('topics','intent','exclude','intent_ignore','buyer','promotion','promotion_prefix')
+
+
+def profile(config):
+    return {k:config[k] for k in KEYS if k in config}
+
 
 GENERIC = {'服务','公司','业务','产品','service','services','company','business','product','업체','회사','서비스','제품'}
 SCRIPTS = {'zh':'[一-鿿]', 'en':'[a-z]', 'ko':'[가-힣]'}
@@ -25,14 +31,14 @@ def configure(profiles, options, source=None):
     fields = {k:v for k,v in options.items() if k not in ('business','discard_unmatched')}
     if source is not None:
         require(not fields and source['business']==business,'business_mismatch')
-        fields = rescore.profile(source)
+        fields = profile(source)
         common = False
     elif business in ('geo','logistics'):
         require(not fields,'reserved_business')
         return core.task_config(profiles,business,discard_unmatched=discard)
     else:
         common = fields.pop('use_common',True)
-        require(type(common) is bool and fields.keys() <= set(rescore.KEYS),'invalid_profile')
+        require(type(common) is bool and fields.keys() <= set(KEYS),'invalid_profile')
         require(fields.get('topics'),'topics_required')
     checked(business,40)
     terms = dict(intent=[],exclude=[])

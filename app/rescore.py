@@ -6,11 +6,7 @@ import shlex
 import core
 import ledger
 
-KEYS = ('topics','intent','exclude','intent_ignore','buyer','promotion','promotion_prefix')
-
-
-def profile(config):
-    return {k:config[k] for k in KEYS if k in config}
+from industry import configure, profile, KEYS
 
 
 def info(db,task):
@@ -50,13 +46,16 @@ def _revision(db,task):
     return revision.hexdigest()
 
 
-def run(db,task,profiles,expected=None):
+def run(db,task,profiles,expected=None,*,from_task=None):
     core.require(not db.in_transaction,'transaction_in_progress')
     with db:
         db.execute('BEGIN' if expected is None else 'BEGIN IMMEDIATE')
         cfg = core.config(db,task)
         old = profile(cfg)
-        new = profile(core.task_config(profiles,cfg['business']))
+        if from_task is None:
+            new = profile(core.task_config(profiles,cfg['business']))
+        else:
+            new = profile(configure(profiles,dict(business=cfg['business']),core.config(db,from_task)))
         if old == new:
             core.require(expected is None,'stale_plan')
             return dict(task=task,up_to_date=True,applied=False)

@@ -25,6 +25,7 @@ import storage
 import exports
 import follow
 import rescore
+import industry
 import notice
 import permissions
 
@@ -98,6 +99,15 @@ def parser():
     leads.add_argument('--source',default='ads',help='Use a stable distinct name per ad account')
     leads.add_argument('--basis',help='Permission reference without personal information')
     leads.add_argument('--business',choices=('geo','logistics'),help='Required for a new task')
+    trial = command('profile','Try synthetic samples or confirm an empty task with --apply PLAN_ID')
+    trial.add_argument('business')
+    trial.add_argument('--from-task')
+    trial.add_argument('--no-common',dest='use_common',action='store_false',default=None)
+    trial.add_argument('--discard-unmatched',action='store_true')
+    for key in industry.KEYS:
+        trial.add_argument('--'+('topic' if key=='topics' else key.replace('_','-')),dest=key,action='append')
+    trial.add_argument('--sample',action='append')
+    trial.add_argument('--apply',metavar='PLAN_ID')
     c = command('create','Freeze a new task from a business profile')
     c.add_argument('business')
     c.add_argument('--discard-unmatched',action='store_true',help='Drop off-topic input instead of saving it for separate review')
@@ -111,7 +121,9 @@ def parser():
     preview.add_argument('--name',default='local_review')
     command('info','Show rules and review counts')
     refresh = command('rescore','Preview new industry terms. Take a snapshot before applying')
-    refresh.add_argument('--profiles',default=str(ROOT/'profiles.json'))
+    replacement = refresh.add_mutually_exclusive_group()
+    replacement.add_argument('--profiles',default=str(ROOT/'profiles.json'))
+    replacement.add_argument('--from-task',help='Copy industry terms only from a task in the same business')
     refresh.add_argument('--apply',metavar='PLAN_ID')
     audit = command('audit','Page through local operation receipts without excerpts or notes')
     audit.add_argument('--after',type=int,default=0)
@@ -301,7 +313,7 @@ def execute(db, args):
     if op == 'info':
         return rescore.info(db,t)
     if op == 'rescore':
-        return rescore.run(db,t,core.decode(read(args.profiles)),args.apply)
+        return rescore.run(db,t,core.decode(read(args.profiles)),args.apply,from_task=args.from_task)
     if op == 'import':
         fmt = args.format or ('csv' if args.file.lower().endswith('.csv') else 'json')
         items = core.parse(read(args.file), fmt,ignore_extra_columns=args.ignore_extra_columns)
@@ -456,6 +468,26 @@ def task_connection(args):
     return storage.open_existing(args.state, readonly=readonly)
 
 
+def profile_command(args):
+    from contextlib import closing
+    task = core.tag(args.task)
+    options = {k:v for k,v in vars(args).items()
+               if k in (*industry.KEYS,'business','discard_unmatched','use_common') and v is not None}
+    source = None
+    if args.from_task is not None:
+        with closing(storage.open_existing(args.state,readonly=True)) as db:
+            source = core.config(db,args.from_task)
+    cfg = industry.configure(core.decode(read(ROOT/'profiles.json')),options,source)
+    if args.apply is None:
+        return industry.preview(cfg,args.sample)
+    core.require(args.apply==core.digest(cfg),'plan_changed')
+    if args.sample:
+        industry.preview(cfg,args.sample)
+    with closing(core.database(storage.database_path(args.state))) as db:
+        ledger.bind(db,args.operator,'cli')
+        return core.create(db,task,cfg)
+
+
 def ask_industry():
     aliases = dict.fromkeys(('物流','国际物流','국제 물류','물류','logistics','shipping','freight'),'logistics')
     aliases.update(dict.fromkeys(('geo','生成式引擎优化','ai 搜索','ai搜索','ai search','ai 검색','ai검색','생성형 엔진 최적화'),'geo'))
@@ -542,6 +574,8 @@ def main():
     if args.action=='leads' and args.state is None:
         args.state = 'user'
     args.state = permissions.user_state() if args.state == 'user' else args.state or ROOT/'.state'
+    if args.action=='profile':
+        return profile_command(args)
     if args.action=='leads':
         return lead_desk(args)
     if args.action in ('mcp','preview'):

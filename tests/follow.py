@@ -267,6 +267,23 @@ class Commands(unittest.TestCase):
         self.call('follow','t','won','3','--expected','3','--clear-note')
         self.assertEqual(self.call('show','t','3')['follow']['note'],'')
 
+    def test_profile_cli(self):
+        def create(name,topic):
+            args = ('profile',name,'expo','--topic',topic)
+            plan = self.call(*args,'--sample','展会搭建预算')
+            self.assertNotIn(name,self.call('tasks'))
+            self.call(*args,'--no-common','--apply',plan['plan_id'],error=True)
+            self.assertEqual(self.call(*args,'--apply',plan['plan_id'])['total'],0)
+        create('original','展会搭建')
+        create('updated','展位设计')
+        args = ('rescore','original','--from-task','updated')
+        plan = self.call(*args)
+        self.assertEqual(plan['changes']['topics']['added'],['展位设计'])
+        self.assertEqual(self.call('info','original')['config']['topics'],['展会搭建'])
+        self.call(*args,'--apply',plan['plan_id'])
+        self.assertTrue(self.call(*args)['up_to_date'])
+        self.call('rescore','original','--from-task','t',error=True)
+
     def test_cli_days(self):
         import shlex
         path = Path(self.cli[-1])/'custom.json'
