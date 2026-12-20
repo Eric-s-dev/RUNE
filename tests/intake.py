@@ -1275,6 +1275,11 @@ class Web(unittest.TestCase):
                 for term in ['园林绿化','草坪养护','绿植租摆','苗木销售']:
                     self.assertIn('>'+term+'</span>',split)
                 self.assertIn('Pending · Score 100',split)
+                excerpts = self.request('/profile-preview',dict(draft,samples='展会搭建 & "yes"'+('哈'*300)))
+                row = excerpts.split('<p>#1')[1].split('</p>')[0]
+                self.assertIn('展会搭建 &amp; &quot;yes&quot;',row)
+                self.assertIn('…',row)
+                self.assertNotIn('哈'*240,row)
                 preview = self.request('/profile-preview',draft)
                 self.assertIn('100',preview)
                 self.assertIn('we provide',preview)

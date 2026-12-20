@@ -49,6 +49,8 @@ def parse(profiles,data):
     samples = [v.strip() for v in data.get('samples','').splitlines() if v.strip()]
     report = industry.preview(cfg,samples,removed)
     report['topics'] = cfg['topics']
+    for item,text in zip(report['items'],samples):
+        item['excerpt'] = text[:240]+('…' if len(text)>240 else '')
     return cfg,report
 
 
@@ -82,7 +84,7 @@ def render(task,ui,token,data=None,report=None,error=None):
             output += f'<p>{t[warning["code"]]} · {h(issue)} {t.get(warning.get("field"),"")}</p>'
         for item in report['items']:
             matches = ' '.join(t[k]+' '+tags(v) for k,v in item['matches'].items())
-            output += f'<p>#{item["row"]} · {t[item["status"]]} · {t["score"]} {item["score"]} · {matches}</p>'
+            output += f'<p>#{item["row"]} <bdi>{h(item["excerpt"])}</bdi><br>{t[item["status"]]} · {t["score"]} {item["score"]} · {matches}</p>'
         confirm = hidden('plan_id',report['plan_id'])+f'<button formaction="./profile-create">{t["create"]}</button>'
     fields = ''
     for key in ('topics','intent','buyer','promotion','exclude','samples'):
