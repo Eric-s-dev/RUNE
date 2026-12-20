@@ -1714,14 +1714,22 @@ class Web(unittest.TestCase):
         queue = self.request('/')
         self.assertIn('生成带电话的表',queue)
         self.assertIn('panel=writeback',queue)
-        with patch.dict('os.environ',HOME=str(self.path.parent),USERPROFILE=str(self.path.parent)):
-            downloads = self.path.parent/'Downloads'
-            downloads.mkdir()
+        from html import unescape
+        downloads = self.path.parent/('移走 & 下载' if testenv.WINDOWS else 'Downloads')
+        downloads.mkdir()
+        location = (patch('winfiles.downloads',return_value=downloads) if testenv.WINDOWS
+                    else patch.dict('os.environ',HOME=str(self.path.parent)))
+        with location:
             def path():
                 form = self.request('/intake?ui=zh&panel=writeback')
                 self.assertIn('action="./intake-writeback"',form)
                 self.assertIn('只写还没联系的',form)
-                return Path(re.search(r'name="output" value="([^"]+)"',form)[1]).expanduser()
+                value = unescape(re.search(r'name="output" value="([^"]+)"',form)[1])
+                if testenv.WINDOWS:
+                    self.assertTrue(Path(value).is_absolute())
+                else:
+                    self.assertTrue(value.startswith('~/Downloads/'))
+                return Path(value).expanduser()
             first = path()
             self.assertEqual(first.parent,downloads)
             self.assertTrue(first.name.startswith('RUNE-sales-'))

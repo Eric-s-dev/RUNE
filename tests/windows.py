@@ -276,10 +276,22 @@ class Native(unittest.TestCase):
     def test_busy(self):
         # A sharing violation has a specific message through all three CLI paths.
         from unittest.mock import patch
-        with patch.dict('os.environ',{},clear=True), patch.object(Path,'home',side_effect=RuntimeError):
-            self.assertIsNone(portable.download_home())
         import intake_views
-        self.assertTrue(Path(intake_views._output_path('con')).name.startswith('RUNE-con-'))
+        with patch.object(portable,'download_folder',return_value=None):
+            self.assertEqual(intake_views._output_path('con'),'')
+        with patch.object(portable,'download_folder',return_value=(self.folder,self.folder)):
+            output = Path(intake_views._output_path('con'))
+            self.assertEqual(output.parent,self.folder)
+            self.assertTrue(output.name.startswith('RUNE-con-'))
+        if portable.WINDOWS:
+            import winfiles
+            actual = winfiles.downloads()
+            self.assertTrue(actual is None or actual.is_absolute())
+            with patch.object(winfiles,'downloads',return_value=None):
+                self.assertEqual(intake_views._output_path('con'),'')
+        else:
+            with patch.object(Path,'home',side_effect=RuntimeError):
+                self.assertEqual(intake_views._output_path('con'),'')
         path = self.folder/'表.xlsx'
         path.write_bytes(b'test')
         if portable.WINDOWS:

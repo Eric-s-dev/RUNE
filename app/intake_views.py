@@ -295,19 +295,17 @@ def _history(t, session):
 
 
 def _output_path(task):
-    home = portable.download_home()
-    if home is None:
-        return ''  # Require an explicit destination in a stripped host environment.
-    folder = home/'Downloads'
-    if not folder.is_dir():
-        folder = home
+    location = portable.download_folder()
+    if location is None:
+        return ''
+    folder, display = location
     base = f'RUNE-{task}-{datetime.now():%Y%m%d}'
     path = folder/(base+'.xlsx')
     index = 1
     while path.exists() or path.is_symlink():
         index += 1
         path = folder/f'{base}-{index}.xlsx'
-    return '~/'+path.relative_to(home).as_posix()
+    return str(display/path.name)
 
 
 def _output(t,task):

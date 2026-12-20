@@ -276,6 +276,23 @@ def console(fd):
     return bool(mode(msvcrt.get_osfhandle(fd), c.byref(DWORD())))
 
 
+def downloads():
+    # FOLDERID_Downloads follows the user's chosen location. No KF_FLAG_CREATE.
+    from uuid import UUID
+    folder = UUID('374DE290-123F-4565-9164-39C4925E467B')
+    known = api(c.WinDLL('shell32'), 'SHGetKnownFolderPath', c.c_long, P, DWORD, HANDLE, OUT)
+    release = api(c.WinDLL('ole32'), 'CoTaskMemFree', None, P)
+    result = P()
+    try:
+        if known(c.create_string_buffer(folder.bytes_le), 0, None, c.byref(result)) or not result:
+            return None
+        path = Path(c.wstring_at(result))
+        if path.is_absolute() and len(path.drive) == 2 and drive_type(path.anchor) in (2, 3, 6):
+            return path
+    finally:
+        release(result)
+
+
 def system_root():
     get_root = api(kernel, 'GetSystemWindowsDirectoryW', DWORD, c.c_wchar_p, DWORD)
     buf = c.create_unicode_buffer(32768)

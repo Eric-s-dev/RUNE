@@ -311,11 +311,19 @@ def open_browser(address):
         return False
 
 
-def download_home():
+def download_folder():
+    """Return the directory to inspect and its spelling in the save field."""
+    if WINDOWS:
+        import winfiles
+        folder = winfiles.downloads()
+        return (folder, folder) if folder else None
     try:
-        return Path.home()
+        home = Path.home()
     except RuntimeError:
         return None
+    if (home/'Downloads').is_dir():
+        return home/'Downloads', Path('~/Downloads')
+    return home, Path('~')
 
 
 def output_location(path):
