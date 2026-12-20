@@ -57,6 +57,33 @@ class Follow(unittest.TestCase):
         core.review(db,'t',[3],'approved')
         self.assertEqual(core.get(db,'t',3)['follow']['note'],'call again')
 
+    def test_new_approvals(self):
+        db = self.db
+        take = lambda **kw: exports.new_batch(db,'t',**kw)
+        self.assertEqual([i['id'] for i in take()['items']],[3,4])
+        core.ingest(db,'t',[lead('A005'),lead('A006')],'json','synthetic')
+        core.review(db,'t',[1,6],'approved')
+        self.assertEqual(exports.approved(db,'t',{})['total'],4)
+        self.assertEqual(exports.approved(db,'t',dict(after_id=4))['total'],1)
+        self.assertEqual([i['source_id'] for i in take()['items']],['A000','A005'])
+        self.assertIsNone(take())
+        core.review(db,'t',[4,3],'pending',expected='approved')
+        core.review(db,'t',[4,3],'approved')
+        a = take(limit=1)
+        self.assertEqual((a['items'][0]['id'],a['remaining']),(4,1))
+        self.assertEqual(take()['items'][0]['id'],3)
+        self.assertIsNone(take())
+        self.assertEqual(db.execute('SELECT count(*) FROM approval_batches').fetchone()[0],4)
+
+    def test_byte_limit(self):
+        from unittest.mock import patch
+        with patch.object(exports,'MAX_BYTES',1100):
+            report = exports.new_batch(self.db,'t')
+            self.assertEqual(report['remaining'],1)
+            self.assertEqual(exports.new_batch(self.db,'t')['remaining'],0)
+            for fmt in ('json','csv'):
+                self.assertLessEqual(len(exports.serialize(report,fmt)),1100)
+
     def test_lookup(self):
         import mcp, views
         db = self.db

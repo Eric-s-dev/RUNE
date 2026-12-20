@@ -5,6 +5,7 @@ import io
 import unicodedata
 
 import core
+import ledger
 
 SCHEMA = 'local-review.approved.v1'
 TEXT_FILTERS = ('follow', 'region', 'platform', 'query', 'alias', 'bio', 'since', 'until',
@@ -133,7 +134,7 @@ def serialize(report, fmt):
         return json_bytes(report)
     text = io.StringIO(newline='')
     writer = csv.writer(text, quoting=csv.QUOTE_ALL, lineterminator='\r\n')
-    columns = COLUMNS
+    columns = COLUMNS + (('batch','follow') if 'batch' in report else ())
     if report.get('include_context'):
         columns += ('context','context_truncated')
     if report.get('include_notes'):
@@ -151,3 +152,87 @@ def receipt(report, fmt, data):
     return dict(**cursor, task=report['task'], status='approved', total=report['total'],
                 format=fmt, bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
                 items_sha256=report['items_sha256'])
+
+
+def _batch_tables(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS approval_batches(
+                  batch INTEGER PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks(name),
+                  at TEXT NOT NULL, total INTEGER NOT NULL)""")
+    # Use local history length as the version. Global history rowids order
+    # current events but can change after a VACUUM or be reused after purge.
+    db.execute("""CREATE TABLE IF NOT EXISTS approval_members(
+                  lead INTEGER REFERENCES leads(id) ON DELETE CASCADE,
+                  version INTEGER NOT NULL, batch INTEGER NOT NULL REFERENCES approval_batches(batch),
+                  PRIMARY KEY(lead,version))""")
+    db.execute("CREATE INDEX IF NOT EXISTS by_batch ON approval_members(batch)")
+
+
+def _eligible(db,task,batch=None):
+    scope,params = ledger.visible(db,task)
+    membership = 'NOT EXISTS' if batch is None else 'EXISTS'
+    extra = '' if batch is None else ' AND m.batch=?'
+    sql = f""" FROM leads l
+              LEFT JOIN history h ON h.rowid=(SELECT max(rowid) FROM history WHERE lead=l.id)
+              WHERE l.task=? AND l.status='approved'{scope}
+              AND {membership} (SELECT 1 FROM approval_members m WHERE m.lead=l.id
+              AND m.version=(SELECT count(*) FROM history WHERE lead=l.id){extra})"""
+    return sql,[task]+params+([] if batch is None else [batch])
+
+
+def _assemble(db,task,batch,where,params,count,limit,original=None):
+    state = ("coalesce((SELECT f.status FROM followups f WHERE lead=l.id),'waiting')"
+             if ledger.exists(db,'followups') else "'waiting'")
+    sql = f"""SELECT l.id,l.status,l.observed,l.evidence,l.score,l.reasons,
+              h.at AS reviewed_at,h.current AS reviewed_state,{state} AS follow,
+              (SELECT count(*) FROM history WHERE lead=l.id) AS version""" + where
+    records,members = [],[]
+    report = dict(schema='local-review.batch.v1',task=task,batch=batch,status='approved',
+                  total=0,remaining=0,skipped=0,items=records,items_sha256='0'*64)
+    # Reserve enough space to replay in either format after a follow-up edit.
+    used = len(json_bytes(report)) + 3*len(str(original or count))
+    csv_size = len(serialize(report,'csv'))
+    longest = max(core.FOLLOW,key=len)
+    buf = io.StringIO(newline='')
+    writer = csv.writer(buf,quoting=csv.QUOTE_ALL,lineterminator='\r\n')
+    for row in db.execute(sql+' ORDER BY h.rowid LIMIT ?',params+[limit]):
+        item = dict(_summary(task,row),batch=batch,follow=longest)
+        used += len(core.dumps(item).encode()) + (2 if records else 0)
+        buf.seek(0)
+        buf.truncate()
+        writer.writerow(_cell(item[key]) for key in COLUMNS+('batch','follow'))
+        csv_size += len(buf.getvalue().encode())
+        if max(used,csv_size)>MAX_BYTES:
+            core.require(original is None and records,'export_item_too_large')
+            break
+        item['follow'] = row['follow']
+        records.append(item)
+        members.append((item['id'],row['version'],batch))
+    for start in range(0,len(records),500):
+        core.check_intake_links(db,task,[i['id'] for i in records[start:start+500]])
+    report.update(total=len(records),items_sha256=core.digest(records),
+                  remaining=count-len(records) if original is None else 0,
+                  skipped=0 if original is None else original-len(records))
+    return report,members
+
+
+def new_batch(db,task,*,limit=None):
+    ceiling = MAX_ROWS if limit is None else limit
+    core.require(type(ceiling) is int and 1<=ceiling<=MAX_ROWS,'invalid_range')
+    core.require(not db.in_transaction,'transaction_in_progress')
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        core.config(db,task)
+        _batch_tables(db)
+        where,params = _eligible(db,task)
+        count = db.execute('SELECT count(*)'+where,params).fetchone()[0]
+        if not count:
+            db.rollback()
+            return None
+        batch = db.execute('INSERT INTO approval_batches(task,at,total) VALUES(?,?,0)',
+                           (task,core.stamp())).lastrowid
+        report,members = _assemble(db,task,batch,where,params,count,ceiling)
+        db.executemany('INSERT INTO approval_members VALUES(?,?,?)',members)
+        db.execute('UPDATE approval_batches SET total=? WHERE batch=?',(len(members),batch))
+        ledger.log(db,task,'batch',amount=len(members),receipt=str(batch))
+        db.check_store()
+    return report
