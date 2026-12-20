@@ -23,6 +23,7 @@ import hosts
 import desk
 import storage
 import exports
+import follow
 import notice
 import permissions
 
@@ -191,6 +192,7 @@ def parser():
         ls.add_argument('--'+k,default='')
     for k, n in [('after-id',0),('limit',20),('offset',0),('minimum',0)]:
         ls.add_argument('--'+k, type=int, default=n)
+    ls.add_argument('--follow',choices=core.FOLLOW,default='')
     ls.add_argument('--assessment',choices=core.ASSESSMENT_FILTERS,default='')
     ls.add_argument('--order',choices=list(core.SORTS),default='score')
     download = command('export', 'Export all approved summaries matching the filters, in arrival order')
@@ -204,6 +206,12 @@ def parser():
     for field in exports.NUMBER_FILTERS:
         download.add_argument('--'+field.replace('_','-'), type=int, default=0)
     command('show','Inspect a record including audit history').add_argument('id',type=int)
+    outcome = command('follow','Record explicit outcomes for approved records only')
+    outcome.add_argument('status',choices=core.FOLLOW)
+    outcome.add_argument('ids',nargs='+',type=int)
+    outcome.add_argument('--expected',type=int,nargs='+',required=True,
+                         help='One shared version or one per ID in the same order')
+    outcome.add_argument('--note',default='',help='Replacement note without contact data. Default clears it')
     rev = command('review','Review records atomically. This never contacts anyone')
     rev.add_argument('status',choices=core.STATES)
     rev.add_argument('ids',nargs='+',type=int)
@@ -363,6 +371,11 @@ def execute(db, args):
         return core.get(db,t,args.id)
     if op == 'list':
         return core.search(db,t,**{k:v for k,v in vars(args).items() if k not in ('state','action','task','operator')})
+    if op == 'follow':
+        versions = args.expected if len(args.expected)>1 else args.expected*len(args.ids)
+        core.require(len(versions)==len(args.ids),'invalid_version')
+        return follow.save(db,t,[dict(id=i,status=args.status,note=args.note,expected=v)
+                                 for i,v in zip(args.ids,versions)])
     if op == 'review':
         return core.review(db,t,args.ids,args.status,args.note,args.expected)
     if args.selection_basis:

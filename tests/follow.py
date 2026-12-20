@@ -71,5 +71,36 @@ class Follow(unittest.TestCase):
             follow.save(db,'t',[change(4,'won',1),change()])
         self.assertEqual(core.get(db,'t',4)['follow']['status'],'contacted')
 
+class Commands(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        tmp = tempfile.TemporaryDirectory(dir=ROOT)
+        self.addCleanup(tmp.cleanup)
+        self.cli = [sys.executable,'-ISB',str(ROOT/'run.py'),'--state',tmp.name]
+        self.call('create','t','geo')
+        self.sheet(0,5)
+        self.call('review','t','approved','3','4')
+
+    def call(self,*args,data='',error=False):
+        import subprocess
+        p = subprocess.run(self.cli+list(args),input=data,text=True,capture_output=True)
+        self.assertEqual(p.returncode,2 if error else 0,p.stderr)
+        return core.decode(p.stderr if error else p.stdout)
+
+    def sheet(self,start,end):
+        data = 'lead_id,text,permission\n'+''.join(
+            f'A00{i},GEO quote,allowed\n' for i in range(start,end))
+        args = ('intake','t','-','--source','ad','--basis','synthetic','--lead-sheet')
+        plan = self.call(*args,data=data)
+        self.call(*args,'--apply',plan['plan_id'],data=data)
+
+    def test_cli(self):
+        self.call('follow','t','contacted','3','4','--expected','0')
+        self.call('follow','t','won','3','--expected','0',error=True)
+        self.assertEqual(self.call('info','t')['follow_counts']['contacted'],2)
+        page = self.call('list','t','--follow','contacted')
+        self.assertEqual(page['total'],2)
+        self.assertEqual(self.call('show','t','3')['follow']['version'],1)
+
 if __name__ == '__main__':
     unittest.main()
