@@ -34,6 +34,19 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_sheet_example(self):
+        import leads
+        db = self.db
+        core.create(db,'practice',core.task_config(PROFILES,'geo'))
+        batch = leads.Batch((ROOT/'examples/leads.csv').read_bytes())
+        args = db,'practice','ads','synthetic'
+        plan = batch.run(*args)
+        self.assertEqual((plan['received'],plan['would_add'],plan['unmatched'],plan['duplicates'],
+                          plan['filtered'],plan['redacted']),(4,3,1,1,{},1))
+        self.assertEqual(plan['sheet']['dropped'],['昵称','手机号','微信号'])
+        batch.run(*args,expected=plan['plan_id'],confirm_batch=True)
+        self.assertEqual(batch.run(*args)['duplicates'],4)
+
     def test_sheet_redaction(self):
         import leads
         args = self.db,'sales','web','synthetic'
