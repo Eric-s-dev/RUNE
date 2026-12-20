@@ -136,20 +136,31 @@ def columns(names, mapping=None, *, not_permission=()):
 
 def project(raw, fmt, mapping, *, not_permission=()):
     if fmt is None:
-        first = raw.split('\n',1)[0]
+        first = next((line for line in io.StringIO(raw) if line.strip()),'')
         fmt = 'tsv' if '\t' in first else 'csv'
     require(fmt in ('csv','tsv'),'save_csv_utf8')
     reader = csv.reader(io.StringIO(raw,newline=''),delimiter='\t' if fmt=='tsv' else ',',strict=True)
     try:
-        names = next(reader,[])
+        leading = 0
+        names = next(reader,None)
+        while names is not None and not any(c.strip() for c in names):
+            leading += 1
+            names = next(reader,None)
+        require(names,'invalid_sheet_header')
         resolved = columns(names,mapping,not_permission=not_permission)
         indexes = {field:names.index(name) for field,name in resolved.items()}
         meta = dict(format=fmt,mapping=resolved,dropped=[n for n in names if n not in resolved.values()])
         meta['not_permission'] = [n for n in names if n in not_permission]
         rows = []
         count = 0
-        for count,cells in enumerate(reader,1):
+        meta.update(blank_rows=leading,row_numbers=[])
+        for line,cells in enumerate(reader,1):
+            if not any(c.strip() for c in cells):
+                meta['blank_rows'] += 1
+                continue
+            count += 1
             if count<=intake.MAX_ROWS and len(cells)==len(names):
+                meta['row_numbers'].append(line)
                 rows.append({field:cells[i] for field,i in indexes.items()})
         if count>intake.MAX_ROWS:
             raise Problem('split_sheet',received=count,limit=intake.MAX_ROWS)
@@ -192,11 +203,12 @@ class Batch(intake.Batch):
         self.sheet = sheet
         self.fmt = sheet['format']
         self.content_id = core.digest(['leads-v1',hashlib.sha256(data).hexdigest(),fmt,mapping,offset])
-        self.rows,self.refusals,self.undecided = intake._collect(rows,self.mapping,self._convert)
+        self.numbers = sheet.pop('row_numbers')
+        self.rows,self.refusals,self.undecided = intake._collect(rows,self.mapping,self._convert,self.numbers)
 
         sheet['redaction_notice'] = 'Check original rows manually. Contact detection can miss details.'
         sheet['redacted_rows'] = []
-        for n,(_,row) in enumerate(self.rows,1):
+        for n,(_,row) in zip(self.numbers,self.rows):
             changed = False
             for field in ('text','context','region','language'):
                 if row.get(field):

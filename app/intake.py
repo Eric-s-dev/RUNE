@@ -115,13 +115,15 @@ def _prepare(raw, fmt, mapping):
                     lambda item:_mapped(item,mapping,'source_id',len(FIELDS)))
 
 
-def _collect(items,mapping,convert):
+def _collect(items,mapping,convert,numbers=None):
     rows = []
     refusals = {}
     undecided = set()
     errors, lines = [], []
     for n, item in enumerate(items,1):
         require(n <= MAX_ROWS, 'expected_1_to_500')
+        if numbers is not None:
+            n = numbers[n-1]
         try:
             r = convert(item)
             ref = r['source_id']
@@ -225,7 +227,7 @@ def _check_namespace(db, task, platform, initialized):
         require(isinstance(stored,dict) and stored.get('platform') != platform, 'source_conflict')
 
 
-def _scope(db, task, source, rows, refusals, initialized):
+def _scope(db, task, source, rows, refusals, initialized, numbers=None):
     keys = {r['source_id']:core.digest([task,source,r['source_id']]) for _,r in rows}
     prior, affected, impact = set(), [], {}
     if initialized:
@@ -244,7 +246,7 @@ def _scope(db, task, source, rows, refusals, initialized):
     # Assign the impact to the first row carrying the effective (strongest) refusal.
     # Only row numbers and counts leave the CLI. Never echo an input reference there.
     changes = {}
-    for n,(permission,item) in enumerate(rows,1):
+    for n,(permission,item) in (enumerate(rows,1) if numbers is None else zip(numbers,rows)):
         ref = item['source_id']
         if ref in prior or permission != refusals.get(ref) or ref in changes:
             continue
@@ -293,6 +295,7 @@ def process(db, task, source, basis, raw, fmt='csv', mapping=None, *, expected=N
 class Batch:
     """Parsed once in memory. Exclude raw uploads and refused text from the pending preview."""
     sheet = None
+    numbers = None
 
     def __init__(self, raw, fmt, mapping=None):
         self.rows, self.refusals, self.undecided = _prepare(raw, fmt, mapping)
@@ -327,7 +330,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         created = db.execute("SELECT created FROM tasks WHERE name=?", (task,)).fetchone()[0]
         initialized,_ = core.check_intake_links(db,task)
         _check_namespace(db,task,platform,initialized)
-        keys, prior, affected, pending, changes = _scope(db,task,source,rows,refusals,initialized)
+        keys, prior, affected, pending, changes = _scope(db,task,source,rows,refusals,initialized,batch.numbers)
         revision = db.execute("SELECT max(id) FROM intake_log WHERE task=? AND source=?",
                               (task,source)).fetchone()[0] if initialized else None
         counts = dict(received=len(rows), would_add=0, duplicates=0, filtered={},
@@ -335,7 +338,8 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                       approved_to_hide=sum(status=='approved' for _,status,_ in affected))
         outcomes, prepared, first, snippets = [], [], {}, []
         errors = []
-        for n,(permission,input_row) in enumerate(rows,1):
+        numbered = enumerate(rows,1) if batch.numbers is None else zip(batch.numbers,rows)
+        for n,(permission,input_row) in numbered:
             ref = input_row['source_id']
             outcome = dict(row=n)
             snippet = ''

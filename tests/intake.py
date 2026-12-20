@@ -34,6 +34,18 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_blank_sheet_rows_keep_source_positions(self):
+        import leads
+        data = b'id,message,permission\nA,GEO,Y\n\n , , \nB,,N\nA,GEO,Y\n\n'
+        plan = leads.Batch(data).run(self.db,'sales','web','synthetic')
+        self.assertEqual((plan['received'],plan['sheet']['blank_rows']),(3,3))
+        self.assertEqual([r['row'] for r in plan['rows']],[1,4,5])
+        self.assertEqual(plan['rows'][1]['new_hold']['row'],4)
+        self.assertEqual(plan['rows'][2]['first_row'],1)
+        with self.assertRaisesRegex(core.Problem,'row_3:invalid_permission'):
+            leads.Batch(b'id,message,permission\na,GEO,Y\n\nb,GEO,zzz')
+        self.assertEqual(len(leads.Batch(b'id,message\n'+b'a,GEO\n\n'*500).rows),500)
+
     def test_additional_chat_handles(self):
         import assessment
         import leads
