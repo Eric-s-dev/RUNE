@@ -72,8 +72,10 @@ function run(argv) {
     click('.c-evidence a[href*="id=1"]', 'aside blockquote');
     if (evaluate("String(document.querySelector('aside dl').innerText.includes('1, 3'))")!=='true')
       throw Error('customer provenance');
-    click('aside .approve button','.receipt nav a + a');
-    click('.receipt nav a + a','.meta a[href*="approved_export"]');
+    click('aside .fast [value=approved]','form[action="./review-undo"] button');
+    if (evaluate("String(!!document.querySelector('main[inert]'))")==='true')
+      click('aside > a','main:not([inert]) .tabs');
+    click('.tabs a[href*="status=approved"]','.meta a[href*="approved_export"]');
     click('[data-intake]','[data-sample=case-updates]');
     click('[data-sample=case-updates]','.hold.update input[name=confirm_updates]');
     if (evaluate("String(document.getElementById('commit').checkValidity())")!=='false' ||
@@ -84,7 +86,7 @@ function run(argv) {
     click('[data-queue]', 'tbody input[value="4"]');
     if (evaluate("String(!!document.querySelector('tbody input[value=\"1\"]'))")!=='false')
       throw Error('old version');
-    click('.c-evidence a[href*="id=4"]', 'aside .approve input[value="4"]');
+    click('.c-evidence a[href*="id=4"]', 'aside .fast input[value="4"]');
     click('aside > a','main:not([inert]) [data-intake]');
     click('[data-intake]','[data-sample=case-withdrawals]');
     click('[data-sample=case-withdrawals]','.results li[data-reason=withdrawn]');
@@ -109,8 +111,8 @@ function run(argv) {
     if (evaluate("document.querySelector('.mode').innerText")!=='Offline demo · Synthetic data')
       throw Error('synthetic label missing');
     evaluate("document.querySelector('tbody input[value=\"2\"]').click()");
-    click('.review button','.receipt nav a + a');
-    click('.receipt nav a + a','.meta a[href*="approved_export"]');
+    click('.review button','form[action="./review-undo"] button');
+    click('.tabs a[href*="status=approved"]','.meta a[href*="approved_export"]');
     click('[data-intake]','[data-sample=withdrawals]');
     click('[data-sample=withdrawals]','.results li[data-reason=withdrawn]');
     evaluate("document.querySelector('input[name=confirm_holds]').click()");
@@ -146,9 +148,11 @@ function run(argv) {
     click('button[form=commit]','[data-added="1"]');
     if (ticket) {
       click('[data-queue]', 'tbody input[value="1"]');
-      click('.c-evidence a[href*="id=1"]', 'aside .approve button');
-      click('aside .approve button','.receipt nav a + a');
-      click('.receipt nav a + a','.meta a[href*="approved_export"]');
+      click('.c-evidence a[href*="id=1"]', 'aside .fast button');
+      click('aside .fast [value=approved]','form[action="./review-undo"] button');
+      if (evaluate("String(!!document.querySelector('main[inert]'))")==='true')
+        click('aside > a','main:not([inert]) .tabs');
+      click('.tabs a[href*="status=approved"]','.meta a[href*="approved_export"]');
       click('[data-intake]','html[lang=ko] .panel > .file-form');
     } else {
       click('.confirm-row > a:first-child','.panel > .file-form');
@@ -198,9 +202,12 @@ function run(argv) {
     if (evaluate("document.querySelector('aside blockquote').innerText")!=='Could we get a quote?')
       throw Error('evidence');
     click('aside > a','main:not([inert]) tbody input[value="4"]');
+    click('form[action="./review-page"] [value=approved]', 'form[action="./review-confirm"] button');
+    click('form[action="./review-confirm"] button', 'form[action="./review-undo"] button');
+    click('form[action="./review-undo"] button', 'tbody .pending');
     evaluate("document.querySelector('tbody input[value=\"4\"]').click()");
-    click('.review button','.receipt nav a + a');
-    click('.receipt nav a + a','.meta a[href*="approved_export"]');
+    click('.review button','form[action="./review-undo"] button');
+    click('.tabs a[href*="status=approved"]','.meta a[href*="approved_export"]');
     click('.meta a[href*="approved_export"]','aside[data-panel=approved_export] button[value=csv]');
     click('aside > a','main:not([inert]) .actions a[href*="panel=selection"]');
     click('.actions a[href*="panel=selection"]','aside form[action="./select"]');

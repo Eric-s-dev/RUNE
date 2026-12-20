@@ -30,8 +30,25 @@ function inspect(kind, language) {
   fit(document.documentElement, 'page');
   if (kind === 'ad-queue') {
     button('[data-writeback]');
+    button('form[action="./review-page"] [value=approved]');
+    button('form[action="./review-page"] [value=rejected]');
+    button('a[href*="panel=summary"]');
     check(find('.c-excerpt').innerText.includes('询价'),'attributed staff note');
     check(find('.c-platform').innerText.includes('长计划'),'campaign');
+  } else if (kind === 'advance') {
+    fit(find('aside'),'drawer');
+    button('aside .fast button[value=approved]');
+    button('aside .fast button[value=rejected]');
+  } else if (kind === 'comparison') {
+    fit(find('aside'),'summary');
+    button('aside select[name=group_by]');
+    button('aside input[name=start]');
+    button('aside button');
+  } else if (kind === 'removal') {
+    button('form[action="./delete-task"] button');
+    check(!find('form').checkValidity(),'confirm deletion');
+  } else if (kind === 'decision') {
+    button('form[action="./review-confirm"] button');
   } else if (kind === 'profile') {
     fit(find('.file-form'), 'industry');
     button('button[name=language]');

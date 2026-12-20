@@ -1101,6 +1101,13 @@ class Native(unittest.TestCase):
             batch.run(*args,expected=batch.run(*args)['plan_id'],confirm_batch=True)
             queue,_ = views.render(db,'sales',dict(ui=ui),'synthetic','',True,allow_export=True,intake_enabled='form')
             pages.append(dict(kind='ad-queue',language=ui,html=queue))
+            for kind,q in [('advance',dict(id='1')),('comparison',dict(panel='summary'))]:
+                html,_ = views.render(db,'sales',dict(q,ui=ui),'synthetic','',True)
+                pages.append(dict(kind=kind,language=ui,html=html))
+            plan = dict(task='sales',leads=1,reviews=0,assessments=0,followups=0,imports=1,batches=0,holds=1,erased=0,plan_id='demo')
+            pages.append(dict(kind='removal',language=ui,html=views.delete_preview(ui,'demo',plan)))
+            confirm = views.page_confirmation(ui,'demo',core.search(db,'sales')['items'],'approved',{},'demo')
+            pages.append(dict(kind='decision',language=ui,html=confirm))
             with self.assertRaises(core.Problem) as err:
                 upload.preview(dict(fmt='leads',offset='+09:00',mapping='',pasted='',
                                     upload=('序号,需求,手机号,'+'长'*70+'许可\na,GEO,13800000000,N').encode('utf-8-sig')))
@@ -1121,7 +1128,7 @@ class Native(unittest.TestCase):
                     text=True,input=json.dumps(pages),capture_output=True,timeout=45)
             self.assertEqual(p.returncode,0,p.stderr[:180])
             result=json.loads(p.stdout)
-            self.assertEqual(result['checks'],102)
+            self.assertEqual(result['checks'],138)
             self.assertFalse(result['issues'],result['issues'][:4])
 
     @unittest.skipUnless(sys.platform=='darwin' and Path('/usr/bin/osascript').is_file(),
@@ -1778,13 +1785,16 @@ class Web(unittest.TestCase):
         ticket=self.preview(upload=core.dumps(a))
         self.request('/intake-apply',dict(ticket,source='elsewhere'),status=400)
         self.request('/intake-apply',ticket)
-        self.assertNotIn('class="approve"',self.request('/?id=1'))
+        self.assertNotIn('action="./review-next"',self.request('/?id=1'))
+        self.request('/review-next',{},status=403)
         self.request('/review',dict(ids=1,status='approved',expected='pending'),status=403)
         self.assertEqual(core.get(self.db,'sales',1)['status'],'pending')
         self.s.writable=True
-        self.assertIn('class="approve"',self.request('/?id=1'))
+        self.assertIn('action="./review-next"',self.request('/?id=1'))
         self.request('/review',dict(ids=1,status='rejected',expected='pending'))
-        self.assertNotIn('class="approve"',self.request('/?id=1'))
+        detail = self.request('/?id=1').split('<aside')[1]
+        self.assertIn('name="expected" value="rejected"',detail)
+        self.assertNotIn('button name="status" value="rejected"',detail)
         with self.assertRaisesRegex(core.Problem,'invalid_intake_kind'):
             intake_desk.Session(self.db,'sales','web','synthetic',kind='other')
 
