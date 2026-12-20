@@ -56,6 +56,8 @@ class Intake(unittest.TestCase):
         batch = leads.Batch((ROOT/'examples/leads.csv').read_bytes())
         args = db,'practice','ads','synthetic'
         plan = batch.run(*args)
+        self.assertIn('time_notice',plan['sheet'])
+        self.assertIn('redaction_notice',plan['sheet'])
         self.assertEqual((plan['received'],plan['would_add'],plan['unmatched'],plan['duplicates'],
                           plan['filtered'],plan['redacted']),(4,3,1,1,{},1))
         self.assertEqual(plan['sheet']['dropped'],['昵称','手机号','微信号'])
@@ -838,6 +840,11 @@ class Web(unittest.TestCase):
             page = self.request('/intake-preview',form(data),status=400)
             self.assertIn(term,page)
             self.assertNotIn('13800000000',page)
+        for data,expected in [(b'id,message,time\n1,GEO,bad','date'),
+                              (b'id,message\n=bad,GEO','letters'),
+                              (b'id,message\n1,','message text')]:
+            page = self.request('/intake-preview',form(data),status=400)
+            self.assertIn(expected,page)
         for token in [b'FAKE_NICK',b'13800000000',b'fake_wx000',b'example_wx123']:
             self.assertNotIn(token,self.path.read_bytes())
 

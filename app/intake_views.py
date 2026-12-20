@@ -31,6 +31,17 @@ TEXT = {
                     '총 {received}행입니다. 머리글을 유지하고 파일당 {limit}행 이하로 나눠 철회와 거절부터 처리하세요.'),
     'phone_reference': ('编号像电话号码，请改用原始线索编号。','This looks like a phone number. Use the original lead ID.','전화번호로 보입니다. 원래 리드 번호를 사용하세요.'),
     'invalid_offset': ('请填 +09:00 这样的偏移或留空。','Enter an offset such as +09:00 or leave blank.','+09:00 형식으로 입력하거나 비워 두세요.'),
+    'invalid_reference': ('请检查编号格式。线索编号限 1–64 位英文字母、数字、点、下划线或连字符，并以字母或数字开头。严格表单只允许小写、数字、下划线和连字符。',
+                          'Check the ID. Lead sheets allow 1–64 letters, digits, dots, underscores or hyphens. Start with a letter or digit. Strict forms require lowercase and exclude dots.',
+                          '번호 형식을 확인하세요. 리드 표는 영문자, 숫자, 점, 밑줄, 하이픈 1~64자이고 첫 글자는 영문자나 숫자입니다. 기존 양식은 영문 소문자만 쓰고 점은 제외하세요.'),
+    'invalid_time': ('请检查日期和时区，例如 2026-12-18T10:20:31+09:00。',
+                     'Check the date and offset, e.g. 2026-12-18T10:20:31+09:00.',
+                     '날짜와 시차를 확인하세요. 예시 2026-12-18T10:20:31+09:00.'),
+    'missing_text': ('请为获准行填写留言正文。','Add message text for each permitted row.','허가된 행마다 문의 본문을 입력하세요.'),
+    'invalid_sheet_header': ('请保留 1–128 列，每列写一个非空标题，最多 100 字。',
+                             'Use 1–128 columns with a nonblank header of up to 100 characters each.',
+                             '열은 1~128개로 하고 각 머리글은 빈칸 없이 100자 이내로 입력하세요.'),
+    'bad_mapping': ('请用双引号填写 JSON 映射，每个字段只写一次。','Use a JSON object with double quotes and unique keys.','JSON 매핑에 큰따옴표를 사용하고 키는 한 번씩만 쓰세요.'),
     'invalid_csv': ('请核对分隔符、引号和每行列数。','Check delimiters, quotes and cell counts.','구분 기호, 따옴표와 열 수를 확인하세요.'),
     'invalid_permission': ('许可请用 allowed、declined、withdrawn 或 unknown。','Use allowed, declined, withdrawn or unknown.','allowed, declined, withdrawn 또는 unknown을 사용하세요.'),
     'step1': ('选择表单','Choose input','양식 선택'),
@@ -313,7 +324,10 @@ def _error(t, error, back):
     if details.get('headers'):
         key = 'private_column' if reason=='private_column' else 'bad_headers'
         issues += '<p>'+h(', '.join(details['headers']))+'</p><p>'+h(', '.join(details['fields']))+'</p>'
-    elif reason in ('invalid_offset','phone_reference','save_csv_utf8','invalid_csv','invalid_permission','split_sheet'):
+    elif reason in ('invalid_mapping','invalid_json','duplicate_key'):
+        key = 'bad_mapping'
+    elif reason in ('invalid_reference','invalid_time','missing_text','invalid_sheet_header',
+                    'invalid_offset','phone_reference','save_csv_utf8','invalid_csv','invalid_permission','split_sheet'):
         key = reason
     elif reason=='confirm_batch_required':
         key = 'batch_needed'

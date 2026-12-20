@@ -167,6 +167,7 @@ class Batch(intake.Batch):
         self.content_id = core.digest(['leads-v1',hashlib.sha256(data).hexdigest(),fmt,mapping,offset])
         self.rows,self.refusals,self.undecided = intake._collect(rows,self.mapping,self._convert)
 
+        sheet['redaction_notice'] = 'Check original rows manually. Contact detection can miss details.'
         sheet['redacted_rows'] = []
         for n,(_,row) in enumerate(self.rows,1):
             changed = False
@@ -188,8 +189,11 @@ class Batch(intake.Batch):
                     row['published'] = (f'{local[1]}-{local[3]:0>2}-{local[4]:0>2}T'
                                         f'{local[5]:0>5}{local[6] or ":00"}{offset}')
 
+        if sheet['missing_timezone']:
+            sheet['time_notice'] = 'Local times omitted. Preview with the correct --utc-offset, e.g. +09:00.'
+
     def _convert(self,row):
-        with core.validating('source_id','Use the original lead ID, never a phone number.'):
+        with core.validating('source_id','Original ID matching [A-Za-z0-9][A-Za-z0-9_.-]{0,63}, never a phone number.'):
             reference(row['source_id'])
         with core.validating('permission','allowed, declined, withdrawn or unknown'):
             state = PERMISSIONS.get(core.norm(row.get('permission','allowed')))
