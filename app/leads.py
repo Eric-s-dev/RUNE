@@ -285,7 +285,7 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
         if name not in resolved.values():
             for field in ('remark','tag'):
                 if alias(name) in KEYS[field]:
-                    note_columns.append((i,field+'-'+key(name)))
+                    note_columns.append((i,field+'-'+str(i)))
     for line,cells in enumerate(core.csv_records(stream,fmt),1):
         if not any(c.strip() for c in cells):
             continue
@@ -308,8 +308,9 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
             hit,maybe = calls.classify(note)
             if hit:
                 row['_stop'] = hit
-            token = adkey.digest(secret,'note',field,note) if secret else ''
-            row.setdefault('_signals',[]).append((field,token,hit,maybe))
+            if secret or hit or maybe:
+                token = adkey.digest(secret,'note',field,note) if secret and (hit or maybe) else ''
+                row.setdefault('_signals',[]).append((field,token,hit,maybe))
         if secret:
             row['_people'] = [token for n,v in zip(names,cells) if n in roles
                               for token in [calls.identity(secret,roles[n],v)] if token]

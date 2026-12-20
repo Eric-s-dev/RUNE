@@ -368,21 +368,26 @@ def note_schema(db):
 
 def note_checks(db,task,source,batch):
     # A local override applies only to this reference, field and exact value.
-    allowed = set()
+    decisions = {}
+    pending = defaultdict(set)
     known = set()
     if ledger.exists(db,'ad_notes'):
         for ref,field,token,decision in db.execute("""SELECT k.ref,n.field,n.token,n.decision
                 FROM ad_notes n JOIN intake_keys k ON k.lead=n.lead WHERE n.task=?""",(task,)):
             known.add((ref,field))
-            if decision=='allow':
-                allowed.add((ref,field,token))
+            decisions[ref,field,token] = decision
+            if decision=='possible':
+                pending[ref].add(field)
     batch.stops,batch.possible,batch.note_changes,batch.stop_fields = {},set(),{},{}
     for n,(state,row) in zip(batch.numbers,batch.rows):
-        if state!='allowed' or not batch.signals.get(n):
+        if state!='allowed':
             continue
         ref = core.digest([task,source,row['source_id']])
+        missing = pending.get(ref,set()).copy()
         for field,token,hit,maybe in batch.signals[n]:
-            if (ref,field,token) in allowed:
+            missing.discard(field)
+            saved = decisions.get((ref,field,token)) if token else None
+            if saved=='allow' or (saved=='stop' and maybe):
                 continue
             if hit:
                 batch.stops[n] = hit
@@ -393,6 +398,8 @@ def note_checks(db,task,source,batch):
                 continue
             decision = 'stop' if hit else 'possible' if maybe else ''
             batch.note_changes.setdefault(n,[]).append((field,token,decision))
+        if missing:
+            batch.possible.add(n)
         if n in batch.stops:
             batch.possible.discard(n)
 

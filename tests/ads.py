@@ -158,6 +158,7 @@ no more discounts
         with self.assertRaises(core.Problem):
             calls.decide(self.db,'sales',1,version,'allow')
         calls.decide(self.db,'sales',1,calls.note_version(self.db,'sales',1),'stop')
+        self.assertFalse(self.apply(self.sheet(raw+"，待核对"))["rows"][0].get("possible_refusal"))
         self.assertEqual(core.get(self.db,'sales',1)['status'],'rejected')
         self.assertNotIn('possible_refusal',core.get(self.db,'sales',1))
 
