@@ -4,7 +4,7 @@
 
 RUNE helps sales teams turn inquiries they have permission to use into a shortlist for follow-up, with the original text for every decision.
 
-**Development build 0.2.0-dev.20261219**. RUNE does not search platforms for customers or send messages. Platform integrations are planned. The public `v0.1.0` release predates these features.
+**Development build 0.2.0-dev.20261220**. RUNE does not search platforms for customers or send messages. Platform integrations are planned. The public `v0.1.0` release predates these features.
 
 | Available now | Unavailable |
 | --- | --- |

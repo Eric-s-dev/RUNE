@@ -3,7 +3,10 @@
 <a name="zh"></a>
 # RUNE 版本记录
 
-## 0.2.0-dev.20261219 · 未发布
+## 0.2.0-dev.20261220 · 未发布
+
+- 3a 改进中英韩询价、外包需求和同行推销的排序与解释。可用 `assess` 记录未经核实的 AI 初判，支持筛选和综合排序。审核与导出仍独立。
+- 3b 新增[广告线索表](docs/intake.md#leads)的 CLI 与工作台预览。显式选择 `--lead-sheet`，识别编码与表头、忽略身份列、替换常见联系方式、核对时区和许可，按原始编号撤回。严格流程增加微信和 QQ 提醒，初判理由拒绝这些账号。未用真实平台导出验证。
 
 - [插件](docs/agents.md#plugins)支持 Claude Code、Codex 和 Antigravity 本地安装。新增独立用户数据目录、终端授权与撤回。补充模式错误提示和首尔座机检查，普通导入仍只警告。
 
@@ -49,7 +52,10 @@
 <a name="en"></a>
 # RUNE changelog
 
-## 0.2.0-dev.20261219 · Unreleased
+## 0.2.0-dev.20261220 · Unreleased
+
+- 3a improves multilingual ranking and explanations for quotes, outsourcing and sales pitches. Use `assess` for unverified AI suggestions, filters and priority order. Review and export remain independent.
+- 3b adds [lead sheets](docs/intake.en.md#leads) to the CLI and desk. Opt in with `--lead-sheet` for encoding and header detection, identity column removal, contact redaction, time and permission checks and exact-ID withdrawals. Strict imports warn about WeChat and QQ. Assessment reasons reject those handles. No real platform export verified.
 
 - [Plugins](docs/agents.en.md#plugins) support local installation in Claude Code, Codex and Antigravity. Added per-user storage, terminal grants and revocation, mode hints and Seoul landline checks. Ordinary imports still only warn.
 
@@ -95,7 +101,10 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 <a name="ko"></a>
 # RUNE 변경 기록
 
-## 0.2.0-dev.20261219 · 미배포
+## 0.2.0-dev.20261220 · 미배포
+
+- 3a에서 중·영·한 견적, 외주 문의와 영업 문구의 정렬과 설명을 개선했습니다. `assess`로 미검증 AI 예비 판단을 기록하고 필터와 우선순위 정렬에 활용합니다. 검토와 내보내기는 별도로 유지합니다.
+- 3b에서 CLI와 작업대에 [광고 리드 표](docs/intake.ko.md#leads)를 추가했습니다. `--lead-sheet`로 인코딩과 열 이름을 감지하고 신원 열 제외, 연락처 대체, 시차와 허가 확인, 원래 번호로 철회를 처리합니다. 기존 가져오기에서는 위챗과 QQ를 경고하며 예비 판단 사유에는 허용하지 않습니다. 실제 플랫폼 파일은 검증하지 않았습니다.
 
 - Claude Code, Codex, Antigravity에서 [플러그인](docs/agents.ko.md#plugins)을 로컬로 설치할 수 있습니다. 사용자 저장소, 터미널 권한 설정과 철회, 모드 오류 안내 및 서울 전화번호 검사를 추가했습니다. 일반 가져오기는 경고만 표시합니다.
 
