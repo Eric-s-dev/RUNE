@@ -357,6 +357,8 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
             elif ref in prior or ref in refusals:
                 # Never cache the content of a previously blocked reference in a desk preview.
                 input_row.clear()
+                if batch.sheet:
+                    batch.extras[n].clear()
                 input_row['source_id'] = ref
                 reason = 'withheld'
             elif ref in undecided:

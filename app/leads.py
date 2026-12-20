@@ -54,8 +54,8 @@ def alias(name):
     return key(re.sub(r'\([^()]*\)','',unicodedata.normalize('NFKC',name)))
 
 
-IDENTITIES = ('小红书号 用户小红书id 小红书id 用户id 抖音号 openid userid uid',
-              '手机号 手机号码 联系电话 电话号码 电话 手机 客户手机号 phone mobile telephone 휴대폰 전화번호',
+IDENTITIES = ('小红书号 用户小红书号 用户小红书id 小红书id 用户id 抖音号 抖音id openid userid uid',
+              '手机号 手机号码 联系电话 电话号码 电话 手机 客户手机号 客户电话 联系手机 phone mobile telephone 휴대폰 전화번호',
               '微信号 微信 微信id wechat wechatid weixin 위챗')
 IDENTITY = {key(n):i for i,group in enumerate(IDENTITIES) for n in group.split()}
 RESERVED = re.compile(r'小红书id|创意id|计划id|标注客服|链接|url|客服姓名|广告主id|^客服$')
@@ -63,6 +63,8 @@ FLAGS = {'是否开口','是否留资','是否自动识别'}
 
 
 def private(name):
+    if alias(name) in ('campaignname','creativename') and key(name)==alias(name):
+        return False
     return (PRIVATE.search(key(name)) or RESERVED.search(key(name)) or alias(name) in IDENTITY)
 
 
@@ -71,12 +73,12 @@ ALIASES = {
     'text':'text message comment inquiry service_request 留言 留言内容 用户留言 客户留言 咨询留言 留言信息 用户需求 表单留言 线索内容 咨询内容 需求描述 正文 문의 문의내용 메시지 요청내용 내용',
     'context':'context source_note campaign note 上下文 来源笔记 笔记标题 来源 广告名称 출처 맥락 캠페인 광고명',
     'campaign':'广告计划 广告计划名称 计划名称 推广计划 推广计划名称 广告组名称 campaign_name',
-    'creative':'创意名称 广告创意 创意标题',
+    'creative':'创意名称 广告创意 创意标题 creative_name',
     'remark':'备注 客服备注 线索备注',
     'tag':'线索标签 客户标签',
     'region':'region area city province country 地区 区域 国家 省份 城市 지역 국가 도시',
     'language':'language lang locale 语言 语种 언어',
-    'published':'published created_at create_time submitted_at timestamp date time 创建时间 线索创建时间 线索生成时间 获取时间 线索时间 表单提交时间 线索提交时间 转化时间 留资日期 提交时间 发布时间 时间 留资时间 생성시간 생성일시 제출시간 등록일시 작성일시',
+    'published':'published created_at create_time submitted_at timestamp date time 创建时间 线索创建时间 线索生成时间 线索获取时间 线索产生时间 获取时间 线索时间 表单提交时间 线索提交时间 转化时间 留资日期 提交时间 发布时间 时间 留资时间 생성시간 생성일시 제출시간 등록일시 작성일시',
     'permission':('permission consent consent_status processing_permission authorization contact_consent '
                   'consent_to_contact contact_permission opt_in agreed agree marketing_consent '
                   '授权状态 处理许可状态 是否授权 许可 处理许可 授权 是否同意 同意 处理授权 是否同意联系 同意联系 '
@@ -139,6 +141,8 @@ def columns(names, mapping=None, *, not_permission=(), refusals=()):
             and all(isinstance(v,str) and v in names for v in result.values())):
         fail('invalid_sheet_mapping',[])
     result = result.copy()
+    if alias(result.get('permission','')) in FLAGS:
+        fail('permission_column',['permission'])
     excluded = set(not_permission)
     unresolved = []
     for field,aliases in KEYS.items():
@@ -233,7 +237,7 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
                 empty_columns=[i+1 for i in unnamed],blank_rows=blanks,row_numbers=numbers,
                 not_permission=[n for n in names if n in not_permission])
     identity = sorted([n for n in named if alias(n) in IDENTITY],key=lambda n:IDENTITY[alias(n)])
-    if 'source_id' not in resolved:
+    if identity and ('source_id' not in resolved or 'published' in resolved):
         meta['identity'] = identity
     flags = [n for n in meta['dropped'] if n in boolean and n in populated and not permission_candidate(n)]
     if flags:
@@ -253,11 +257,13 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
         row = {field:cells[i] for field,i in indexes.items()}
         if secret:
             row['_seal'] = adkey.digest(secret,'row',sorted(zip(names,cells)))
-        if 'source_id' not in row:
+        if 'source_id' not in row or (not row['source_id'].strip() and identity and 'published' in row):
             require(secret,'ad_key_required')
             for name in identity:
                 value = cells[names.index(name)].strip().lstrip("'").strip()
                 if value:
+                    if re.fullmatch(r'[+-]?\d+(?:\.\d*)?e[+-]?\d+',core.norm(value)):
+                        row['_error'] = 'scientific_reference'
                     group = IDENTITY[alias(name)]
                     if group==1:
                         value = re.sub(r'[ ()-]','',value)
@@ -273,6 +279,9 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
             row['_error'] = 'scientific_reference'
         # A known personal value repeated in a note must not become evidence.
         sensitive = [v.strip() for n,v in zip(names,cells) if private(n) and v.strip() and n!=resolved.get('permission')]
+        ref = row.get('source_id','').strip().lstrip("'")
+        if ref in sensitive:
+            row['_error'] = 'phone_reference' if core.MOBILE.fullmatch(ref) else 'private_column'
         for field in ('text','context','region','language','campaign','creative','remark','tag'):
             if row.get(field):
                 for value in sensitive:
@@ -414,6 +423,8 @@ class Batch(intake.Batch):
                 value = row.pop(field,'')
                 if value:
                     extra[field] = value
+            if alias(self.mapping.get('context',''))=='campaign' and row.get('context'):
+                extra.setdefault('campaign',row['context'])
             notes = [row.pop(k,'') for k in ('remark','tag')]
             if 'text' not in self.mapping and any(notes):
                 extra['staff_note'] = '\n'.join(filter(None,notes))

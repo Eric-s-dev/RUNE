@@ -5,6 +5,7 @@ LANGUAGES = {'zh': '简体中文', 'en': 'English', 'ko': '한국어'}
 
 # Chinese, English and Korean, in the order above.
 TEXT = {
+    'campaign': ('广告计划','Campaign','광고 캠페인'),
     'own_ad': ('来自自己的广告表单','From your own ad form','자사 광고 양식에서 접수'),
     'keywords': ('其他来源，按词筛选','Other sources, filter by keywords','기타 출처, 키워드로 필터링'),
     'no_message': ('没有留言','No message','메시지 없음'),

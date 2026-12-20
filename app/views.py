@@ -387,6 +387,8 @@ def evidence_panel(t, item):
     body = f'<h2>{t["evidence"]} #{item["id"]}</h2><blockquote dir="auto">{h(record["text"])}</blockquote>'
     if record.get('no_message'):
         body += '<b>'+t['no_message']+'</b>'
+    if record.get('campaign'):
+        body += '<p>'+t['campaign']+' · '+h(record['campaign'])+'</p>'
     if record.get('staff_note'):
         body += '<p>'+t['staff_note']+' · '+h(record['staff_note'])+'</p>'
     body += suggestion(t,item,detail=True)+outcome(t,item)

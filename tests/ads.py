@@ -63,6 +63,11 @@ class Ads(unittest.TestCase):
         self.assertEqual(core.get(self.db,'sales',2)['evidence']['context'],'NOTE\nCREATIVE')
         for token in ['REDONLY','NICK','13800000000','wxONLY','ACCOUNT','TEAM','NUMBER','LINK','NAME']:
             self.assertNotIn(token,str(vars(batch))+str(vars(other))+str(list(map(tuple,self.db.execute('SELECT * FROM leads')))))
+        for name in ['是否开口','是否留资','是否自动识别']:
+            with self.assertRaisesRegex(core.Problem,'permission_column'):
+                leads.columns(['id',name],{'permission':name})
+        with self.assertRaisesRegex(core.Problem,'scientific_reference'):
+            parse(one.replace('REDONLY','3.41E+20'))
         with self.assertRaisesRegex(core.Problem,'row_1:missing_identity'):
             parse(two.replace('REDONLY','').replace('13800000000','').replace('wxONLY',''))
         with self.assertRaisesRegex(core.Problem,'reverse_permission'):
