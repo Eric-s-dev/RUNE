@@ -1,6 +1,7 @@
 """Explicit local lead sheets. Only projected, permitted fields survive planning."""
 import codecs
 import csv
+import hashlib
 import io
 import re
 
@@ -136,17 +137,30 @@ PERMISSIONS = {word:state for state,words in STATES.items() for word in words}
 
 
 class Batch(intake.Batch):
-    def __init__(self,data,fmt=None,mapping=None):
+    def __init__(self,data,fmt=None,mapping=None,*,offset=None):
+        require(offset is None or re.fullmatch(r'[+-](?:0[0-9]|1[0-4]):[0-5][0-9]',offset)
+                and (offset[1:3]!='14' or offset.endswith(':00')),'invalid_offset')
         raw,encoding = decode(data)
         sheet,rows = project(raw,fmt,mapping)
-        sheet.update(encoding=encoding,permission='per_row')
+        sheet.update(encoding=encoding,offset=offset,missing_timezone=[],permission='per_row')
         self.mapping = sheet['mapping']
         if 'permission' not in self.mapping:
             sheet.update(permission='confirmation_required',statement=STATEMENT)
         self.sheet = sheet
         self.fmt = sheet['format']
-        self.content_id = core.digest(['leads-v1',data.hex(),fmt,mapping])
+        self.content_id = core.digest(['leads-v1',hashlib.sha256(data).hexdigest(),fmt,mapping,offset])
         self.rows,self.refusals,self.undecided = intake._collect(rows,self.mapping,self._convert)
+
+        for n,(_,row) in enumerate(self.rows,1):
+            local = re.fullmatch(r'([0-9]{4})([-/])([0-9]{1,2})\2([0-9]{1,2})[ T]'
+                                 r'([0-9]{1,2}:[0-9]{2})(:[0-9]{2})?',row.get('published',''))
+            if local:
+                if not offset:
+                    sheet['missing_timezone'].append(n)
+                    del row['published']
+                else:
+                    row['published'] = (f'{local[1]}-{local[3]:0>2}-{local[4]:0>2}T'
+                                        f'{local[5]:0>5}{local[6] or ":00"}{offset}')
 
     def _convert(self,row):
         with core.validating('source_id','Use the original lead ID, never a phone number.'):

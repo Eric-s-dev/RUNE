@@ -34,6 +34,27 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_sheet_time_and_binding(self):
+        import leads
+        args = self.db,'sales','web','synthetic'
+        data = (b'id,message,time,extra\nA,GEO quote,2026-12-18 10:20:31,X\n'
+                b'B,GEO quote,2026/12/18 10:20,Y\nC,GEO quote,2026-12-18T00:00:00Z,Z')
+        first = leads.Batch(data)
+        plan = first.run(*args)
+        self.assertEqual(plan['sheet']['missing_timezone'],[1,2])
+        self.assertNotIn('published',first.rows[0][1])
+        self.assertTrue(first.rows[2][1]['published'].endswith('Z'))
+        zoned = leads.Batch(data,offset='+09:00')
+        for changed in [zoned,leads.Batch(data.replace(b',X',b',V')),leads.Batch(data,'csv'),
+                        leads.Batch(data,mapping={'text':'message'}),leads.Batch(b'\xef\xbb\xbf'+data)]:
+            with self.assertRaisesRegex(core.Problem,'plan_changed'):
+                changed.run(*args,expected=plan['plan_id'],confirm_batch=True)
+        zoned.run(*args,expected=zoned.run(*args)['plan_id'],confirm_batch=True)
+        self.assertEqual(core.get(self.db,'sales',1)['evidence']['published'],'2026-12-18T10:20:31+09:00')
+        self.assertEqual(core.get(self.db,'sales',2)['evidence']['published'],'2026-12-18T10:20:00+09:00')
+        with self.assertRaisesRegex(core.Problem,'invalid_offset'):
+            leads.Batch(data,offset='+25:00')
+
     def test_sheet_permission(self):
         import leads
         args = self.db,'sales','web','synthetic'
