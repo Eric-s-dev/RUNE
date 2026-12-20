@@ -111,14 +111,19 @@ def _prepare(raw, fmt, mapping):
             'invalid_mapping')
     names = [core.norm(_header(v)) for v in mapping.values()]
     require(len(set(names)) == len(names), 'invalid_mapping')
+    return _collect(_raw_rows(raw.removeprefix('\ufeff'),fmt),mapping,
+                    lambda item:_mapped(item,mapping,'source_id',len(FIELDS)))
+
+
+def _collect(items,mapping,convert):
     rows = []
     refusals = {}
     undecided = set()
     errors, lines = [], []
-    for n, item in enumerate(_raw_rows(raw.removeprefix('\ufeff'), fmt), 1):
+    for n, item in enumerate(items,1):
         require(n <= MAX_ROWS, 'expected_1_to_500')
         try:
-            r = _mapped(item,mapping,'source_id',len(FIELDS))
+            r = convert(item)
             ref = r['source_id']
             permission = r.pop('permission') or 'unknown'
             if permission in HOLD:
@@ -260,6 +265,8 @@ def _hide(db, task, affected, when, reason):
 
 def _apply(db, task, source, basis, prepared, affected, pending, summary):
     when = core.stamp()
+    if 'confirmation' in summary:
+        summary['confirmation']['at'] = when
     for digest,reason in pending:
         db.execute('INSERT INTO intake_holds VALUES(?,?,?,?)', (task,digest,when,reason))
     _hide(db,task,affected,when,'intake_hold')
@@ -285,6 +292,8 @@ def process(db, task, source, basis, raw, fmt='csv', mapping=None, *, expected=N
 
 class Batch:
     """Parsed once in memory. Exclude raw uploads and refused text from the pending preview."""
+    sheet = None
+
     def __init__(self, raw, fmt, mapping=None):
         self.rows, self.refusals, self.undecided = _prepare(raw, fmt, mapping)
         self.content_id = core.digest([raw, fmt, mapping])
@@ -292,8 +301,8 @@ class Batch:
         self.mapping = mapping or DEFAULT
 
     def run(self, db, task, source, basis, *, expected=None, confirm_holds=False, preview_rows=None,
-            before_write=None):
-        return _process(db, task, source, basis, self, expected, confirm_holds, preview_rows, before_write)
+            before_write=None, confirm_batch=False):
+        return _process(db, task, source, basis, self, expected, confirm_holds, preview_rows, before_write, confirm_batch)
 
 
 def _check_plan(db, expected, confirm_holds):
@@ -304,8 +313,11 @@ def _check_plan(db, expected, confirm_holds):
             'preview_required')
 
 
-def _process(db, task, source, basis, batch, expected, confirm_holds, preview_rows, before_write):
+def _process(db, task, source, basis, batch, expected, confirm_holds, preview_rows, before_write, confirm_batch):
     _check_plan(db,expected,confirm_holds)
+    statement = batch.sheet.get('statement') if batch.sheet else None
+    require(type(confirm_batch) is bool and (not confirm_batch or (statement and expected is not None)),
+            'row_permission' if expected is not None else 'preview_required')
     platform = source_name(source)
     selection.excerpt(basis, 240)
     rows, refusals, undecided = batch.rows, batch.refusals, batch.undecided
@@ -375,6 +387,8 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
             if preview_rows is not None:
                 snippets.append(dict(outcome, ref=ref, excerpt=snippet))
         core.reject_rows(errors)
+        if batch.sheet:
+            counts['sheet'] = batch.sheet
         plan = core.digest(['rune-intake-v2', db.store_id, task,created,cfg,source,basis,revision,
                             batch.content_id,counts,outcomes,affected,pending])
         if expected is None:
@@ -383,10 +397,16 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
             return dict(counts, task=task,source=source,dry_run=True,rows=outcomes,plan_id=plan)
         require(expected == plan, 'plan_changed')
         require(not pending or confirm_holds, 'confirm_holds_required')
+        require(not statement or confirm_batch,'confirm_batch_required')
+        counts.pop('sheet',None)
         counts['added'] = counts.pop('would_add')
         counts['hidden'] = counts.pop('would_hide')
         counts['approved_hidden'] = counts.pop('approved_to_hide')
         summary = dict(counts, format=batch.fmt, applied_plan=plan, basis_sha256=core.digest(basis))
+        if batch.sheet:
+            summary.update(kind='leads',encoding=batch.sheet['encoding'],permission='per_row')
+            if statement:
+                summary.update(permission='confirmed',confirmation=dict(statement=statement))
         # The lock may have taken time. Recheck the desk ticket on this connection
         # after BEGIN IMMEDIATE and plan evaluation, before any DDL or mutation.
         if before_write is not None:

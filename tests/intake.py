@@ -34,6 +34,33 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_sheet_permission(self):
+        import leads
+        args = self.db,'sales','web','synthetic'
+        batch = leads.Batch(b'id,message\nXS001,GEO quote\nxs001,GEO quote\nXS001,GEO quote')
+        plan = batch.run(*args)
+        self.assertEqual((plan['would_add'],plan['duplicates']),(2,1))
+        self.assertEqual(plan['sheet']['permission'],'confirmation_required')
+        with self.assertRaisesRegex(core.Problem,'confirm_batch_required'):
+            batch.run(*args,expected=plan['plan_id'])
+        self.assertEqual(intake.log(self.db,'sales'),[])
+        receipt = batch.run(*args,expected=plan['plan_id'],confirm_batch=True)
+        log = intake.log(self.db,'sales')[0]
+        self.assertEqual(log['confirmation']['at'],log['at'])
+        self.assertEqual(log['confirmation'],receipt['confirmation'])
+        self.assertEqual(log['confirmation']['statement'],plan['sheet']['statement'])
+        self.assertEqual(batch.run(*args)['duplicates'],3)
+        hold = leads.Batch('编号,留言,许可\nXS001,NEVER,允许\nXS001,,撤回\nb,,拒绝\nc,,'.encode('utf-8-sig'))
+        plan = hold.run(*args)
+        self.assertEqual(plan['filtered'],dict(withheld=1,withdrawn=1,declined=1,unknown=1))
+        self.assertEqual(plan['would_hide'],1)
+        self.assertNotIn('NEVER',str(vars(hold)))
+        with self.assertRaisesRegex(core.Problem,'row_permission'):
+            hold.run(*args,expected=plan['plan_id'],confirm_batch=True,confirm_holds=True)
+        hold.run(*args,expected=plan['plan_id'],confirm_holds=True)
+        self.assertEqual(core.get(self.db,'sales',2)['evidence']['source_id'],'xs001')
+        self.assertEqual(batch.run(*args)['filtered'],{'withheld':2})
+
     def test_sheet_reference(self):
         import leads
         for value in ('XS001','xs001','A-b_9.0','202612180001'):

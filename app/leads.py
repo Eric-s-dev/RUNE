@@ -123,3 +123,36 @@ def reference(value):
                      or (12<=len(digits)<=15 and not normalized.isdigit())),'phone_reference')
     require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}',value),'invalid_reference')
     return value
+
+
+STATEMENT = 'I verified permission for local review of every row in this batch.'
+STATES = {
+    'allowed':('allowed','yes','同意','允许','是','동의','허용','예'),
+    'unknown':('','unknown','未知','不明','미확인'),
+    'declined':('declined','no','拒绝','否','不同意','거절','미동의','아니오'),
+    'withdrawn':('withdrawn','撤回','已撤回','철회'),
+}
+PERMISSIONS = {word:state for state,words in STATES.items() for word in words}
+
+
+class Batch(intake.Batch):
+    def __init__(self,data,fmt=None,mapping=None):
+        raw,encoding = decode(data)
+        sheet,rows = project(raw,fmt,mapping)
+        sheet.update(encoding=encoding,permission='per_row')
+        self.mapping = sheet['mapping']
+        if 'permission' not in self.mapping:
+            sheet.update(permission='confirmation_required',statement=STATEMENT)
+        self.sheet = sheet
+        self.fmt = sheet['format']
+        self.content_id = core.digest(['leads-v1',data.hex(),fmt,mapping])
+        self.rows,self.refusals,self.undecided = intake._collect(rows,self.mapping,self._convert)
+
+    def _convert(self,row):
+        with core.validating('source_id','Use the original lead ID, never a phone number.'):
+            reference(row['source_id'])
+        with core.validating('permission','allowed, declined, withdrawn or unknown'):
+            state = PERMISSIONS.get(core.norm(row.get('permission','allowed')))
+            require(state,'invalid_permission')
+            row['permission'] = state
+        return row
