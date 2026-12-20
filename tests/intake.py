@@ -132,7 +132,7 @@ class Intake(unittest.TestCase):
         import leads
         import assessment
         for value in ['wechat marketing 怎么收费','wechat service quote','微信 marketing','WeChat account setup',
-                      '加v认证怎么做','V 型','抖音号怎么做 GEO','wechat official account']:
+                      '加v认证怎么做','V 型','抖音号怎么做 GEO','wechat official account','微信：marketing','wechat identity check']:
             self.assertEqual(leads.redact(value),value)
             self.assertNotIn('possible_contact_rows',self.plan(dict(ONE,service_request='GEO '+value)))
             assessment._validate(dict(id=1,category='customer',reason=value,expected=0))
@@ -148,7 +148,7 @@ class Intake(unittest.TestCase):
                 assessment._validate(dict(id=1,category='customer',reason=value,expected=0))
                 self.assertEqual(leads.redact(value+' 13800000000'),value+' '+leads.MARK)
                 self.assertEqual(leads.redact('010-0000-0000 '+value),leads.MARK+' '+value)
-        for value in ['编号 13800000000','项目号 01000000000','20260231-20260315','010-0000-0000']:
+        for value in ['编号 13800000000','电话 13800-000000','项目号 01000000000','20260231-20260315','010-0000-0000']:
             self.assertIn(leads.MARK,leads.redact(value))
             with self.assertRaises(core.Problem):
                 assessment._validate(dict(id=1,category='customer',reason=value,expected=0))

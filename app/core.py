@@ -141,6 +141,10 @@ INTERVAL = re.compile(r'(?<![\d.+-])([0-9]{4,9})\s*[-~–—至]\s*([0-9]{4,9})(
 def mask_business(value):
     """Protect numeric spans while keeping positions in the original string."""
     def interval(m):
+        if MOBILE.fullmatch(m[1]+m[2]):
+            prefix = value[max(0,m.start()-24):m.start()]
+            if not re.search(r'(?:预算|费用|报价|每月|budget|예산|[$¥₩])\s*[:=]?\s*$',prefix):
+                return m[0]
         if len(m[1])==len(m[2])==8:
             try:
                 for date in m.groups():
@@ -158,7 +162,7 @@ def mask_business(value):
 CHAT = re.compile(
     r'(?:(?:(?:加我?|我的?)?(?:微信|微訊|薇信|v信|抖音号|위챗|카톡|카카오톡|'
     r'(?<![a-z])(?:wechat|weixin|wx|vx|telegram|kakaotalk))|(?:加我?|\+)\s*v)'
-    r'\s*(?:(?:号|id|아이디)\s*[:=@-]?\s*|[:=@]\s*|(?=[a-z]*[0-9_-]))'
+    r'\s*(?:(?:号|id(?![a-z])|아이디)\s*[:=@-]?\s*|@\s*|[:=]?\s*(?=[a-z]*[0-9_-]))'
     r'[a-z0-9_][a-z0-9_-]{4,}|'
     r'(?<![a-z])qq\s*(?:号|号码|id)?\s*[:=@-]?\s*[0-9]{5,})',re.I)
 
