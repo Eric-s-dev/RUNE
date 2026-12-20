@@ -78,8 +78,8 @@ ALIASES = {
     'context':'context source_note campaign note 上下文 来源笔记 笔记标题 来源 广告名称 출처 맥락 캠페인 광고명',
     'campaign':'广告计划 广告计划名称 计划名称 推广计划 推广计划名称 广告组名称 campaign_name',
     'creative':'创意名称 广告创意 创意标题 creative_name',
-    'remark':'备注 客服备注 线索备注',
-    'tag':'线索标签 客户标签',
+    'remark':'备注 客服备注 线索备注 remark remarks staff_note notes 메모 비고 상담메모',
+    'tag':'线索标签 客户标签 标签 tag tags lead_tag 태그 라벨',
     'region':'region area city province country 地区 区域 国家 省份 城市 지역 국가 도시',
     'language':'language lang locale 语言 语种 언어',
     'published':'published created_at create_time submitted_at timestamp date time 创建时间 线索创建时间 线索生成时间 线索获取时间 线索产生时间 获取时间 线索时间 表单提交时间 线索提交时间 转化时间 留资日期 提交时间 发布时间 时间 留资时间 생성시간 생성일시 제출시간 등록일시 작성일시',
@@ -153,8 +153,6 @@ def columns(names, mapping=None, *, not_permission=(), refusals=()):
     unresolved = []
     for field,aliases in KEYS.items():
         if field in result:
-            continue
-        if field in ('remark','tag') and 'text' in result:
             continue
         candidates = [n for n in names if alias(n) in aliases and n not in result.values()
                       and not (field=='permission' and n in excluded)]
@@ -285,6 +283,9 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
         if original is not None:
             original.append(cells)
         row = {field:cells[i] for field,i in indexes.items()}
+        for field in ('text','context','campaign','creative','remark','tag'):
+            if field in row and not row[field].strip():
+                row[field] = ''
         if secret:
             contact = sorted((contacts[n],v) for n,v in zip(names,cells) if n in contacts)
             other = sorted((n,v) for n,v in zip(names,cells) if n not in contacts)
@@ -436,6 +437,7 @@ class Batch(intake.Batch):
         self.owned = owned
         sheet['mode'] = 'own_ad' if owned else 'keywords'
         self.mapping = sheet['mapping']
+        self.has_contacts = bool(_contact_columns(sheet['dropped'],None))
         if 'permission' not in self.mapping:
             sheet.update(permission='confirmation_required',statement=STATEMENT)
         self.sheet = sheet
@@ -491,9 +493,10 @@ class Batch(intake.Batch):
                     extra[field] = value
             if alias(self.mapping.get('context',''))=='campaign' and row.get('context'):
                 extra.setdefault('campaign',row['context'])
-            notes = [row.pop(k,'') for k in ('remark','tag')]
-            if 'text' not in self.mapping and any(notes):
-                extra['staff_note'] = '\n'.join(filter(None,notes))
+            for field in ('remark','tag'):
+                value = row.pop(field,'')
+                if value:
+                    extra[field] = value
             self.extras[n] = extra
             publication(row,n,sheet)
 

@@ -96,12 +96,38 @@ no more discounts
     def sheet(self,data):
         return leads.Batch(data.encode('utf-8-sig'),db=self.db)
 
+    def test_cumulative(self):
+        import follow
+        first = 'id,text,广告名称,备注,线索标签,手机号\na,想做GEO,广告,本人,一般,13810000001'
+        self.apply(self.sheet(first))
+        core.review(self.db,'sales',[1],'approved')
+        follow.save(self.db,'sales',[dict(id=1,status='contacted',note='later',expected=0)])
+        today = self.sheet(first.replace('GEO','GEO 预算两万').replace('广告,','新广告,').replace('本人','老板 要报价').replace('一般','高意向').replace('001','002'))
+        p = today.run(*self.args)
+        self.assertEqual(p['would_add'],0)
+        self.assertEqual(p['would_update'],1)
+        self.assertEqual(p['contact_changed_rows'],[2])
+        self.assertEqual(set(p['rows'][0]['changes']),{'text','context','remark','tag'})
+        r = today.run(*self.args,expected=p['plan_id'],confirm_batch=True)
+        self.assertEqual(r['skipped_updates'],1)
+        p = today.run(*self.args)
+        today.run(*self.args,expected=p['plan_id'],confirm_batch=True,confirm_updates=True)
+        row = core.get(self.db,'sales',1)
+        self.assertTrue(row['updated_after_review'])
+        self.assertEqual(row['follow']['note'],'later')
+        self.assertIn('两万',row['evidence']['text'])
+        self.assertEqual(today.run(*self.args)['duplicates'],1)
+        p = self.sheet('id,备注\na,  ').run(*self.args)
+        self.assertEqual(p['ignored_blanks'],1)
+        self.assertFalse(p.get('would_update'))
+
     def test_precision(self):
         for j,seconds in enumerate((':37','')):
             raw = f'手机号,创建时间,留言\n1381000000{j},2026-12-12 10:00'
             self.apply(self.sheet(raw+seconds+',hi'))
             other = raw+('' if seconds else ':37')
             self.assertEqual(self.apply(self.sheet(other+',hi'))['duplicates'],1)
+            self.assertEqual(self.sheet(other+',hi2').run(*self.args)['would_update'],1)
         self.assertEqual(self.apply(self.sheet(raw+':39,hi'))['would_add'],1)
         with self.assertRaisesRegex(core.Problem,'ambiguous_minute'):
             self.sheet(raw+',hi').run(*self.args)
@@ -216,9 +242,9 @@ no more discounts
         self.assertEqual(self.apply(explicit)['would_add'],1)
         self.assertEqual(batch.sheet['identity'],['小红书号'])
         both = parse('线索ID,留言,备注,线索标签\nx,hello,STAFF,TAG')
-        self.assertEqual(both.sheet['dropped'],['备注','线索标签'])
-        self.assertNotIn('STAFF',str(vars(both)))
-        self.assertNotIn('TAG',str(vars(both)))
+        self.assertEqual(both.sheet['dropped'],[])
+        self.assertEqual(both.extras[1]['remark'],'STAFF')
+        self.assertEqual(both.extras[1]['tag'],'TAG')
         self.assertEqual(core.get(self.db,'sales',2)['evidence']['context'],'NOTE\nCREATIVE')
         for token in ['REDONLY','NICK','13800000000','wxONLY','ACCOUNT','TEAM','NUMBER','LINK','NAME']:
             self.assertNotIn(token,str(vars(batch))+str(vars(other))+str(list(map(tuple,self.db.execute('SELECT * FROM leads')))))

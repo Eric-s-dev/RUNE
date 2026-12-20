@@ -28,7 +28,7 @@ def _revision(db,task):
     # receipts on older stores where individual actions may predate audit.
     revision = hashlib.sha256()
     for table in ('tasks','leads','history','assessments','followups','approval_members',
-                  'approval_batches','ad_minutes','intake_keys','intake_holds','intake_log','support_cases',
+                  'approval_batches','ad_changes','ad_minutes','intake_keys','intake_holds','intake_log','support_cases',
                   'retention','erased_leads','selections','browser_runs','browser_events','audit_events'):
         if not ledger.exists(db,table):
             continue

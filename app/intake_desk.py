@@ -200,7 +200,7 @@ class Session:
             permitted.add('confirm_holds')
             if self.pending and self.pending['plan'].get('sheet',{}).get('statement'):
                 permitted.add('confirm_batch')
-            if self.kind == 'support':
+            if self.kind == 'support' or (self.pending and self.pending['plan'].get('sheet')):
                 permitted.add('confirm_updates')
         require(action in ('apply','cancel') and 'ticket' in fields and set(fields) <= permitted
                 and all(v=='yes' for k,v in fields.items() if k!='ticket'), 'invalid_form')
@@ -217,7 +217,7 @@ class Session:
         options = {}
         if pending['plan'].get('sheet'):
             options['confirm_batch'] = fields.get('confirm_batch')=='yes'
-        if self.kind == 'support':
+        if self.kind == 'support' or pending['plan'].get('sheet'):
             options['confirm_updates'] = fields.get('confirm_updates')=='yes'
         return pending['batch'].run(self.db,self.task,self.source,self.basis,
                                     expected=pending['plan']['plan_id'], before_write=check_ticket,

@@ -189,7 +189,7 @@ def parser():
     intake.add_argument('--apply', metavar='PLAN_ID')
     intake.add_argument('--confirm-holds', action='store_true', help='Accept the previewed reference holds')
     intake.add_argument('--confirm-updates', action='store_true',
-                        help='Accept removal of older ticket versions from review and exports')
+                        help='Apply previewed ad changes or replace older ticket versions')
     adopt = command('adopt-ads','Preview moving older unmatched leads from an ad-only source to owned ad scoring')
     adopt.add_argument('--source',required=True)
     adopt.add_argument('--apply',metavar='PLAN_ID')
@@ -394,13 +394,14 @@ def execute(db, args):
             core.require(isinstance(mapping,dict), 'invalid_mapping')
         if args.lead_sheet:
             import leads
-            core.require(args.kind=='form' and not args.confirm_updates,'form_only')
+            core.require(args.kind=='form','form_only')
             core.require(Path(args.file).suffix.lower() not in ('.html','.htm'),'save_csv_utf8')
             batch = leads.Batch(read_bytes(args.file,leads.sheets.LIMIT),args.format,mapping,db=db,offset=args.utc_offset,
                                 not_permission=args.not_permission,owned=not args.keywords,
                                 suffix=Path(args.file).suffix,sheet_name=args.sheet)
             return batch.run(db,t,args.source,args.basis,expected=args.apply,
-                             confirm_batch=args.confirm_batch,confirm_holds=args.confirm_holds)
+                             confirm_batch=args.confirm_batch,confirm_holds=args.confirm_holds,
+                             confirm_updates=args.confirm_updates)
         core.require(not args.sheet and not args.keywords and args.utc_offset is None and not args.confirm_batch and not args.not_permission,'lead_sheet_required')
         if args.kind=='support':
             import support

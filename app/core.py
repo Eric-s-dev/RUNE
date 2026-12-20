@@ -1100,6 +1100,8 @@ def get(db, task, id):
     item['history'] = [dict(h) for h in db.execute(
         "SELECT previous,current,at,note FROM history WHERE lead=? ORDER BY rowid", (id,))]
     require(not item['history'] or item['history'][-1]['current'] != 'withheld', 'not_found')
+    import calls
+    calls.flags(db,[item])
     return item
 
 
@@ -1266,6 +1268,8 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
             entry = dict(row)
             ident = entry.pop('lead')
             by_id[ident]['assessment'] = entry
+    import calls
+    calls.flags(db,page)
     result = dict(task=task, total=total, offset=offset, items=page)
     scope,params = ledger.visible(db,task)
     result['unmatched'] = db.execute("SELECT count(*) FROM leads WHERE task=? AND status='unmatched'"

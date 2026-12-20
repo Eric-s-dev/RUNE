@@ -306,8 +306,8 @@ class Batch:
         self.mapping = mapping or DEFAULT
 
     def run(self, db, task, source, basis, *, expected=None, confirm_holds=False, preview_rows=None,
-            before_write=None, confirm_batch=False):
-        return _process(db, task, source, basis, self, expected, confirm_holds, preview_rows, before_write, confirm_batch)
+            before_write=None, confirm_batch=False, confirm_updates=False):
+        return _process(db, task, source, basis, self, expected, confirm_holds, preview_rows, before_write, confirm_batch, confirm_updates)
 
 
 def _check_plan(db, expected, confirm_holds):
@@ -318,8 +318,9 @@ def _check_plan(db, expected, confirm_holds):
             'preview_required')
 
 
-def _process(db, task, source, basis, batch, expected, confirm_holds, preview_rows, before_write, confirm_batch):
+def _process(db, task, source, basis, batch, expected, confirm_holds, preview_rows, before_write, confirm_batch, confirm_updates):
     _check_plan(db,expected,confirm_holds)
+    require(not confirm_updates or (batch.sheet and expected is not None),'preview_required')
     statement = batch.sheet.get('statement') if batch.sheet else None
     require(type(confirm_batch) is bool and (not confirm_batch or (statement and expected is not None)),
             'row_permission' if expected is not None else 'preview_required')
@@ -343,12 +344,8 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                       new_holds=len(pending), would_hide=len(affected),
                       approved_to_hide=sum(status=='approved' for _,status,_ in affected))
         outcomes, prepared, first, snippets = [], [], {}, []
-        bindings = {}
-        if batch.sheet and initialized and batch.key_check:
-            from collections import Counter
-            occurrences = Counter(r['source_id'] for _,r in rows)
-            logs = db.execute('SELECT summary FROM intake_log WHERE task=? AND source=?',(task,source))
-            ad_only = all(core.decode(r[0]).get('kind')=='leads' for r in logs)
+        if batch.sheet:
+            updates = calls.Updates(db,task,source,batch,initialized,cfg,counts)
         errors = []
         numbered = enumerate(rows,1) if batch.numbers is None else zip(batch.numbers,rows)
         for n,(permission,input_row) in numbered:
@@ -385,13 +382,16 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                         record['own_ad'] = True
                         if not record['text']:
                             record['no_message'] = True
+                    calls.staff(record)
                     assessed = record,core.score(record,cfg),core.fingerprint(record)
                 else:
                     if any(core.chat_contact(record.get(k,'')) for k in ('text','context')):
                         counts.setdefault('possible_contact_rows',[]).append(n)
                     assessed = core._assess(cfg,[record],'intake:'+source,basis)[0]
                 _, score, fingerprint = assessed
-                if isinstance(score, str):
+                if batch.sheet and updates.existing(n,record,outcome,keys[ref]):
+                    pass
+                elif isinstance(score, str):
                     reason = score
                 elif ledger.erased(db,task,fingerprint):
                     reason = 'erased'
@@ -406,20 +406,9 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                         (task, keys[ref], fingerprint)).fetchone(), 'source_conflict')
                     counts['duplicates'] += 1
                     outcome.update(outcome='already_stored')
-                    # An older version could not bind a contact sheet. Only the operator's
-                    # first confirmed, unique re-upload can establish this baseline.
-                    if batch.sheet and batch.key_check and ad_only and occurrences[ref]==1:
-                        scope,params = ledger.visible(db,task)
-                        found = db.execute('SELECT id,evidence FROM leads WHERE task=? AND fingerprint=? '
-                                           "AND status IN ('approved','pending','unmatched')"+scope,
-                                           [task,fingerprint]+params).fetchone()
-                        if found:
-                            old = core.decode(found[1])
-                            if '_seal' not in old:
-                                old['_seal'] = record['_seal']
-                                bindings[found[0]] = core.dumps(old)
-                                counts.setdefault('bind_original_rows',[]).append(n)
                 else:
+                    if batch.sheet:
+                        updates.first[ref] = n
                     first[fingerprint] = n
                     counts['would_add'] += 1
                     core.preview_add(outcome,score,counts)
@@ -459,7 +448,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
             counts['sheet'] = batch.sheet
             counts['redacted'] = len(batch.sheet['redacted_rows'])
         plan = core.digest(['rune-intake-v2', db.store_id, task,created,cfg,source,basis,revision,
-                            batch.content_id,counts,outcomes,affected,pending])
+                            batch.content_id,counts,outcomes,affected,pending]+([updates.version] if batch.sheet else []))
         if expected is None:
             if preview_rows is not None:
                 preview_rows.extend(snippets)
@@ -471,6 +460,8 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         counts['added'] = counts.pop('would_add')
         counts['hidden'] = counts.pop('would_hide')
         counts['approved_hidden'] = counts.pop('approved_to_hide')
+        if batch.sheet:
+            updates.confirm(confirm_updates)
         summary = dict(counts, format=batch.fmt, applied_plan=plan, basis_sha256=core.digest(basis))
         if batch.sheet:
             summary.update(kind='leads',encoding=batch.sheet['encoding'],permission='per_row')
@@ -485,7 +476,6 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         if batch.sheet and batch.key_check:
             import adkey
             adkey.bind(db,batch.key_check)
-            db.executemany('UPDATE leads SET evidence=? WHERE id=?',[(v,k) for k,v in bindings.items()])
         if not initialized:
             _create_tables(db)
         _apply(db, task, source, basis, prepared, affected, pending, summary)

@@ -108,3 +108,134 @@ def save_times(db,task,source,batch):
     db.executemany('''INSERT OR REPLACE INTO ad_minutes VALUES(?,?,?,?,?)''',
                    [(task,source,*batch.resolved[n]) for n,(state,_) in zip(batch.numbers,batch.rows)
                     if n in batch.resolved and state in ('allowed','withdrawn','declined')])
+
+
+FIELDS = ('text','context','campaign','creative','remark','tag')
+
+
+def staff(record):
+    note = '\n'.join(record[k] for k in ('remark','tag') if record.get(k))
+    if note:
+        record['staff_note'] = note
+    if record.get('text'):
+        record.pop('no_message',None)
+
+
+def preferred(rows):
+    # Never combine two people's decisions. A unique approval wins over
+    # pending copies, but conflicting human reviews require reconciliation.
+    decisions = [r for r in rows if r['status'] in ('approved','rejected')]
+    return (decisions or rows)[0] if len(decisions or rows)==1 else None
+
+
+class Updates:
+    def __init__(self,db,task,source,batch,initialized,cfg,counts):
+        self.db,self.task,self.batch,self.cfg,self.counts = db,task,batch,cfg,counts
+        self.first,self.changes,self.bindings = {},[],[]
+        self.by_ref = defaultdict(list)
+        self.version = db.execute('SELECT max(id) FROM audit_events WHERE task=?',(task,)).fetchone()[0] if ledger.exists(db,'audit_events') else None
+        if not initialized:
+            return
+        logs = db.execute('SELECT summary FROM intake_log WHERE task=? AND source=?',(task,source))
+        ad_only = all(core.decode(r[0]).get('kind') in ('leads','calls_guard') for r in logs)
+        scope,params = ledger.visible(db,task)
+        for row in db.execute("""SELECT l.id,l.status,l.evidence,k.ref FROM intake_keys k JOIN leads l
+            ON k.lead=l.id WHERE k.task=? AND l.origin=? AND l.status!='withheld'"""+scope,
+            [task,'intake:'+source]+params):
+            if ad_only or '"_seal"' in row['evidence'] or '"_blocked_seal"' in row['evidence']:
+                self.by_ref[row['ref']].append(row)
+
+    def existing(self,n,record,outcome,key):
+        ref = record['source_id']
+        if ref in self.first:
+            self.counts['duplicates'] += 1
+            outcome.update(outcome='duplicate_in_batch',first_row=self.first[ref])
+            return True
+        rows = self.by_ref.get(key)
+        if not rows:
+            return False
+        self.first[ref] = n
+        outcome.update(outcome='already_stored')
+        prior = preferred(rows)
+        if len(rows)>1:
+            outcome['legacy_ids'] = sorted(r['id'] for r in rows)
+        if not prior:
+            self.counts['duplicates'] += 1
+            return True
+        old = core.decode(prior['evidence'])
+        ident = prior['id']
+        seal = old.get('_seal',old.get('_blocked_seal'))
+        fresh = record.get('_seal')
+        new = old.copy()
+        if 'staff_note' in old and not ('remark' in old or 'tag' in old):
+            new['remark'] = old['staff_note']
+            if old['staff_note']==record.get('staff_note'):
+                new.update({k:record.get(k,'') for k in ('remark','tag')})
+        diff = {}
+        for k in FIELDS:
+            before,after = new.get(k,''),record.get(k,'')
+            if not after:
+                if before and k in self.batch.mapping:
+                    self.counts['ignored_blanks'] = self.counts.get('ignored_blanks',0)+1
+            elif before!=after:
+                new[k] = after
+                diff[k] = dict(before=before,after=after)
+        staff(new)
+        if diff:
+            outcome['changes'] = diff
+        changed = (isinstance(seal,dict) and fresh and self.batch.has_contacts
+                   and seal['contact']!=fresh['contact'])
+        if changed:
+            outcome['contact_changed'] = True
+            self.counts.setdefault('contact_changed_rows',[]).append(n+self.batch.sheet['header_row'])
+        if fresh:
+            if not self.batch.has_contacts and isinstance(seal,dict):
+                fresh = dict(fresh,contact=seal['contact'])
+            new['_blocked_seal' if '_blocked_seal' in old else '_seal'] = fresh
+        if not seal and fresh:
+            self.counts.setdefault('bind_original_rows',[]).append(n)
+            self.bindings.append((core.dumps(dict(old,_seal=fresh)),ident))
+        if changed or diff:
+            score = core.score(new,self.cfg,retained=True)
+            if isinstance(score,str):
+                self.counts['duplicates'] += 1
+                return True
+            self.changes.append((prior,new,score))
+            self.counts['would_update'] = len(self.changes)
+        else:
+            self.counts['duplicates'] += 1
+        return True
+
+    def confirm(self,apply):
+        db = self.db
+        db.executemany('UPDATE leads SET evidence=? WHERE id=?',self.bindings)
+        if not self.changes:
+            return
+        self.counts['updated' if apply else 'skipped_updates'] = self.counts.pop('would_update')
+        if not apply:
+            return
+        db.execute("""CREATE TABLE IF NOT EXISTS ad_changes(task TEXT,lead INTEGER PRIMARY KEY
+                      REFERENCES leads(id) ON DELETE CASCADE,at TEXT,reviewed INTEGER)""")
+        for row,new,(score,why) in self.changes:
+            ident,status = row['id'],row['status']
+            reviewed = status in ('approved','rejected')
+            state = status if reviewed else core.initial_status(why)
+            # Stable creation fingerprint preserves legacy evidence and avoids
+            # collisions with a second historical version of this reference.
+            db.execute('UPDATE leads SET evidence=?,score=?,reasons=?,status=? WHERE id=?',
+                       (core.dumps(new),score,core.dumps(why),state,ident))
+            db.execute('INSERT OR REPLACE INTO ad_changes VALUES(?,?,?,?)',
+                       (self.task,ident,core.stamp(),reviewed))
+            ledger.log(db,self.task,'ad_update',lead=ident,previous=status,current=state)
+
+
+def flags(db,items):
+    if items and ledger.exists(db,'ad_changes'):
+        lookup = {i['id']:i for i in items}
+        slots = ','.join('?' for _ in items)
+        for ident,at,reviewed in db.execute(f'SELECT lead,at,reviewed FROM ad_changes WHERE lead IN ({slots})',list(lookup)):
+            item = lookup[ident]
+            if reviewed:
+                item['updated_after_review'] = True
+            if item['assessment'] and item['assessment']['at']<at:
+                item['assessment']['before_update'] = True
