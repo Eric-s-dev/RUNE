@@ -18,6 +18,7 @@ def summary(db, task, *, group_by='campaign', since='', until='', limit=None, of
     core.require(group_by in ('source','campaign'),'invalid_filter')
     core.require(core.in_range('offset',offset) and (limit is None or core.in_range('limit',limit)),
                  'invalid_range')
+    core.check_intake_links(db,task)
     scope,params = ledger.visible(db,task)
     start,end = [core.instant(value) if value!='' else '' for value in (since,until)]
     core.require(not start or not end or start<end,'invalid_range')
@@ -33,7 +34,7 @@ def summary(db, task, *, group_by='campaign', since='', until='', limit=None, of
     total = 0
     for source,raw,status,follow in rows:
         record = json.loads(raw)
-        campaign = record.get('campaign') or '' if group_by=='campaign' else ''
+        campaign = (record.get('campaign') or '') if group_by=='campaign' else ''
         key = (source,campaign)
         if key not in groups:
             groups[key] = dict.fromkeys(COUNTS,0)

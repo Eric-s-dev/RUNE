@@ -69,6 +69,12 @@ class Ads(unittest.TestCase):
         self.assertEqual(mcp.Server(*args).invoke('task_info',dict(summary=True)),report)
         core.review(*args,[1],'rejected',expected='approved')
         self.assertEqual(performance.summary(*args)['items'][1]['won'],0)
+        page = mcp.Server(*args).invoke('task_info',dict(summary=True,limit=1))
+        self.assertEqual(page['next_offset'],1)
+        with self.db:
+            self.db.execute("UPDATE intake_keys SET ref='broken' WHERE lead=2")
+        with self.assertRaisesRegex(core.Problem,'source_conflict'):
+            performance.summary(*args)
 
     def test_owned(self):
         data = 'id,text\na,多少钱\nb,\nc,欢迎咨询\nd,招聘\ne,你好'.encode('utf-8-sig')
@@ -468,7 +474,7 @@ class Ads(unittest.TestCase):
                     frames = [dict(method='initialize',id=1,params=dict(protocolVersion='2025-11-25',
                               capabilities={},clientInfo=dict(name='local',version='1'))),
                               dict(method='notifications/initialized'),dict(method='tools/list',id=2)]
-                    for name,arguments in [('list_items',{}),('item',dict(id=day)),
+                    for name,arguments in [('task_info',dict(summary=True)),('list_items',{}),('item',dict(id=day)),
                                            ('assess',dict(items=[dict(id=day,category='uncertain',reason='check',expected=0)]))]:
                         frames.append(dict(method='tools/call',id=len(frames),params=dict(name=name,arguments=arguments)))
                     wire = ''.join(json.dumps(dict(f,jsonrpc='2.0'))+'\n' for f in frames).encode()
@@ -476,6 +482,14 @@ class Ads(unittest.TestCase):
                     self.assertNotIn('writeback',[t['name'] for t in responses[1]['result']['tools']])
                     self.assertFalse(any(r['result']['isError'] for r in responses[2:]))
                     self.assertNotIn('_seal',str(responses))
+                    stats = call('summary','sales')
+                    self.assertEqual(stats,json.loads(responses[2]['result']['content'][0]['text']))
+                    self.assertEqual(stats['items'][0]['own_ad'],day)
+                    self.assertNotIn('delete_task',[t['name'] for t in responses[1]['result']['tools']])
+                    output = state/f'summary{day}.csv'
+                    call('summary','sales','--format','csv','--output',str(output))
+                    self.assertIn('Plan',output.read_text())
+                    self.assertEqual(output.stat().st_mode & 0o777,0o600)
                     call('review','sales','approved',str(day))
                     out = base/f'calls{day}.xlsx'
                     report = call('writeback','sales','-','--source','ads','--output',str(out),data=raw)
