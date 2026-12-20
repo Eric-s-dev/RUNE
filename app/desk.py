@@ -17,6 +17,7 @@ import selection
 import handoff
 import intake_desk
 import intake_views
+import industry_desk
 
 from labels import LANGUAGES
 from views import batch_receipt, render, receipt, check_query, review_return, EXPORT_OPTIONS, export_options
@@ -89,7 +90,7 @@ class Page(BaseHTTPRequestHandler):
                 and self.headers.get_all('Sec-Fetch-Mode') == ['navigate']
                 and self.headers.get_all('Sec-Fetch-Dest') == ['document']
                 and (entry == self.server.prefix+'/' or
-                     (self.server.intake is not None and entry == self.server.prefix+'/intake')))
+                     ((self.server.intake is not None or self.server.setup_profile) and entry == self.server.prefix+'/intake')))
 
     def do_GET(self):
         s = self.server
@@ -98,7 +99,9 @@ class Page(BaseHTTPRequestHandler):
         ui = 'zh'
         try:
             u = urlsplit(self.path)
-            intake_page = u.path == s.prefix+'/intake' and s.intake is not None
+            if s.setup_profile and u.path != s.prefix+'/intake':
+                return self.reply(403,'Disabled')
+            intake_page = u.path == s.prefix+'/intake' and (s.intake is not None or s.setup_profile)
             if u.scheme or u.netloc or (not intake_page and u.path not in (s.prefix+'/', s.prefix+'/export')):
                 return self.reply(404,'Not found')
             core.require(not u.fragment and not re.search(r'%(?![a-fA-F0-9]{2})', u.query))
@@ -111,6 +114,8 @@ class Page(BaseHTTPRequestHandler):
             ui = q.get('ui','zh')
             if intake_page:
                 core.require(set(params) <= {'ui'})
+                if s.setup_profile:
+                    return self.reply(200,industry_desk.render(s.task,ui,s.token))
                 return self.reply(200, intake_views.render(s.intake,ui,s.token))
             body, result = render(s.db,s.task,q,s.token,s.basis,s.writable,s.demo,s.allow_stop,s.allow_export,
                                   page_export=u.path == s.prefix+'/export',
@@ -172,6 +177,22 @@ class Page(BaseHTTPRequestHandler):
             data = {k:v[0] for k,v in fields.items()}
             core.require(data.get('ui','zh') in LANGUAGES)
             ui = data.pop('ui','zh')
+            if s.setup_profile:
+                if ids or self.path not in (s.prefix+'/profile-preview',s.prefix+'/profile-create'):
+                    return self.reply(403,'Disabled')
+                profiles,create = s.setup_profile
+                expected = data.pop('plan_id',None)
+                try:
+                    cfg,report = industry_desk.parse(profiles,data)
+                    if self.path.endswith('/profile-preview'):
+                        return self.reply(200,industry_desk.render(s.task,ui,s.token,data,report))
+                    core.require(expected==report['plan_id'],'plan_changed')
+                    s.intake = create(cfg)
+                except core.Problem as exc:
+                    return self.reply(400,industry_desk.render(s.task,ui,s.token,error=str(exc)))
+                s.setup_profile = None
+                s.task,s.db = s.intake.task,s.intake.db
+                return self.reply(200,intake_views.render(s.intake,ui,s.token))
             if action:
                 if s.intake is None:
                     return self.reply(403,'Disabled')
@@ -304,6 +325,7 @@ class Incoming:
 
 class Local(LoopbackServer):
     # Read partial requests independently. SQLite stays on the serving thread.
+    setup_profile = None
     buffered = None
     waiting = None
     max_waiting = 16
@@ -388,6 +410,10 @@ def server(db, task, basis, writable, demo=None, allow_stop=False, allow_export=
     if intake is not None:
         core.require(task.identity == intake.task.identity,'task_changed_reconnect')
     trial = GuidedSample(db,task,guided) if guided is not None else None
+    return _listener(db,task,basis,writable,demo,trial,intake,allow_stop,allow_export)
+
+
+def _listener(db,task,basis,writable,demo,trial,intake,allow_stop,allow_export):
     s = Local(('127.0.0.1',0),Page)
     s.demo = demo
     s.guided = trial
@@ -403,14 +429,29 @@ def server(db, task, basis, writable, demo=None, allow_stop=False, allow_export=
 
 def serve(db,task,basis,writable,demo=None,allow_stop=False,allow_export=False,*,guided=None,intake=None):
     with server(db,task,basis,writable,demo,allow_stop,allow_export,guided=guided,intake=intake) as s:
-        entry = '/intake' if intake is not None else '/'
-        address = 'http://'+s.host+s.prefix+entry
-        print(address,file=sys.stderr,flush=True)
-        if intake and intake.lead_sheet and sys.stdin.isatty():
-            import webbrowser
-            # A terminal may have no GUI browser. The printed link still works.
-            try:
-                webbrowser.open(address)
-            except (webbrowser.Error,OSError):
-                pass
-        s.serve_forever()
+        _start(s)
+
+
+def setup_industry(task,profiles,create):
+    with _listener(None,task,'',True,None,None,None,False,True) as s:
+        s.setup_profile = profiles,create
+        try:
+            _start(s)
+        finally:
+            if s.db is not None:
+                s.db.close()
+
+
+def _start(s):
+    intake = s.intake
+    entry = '/intake' if intake is not None or s.setup_profile else '/'
+    address = 'http://'+s.host+s.prefix+entry
+    print(address,file=sys.stderr,flush=True)
+    if (s.setup_profile or (intake and intake.lead_sheet)) and sys.stdin.isatty():
+        import webbrowser
+        # A terminal may have no GUI browser. The printed link still works.
+        try:
+            webbrowser.open(address)
+        except (webbrowser.Error,OSError):
+            pass
+    s.serve_forever()

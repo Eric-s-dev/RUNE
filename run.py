@@ -98,7 +98,7 @@ def parser():
     leads = command('leads','Open the shared lead sheet desk with local review, follow-up and export')
     leads.add_argument('--source',default='ads',help='Use a stable distinct name per ad account')
     leads.add_argument('--basis',help='Permission reference without personal information')
-    leads.add_argument('--business',choices=('geo','logistics'),help='Required for a new task')
+    leads.add_argument('--business',choices=('geo','logistics','other'),help='Choose other for a custom profile in the desk')
     trial = command('profile','Try synthetic samples or confirm an empty task with --apply PLAN_ID')
     trial.add_argument('business')
     trial.add_argument('--from-task')
@@ -491,8 +491,9 @@ def profile_command(args):
 def ask_industry():
     aliases = dict.fromkeys(('物流','国际物流','국제 물류','물류','logistics','shipping','freight'),'logistics')
     aliases.update(dict.fromkeys(('geo','生成式引擎优化','ai 搜索','ai搜索','ai search','ai 검색','ai검색','생성형 엔진 최적화'),'geo'))
+    aliases.update(dict.fromkeys(('other','custom','其他行业','其他','自定义','기타','기타 업종'),'other'))
     while True:
-        print('Industry / 行业 / 업종 (geo, logistics) > ',file=sys.stderr,end='',flush=True)
+        print('Industry / 行业 / 업종 (geo, logistics, other / 其他行业 / 기타) > ',file=sys.stderr,end='',flush=True)
         raw = sys.stdin.readline()
         core.require(raw,'missing_business')
         business = aliases.get(core.norm(raw))
@@ -537,6 +538,17 @@ def lead_desk(args):
         core.require(value,'missing_'+key)
         setattr(args,key,value)
     selection.excerpt(args.basis,240)
+    if not existing and args.business=='other':
+        def create(cfg):
+            db = core.database(storage.database_path(folder))
+            try:
+                ledger.bind(db,args.operator,'desk')
+                new = core.create(db,task,cfg,pin=True)['task']
+                return Session(db,new,args.source,args.basis,lead_sheet=True)
+            except BaseException:
+                db.close()
+                raise
+        return desk.setup_industry(task,core.decode(read(ROOT/'profiles.json')),create)
     if existing:
         connection = storage.open_existing(folder,readonly=False)
     else:

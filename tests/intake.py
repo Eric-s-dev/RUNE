@@ -1228,11 +1228,62 @@ class Web(unittest.TestCase):
     def test_industry_prompt(self):
         import runpy
         cli = runpy.run_path(str(ROOT/'run.py'))
-        for value,expected in [('物流','logistics'),('물류','logistics'),('Logistics','logistics'),
+        for value,expected in [('其他行业','other'),('物流','logistics'),('물류','logistics'),('Logistics','logistics'),
                                ('AI 搜索','geo'),('AI 검색','geo'),('GEO','geo')]:
             with patch('sys.stdin',io.StringIO('oops\n'+value+'\n')), patch('sys.stderr',io.StringIO()) as out:
                 self.assertEqual(cli['ask_industry'](),expected)
                 self.assertEqual(out.getvalue().count('geo, logistics'),2)
+
+    def test_other_leads(self):
+        from types import SimpleNamespace
+        import select
+        with tempfile.TemporaryDirectory() as home:
+            cmd = CLI+['--state',str(Path(home)/'new')]
+            server = subprocess.Popen(cmd+['leads','sales','--business','other','--basis','synthetic'],
+                                      stdin=subprocess.DEVNULL,stderr=subprocess.PIPE)
+            try:
+                self.assertTrue(select.select([server.stderr],[],[],8)[0])
+                address = urlsplit(server.stderr.readline().decode().strip())
+                self.assertEqual(address.hostname,'127.0.0.1')
+                self.s = SimpleNamespace(host=address.netloc,server_port=address.port,handle_request=lambda:None,
+                                         prefix=address.path[:-7])
+                for ui in ['zh','ko','en']:
+                    page = self.request('/intake?ui='+ui)
+                    self.assertIn('name="topics"',page)
+                self.s.token = re.search(r'name="csrf" value="([^"]+)"',page)[1]
+                draft = dict(business='expo',topics='展会搭建，booth construction, 부스 시공',
+                             samples='展会搭建预算\nwe provide booth construction\n부스 시공',use_common='yes')
+                self.request('/profile-preview',dict(draft,csrf='bad'),status=403)
+                self.request('/review',dict(ids='1',status='approved',expected='pending'),status=403)
+                self.request('/profile-preview',dict(draft,topics='a@b.invalid'),status=400)
+                preview = self.request('/profile-preview',draft)
+                self.assertIn('100',preview)
+                self.assertIn('we provide',preview)
+                plan = re.search(r'name="plan_id" value="([^"]+)"',preview)[1]
+                self.request('/profile-create',dict(draft,topics='changed',plan_id=plan),status=400)
+                self.assertFalse((Path(home)/'new').exists())
+                page = self.request('/profile-create',dict(draft,plan_id=plan))
+                self.assertIn('class="sheet" open',page)
+                self.assertEqual(json.loads(subprocess.check_output(cmd+['info','sales']))['total'],0)
+                data = b'lead_id,text,permission\nZ04,booth construction quote,allowed'
+                form = self.form(fmt='leads',upload=data).replace(
+                    b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n')
+                preview = self.request('/intake-preview',form)
+                ticket = re.search(r'name="ticket" value="([^"]+)"',preview)[1]
+                self.request('/intake-apply',dict(ticket=ticket))
+                frames = [dict(method='initialize',id=1,params=dict(protocolVersion='2025-11-25',capabilities={},
+                              clientInfo=dict(name='check',version='1'))),dict(method='notifications/initialized'),
+                          dict(method='tools/call',id=2,params=dict(name='assess',arguments=dict(items=[
+                              dict(id=1,expected=0,category='customer',reason='Synthetic quote request')])))]
+                wire = ''.join(core.dumps(dict(jsonrpc='2.0',**x))+'\n' for x in frames)
+                subprocess.check_output(cmd+['mcp','sales','--allow-assess'],input=wire.encode(),timeout=8)
+                self.assertIn('Synthetic quote request',self.request('/?assessment=customer'))
+                self.request('/review',dict(ids=1,status='approved',expected='pending'))
+                self.assertEqual(json.loads(subprocess.check_output(cmd+['info','sales']))['counts']['approved'],1)
+            finally:
+                server.terminate()
+                server.wait(timeout=5)
+                server.stderr.close()
 
     def test_leads_command(self):
         from html import unescape
