@@ -25,6 +25,7 @@ TEXT = {
     'refusal_origin': ('拒绝联系 · 线索 #{n}','Contact refused · lead #{n}','연락 거부 · 리드 #{n}'),
     'refusal_other': ('已登记拒绝联系','Contact refusal on file','연락 거부 등록됨'),
     'possible_customer': ('可能是同一客户','Possible match','동일 고객일 수 있음'),
+    'return_calls': ('导回跟进','Import outcomes','결과 가져오기'),
     'call_sheet': ('生成带电话的表','Create call sheet','전화 목록 만들기'),
     'page_approved': ('本页全部通过','Approve page','이 페이지 모두 승인'),
     'page_rejected': ('本页全部排除','Reject page','이 페이지 모두 반려'),

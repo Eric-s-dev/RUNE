@@ -14,6 +14,23 @@ from views import MARK, h, hidden, href, page, customer
 
 TEXT = {
     **ad_labels.TEXT,
+    'multi_help': ('可多选文件，每份分别处理。','Select multiple files to process one by one.','여러 파일을 골라 하나씩 처리할 수 있습니다.'),
+    'failed': ('请单独核对这个文件','Check this file separately','이 파일을 따로 확인하세요'),
+    'switch': ('切换或新增账号','Switch or add account','계정 변경 또는 추가'),
+    'switch_help': ('账号用小写字母开头。已有账号留空依据可调出上次填写的内容。请核对后再确认。','Start with a lowercase letter. Leave the basis blank to recall it for a saved account. Check before confirming.','영문 소문자로 시작하세요. 기존 계정은 근거를 비우면 저장된 내용을 불러옵니다. 확인 후 진행하세요.'),
+    'verified': ('如提示编号多在别的账号，我已核实此来源，继续生成','I verified this source. Proceed even if more IDs match another account','다른 계정과 더 많이 일치해도 이 출처를 확인했으므로 계속 진행'),
+    'other_source': ('多数编号已在这个账号，请核对','Most IDs match this other account. Check the source','다수 번호가 다음 계정에 있습니다. 출처를 확인하세요'),
+    'changes_count': ('{n} 条变化','{n} changes','변경 {n}건'),
+    'conflict_choice': ('工作台已改过。勾选才改用表中结果','Changed on desk. Check to replace with sheet values','작업대 변경됨. 표 내용으로 바꾸려면 선택'),
+    'changed_id': ('原始列、编号或校验信息已变','Original fields, ID or verification changed','원본 열, 번호 또는 확인 정보 변경'),
+    'invalid_note': ('备注含联系方式或格式不合要求','Contact details or invalid note','연락처 포함 또는 잘못된 메모'),
+    'invalid_date': ('请用日期 YYYY-MM-DD','Use YYYY-MM-DD','YYYY-MM-DD 사용'),
+    'unknown_status': ('跟进状态无法识别','Unknown outcome','알 수 없는 후속 상태'),
+    'missing': ('缺少原电话表行','Missing original call sheet rows','원래 전화 목록에서 누락된 행'),
+    'mixed_copies': ('请分开导回不同电话表','Return each call sheet separately','목록별로 가져오세요'),
+    'skipped': ('保留工作台结果','Kept desk values','작업대 결과 유지'),
+    'saved_calls': ('已更新 {updated} 条，排除 {excluded} 条','Updated {updated}, excluded {excluded}','수정 {updated}건, 제외 {excluded}건'),
+    'return_help': ('仅修改跟进、跟进备注和下次联系。清空原有备注或日期也会生效。','Edit only outcome, follow-up note and next contact. Blanks clear previous notes and dates.','후속 상태와 메모, 다음 연락일만 수정하세요. 빈칸은 기존 메모와 날짜를 지웁니다.'),
     'possible_only': ('只看这批可能拒绝的行','Show only possible refusals in this upload','이번 표의 거부 의심 행만 보기'),
     'possible_list': ('查看待确认列表','Review flagged leads','확인할 리드 보기'),
     'possible_before': ('当前任务中有 {n} 条可能是拒绝，确认前不写电话。生成时还会检查上传的原表。','This task has {n} possible refusals. Their numbers stay out until confirmed. The uploaded sheet will also be checked.','이 작업의 거부 의심 {n}건은 확인 전까지 전화번호를 뺍니다. 올린 원본도 다시 확인합니다.'),
@@ -176,6 +193,49 @@ def _scope(t, session):
             f'<div><small>{t["basis_label"]}</small><b>{h(session.basis)}</b></div></div>')
 
 
+def _accounts(t,session,csrf,copy):
+    if not session.lead_sheet or session.pending:
+        return ''
+    choices = ''.join(f'<option value="{h(name)}"></option>' for name in sorted(session.accounts))
+    return f"""<details class="panel accounts"><summary>{t['switch']}</summary>
+    <form action="./intake-source" method="post" autocomplete="off">{csrf}{hidden('copy','yes' if copy else 'no')}
+    <p>{t['switch_help']}</p><label>{t['source']}<input required name="source" list="accounts"
+      maxlength="30" pattern="[a-z][a-z0-9_\\-]*" placeholder="{h(session.source)}"></label>
+    <datalist id="accounts">{choices}</datalist>
+    <label>{t['basis_label']}<input name="basis" maxlength="240"></label>
+    <button>{t['switch']}</button></form></details>"""
+
+
+def _return_form(t,csrf):
+    return f"""<details id="return" class="panel" open><summary>{t['return_calls']}</summary>
+    <p>{t['return_help']}</p><form class="file-form" action="./intake-return" method="post"
+    enctype="multipart/form-data" autocomplete="off">{csrf}{hidden('fmt','leads')}{hidden('offset','')}
+    {hidden('mapping','')}{hidden('pasted','')}{t.get('_account','')}
+    <label>{t['return_calls']}<input name="upload" required type="file" accept=".xlsx" multiple></label>
+    <button>{t['sample_preview']} →</button></form></details>"""
+
+
+def _returned(t,plan,csrf='',ticket=''):
+    errors = dict(plan['issues'],missing=plan['missing'],skipped=plan.get('skipped',[]))
+    body = ''.join(f'<p class="hold">{t[k]} · {", ".join(map(str,v))}</p>' for k,v in errors.items() if v)
+    if not ticket:
+        return '<h2>'+t['saved_calls'].format(**plan)+'</h2>'+body
+    def value(item):
+        return ' · '.join((t[item['status']],h(item['note']) or '—',h(item['next_contact']) or '—'))
+    def line(row):
+        warning = {'stop':t['rejected'],'possible':t['possible_refusal'],'':''}[row['refusal']]
+        choose = (f'<label class="permission"><input type="checkbox" name="ids" value="{row["row"]}">'
+                  f'{t["conflict_choice"]}</label>' if row['conflict'] else '')
+        return (f'<li><b>#{row["row"]} · {t["id"]} {row["id"]}</b> <strong>{warning}</strong>'
+                f'<p>{value(row["before"])} → {value(row["after"])}</p>{choose}</li>')
+    fields = csrf+hidden('ticket',ticket)
+    lines = ''.join(line(row) for row in sorted(plan['rows'],key=lambda r:not (r['conflict'] or r['refusal'])))
+    save = f'<button>{t["apply_intake"]}</button>' if lines else ''
+    return f"""<section class="panel"><h2>{t['changes_count'].format(n=plan['changes'])}</h2>{body}
+    <form action="./intake-apply" method="post">{fields}<ul class="outcomes" tabindex="0">{lines}</ul>{save}</form>
+    <form action="./intake-cancel" method="post">{fields}<button class="btn">{t['cancel_intake']}</button></form></section>"""
+
+
 def _instructions(t, session):
     columns = ('ticket_ref, permission, revision, turn, role, message' if session.kind=='support'
                else 'submission_ref, permission, service_request')
@@ -212,6 +272,7 @@ def _output(t,task):
         <input name="output" value="{h(_output_path(task))}" spellcheck="false"></label>
         <label>{t['status']}<select name="allrows"><option value="no">{t['approved']}</option>
         <option value="waiting">{t['waiting_only']}</option><option value="yes">{t['allrows']}</option></select></label>
+        {t.get('_verified','')}
         <button type="submit" formaction="./intake-writeback">{t['call_sheet']}</button>"""
 
 
@@ -220,12 +281,12 @@ def _sheet_form(t,csrf,controls='',*,task=None,mode='own_ad',offset=None,copy=Fa
         zone = datetime.now().astimezone().strftime('%z')
         offset = zone[:3]+':'+zone[3:]
     example = '' if controls else h('{"source_id":"Lead ID","text":"Message"}')
-    upload = f"""<label>{t['original_file' if copy else 'local_file']}<input name="upload" type="file" accept=".xlsx,.csv,.tsv"></label>
+    upload = f"""<label>{t['original_file' if copy else 'local_file']}<input name="upload" type="file" accept=".xlsx,.csv,.tsv" multiple></label>
     <small>UTF-8 · GB18030 · UTF-16 BOM · 12 MiB · ≤ 5000</small>"""
     mapping = f"""<details><summary>{t['advanced_mapping']}</summary>
     <textarea name="mapping" aria-label="{t['mapping']}" rows="2" spellcheck="false" maxlength="1024"
         placeholder="{example}"></textarea></details>"""
-    fields = csrf+hidden('fmt','leads')+controls
+    fields = csrf+hidden('fmt','leads')+controls+t.get('_account','')
     if copy:
         return f"""<section class="sheet"><h2>{t['call_sheet']}</h2>
         <form class="file-form" action="./intake-writeback" method="post" enctype="multipart/form-data"
@@ -418,6 +479,8 @@ def _warning(t,ui,session,positions=(),*,copy=False,before=False):
 def _preview(t, session, csrf, ui):
     current = session.pending
     plan = current['plan']
+    if current.get('returning'):
+        return _returned(t,plan,csrf,current['ticket'])
     ticket = hidden('ticket',current['ticket'])
     rows = []
     def priority(r):
@@ -516,6 +579,8 @@ def _preview(t, session, csrf, ui):
     if plan.get('possible_refusals'):
         warning = (f'<div class="hold"><b>{t["possible_total"].format(n=plan["possible_refusals"])}</b>'
                    f'<label><input type="checkbox" id="only-possible"> {t["possible_only"]}</label></div>')
+    if plan.get('other_source'):
+        warning += '<p class="hold">'+t['other_source']+' · '+h(plan['other_source'])+'</p>'
     conclusion = '' if plan.get('sheet') and (not plan['would_add'] or plan.get('note_excluded')) else (
         '<p>'+t['will_add'].format(n=plan['would_add'])+'</p>')
     return f"""<section class="panel"><h2>{t['preview_heading']}</h2>{warning}<p>{t['expires_in']}</p>
@@ -533,6 +598,8 @@ def _preview(t, session, csrf, ui):
 
 
 def _summary(t, result, queue, back, session, ui):
+    if result.get('returned'):
+        return _returned(t,result)+f'<a class="btn" href="{back}">{t["again"]}</a>'+queue
     copy = 'written' in result
     positions = result['rows'].get('possible_refusal',[]) if copy else result.get('possible_refusal_rows',[])
     warning = _warning(t,ui,session,positions,copy=copy)
@@ -607,6 +674,8 @@ def _error(t, error, back, csrf, task=None, copy=False):
            'invalid_encoding':'bad_encoding','choose_one_input':'one_input'}.get(code, 'check_input')
     details = error.details if isinstance(error,core.Problem) else {}
     reason = code.split(':')[-1]
+    if code=='other_source':
+        return f'<p class="hold" role="alert">{t["other_source"]} · {h(details["source"])}</p>'+_sheet_form(t,csrf,task=task,copy=True)
     if code=='choose_sheet':
         options = ''.join(f'<option value="{h(v)}">{h(v)}</option>' for v in details['sheets'])
         pick = f'<label>{t["choose_sheet"]}<select name="sheet" required><option value="">—</option>{options}</select></label>'
@@ -625,7 +694,7 @@ def _error(t, error, back, csrf, task=None, copy=False):
     elif reason in ('invalid_reference','invalid_time','missing_text','invalid_sheet_header',
                     'invalid_offset','scientific_reference','phone_reference','save_csv_utf8','invalid_csv','invalid_permission','split_sheet','unnamed_column'):
         key = reason
-    elif reason in ad_labels.TEXT:
+    elif reason=='mixed_copies' or reason in ad_labels.TEXT:
         key = reason
     elif reason=='confirm_batch_required':
         key = 'batch_needed'
@@ -656,6 +725,9 @@ def _render(session, ui, token, result, error, cancelled, copy):
         t.update({k:v[index] for k,v in support_labels.TEXT.items()})
         t['intake'] = t['support']
     csrf = hidden('csrf',token)+hidden('ui',ui)
+    if session.lead_sheet:
+        t['_verified'] = f'<label class="permission"><input type="checkbox" name="verified" value="yes">{t["verified"]}</label>'
+        t['_account'] = hidden('account',session.source)+hidden('scopekey',session.scopekey)
     task = core.details(session.db,session.task)
     unmatched = task['counts'].get('unmatched',0)
     queue = (f'<a class="btn accent" data-queue href="{href({},ui=ui)}">'
@@ -685,10 +757,19 @@ def _render(session, ui, token, result, error, cancelled, copy):
         content = _preview(t,session,csrf,ui)
     else:
         content = (f'<p role="status">{t["no_changes_saved"]}</p>' if cancelled else '') + _start(t,session,csrf)
+    if session.can_return and session.kind=='form' and not result and not error and (copy or not session.pending):
+        content += _return_form(t,csrf)
     mode = t['synthetic'] if session.synthetic else t['local']
+    if session.lead_sheet:
+        attrs = (f'data-files data-back="{t["again"]}" data-done="{t["done_intake"]}" '
+                 f'data-failed="{t["failed"]}" data-skip="{t["cancel_intake"]}"')
+        content = content.replace('<form class="file-form"',f'<form {attrs} class="file-form"')
+        content = content.replace(' multiple></label>',f' multiple></label><small>{t["multi_help"]}</small>')
+    else:
+        content = content.replace(' multiple></label>','></label>')
     return page(ui,t['intake'],f"""<main class="intake" data-step="{step}">
       <header><div class="title">{MARK}<h1>RUNE <span>{t['intake']}</span></h1>
         <span class="project">{h(task['task'])}</span><span class="profile">{h(task['config']['business'])}</span>
       </div><div class="right"><span class="mode">{mode}</span>{langs}</div></header>
       <div class="intake-nav"><ol class="steps">{steps}</ol>{queue if not result else ''}</div>
-      {_scope(t,session)}{content}<footer>{t['notice']}</footer></main>""")
+      {_scope(t,session)}{_accounts(t,session,csrf,copy)}{content}<footer>{t['notice']}</footer></main>""")

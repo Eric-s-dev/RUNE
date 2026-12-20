@@ -233,7 +233,7 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t,include_possible
     return report,result
 
 
-def run(db,task,source,data,output,*,all_rows=False,waiting_only=False,include_possible=False,lang='zh',**options):
+def run(db,task,source,data,output,*,all_rows=False,waiting_only=False,include_possible=False,lang='zh',check_source=None,**options):
     require(not db.in_transaction and db.via!='mcp','local_operator_required')
     intake.source_name(source)
     require(not (all_rows and waiting_only),'invalid_filter')
@@ -253,6 +253,10 @@ def run(db,task,source,data,output,*,all_rows=False,waiting_only=False,include_p
     with db:
         db.execute('BEGIN IMMEDIATE')
         core.config(db,task)
+        if check_source:
+            other = check_source(batch)
+            if other:
+                raise core.Problem('other_source',source=other)
         report,rows = _join(db,task,source,batch,original,all_rows,waiting_only,t,include_possible)
         ledger.log(db,task,'writeback',amount=report['written'],receipt=core.digest([batch.content_id,report]))
         if report['written']:

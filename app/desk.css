@@ -397,3 +397,9 @@ dd input[readonly]{width:100%;font-family:monospace}
 .intake .panel:has(#only-possible:checked) .results li:not([data-possible]):not(:has([data-possible])){display:none}
 .intake .hold{overflow-wrap:anywhere}
 .intake .hold .warning-rows{max-height:9em;overflow:auto}
+
+.accounts,#return{margin:12px 0}
+.accounts form,.accounts label,.outcomes li{display:grid;gap:10px;min-width:0;padding:8px 0}
+.outcomes{overflow:auto;max-height:55vh;overflow-wrap:anywhere;padding-inline-start:12px}
+.outcomes li+li{border-top:1px solid #dfe5ee}
+.outcomes p{margin:0}

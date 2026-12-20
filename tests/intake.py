@@ -1619,7 +1619,7 @@ class Web(unittest.TestCase):
             self.assertNotIn(noise,page)
         self.assertLess(page.index('缺少创建时间'),page.index('列的对应关系'))
         self.assertLess(page.index('确认并写入'),page.index('列的对应关系'))
-        self.assertIn('2 · ad-',page)
+        self.assertIn('2<br><bdi title="ad-',page)
         ref = self.session.pending['batch'].rows[0][1]['source_id']
         result = self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],ui='zh',confirm_batch='yes'))
         queue = self.request('/?query='+ref)
@@ -1629,6 +1629,56 @@ class Web(unittest.TestCase):
         for body in (page,result):
             self.assertIn('#3 · 缺少创建时间',body)
             self.assertIn('跳过 1 行',body)
+
+    def test_return_calls(self):
+        import csv, io, sheets
+        self.session.lead_sheet = True
+        raw = sheets.write([['id','phone','text'],['a','13810001001','hi']])
+        self.request('/intake-preview',self.sheet_upload(raw))
+        self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],confirm_batch='yes'))
+        self.request('/review',dict(ids='1',status='approved',expected='pending'))
+        dest = self.path.with_name('calls.xlsx')
+        self.request('/intake-writeback',self.sheet_upload(raw,output=str(dest)))
+        rows = list(csv.reader(io.StringIO(sheets.read(dest.read_bytes())[0])))
+        rows[1][-10] = '成交'
+        rows[1][-2] = '2026-12-31'
+        data = sheets.write(rows)
+        self.assertIn('导回跟进',self.request('/intake-preview',self.sheet_upload(data),status=400))
+        def preview():
+            page = self.request('/intake-return',self.sheet_upload(data))
+            self.assertIn('1 条变化',page)
+            self.assertNotIn('13810001001',page+str(vars(self.session.pending['batch'])))
+            return self.session.pending['ticket']
+        first = preview()
+        import follow
+        follow.save(self.db,'sales',[dict(id=1,expected=0,status='interested')])
+        self.request('/intake-apply',dict(ticket=first),status=409)
+        second = preview()
+        self.request('/intake-apply',dict(ticket=second,ids='2'))
+        self.assertEqual(core.get(self.db,'sales',1)['follow']['status'],'won')
+
+    def test_switch_sources(self):
+        import sheets
+        self.session.lead_sheet = True
+        page = self.request('/intake')
+        self.assertIn('multiple',page)
+        self.assertIn('data-files',page)
+        raw = sheets.write([['id','text'],['a','hi']])
+        for name in ('first','second'):
+            self.request('/intake-source',dict(source=name,basis='basis-'+name))
+            preview = self.request('/intake-preview',self.sheet_upload(raw,account=name))
+            if name=='second':
+                self.assertIn('first',preview)
+            self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],confirm_batch='yes'))
+        self.request('/intake-source',dict(source='third',basis='synthetic'))
+        target = self.path.with_name('wrong.xlsx')
+        warning = self.request('/intake-writeback',self.sheet_upload(raw,output=str(target)),status=400)
+        self.assertIn('多数编号',warning)
+        self.assertFalse(target.exists())
+        page = self.request('/intake-source',dict(source='first',basis=''))
+        self.assertIn('basis-first',page)
+        self.request('/intake-preview',self.sheet_upload(raw,account='second'),status=409)
+        self.assertIn('first',self.request('/intake?panel=writeback'))
 
     def test_preview_spacing(self):
         ref = '123456789012345678901234'

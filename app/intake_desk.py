@@ -7,6 +7,7 @@ import time
 import core
 import intake
 import leads
+import ledger
 import selection
 import support
 from core import require
@@ -19,7 +20,7 @@ MAP_FIELDS = {'mapid':'source_id','maptext':'text','mapcontext':'context','mapre
               'maplang':'language','maptime':'published','mappermit':'permission',
               'mapplan':'campaign','mapcreative':'creative','mapremark':'remark','maptag':'tag'}
 DECISIONS = {f'decision{i}' for i in range(128)}
-EXTRAS = set(MAP_FIELDS) | DECISIONS | {'mode','sheet','output','allrows'}
+EXTRAS = set(MAP_FIELDS) | DECISIONS | {'mode','sheet','output','allrows','account','scopekey','verified'}
 BOUNDARY = re.compile(r'multipart/form-data;[ \t]*boundary=(?:"([a-zA-Z0-9._+-]{1,70})"|([a-zA-Z0-9._+-]{1,70}))', re.I)
 PART = re.compile(rb'Content-Disposition: form-data; name="([a-z0-9]{2,12})"'
                   rb'(?:; filename="([^"\x00-\x1f\x7f]{0,1024})")?', re.I)
@@ -91,7 +92,7 @@ def sheet_choices(fields,mapping):
 
 
 class Session:
-    """One source and permission basis fixed by the local operator, outside page data."""
+    """Scope changes invalidate existing previews and open upload forms."""
     def __init__(self, db, task, source, basis, *, synthetic=False, kind='form', lead_sheet=False):
         self.lead_sheet = lead_sheet
         self.can_return = False
@@ -106,6 +107,60 @@ class Session:
         self.db, self.task, self.source, self.basis = db,task,source,basis
         self.synthetic = synthetic
         self.pending = None
+        self.scopekey = secrets.token_hex(16)
+        self.accounts = {source:basis}
+        if lead_sheet and ledger.exists(db,'ad_sources'):
+            self.accounts.update(db.execute('SELECT source,basis FROM ad_sources WHERE task=?',(task,)))
+            self.accounts[source] = basis
+        if lead_sheet and ledger.exists(db,'intake_log'):
+            for name,summary in db.execute('SELECT source,summary FROM intake_log WHERE task=?',(task,)):
+                if core.decode(summary).get('kind')=='leads':
+                    self.accounts.setdefault(name,'')
+
+    def switch(self,source,basis):
+        require(self.lead_sheet and not self.synthetic,'local_operator_required')
+        intake.source_name(source)
+        basis = basis.strip() or self.accounts.get(source,'')
+        selection.excerpt(basis,240)
+        self.source,self.basis = source,basis
+        self.accounts[source] = basis
+        self.scopekey = secrets.token_hex(16)
+        self.pending = None
+
+    def remember(self):
+        self.db.execute("""CREATE TABLE IF NOT EXISTS ad_sources(
+            task TEXT REFERENCES tasks(name) ON DELETE CASCADE,source TEXT,basis TEXT,
+            PRIMARY KEY(task,source))""")
+        self.db.execute('INSERT OR REPLACE INTO ad_sources VALUES(?,?,?)',(self.task,self.source,self.basis))
+
+    def other_source(self,batch):
+        if len(self.accounts)<2 or not ledger.exists(self.db,'intake_keys'):
+            return
+        from collections import Counter
+        refs = {item['source_id'] for _,item in batch.rows}
+        counts = Counter()
+        scope,params = ledger.visible(self.db,self.task)
+        for name,raw in self.db.execute("""SELECT origin,evidence FROM leads WHERE task=?
+                AND origin GLOB 'intake:*' AND status!='withheld'"""+scope,[self.task]+params):
+            if name[7:] in self.accounts and core.decode(raw)['source_id'] in refs:
+                counts[name[7:]] += 1
+        if counts:
+            best,n = counts.most_common(1)[0]
+            if n>len(refs)/2 and n>counts[self.source]:
+                return best
+
+    def check_scope(self,fields):
+        require(fields.pop('account',self.source)==self.source and
+                fields.pop('scopekey',self.scopekey)==self.scopekey,'plan_changed')
+
+    def preview_return(self,fields):
+        import outcomes
+        self.pending = None
+        require(fields.get('fmt')=='leads' and fields.get('upload') and not fields['pasted'],'choose_one_input')
+        batch = outcomes.Batch(self.db,self.task,self.source,fields['upload'])
+        plan = batch.run(self.db,self.task,self.source)
+        self.pending = dict(version=self._version(True),ticket=secrets.token_urlsafe(32),
+                            expiry=time.monotonic()+LIFETIME,batch=batch,plan=plan,returning=True)
 
     def _version(self,advertising=False):
         # A source commit, deletion or review (including an ABA transition)
@@ -131,7 +186,7 @@ class Session:
             self.pending = None
         elif check_changes:
             try:
-                if self.pending['version'] != self._version('sheet' in self.pending['plan']):
+                if self.pending['version'] != self._version('sheet' in self.pending['plan'] or self.pending.get('returning')):
                     self.pending = None
             except sqlite3.Error:
                 self.pending = None
@@ -144,6 +199,7 @@ class Session:
         mapping,excluded = sheet_choices(fields,core.decode(fields['mapping']) if fields['mapping'].strip() else None)
         from pathlib import Path
         result = writeback.run(self.db,self.task,self.source,fields['upload'],fields['output'],
+                             check_source=self.other_source if self.lead_sheet and fields.get('verified')!='yes' else None,
                              all_rows=fields.get('allrows')=='yes',lang=ui,
                              waiting_only=fields.get('allrows')=='waiting',sheet_name=fields.get('sheet') or None,
                              suffix=fields.get('suffix',''),mapping=mapping,not_permission=excluded)
@@ -192,12 +248,16 @@ class Session:
         advertising = isinstance(batch,leads.Batch)
         version = self._version(advertising)
         plan = batch.run(self.db,self.task,self.source,self.basis,preview_rows=snippets)
+        if advertising and self.lead_sheet:
+            plan['other_source'] = self.other_source(batch)
         require(self._version(advertising) == version, 'plan_changed')
         self.pending = dict(version=version, ticket=secrets.token_urlsafe(32), expiry=time.monotonic()+LIFETIME,
                             batch=batch, plan=plan, rows=snippets)
 
-    def finish(self, action, fields):
+    def finish(self, action, fields, ids=()):
         self.expire(check_changes=True)
+        returning = self.pending and self.pending.get('returning')
+        require(not ids or returning and action=='apply','invalid_form')
         permitted = {'ticket'}
         if action == 'apply':
             permitted.add('confirm_holds')
@@ -213,9 +273,17 @@ class Session:
         self.pending = None
         if action == 'cancel':
             return None
+        if returning:
+            require(set(fields)=={'ticket'} and all(re.fullmatch('[0-9]{1,5}',x) for x in ids),'invalid_form')
+            result = pending['batch'].run(self.db,self.task,self.source,expected=pending['plan']['plan_id'],
+                                          accept=[int(x) for x in ids])
+            return dict(result,returned=True)
+
         def check_ticket():
             require(pending['version'] == self._version('sheet' in pending['plan']) and time.monotonic() < pending['expiry'],
                     'plan_changed')
+            if self.lead_sheet and pending['plan'].get('sheet'):
+                self.remember()
 
         options = {}
         if pending['plan'].get('sheet'):

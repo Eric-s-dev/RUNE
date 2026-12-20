@@ -1,5 +1,8 @@
-"""Single task, single process. No scripting, third-party assets or outbound calls."""
+"""Single task, single process. No third-party assets or outbound calls."""
+import base64
+import hashlib
 import io
+from pathlib import Path
 from http.client import parse_headers, HTTPException
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import TCPServer
@@ -24,6 +27,10 @@ import views
 
 from labels import LANGUAGES
 from views import batch_receipt, render, receipt, check_query, review_return, EXPORT_OPTIONS, export_options
+
+
+FILES = Path(__file__).with_name('files.js').read_text(encoding='utf-8')
+SCRIPT_HASH = base64.b64encode(hashlib.sha256(FILES.encode()).digest()).decode()
 
 
 class GuidedSample:
@@ -58,6 +65,10 @@ class Page(BaseHTTPRequestHandler):
         pass
 
     def reply(self, status, content, attachment=None):
+        policy = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+        if not attachment and isinstance(content,str) and '<form data-files ' in content:
+            policy += f"; script-src 'sha256-{SCRIPT_HASH}'; connect-src 'self'"
+            content = content.replace('</body>',f'<script>{FILES}</script></body>')
         raw = content if isinstance(content, bytes) else content.encode()
         self.send_response(status)
         self.send_header('Cache-Control','no-store')
@@ -65,7 +76,7 @@ class Page(BaseHTTPRequestHandler):
         # no-referrer can suppress Origin even for same-origin form submissions.
         # Keep strict POST verification and never forward a referrer off origin.
         self.send_header('Referrer-Policy','same-origin')
-        self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header('Content-Security-Policy',policy)
         mime = 'text/html'
         if attachment:
             core.require(attachment in ('page.json', 'approved.json', 'approved.csv')
@@ -207,12 +218,12 @@ class Page(BaseHTTPRequestHandler):
 
     def do_POST(self):
         s = self.server
-        action = {s.prefix+'/intake-'+key:key for key in ('preview','apply','cancel','writeback')}.get(self.path)
-        multipart = (self.headers.get_content_type()=='multipart/form-data' and action in ('preview','writeback')
+        action = {s.prefix+'/intake-'+key:key for key in ('preview','apply','cancel','writeback','return','source')}.get(self.path)
+        multipart = (self.headers.get_content_type()=='multipart/form-data' and action in ('preview','writeback','return')
                      and s.intake is not None and not s.intake.synthetic)
         if (not self.same_site(writing=True) or self.headers.get_all('Origin') != ['http://'+s.host]
                 or len(self.headers.get_all('Content-Type', [])) != 1
-                or (action in ('preview','writeback') and s.intake is not None and not s.intake.synthetic and not multipart)
+                or (action in ('preview','writeback','return') and s.intake is not None and not s.intake.synthetic and not multipart)
                 or (not multipart and self.headers.get_content_type() != 'application/x-www-form-urlencoded')
                 or self.headers.get('Transfer-Encoding') is not None):
             return self.reply(403,'Forbidden')
@@ -233,7 +244,7 @@ class Page(BaseHTTPRequestHandler):
                 fields = intake_desk.form(raw, self.headers['Content-Type'])
             else:
                 core.require(not re.search(rb'%(?![a-fA-F0-9]{2})',raw))
-                fields = parse_qs(raw.decode(), max_num_fields=110, errors='strict',
+                fields = parse_qs(raw.decode(), max_num_fields=5010 if action=="apply" else 110, errors='strict',
                                   strict_parsing=True, keep_blank_values=True)
             if fields.pop('csrf',None) != [s.token]:
                 return self.reply(403,'Forbidden')
@@ -287,8 +298,20 @@ class Page(BaseHTTPRequestHandler):
             if action:
                 if s.intake is None:
                     return self.reply(403,'Disabled')
-                core.require(not ids)
-                if action=='writeback':
+                core.require(not ids or action=='apply')
+                if multipart and data.get('fmt')=='leads':
+                    s.intake.check_scope(data)
+                if action=='source':
+                    if not s.intake.lead_sheet or not s.writable:
+                        return self.reply(403,'Disabled')
+                    s.intake.switch(data['source'],data.get('basis',''))
+                    return self.reply(200,intake_views.render(s.intake,ui,s.token,copy=data.get('copy')=='yes'))
+                if action=='return':
+                    if not (s.allow_export and s.writable and s.intake.kind=='form' and multipart):
+                        return self.reply(403,'Disabled')
+                    s.intake.preview_return(data)
+                    result = None
+                elif action=='writeback':
                     if not (s.allow_export and s.writable and s.intake.kind=='form' and multipart):
                         return self.reply(403,'Disabled')
                     try:
@@ -299,7 +322,7 @@ class Page(BaseHTTPRequestHandler):
                     s.intake.preview(data)
                     result = None
                 else:
-                    result = s.intake.finish(action,data)
+                    result = s.intake.finish(action,data,ids)
                 return self.reply(200,intake_views.render(s.intake,ui,s.token,result=result,
                                                          cancelled=action=='cancel'))
             if self.path in (s.prefix+'/select', s.prefix+'/selection-json') and s.basis:
