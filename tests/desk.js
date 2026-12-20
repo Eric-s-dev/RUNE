@@ -109,6 +109,15 @@ function inspect(kind, language) {
       button('aside [value="json"]');
       button('aside [value="csv"]');
     }
+  } else if (kind === 'follow') {
+    fit(find('aside'), 'drawer');
+    const form = find('aside form[action="./follow"]');
+    for (const el of form.querySelectorAll('input[type=checkbox]')) el.click();
+    check(new FormData(form).getAll('ids').length === 2, 'two outcomes');
+    button('aside .outcome label');
+    button('aside select[name=status]');
+    button('aside input[name=note]');
+    button('aside button');
   } else if (kind === 'assessment') {
     fit(find('.actions'), 'tabs');
     fit(find('.advice'), 'reason');

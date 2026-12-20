@@ -273,6 +273,34 @@ class Download(HTMLParser):
 
 
 class Workflow(unittest.TestCase):
+    def test_follow_desk(self):
+        self.run_cli('import','sales','-','--basis','synthetic',
+                     data=json.dumps([dict(SAMPLE,source_id='XS'+str(i)) for i in range(2)]).encode())
+        self.run_cli('review','sales','approved','1','2')
+        with self.desk() as web:
+            self.assertNotIn(b'action="./follow"',web('?id=1'))
+            web('?panel=follow',code=400)
+        with self.desk('--allow-review') as web:
+            pages = []
+            for lang in ('zh','en','ko'):
+                page = web('?panel=follow&status=approved&ui='+lang)
+                self.assertIn(b'value="1:0"',page)
+                pages.append(dict(kind='follow',language=lang,html=page.decode()))
+            data = dict(Download(page,'follow').hidden,ids=['1:0','2:0'],status='contacted',note='waiting again')
+            web('follow',data)
+            web('follow',data,400)
+            self.assertEqual(json.loads(web('export?follow=contacted'))['total'],2)
+            page = web('?query=xs0&id=1')
+            fields = Download(page,'follow',inside_panel=True).hidden
+            self.assertEqual(fields['ids'],'1:1')
+            web('follow',dict(fields,status='won',note=''))
+            self.assertEqual(json.loads(web('export?follow=won'))['total'],1)
+            if sys.platform=='darwin':
+                p = subprocess.run(['/usr/bin/osascript','-l','JavaScript',str(ROOT/'tests/desk.js')],
+                                   cwd=self.base,env=self.env,text=True,input=json.dumps(pages),
+                                   capture_output=True,timeout=45,check=True)
+                self.assertEqual(json.loads(p.stdout),dict(checks=9,issues=[]))
+
     def test_assessment_desk_and_download_boundary(self):
         from labels import labels
         items=[dict(SAMPLE,text='GEO quote contact us for details'),dict(SAMPLE,text='GEO quote',source_id='b'),

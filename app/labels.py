@@ -5,6 +5,14 @@ LANGUAGES = {'zh': '简体中文', 'en': 'English', 'ko': '한국어'}
 
 # Chinese, English and Korean, in the order above.
 TEXT = {
+    'follow': ('跟进','Follow-up','후속 관리'),
+    'waiting': ('待联系','To contact','연락 전'),
+    'contacted': ('已联系','Contacted','연락 완료'),
+    'interested': ('有意向','Interested','관심 있음'),
+    'won': ('成交','Won','계약 완료'),
+    'invalid_lead': ('无效','Invalid','무효'),
+    'save_follow': ('更新跟进','Save outcome','후속 상태 저장'),
+    'follow_note': ('替换备注，留空清除。请勿填写联系方式。','Replace note or leave blank to clear. Omit contact details.','메모를 교체합니다. 비우면 삭제됩니다. 연락처는 입력하지 마세요.'),
     'priority': ('综合排序','Priority','종합순'),
     'assessment': ('初判','Assessment','예비 판단'),
     'unverified': ('AI 初判 · 未核实','AI assessment · Unverified','AI 예비 판단 · 미검증'),

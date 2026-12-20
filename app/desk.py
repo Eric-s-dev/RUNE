@@ -12,6 +12,7 @@ import sys
 from urllib.parse import parse_qs, urlsplit
 import core
 import exports
+import follow
 import selection
 import handoff
 import intake_desk
@@ -212,6 +213,15 @@ class Page(BaseHTTPRequestHandler):
             elif self.path == s.prefix+'/browser-stop' and s.allow_stop:
                 core.require(not ids and set(data) == {'run'})
                 result = handoff.operate(s.db, s.task, data['run'], 'stop')
+            elif self.path == s.prefix+'/follow' and s.writable:
+                core.require(set(data)=={'status','note','queue'})
+                items = []
+                for value in ids:
+                    core.require(re.fullmatch(r'[1-9][0-9]{0,18}:[0-9]{1,19}',value))
+                    ident,version = map(int,value.split(':'))
+                    items.append(dict(id=ident,expected=version,status=data['status'],note=data['note']))
+                queue = review_return(s.db,s.task,data['queue'],[],None)
+                result = follow.save(s.db,s.task,items)
             elif self.path == s.prefix+'/review' and s.writable:
                 core.require(set(data) <= {'expected','status','note','queue'})
                 core.require(all(re.fullmatch('[1-9][0-9]{0,18}', value) for value in ids))

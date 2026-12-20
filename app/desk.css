@@ -348,3 +348,9 @@ aside[data-panel=license] pre{line-height:1.65}
 .intake .recognition{margin-bottom:18px}
 .sheet select{display:block;width:100%;max-width:100%;margin-top:6px}
 .sheet label bdi{word-break:break-all}
+.outcome{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.outcome label{display:grid;gap:8px;padding:10px;background:var(--base);border-radius:8px}
+.outcome label:has([type=checkbox]){grid-template-columns:auto minmax(0,1fr);cursor:pointer}
+.outcome label:has(:checked){background:#20365b}
+.outcome input,.outcome select{font-size:16px}
+.outcome input[type=checkbox]{width:20px;height:20px}

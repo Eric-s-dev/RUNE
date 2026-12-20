@@ -157,7 +157,7 @@ def toolbar(t, info, params, basis, browser=False, intake_enabled=False):
     for key, count in dict(all=info['total']-counts.get('unmatched',0), **counts).items():
         value = '' if key == 'all' else key
         selected = 'true' if value == params['status'] else 'false'
-        link = href(params, status=value, offset=0)
+        link = href(params, status=value, offset=0, follow='')
         label = t['main_list'] if key=='all' and 'unmatched' in counts else t[key]
         result += f'<a href="{link}" aria-current="{selected}">{label} <b>{count}</b></a>'
     if 'unmatched' in counts:
@@ -172,7 +172,9 @@ def toolbar(t, info, params, basis, browser=False, intake_enabled=False):
         result += f'<a class="btn" data-intake href="{href({},path="./intake",ui=params["ui"])}">{title}</a>'
     if basis:
         result += f'<a class="btn accent" href="{href(params,panel="selection")}">＋ {t["import"]}</a>'
-    return result + '</nav></div>'
+    links = ''.join(f'<a href="{href({},ui=params["ui"],status="approved",follow=k)}">'
+                    f'{t[k]} <b>{v}</b></a>' for k,v in info['follow_counts'].items())
+    return result + f'</nav><nav class="tabs">{t["follow"]} {links}</nav></div>'
 
 
 def filters(t, params):
@@ -190,6 +192,8 @@ def filters(t, params):
     <a href="{href({},ui=ui)}">{t['clear']}</a></div>
     <label class="assessment-filter">{t["assessment"]}
     {choice(t,"assessment",core.ASSESSMENT_FILTERS,params["assessment"])}</label>
+    <label class="assessment-filter">{t["follow"]}
+    {choice(t,"follow",("",*core.FOLLOW),params["follow"])}</label>
     <details{' open' if active else ''}><summary>{t['more']}</summary>
     <div class="advanced">{expanded}</div></details></form>"""
 
@@ -217,6 +221,34 @@ def suggestion(t, item, *, detail=False):
             f'<b>{t[advice["category"]]}</b> · <bdi>{h(advice["reason"])}</bdi></small>')
 
 
+def outcome(t,item):
+    entry = item.get('follow')
+    if not entry:
+        return ''
+    return f'<small><b>{t[entry["status"]]}</b> <bdi>{h(entry["note"])}</bdi></small>'
+
+
+def follow_form(t,items,fields,*,single=False):
+    entries = ''
+    for item in items:
+        value = f'{item["id"]}:{item["follow"]["version"]}'
+        if single:
+            entries = hidden('ids',value)
+        else:
+            entries += (f'<label><input type="checkbox" name="ids" value="{value}">'
+                        f'<span>#{item["id"]} · {h(item.get("source_id",""))}'
+                        f' · {h(item["excerpt"][:60])}{outcome(t,item)}</span></label>')
+    status = items[0]['follow']['status'] if single else ''
+    note = h(items[0]['follow']['note']) if single else ''
+    options = choice(t,'status',core.FOLLOW,status)
+    if not single:
+        options = options.replace('><option',' required><option value="">—</option><option',1)
+    return f"""<form class="outcome" method="post" action="./follow">{fields}
+        <h2>{t["follow"]}</h2>{entries}{options}
+        <label>{t["follow_note"]}<input name="note" maxlength="240" value="{note}"></label>
+        <button>{t["save_follow"]}</button></form>"""
+
+
 def table(t, params, result, writable):
     head = ''.join(f'<th scope="col">{t[k]}</th>' for k in COLUMNS)
     rows = []
@@ -239,7 +271,7 @@ def table(t, params, result, writable):
             '<div dir="auto">'+h(item['excerpt'])+'</div>'+suggestion(t,item), signals,
             f'<b class="score{" high" if score >= 80 else ""}">{score}</b>',
             h(item.get('heat','—')), h(item.get('region','—')), time_cell(item.get('published')),
-            f'<span class="state {state}">{t[state]}</span>',
+            f'<span class="state {state}">{t[state]}</span>'+outcome(t,item),
             f'<a href="{href(params,id=i)}">{t["view"]}</a>',
         ]
         cells = ''.join(f'<td class="c-{k}" data-label="{t[k]}">{v}</td>' for k,v in zip(COLUMNS,values))
@@ -347,7 +379,7 @@ def evidence_panel(t, item):
     record, reasons = item['evidence'], item['reasons']
     why = reasons['points']
     body = f'<h2>{t["evidence"]} #{item["id"]}</h2><blockquote dir="auto">{h(record["text"])}</blockquote>'
-    body += suggestion(t,item,detail=True)
+    body += suggestion(t,item,detail=True)+outcome(t,item)
     if record['platform']==core.IG_INTERACTION:
         body+='<p>'+h(t['ig_notice'])+'</p>'
     if record.get('context'):
@@ -431,7 +463,7 @@ def export_panel(t, db, task, params, csrf, q):
 
 
 def check_query(q, *, page_export=False):
-    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status', 'assessment'}
+    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status', 'assessment','follow'}
     core.require(not page_export or q.get('status')!='unmatched','invalid_filter')
     if not page_export:
         fields.update(('panel', 'id'))
@@ -450,7 +482,7 @@ def review_return(db, task, raw, ids, expected):
     if raw is None:
         return {}
     args = core.decode(raw)
-    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order','assessment'}
+    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order','assessment','follow'}
     core.require(isinstance(args,dict) and set(args)==fields and
                  all(type(v) is (int if k in NUMERIC else str) for k,v in args.items()))
     page = core.search(db,task,desk_search=True,**args)
@@ -474,9 +506,11 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     t = labels(ui)
     info = core.details(db,task)
     cfg = info['config']
-    args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status','assessment') if k not in NUMERIC}
+    args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status','assessment','follow') if k not in NUMERIC}
     args.update({k:int(q.get(k,v)) for k,v in NUMERIC.items()})
     args['order'] = q.get('order','priority')
+    if args['follow']:
+        args['status'] = 'approved'
     result = core.search(db,task,desk_search=not page_export,**args)
     params = dict(args,ui=ui)
     csrf = hidden('csrf',token)+hidden('ui',ui)
@@ -485,11 +519,16 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     browser = allow_stop or handoff.has_history(db, task)
     panels = {'':'evidence', 'rules':'rules', 'selection':'permitted', 'channels':'channels',
               'browser':'browser', 'license':'license'}
+    approved = [i for i in result['items'] if 'follow' in i]
+    if writable and approved:
+        panels['follow'] = 'follow'
     can_export = allow_export and params['status'] == 'approved'
     if can_export:
         panels['approved_export'] = 'approved_export'
     core.require(panel in panels and not (panel and 'id' in q))
     content = ''
+    if panel == 'follow':
+        content = follow_form(t,approved,review_fields)
     if panel == 'license':
         content = (f'<h2>{t["license"]} · {notice.SPDX}</h2><p>{t["rights"]}</p>'
                    f'<pre lang="en">{h(notice.terms())}</pre>')
@@ -508,6 +547,8 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     if 'id' in q:
         item = core.get(db,task,int(q['id']))
         content = evidence_panel(t,item)
+        if writable and 'follow' in item:
+            content += follow_form(t,[item],review_fields,single=True)
         if writable and (guided is not None or (intake_enabled and item['status']=='pending')):
             content += evidence_approval(t,item,review_fields)
 
@@ -516,6 +557,8 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     approved_link = ''
     if can_export and result['total']:
         approved_link = f'<a href="{href(params,panel="approved_export")}">↓ {t["approved_export"]}</a>'
+    if writable and approved:
+        approved_link += f'<a class="btn" href="{href(params,panel="follow")}">{t["save_follow"]}</a>'
     banner = sample_label(t,demo,params) if demo else ''
     if guided is not None:
         banner = guided_banner(t,ui,db,info,guided,csrf)
