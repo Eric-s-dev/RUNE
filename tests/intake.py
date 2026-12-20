@@ -1423,6 +1423,24 @@ class Web(unittest.TestCase):
         return body.replace(b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n'+offset.encode()).replace(
             b'ignored.csv',b'ignored.xlsx')
 
+    def test_remove(self):
+        import ledger
+        ledger.bind(self.db,None,'desk')
+        batch = intake.Batch(core.dumps([STOP]),'json')
+        args = self.db,'sales','web','synthetic'
+        batch.run(*args,expected=batch.run(*args)['plan_id'],confirm_holds=True)
+        self.request('/delete-task',{},status=403)
+        self.s.allow_delete = True
+        page = self.request('/delete-task',dict(ui='zh'))
+        self.assertIn('失去',page)
+        token = re.search('name="plan_id" value="([^"]+)"',page)[1]
+        data = dict(plan_id=token,confirm='yes')
+        self.request('/delete-task',data,status=400)
+        self.request('/delete-task',dict(data,holds='yes'))
+        core.create(self.db,'sales',core.task_config(PROFILES,'geo'))
+        self.request('/',status=409)
+        self.request('/review',dict(ids=1,status='approved',expected='pending'),status=409)
+
     def test_summary(self):
         import leads
         batch = leads.Batch('id,text,广告计划\na,hi,ABC\nb,hi,'.encode('utf-8-sig'),db=self.db)

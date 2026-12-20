@@ -18,6 +18,8 @@ import handoff
 import intake_desk
 import intake_views
 import industry_desk
+import lifecycle
+import views
 
 from labels import LANGUAGES
 from views import batch_receipt, render, receipt, check_query, review_return, EXPORT_OPTIONS, export_options
@@ -122,7 +124,7 @@ class Page(BaseHTTPRequestHandler):
                     return self.reply(200,industry_desk.render(s.task,ui,s.token))
                 return self.reply(200, intake_views.render(s.intake,ui,s.token,copy=copy))
             body, result = render(s.db,s.task,q,s.token,s.basis,s.writable,s.demo,s.allow_stop,s.allow_export,
-                                  page_export=u.path == s.prefix+'/export',
+                                  allow_delete=s.allow_delete,page_export=u.path == s.prefix+'/export',
                                   guided=s.guided,intake_enabled=s.intake.kind if s.intake else None,
                                   intake_demo=s.intake is not None and s.intake.synthetic)
             if u.path == s.prefix+'/export':
@@ -207,6 +209,17 @@ class Page(BaseHTTPRequestHandler):
                 s.setup_profile = None
                 s.task,s.db = s.intake.task,s.intake.db
                 return self.reply(200,intake_views.render(s.intake,ui,s.token))
+            if self.path == s.prefix+'/delete-task' and s.allow_delete:
+                core.require(not ids)
+                if not data:
+                    plan = lifecycle.delete_task(s.db,s.task)
+                    return self.reply(200,views.delete_preview(ui,s.token,plan))
+                core.require(set(data)-{'holds'}=={'confirm','plan_id'})
+                lifecycle.delete_task(s.db,s.task,expected=data['plan_id'],confirm=data['confirm']=='yes',
+                                      confirm_holds=data.get('holds')=='yes')
+                if s.intake:
+                    s.intake.pending = None
+                return self.reply(200,views.page(ui,'RUNE','<main class="receipt">'+views.labels(ui)['deleted']+'</main>'))
             if action:
                 if s.intake is None:
                     return self.reply(403,'Disabled')
@@ -291,6 +304,8 @@ class Page(BaseHTTPRequestHandler):
         except (KeyError,ValueError,sqlite3.Error) as exc:
             if str(exc) in ('task_changed_reconnect','database_changed_reconnect'):
                 return self.reply(409,receipt(ui,error='reconnect'))
+            if authenticated and str(exc) in ('close_readers','deleted_close_readers_checkpoint_required'):
+                return self.reply(409,receipt(ui,error=str(exc)))
             if authenticated and action and s.intake is not None:
                 code = str(exc) if isinstance(exc,core.Problem) else 'invalid_input_or_storage'
                 status = 409 if code=='plan_changed' else 413 if code=='size_limit' else 400
@@ -436,6 +451,7 @@ def server(db, task, basis, writable, demo=None, allow_stop=False, allow_export=
 
 def _listener(db,task,basis,writable,demo,trial,intake,allow_stop,allow_export):
     s = Local(('127.0.0.1',0),Page)
+    s.allow_delete = False
     s.demo = demo
     s.guided = trial
     s.intake = intake
@@ -450,13 +466,15 @@ def _listener(db,task,basis,writable,demo,trial,intake,allow_stop,allow_export):
     return s
 
 
-def serve(db,task,basis,writable,demo=None,allow_stop=False,allow_export=False,*,guided=None,intake=None):
+def serve(db,task,basis,writable,demo=None,allow_stop=False,allow_export=False,*,guided=None,intake=None,allow_delete=False):
     with server(db,task,basis,writable,demo,allow_stop,allow_export,guided=guided,intake=intake) as s:
+        s.allow_delete = allow_delete
         _start(s)
 
 
-def setup_industry(task,profiles,create):
+def setup_industry(task,profiles,create,*,allow_delete=False):
     with _listener(None,task,'',True,None,None,None,False,True) as s:
+        s.allow_delete = allow_delete
         s.setup_profile = profiles,create
         try:
             _start(s)

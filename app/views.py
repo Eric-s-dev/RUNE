@@ -589,16 +589,31 @@ def review_return(db, task, raw, ids, expected):
     return args
 
 
+def delete_preview(ui,csrf,report):
+    t = labels(ui)
+    holds = report['holds'] + report['erased']
+    warning = (f'<label class="hold"><input type="checkbox" required name="holds" value="yes">'
+               f'{t["lost_holds"].format(n=holds)}</label>') if holds else ''
+    return page(ui,t['delete_task'],f"""<main class="receipt">
+        <h1>{t['delete_task']} · {h(report['task'])}</h1>
+        <p class="points">{t['delete_counts'].format(**report)}</p>
+        <form class="outcome" method="post" action="./delete-task">
+        {hidden('csrf',csrf)}{hidden('ui',ui)}{hidden('plan_id',report['plan_id'])}
+        <label><input type="checkbox" name="confirm" value="yes" required>{t['confirm_task']}</label>
+        {warning}<nav><a class="btn" autofocus href="{href({},ui=ui)}">{t['back']}</a>
+        <button>{t['delete_task']}</button></nav></form></main>""")
+
+
 def render(db, task, q, token, basis, writable, demo=None, allow_stop=False, allow_export=False, *,
-           guided=None, intake_enabled=False, intake_demo=False, page_export=False):
+           guided=None, intake_enabled=False, intake_demo=False, page_export=False, allow_delete=False):
     # GuidedSample owns an isolated in-memory DB and its own preview transaction.
     with (nullcontext() if guided is not None else core.read_snapshot(db)):
         return _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
-                       guided,intake_enabled,intake_demo,page_export)
+                       guided,intake_enabled,intake_demo,page_export,allow_delete)
 
 
 def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
-            guided,intake_enabled,intake_demo,page_export):
+            guided,intake_enabled,intake_demo,page_export,allow_delete):
     ui = q.get('ui','zh')
     t = labels(ui)
     info = core.details(db,task)
@@ -693,6 +708,8 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
         controls = review_controls(t, states.pop() if len(states)==1 else None)
         grid = f'<form method="post" action="./review">{review_fields}{grid}{controls}</form>'
     license_link = f'<a href="{href(params,panel="license")}">{t["license"]} · {notice.SPDX}</a>'
+    if allow_delete:
+        license_link += f'<form method="post" action="./delete-task">{csrf}<button>{t["delete_task"]}…</button></form>'
     body += grid + pager(t,params,result) + f'</section><footer>{t["notice"]} {license_link}</footer></main>'
     if content:
         close = href(params)

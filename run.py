@@ -99,6 +99,7 @@ def parser():
     leads = command('leads','Open the shared lead sheet desk with local review, follow-up and export')
     leads.add_argument('--source',default='ads',help='Use a stable distinct name per ad account')
     leads.add_argument('--basis',help='Permission reference without personal information')
+    leads.add_argument('--allow-delete',action='store_true',help='Enable confirmed task deletion in this desk')
     leads.add_argument('--business',choices=('geo','logistics','other'),help='Choose other for a custom profile in the desk')
     trial = command('profile','Try synthetic samples or confirm an empty task with --apply PLAN_ID')
     trial.add_argument('business')
@@ -295,6 +296,7 @@ def parser():
                            help='Start one empty in-memory task. Ignore --state. Discard on exit')
             s.add_argument('--browser-run',help='Expose only a single authorized browser handoff')
         elif mode=='desk':
+            s.add_argument('--allow-delete',action='store_true',help='Enable confirmed task deletion')
             s.add_argument('--intake-kind',choices=('form','support'),help='Schema for this session, default form')
             s.add_argument('--intake-source',help='Enable confirmed intake for one local source name')
             s.add_argument('--intake-basis',help='Operator permission for that source, no personal information')
@@ -502,7 +504,7 @@ def execute(db, args):
             intake_session = Session(db,t,args.intake_source,args.intake_basis,kind=args.intake_kind or 'form')
         return desk.serve(db,t,args.selection_basis,args.allow_review,
                           allow_stop=args.allow_browser_stop,allow_export=args.allow_export,
-                          intake=intake_session)
+                          intake=intake_session,allow_delete=args.allow_delete)
 
 
 def task_connection(args):
@@ -522,7 +524,7 @@ def task_connection(args):
         readonly = not (args.selection_basis or args.allow_review
                         or getattr(args, 'allow_assess', False) or getattr(args, 'allow_follow', False)
                         or getattr(args, 'browser_run', None) is not None
-                        or getattr(args, 'allow_browser_stop', False)
+                        or getattr(args, 'allow_delete', False) or getattr(args, 'allow_browser_stop', False)
                         or getattr(args, 'intake_source', None))
     # Grant operations can expire or revoke tickets, even during a status check.
     return storage.open_existing(args.state, readonly=readonly)
@@ -611,7 +613,7 @@ def lead_desk(args):
             except BaseException:
                 db.close()
                 raise
-        return desk.setup_industry(task,core.decode(read(ROOT/'profiles.json')),create)
+        return desk.setup_industry(task,core.decode(read(ROOT/'profiles.json')),create,allow_delete=args.allow_delete)
     if existing:
         connection = storage.open_existing(folder,readonly=False)
     else:
@@ -625,7 +627,7 @@ def lead_desk(args):
         else:
             existing = core.create(db,task,cfg,pin=True)['task']
         session = Session(db,existing,args.source,args.basis,lead_sheet=True)
-        return desk.serve(db,existing,'',True,allow_export=True,intake=session)
+        return desk.serve(db,existing,'',True,allow_export=True,intake=session,allow_delete=args.allow_delete)
 
 
 def main():

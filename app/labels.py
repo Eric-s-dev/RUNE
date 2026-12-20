@@ -6,6 +6,15 @@ LANGUAGES = {'zh': '简体中文', 'en': 'English', 'ko': '한국어'}
 # Chinese, English and Korean, in the order above.
 TEXT = {
     'call_sheet': ('生成带电话的表','Create call sheet','전화 목록 만들기'),
+    'delete_task': ('删除任务','Delete task','작업 삭제'),
+    'confirm_task': ('永久删除该任务及其历史记录。备份和另存的文件不会删除。','Permanently delete this task and history. Backups and saved files remain.','이 작업과 기록을 영구 삭제합니다. 백업 및 별도 저장 파일은 남습니다.'),
+    'lost_holds': ('含 {n} 条拒绝、撤回或清除限制。删除后重新导入将失去这些限制，我确认继续。','{n} refusal, withdrawal or erasure holds. I accept that re-import will lose these restrictions.','거절, 철회 또는 삭제 차단 {n}건이 있습니다. 다시 가져올 때 차단이 사라짐을 확인합니다.'),
+    'delete_counts': ('线索 {leads} · 审核 {reviews} · 初判 {assessments} · 跟进 {followups} · 导入 {imports} · 导出批次 {batches}',
+                      'Leads {leads} · Reviews {reviews} · Assessments {assessments} · Follow-ups {followups} · Imports {imports} · Batches {batches}',
+                      '리드 {leads} · 검토 {reviews} · 예비 판단 {assessments} · 후속 관리 {followups} · 수집 {imports} · 내보내기 {batches}'),
+    'deleted': ('已删除任务，请关闭此窗口。','Task deleted. Close this window.','작업이 삭제되었습니다. 이 창을 닫으세요.'),
+    'close_readers': ('请先关闭其他读取此库的程序，再重新预览。','Close other database readers and preview again.','다른 DB 읽기 세션을 닫고 다시 확인하세요.'),
+    'deleted_close_readers_checkpoint_required': ('任务已删除，清理未完成。请关闭所有数据库会话。','Task deleted. Cleanup pending. Close all database sessions.','작업은 삭제됐으나 정리가 남았습니다. DB 세션을 모두 종료하세요.'),
     'summary': ('来源汇总','Source summary','출처별 집계'),
     'source': ('来源账号','Source account','출처 계정'),
     'group_by': ('分组','Group by','그룹 기준'),
