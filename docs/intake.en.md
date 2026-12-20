@@ -8,37 +8,167 @@ Turn a minimal export from your own form or incoming inquiry into a review queue
 
 For multiple customer turns or ordered revisions use the [ticket workflow](support.en.md#demo). The same reference is independent across these workflows. Apply a withdrawal under its original kind and source.
 
-Run `python3 -I -S -B run.py leads sales` yourself. It shares plugin storage and enables local import, review, follow-up and export for this desk only. Open the printed URL if needed. Noninteractive synthetic example only — `python3 -I -S -B run.py leads sales --business geo --basis synthetic --source ads`. Existing tasks need no industry. Enter real permission references privately in the terminal. The default source is `ads`. Keep a distinct stable name per ad account to prevent ID collisions, false duplicates or mistaken withdrawals. Import up to 5000 ad rows. Check changes by source and ID. Updates are checked by default in the desk. Add `--confirm-updates` when applying in the CLI. Refusals block linked customers across ad accounts. Only a person may reverse rejection based on staff notes. Download shorter date ranges when over the limit. Process refusals and withdrawals first. Strict forms, tickets and ordinary imports still have a 500-row limit. Choose Other industry or pass `--business other` to try terms locally. For CSV quoting errors, `line` identifies the start of the record. Mixed pages require both review selections. Back up before previewing `rescore TASK --add-topic WORD` or `--remove-topic WORD` on an existing task. After confirmation append `--apply PLAN_ID`. Messages, notes and tags are checked. Use `list sales --possible-refusal` and verify flagged wording in the desk before contact. Only a person can confirm or correct it. The decision holds for the same wording. Unconfirmed possible refusals are omitted from call sheets by default. Approval in details confirms no refusal. Bulk approval leaves warnings open.
-
 <a name="leads"></a>
 
 ## Lead sheets
 
-**Source summary.** Keep one source per account. Use the platform offset, typically +08:00 for Chinese platforms. Lists show minutes and abbreviated IDs. Copy the full ID and check the offset in details. Check IDs before page review and undo if needed. Copy results show the saved path. Import and review new rows first.
+### Open the desk and choose an account
+On a Mac, unzip the download and double-click `Workbench.command` for real records. `Demo.command` uses synthetic data. If macOS cannot verify the developer or check the file for harmful software, cancel and verify the download and script. Only if trusted, open System Settings → Privacy & Security and use Open Anyway for that specific blocked file. Keep system protection on. If needed, install Python 3.9 or later with SQLite.
 
-Open Source summary or run `summary sales` in the same store. Campaigns are grouped within accounts. Add `--group-by source` for account totals. `--format csv --output report.csv` writes a new file in a private directory. `--since 2026-01-01T00:00:00+08:00 --until 2027-01-01T00:00:00+08:00` includes the start and excludes the end by creation time, falling back to intake time. Includes visible forms and excludes tickets and ordinary imports. Missing campaigns appear as Unrecorded. `own_ad` counts own ads. Follow-ups are current states of approved leads. Approval divides approvals by approvals plus rejections. With no reviews the desk shows “Not reviewed yet”, JSON uses null and CSV leaves the cell empty. Wins divide by all leads. Each denominator under 30 triggers its own warning. Desk dates use the local time zone and include both endpoints. The last 7 or 30 days include today. All clears dates. Check the first 96 characters of each message before confirming a page. Staff notes are labelled when the message is missing. Larger counts alone cannot establish causality or return on spend.
+Enter the task (press Return for `sales`), industry, source and a non-personal permission reference. The next launch resumes the task. Return to an existing window if already running. Quit with `Ctrl+C`. To switch tasks, replace the final name in `python3 -I -S -B run.py workbench --task sales`.
 
-Synthetic data only. **No real platform export has been verified.** Start in a terminal at the source root. This exercise creates a task that keeps unmatched items. Use only files you may process locally.
+Expand Switch or add account on intake or writeback. Use up to 30 lowercase letters, digits, underscores or hyphens, starting with a lowercase letter. Leave the basis blank to recall a saved one and check it before confirming the preview. Supply a basis for new accounts. If most IDs match another account, verify both file and source.
 
-**Drop the file.** Try the synthetic [ad-leads.xlsx](../examples/ad-leads.xlsx). Your own ad form contributes 50 topic points. Intent, buying and promotional signals determine order. Blank messages remain and exclusions go to unmatched. Choose `--keywords` for external sheets. Whether someone spoke, left details or was auto-detected never grants permission. Select the worksheet with `--sheet NAME`. Hidden rows count. Limits are 256 ZIP entries, 32 MiB expanded and 240,000 cells. Only cached formula results are read. Re-export long IDs as text at source. Reformatting cannot restore digits.
+Select multiple files in a local browser. Submit, review and confirm or skip each separately. An error leaves the next file available. Check each result and reopen files that need column mapping individually. Leaving the page discards unsubmitted selections.
 
-**Check columns.** Change the mapping and drop the file again. Source notes, creative titles and campaign names are retained, including a separate `campaign`. Staff notes and tags are labelled `staff_note`. The supplied [third-party overview](https://www.xiao-ad.com/zx/1583.html) informed the Xiaohongshu headers. The official format is unverified. Names such as 客资编号, 推广计划 and 转化时间 for Ocean Engine, Tencent Ads and Baidu are guesses. Without an ID, the first available platform ID, phone or WeChat ID and creation time produce a keyed pseudonym. If identity or creation time is missing and no ID can be generated, preview and receipt list skipped counts, positions and reasons. All incomplete, unidentifiable refusals or withdrawals, or precision risks stop the batch. Keep identity fields, time and source stable. Changed values produce different IDs. Keep headers, sheet names, campaigns and free text free of personal data.
+### Return completed call sheets
+Edit only RUNE Follow-up, RUNE Follow-up note and RUNE Next contact. Use the dropdown or terms like Called, Signed or Wrong number. No answer remains To contact. Never enter contact details. Blank notes or dates clear existing values. Keep the hidden verification column and all original fields. Save as XLSX.
 
-**Create call sheet.** Open it from the queue and select today’s file. Check the suggested path. Name collisions get a suffix and existing files are never overwritten. After approval in the exercise you can run `python3 -I -S -B run.py --state "${LEAD_DIR:?}" writeback leads examples/leads.csv --source ads --output ~/calls.xlsx`. Approved only by default. Choose either `--all` to add pending and unmatched or `--waiting-only` for approvals still waiting for contact. New columns use the desk language or CLI `--lang zh|en|ko` (default Simplified Chinese). Duplicate headers get suffixes.
+Select the account and Import outcomes. Check old and new statuses, notes and dates. Copies of duplicated rows, altered IDs, unapproved and withdrawn leads are skipped. Missing rows are reported by original copy position without deleting leads. Unedited rows keep current desk values. Check a conflict only to replace the desk value. Preview again after concurrent changes.
 
-Match by source and ID. Check changed tags and notes for refusals first. Check phone, WeChat or identity changes separately. Legacy records without separate digests are marked as unverifiable. Counts and original positions under `changed`, `contact_changed` and `unverified` describe rows written. Check `missing_approved` for approvals absent from this file and download a wider date range. Unknown permission, refusals, withdrawals, rejections, expired or erased records, wrong sources, missing matches and duplicates are skipped. Both duplicate xs001 rows are skipped. Empty results create no file. Only the selected header and eligible rows are copied in order as text, without formulas, styles or other worksheets. Approval grants no contact permission. Protect the copy with phones and delete after use.
+Unknown outcomes, invalid dates and unsuitable notes are reported by row. Refusals still take effect. Clear refusals exclude the lead and block the same customer. Possible refusals keep that lead off call sheets until a person checks the original. Returning a sheet never clears earlier warnings. Regenerate older copies without verification columns.
 
-**Daily imports.** Each source and ID is added once. Check redacted changes in message, context, campaign, creative, notes and tags. Contact changes show row numbers only. Blank values preserve old data and missing columns do nothing. Skipping changes still adds new rows and handles refusals. Confirmed changes rescore with the task rules and requeue undecided leads. Review decisions, follow-up and notes remain. Use `list sales --updated` or Updated after review and check for assessments predating changes. For generated IDs, minute and second precision can match. When several leads share the minute and seconds are missing, export the indicated rows with seconds or IDs.
+Preview in the terminal. After review replace `PLAN_ID` with the actual value. Add `--accept-rows 2 5` only to choose the sheet values for those conflict rows.
 
-**Before calling.** A whole refusal or withdrawal tag requires hold confirmation. Common explicit refusals in free text can be missed or misread. Confirmation rejects these leads with `staff_refusal` in history. Writeback checks the fresh file independently. Matching mobile, WeChat or platform IDs link leads. Landlines and 400 numbers produce hints only. List and detail show up to 30 linked IDs with status. The new same-customer column points to copy rows. Waiting only omits customers followed up elsewhere. For multiple legacy versions, only a unique human decision wins. Resolve conflicting decisions first.
+<!-- example: returnPreview -->
+```sh
+python3 -I -S -B run.py --user-state return-calls sales ~/calls.xlsx --source ads
+```
+<!-- example: returnConfirm -->
+```sh
+python3 -I -S -B run.py --user-state return-calls sales ~/calls.xlsx --source ads --apply PLAN_ID
+```
 
-Automatic exclusion requires a clear request to stop contact or remove the person from a list or system. Ambiguous deletion, cancellation or complaint language and mixed requests for quotes or other channels prompt a check of the original message or notes.  In details, confirm refusal to exclude or confirm no refusal to keep the review. Reversing an exclusion clears the block for that exact lead, field and wording. Changed wording is checked again. Permission holds remain. Only account-shaped WeChat IDs, mobile numbers or QQ numbers are used in the WeChat column. Platform IDs are checked for account syntax. Reimport original sheets to clear historical matches based on instructions such as “same as mobile”. Old generated IDs are checked too. Conflicting identities stop the batch with row numbers.
+### Due today or earlier
+The oldest local date comes first. Choose tomorrow, in 3 days or next Monday. Won, invalid and rejected leads stop appearing until eligible again. The date is retained. No background jobs or notifications. Check the current version before using the example with version 0.
 
-**Check the call sheet.** The desk shows the task’s outstanding count before generation. Writeback checks the file again and registers new warnings even without reimport. Read the reported rows in the latest original as saved text may be older. Page approval leaves warnings open. Other leads for the customer remain eligible and the check column identifies the flagged lead. Platform names such as wechat and weixin no longer link accounts. Reimport the original to clean up old links.
+<!-- example: dueList -->
+```sh
+python3 -I -S -B run.py --user-state follow sales contacted 1 --expected 0 --next-contact 2027-01-04
+python3 -I -S -B run.py --user-state list sales --due
+```
 
-Run `show sales 1` to get `note_version`. Check the original and replace `VERSION` with that value in `note-decision sales 1 allow --expected VERSION` for no refusal or `note-decision sales 1 stop --expected VERSION` for a refusal. Check again if stale. Only a local operator may add `--include-possible-refusals` to `writeback` to include these rows with warnings. This does not confirm the warnings or bypass explicit refusals or holds. Using `--all` alone still omits them.
+### Import and check
 
-**Older stores.** After backup, preview unmatched records with `adopt-ads TASK --source ads`, then add `--apply PLAN_ID` to confirm. Mixed strict-form sources cannot be distinguished and are refused. Manually check originals and confirm reimport to bind older records for the first time. 0b32b21 can read and export summaries but ignores the flags, key and writeback. Use the new version for scoring and snapshots.
+Run `python3 -I -S -B run.py leads sales` yourself. It shares plugin storage and enables local import, review, follow-up and export for this desk only. Open the printed URL if needed.
+
+Noninteractive synthetic example only — `python3 -I -S -B run.py leads sales --business geo --basis synthetic --source ads`. Existing tasks need no industry. Enter real permission references privately in the terminal.
+
+The default source is `ads`. Keep a distinct stable name per ad account to prevent ID collisions, false duplicates or mistaken withdrawals. Import up to 5000 ad rows.
+
+Check changes by source and ID. Updates are checked by default in the desk. Add `--confirm-updates` when applying in the CLI.
+
+Refusals block linked customers across ad accounts. Only a person may reverse rejection based on staff notes. Download shorter date ranges when over the limit.
+
+Process refusals and withdrawals first. Strict forms, tickets and ordinary imports still have a 500-row limit. Choose Other industry or pass `--business other` to try terms locally.
+
+For CSV quoting errors, `line` identifies the start of the record. Mixed pages require both review selections. Back up before previewing `rescore TASK --add-topic WORD` or `--remove-topic WORD` on an existing task.
+
+After confirmation append `--apply PLAN_ID`. Messages, notes and tags are checked. Use `list sales --possible-refusal` and verify flagged wording in the desk before contact.
+
+Only a person can confirm or correct it. The decision holds for the same wording. Unconfirmed possible refusals are omitted from call sheets by default.
+
+Approval in details confirms no refusal. Bulk approval leaves warnings open.
+
+**Drop the file.** Try the synthetic [ad-leads.xlsx](../examples/ad-leads.xlsx). Your own ad form contributes 50 topic points. Intent, buying and promotional signals determine order.
+
+Blank messages remain and exclusions go to unmatched. Choose `--keywords` for external sheets. Whether someone spoke, left details or was auto-detected never grants permission.
+
+Select the worksheet with `--sheet NAME`. Hidden rows count. Limits are 256 ZIP entries, 32 MiB expanded and 240,000 cells.
+
+Only cached formula results are read. Re-export long IDs as text at source. Reformatting cannot restore digits.
+
+**Check columns.** Change the mapping and drop the file again. Source notes, creative titles and campaign names are retained, including a separate `campaign`. Staff notes and tags are labelled `staff_note`.
+
+The supplied [third-party overview](https://www.xiao-ad.com/zx/1583.html) informed the Xiaohongshu headers. The official format is unverified. Names such as 客资编号, 推广计划 and 转化时间 for Ocean Engine, Tencent Ads and Baidu are guesses.
+
+Without an ID, the first available platform ID, phone or WeChat ID and creation time produce a keyed pseudonym. If identity or creation time is missing and no ID can be generated, preview and receipt list skipped counts, positions and reasons. All incomplete, unidentifiable refusals or withdrawals, or precision risks stop the batch.
+
+Keep identity fields, time and source stable. Changed values produce different IDs. Keep headers, sheet names, campaigns and free text free of personal data.
+
+### Review and write back
+
+**Create call sheet.** Open it from the queue and select today’s file. Check the suggested path. Name collisions get a suffix and existing files are never overwritten.
+
+After approval in the exercise you can run `python3 -I -S -B run.py --state "${LEAD_DIR:?}" writeback leads examples/leads.csv --source ads --output ~/calls.xlsx`. Approved only by default. Choose either `--all` to add pending and unmatched or `--waiting-only` for approvals still waiting for contact.
+
+New columns use the desk language or CLI `--lang zh|en|ko` (default Simplified Chinese). Duplicate headers get suffixes.
+
+Match by source and ID. Check changed tags and notes for refusals first. Check phone, WeChat or identity changes separately.
+
+Legacy records without separate digests are marked as unverifiable. Counts and original positions under `changed`, `contact_changed` and `unverified` describe rows written. Check `missing_approved` for approvals absent from this file and download a wider date range.
+
+Unknown permission, refusals, withdrawals, rejections, expired or erased records, wrong sources, missing matches and duplicates are skipped. Both duplicate xs001 rows are skipped. Empty results create no file.
+
+Only the selected header and eligible rows are copied in order as text, without formulas, styles or other worksheets. Approval grants no contact permission. Protect the copy with phones and delete after use.
+
+### Recurring sheets and refusals
+
+**Daily imports.** Each source and ID is added once. Check redacted changes in message, context, campaign, creative, notes and tags. Contact changes show row numbers only.
+
+Blank values preserve old data and missing columns do nothing. Skipping changes still adds new rows and handles refusals. Confirmed changes rescore with the task rules and requeue undecided leads.
+
+Review decisions, follow-up and notes remain. Use `list sales --updated` or Updated after review and check for assessments predating changes. For generated IDs, minute and second precision can match.
+
+When several leads share the minute and seconds are missing, export the indicated rows with seconds or IDs.
+
+**Before calling.** A whole refusal or withdrawal tag requires hold confirmation. Common explicit refusals in free text can be missed or misread. Confirmation rejects these leads with `staff_refusal` in history.
+
+Writeback checks the fresh file independently. Matching mobile, WeChat or platform IDs link leads. Landlines and 400 numbers produce hints only.
+
+List and detail show up to 30 linked IDs with status. The new same-customer column points to copy rows. Waiting only omits customers followed up elsewhere.
+
+For multiple legacy versions, only a unique human decision wins. Resolve conflicting decisions first.
+
+Automatic exclusion requires a clear request to stop contact or remove the person from a list or system. Ambiguous deletion, cancellation or complaint language and mixed requests for quotes or other channels prompt a check of the original message or notes. In details, confirm refusal to exclude or confirm no refusal to keep the review.
+
+Reversing an exclusion clears the block for that exact lead, field and wording. Changed wording is checked again. Permission holds remain.
+
+Only account-shaped WeChat IDs, mobile numbers or QQ numbers are used in the WeChat column. Platform IDs are checked for account syntax. Reimport original sheets to clear historical matches based on instructions such as “same as mobile”.
+
+Old generated IDs are checked too. Conflicting identities stop the batch with row numbers.
+
+**Check the call sheet.** The desk shows the task’s outstanding count before generation. Writeback checks the file again and registers new warnings even without reimport. Read the reported rows in the latest original as saved text may be older.
+
+Page approval leaves warnings open. Other leads for the customer remain eligible and the check column identifies the flagged lead. Platform names such as wechat and weixin no longer link accounts.
+
+Reimport the original to clean up old links.
+
+Run `show sales 1` to get `note_version`. Check the original and replace `VERSION` with that value in `note-decision sales 1 allow --expected VERSION` for no refusal or `note-decision sales 1 stop --expected VERSION` for a refusal. Check again if stale.
+
+Only a local operator may add `--include-possible-refusals` to `writeback` to include these rows with warnings. This does not confirm the warnings or bypass explicit refusals or holds. Using `--all` alone still omits them.
+
+### Source summary
+
+**Source summary.** Keep one source per account. Use the platform offset, typically +08:00 for Chinese platforms. Lists show minutes and abbreviated IDs.
+
+Copy the full ID and check the offset in details. Check IDs before page review and undo if needed. Copy results show the saved path.
+
+Import and review new rows first.
+
+Open Source summary or run `summary sales` in the same store. Campaigns are grouped within accounts. Add `--group-by source` for account totals.
+
+`--format csv --output report.csv` writes a new file in a private directory. `--since 2026-01-01T00:00:00+08:00 --until 2027-01-01T00:00:00+08:00` includes the start and excludes the end by creation time, falling back to intake time. Includes visible forms and excludes tickets and ordinary imports.
+
+Missing campaigns appear as Unrecorded. `own_ad` counts own ads. Follow-ups are current states of approved leads.
+
+Approval divides approvals by approvals plus rejections. With no reviews the desk shows “Not reviewed yet”, JSON uses null and CSV leaves the cell empty. Wins divide by all leads.
+
+Each denominator under 30 triggers its own warning. Desk dates use the local time zone and include both endpoints. The last 7 or 30 days include today.
+
+All clears dates. Check the first 96 characters of each message before confirming a page. Staff notes are labelled when the message is missing.
+
+Larger counts alone cannot establish causality or return on spend.
+
+### Terminal exercise
+
+Synthetic data only. **No real platform export has been verified.** Start in a terminal at the source root. This exercise creates a task that keeps unmatched items.
+
+Use only files you may process locally.
+
+**Older stores.** After backup, preview unmatched records with `adopt-ads TASK --source ads`, then add `--apply PLAN_ID` to confirm. Mixed strict-form sources cannot be distinguished and are refused. Manually check originals and confirm reimport to bind older records for the first time.
+
+0b32b21 can read and export summaries but ignores the flags, key and writeback. Use the new version for scoring and snapshots.
 
 <!-- example: leadPreview -->
 ```sh
@@ -88,7 +218,7 @@ python3 -I -S -B run.py intake-demo
 3. Open **Review queue** and filter by region `CA`. Inspect the text, context and 80 points for `g2`. Return, select record 2, change pending to approved and click **Review selected**. Open **Export approved** from the approved list. Expect one item. Downloading is optional.
 4. Go back to the list, open **Form intake** and preview **Withdrawal list**. Inspect `g2` and `l1`. One approved record should be hidden. After confirmation the queue has 3 records with 0 approved. Previewing the original file again should add none.
 
-![Preview with the impact of each affected reference](media/intake-en.png)
+![Checking additions, duplicates and updates on synthetic ads](media/intake-en.png)
 
 Stop with `Ctrl+C` to discard the in-memory task. Downloads and pages already displayed remain. For logistics use `python3 -I -S -B run.py intake-demo logistics`. The first batch adds 3 records, with 1 duplicate and 9 filtered.
 

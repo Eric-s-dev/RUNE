@@ -1,17 +1,22 @@
 [简体中文](README.md) · **English** · [한국어](README.ko.md)
 
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
-Drop the downloaded ad lead sheet straight into the desk. Review inquiries by intent, then select the original again for an Excel copy with phone numbers.
+Drop in a lead sheet from your ad account. Review inquiries by intent, make a call sheet, schedule follow-ups and see wins by account.
+## Daily routine
+1. On a Mac, double-click `Workbench.command` for real work and enter an industry, account label and permission reference the first time.
+2. Pick the account, drop in today’s sheets and confirm changes and permission for each file.
+3. Read messages and refusal warnings, approve leads and select the original again to make a copy with phone numbers.
+4. Verify permission before calling, fill in outcomes, notes and dates in the copy and choose Import outcomes to confirm changes.
+5. Check Due today or earlier and Source summary each morning, delete finished copies and press `Ctrl+C` to quit.
 
-**Development build 0.2.0-dev.20261225**. RUNE does not search platforms for customers or send messages. Platform integrations are planned. The public `v0.1.0` release predates these features.
-
-| Available now | Unavailable |
-| --- | --- |
-| Import CSV files, remove duplicates and filter by industry terms | Sign in to platforms or monitor comments |
-| Check the original, review each lead and export approved summaries | Predict conversions or contact leads |
-| Import ad lead sheets, record follow-up and export new approvals | Access ad accounts or infer sales |
-
-Run `python3 -I -S -B run.py leads sales` from the project root to share the plugin store. Select an industry once and enter permission each time. Drop XLSX, CSV or TSV. Check headers, permission and IDs. Choose keyword filtering for external sheets. Give each account its own `--source`. Only approvals are copied by default. Approval grants no contact permission. Protect and delete the copy after use. Stop with `Ctrl+C`. Search notes or campaigns. Choose Create call sheet and optionally limit it to leads still waiting for contact. Check changed contacts and missing approvals. Preview and undo page reviews or advance through details. Use `summary sales` for sources and campaigns. Preview new terms with `rescore`. Only operators may enable `--allow-delete`. Deletion loses withdrawal holds. Import up to 5000 ad rows. Check changes by source and ID. Updates are checked by default in the desk. Add `--confirm-updates` when applying in the CLI. Refusals block linked customers across ad accounts. Only a person may reverse rejection based on staff notes. Messages, notes and tags are checked. Use `list sales --possible-refusal` and verify flagged wording in the desk before contact. Only a person can confirm or correct it. The decision holds for the same wording. Unconfirmed possible refusals are omitted from call sheets by default. Approval in details confirms no refusal. Bulk approval leaves warnings open.
+RUNE never signs into ad accounts, calls, sends messages or determines permission to contact someone. Try `Demo.command` for practice.
+**Development build 0.2.0-dev.20261225** · Public `v0.1.0` predates these features. [Download and demo](#demo) · [First launch, outcomes and conflicts](docs/intake.en.md#leads)
+You can also run this from the extracted folder
+<!-- example: dailyDesk -->
+```sh
+python3 -I -S -B run.py leads sales
+```
+![Synthetic example with 5 leads and a due count](docs/media/desk-en.png)
 ## Install in your agent
 Use macOS or Linux with `python3` 3.9 or later and SQLite available to your app. Pick one app and run its commands in a terminal.
 
@@ -60,11 +65,9 @@ By default you can read the whole store and create empty tasks. For review and e
 root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"] or "")') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
 ```
 Data stays in `~/.local/share/rune` by default. To uninstall, run only the matching line.
-
 - Claude Code · `claude plugin uninstall rune@rune-local` → `claude plugin marketplace remove rune-local`
 - Codex · `codex plugin remove rune@rune-local` → `codex plugin marketplace remove rune-local`
 - Antigravity · `agy plugin uninstall rune`
-
 <a name="demo"></a>
 ## Try it without a plugin
 Download the [ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/main.zip) and enter the extracted folder, or use Git. Run the remaining commands from the folder containing `run.py`.
@@ -78,14 +81,11 @@ Check the development version above with `python3 -I -S -B run.py --version`. Th
 ```sh
 python3 -I -S -B run.py demo
 ```
-![English desk with 5 synthetic inquiries, matched terms, scores and pending status](docs/media/desk-en.png)
-
 1. Open the full `http://127.0.0.1` address printed in the terminal, including the random port, path and trailing `/`. The browser will not open automatically. Select **English** at the top right. The default is Simplified Chinese.
 2. Enter `CA` in **Region**, choose **Search / refresh**, then **View**. Expect 1 inquiry with a score of **80**.
 3. Return to the list and tick the row. Leave **Current status** at **Pending** and **Change to** at **Approved**. Choose **Review selected**, then **Back to list**. Expect 5 total and 4 pending.
 4. Choose **Approved**, then **Export approved**. Check the across-page count of 1 and choose JSON or CSV. Open the evidence panel for the original text. The download includes up to 240 characters per excerpt.
 5. Press `Ctrl+C` to stop the server. The in-memory demo resets on exit. Any summaries you downloaded in your browser remain on disk.
-
 <a name="queue"></a>
 ## Work with your own data
 Use authorized, nonpersonal data. Remove contact details. Save as UTF-8 CSV with unique headers. Supply `source_id`, `url` or both.

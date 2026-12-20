@@ -353,6 +353,11 @@ class Documentation(unittest.TestCase):
             body = source('README',lang)
             self.assertIn('`agy plugin uninstall '+plugin+'`', body)
             self.assertLessEqual(len(body.splitlines()),180)
+            start = body.split('<!-- example: installClaude -->')[0]
+            self.assertIn('Workbench.command',start)
+            self.assertIn('Demo.command',start)
+            self.assertEqual(len(re.findall(r'^[1-6]\. ',start,re.M)),5)
+            self.assertIn('return-calls',source('docs/intake',lang))
             self.assertIn('`rescore`',body.split('<!-- example: fairConfirm -->')[1].split('##')[0])
             for term in ('--add-topic','--remove-topic','removed_common'):
                 self.assertIn(term,source('docs/guide',lang))
@@ -862,7 +867,8 @@ class Walkthrough(unittest.TestCase):
     def test_readme_in_clean_copy(self):
         # Only execute fixed local commands after exact comparison with the published blocks.
         self.doc = recipes('README')
-        self.assertEqual(list(self.doc), ['installClaude','installCodex','agyInstall','grantCodexReview',
+        self.assertEqual(self.doc['dailyDesk'],'python3 -I -S -B run.py leads sales')
+        self.assertEqual(list(self.doc), ['dailyDesk','installClaude','installCodex','agyInstall','grantCodexReview',
             'clone','demo','trial','previewTrial','confirmTrial','exportTrial','events','fair','fairConfirm','saveTrial'])
         cwd = self.state/'clean copy'
         cwd.mkdir()

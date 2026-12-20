@@ -1,17 +1,22 @@
 **简体中文** · [English](README.en.md) · [한국어](README.ko.md)
 
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
-把下载的广告线索表直接拖进工作台。按意向审核后，再选一次原表，就能生成带电话的 Excel 副本。
+把广告后台下载的线索表拖进 RUNE，就能按意向审核、生成电话表、记下次联系日期，再看每个账号有多少成交。
+## 每天怎么用
+1. 在 Mac 上双击 `Workbench.command` 打开真实工作台，首次选行业、填账号代号和许可依据。
+2. 选广告账号，拖入当天的表，逐份核对变化和许可后确认。
+3. 看留言、核对拒绝提醒，审核通过后再选原表生成带电话的副本。
+4. 核实联系许可后打电话，在副本里填跟进、备注和下次联系日期，再点「导回跟进」确认变化。
+5. 第二天看「今天该联系」和来源汇总，用完删除电话副本，按 `Ctrl+C` 退出。
 
-**开发版 0.2.0-dev.20261225**。不会自动去平台找客户，也不会发消息。平台接入仍在计划中。公开版 `v0.1.0` 不含下列新功能。
-
-| 能做 | 还不能做 |
-| --- | --- |
-| 导入 CSV、去重、按行业词初筛 | 登录平台、监控新评论 |
-| 查看证据、人工审核、导出通过的摘要 | 判断成交概率、自动联系客户 |
-| 导入广告线索表、记跟进结果、导出新通过的线索 | 读取广告账号、自动判断成交 |
-
-从项目目录运行 `python3 -I -S -B run.py leads sales`，与插件共用目录。首次选行业，每次输入许可依据。拖入 XLSX、CSV 或 TSV，核对表头、许可和编号。默认自家广告，其他表改选按词筛选。按广告账号区分 `--source`。写回默认只含通过行，通过不代表获准联系，请保管并及时删除副本。按 `Ctrl+C` 退出。 在列表点「生成带电话的表」，可选只写待联系。备注和计划名可搜索。请核对联系方式变化和缺少的已通过编号。 整页审核可预览、撤销，详情可连审。用 `summary sales` 看来源与计划。旧任务用 `rescore` 预览新词。仅本人可用 `--allow-delete` 开启删除，删除会丢失撤回限制。 广告表每次最多 5000 行。累计表按来源和编号更新，先核对差异。工作台默认勾选更新，CLI 确认时加 `--confirm-updates`。同一客户跨广告账号关联，拒绝联系会拦住关联电话。只有人能纠正客服备注造成的排除。 客户留言、备注和标签都会检查。用 `list sales --possible-refusal` 筛出可能拒绝的线索，联系前在工作台详情核对原文。只有人能确认或纠正，原话不变就保留判断。未确认的疑似拒绝默认不写电话。详情页通过会确认并未拒绝，批量通过不会。
+RUNE 不登录广告账号、不代打电话、不发消息，也不判断客户是否允许联系。只想试用请双击 `Demo.command`。
+**开发版 0.2.0-dev.20261225** · 公开版 `v0.1.0` 不含这些功能。[下载与演示](#demo) · [首次打开、导回和冲突处理](docs/intake.md#leads)
+也可以在解压目录里运行
+<!-- example: dailyDesk -->
+```sh
+python3 -I -S -B run.py leads sales
+```
+![合成示例，5 条线索和今天该联系的数量](docs/media/desk-zh.png)
 ## 装进你的 agent
 用 macOS 或 Linux，确保应用能找到带 SQLite 的 `python3` 3.9 以上版本。选一款，在终端运行对应命令。
 
@@ -60,11 +65,9 @@ agy plugin list --json
 root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"] or "")') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
 ```
 数据默认在 `~/.local/share/rune`。卸载时选对应一行，保留数据。
-
 - Claude Code · `claude plugin uninstall rune@rune-local` → `claude plugin marketplace remove rune-local`
 - Codex · `codex plugin remove rune@rune-local` → `codex plugin marketplace remove rune-local`
 - Antigravity · `agy plugin uninstall rune`
-
 <a name="demo"></a>
 ## 不装插件也能先试
 下载 [ZIP](https://github.com/Eric-s-dev/RUNE/archive/refs/heads/main.zip) 并进入解压目录，或用 Git。以下命令都在含 `run.py` 的目录运行。
@@ -78,14 +81,11 @@ cd RUNE
 ```sh
 python3 -I -S -B run.py demo
 ```
-![中文离线工作台，展示 5 条合成询问、命中词、分数和待审状态](docs/media/desk-zh.png)
-
 1. 打开终端显示的完整 `http://127.0.0.1` 地址，包含随机端口、路径和末尾的 `/`。程序不会自动打开浏览器。界面默认使用简体中文，右上角可切换语言。
 2. 在「地区」填入 `CA`，点「查询 / 刷新」，再点「查看」。应当只看到 1 条询价，得分 **80**。
 3. 返回列表，勾选这条。保留下方两个默认值「当前状态＝待审」「改为＝通过」，点「审核所选」，再点「返回列表」。共 5 条，待审 4 条。
 4. 点「通过」，选择「导出已通过记录」。确认跨页合计为 1 条，选择 JSON 或 CSV 下载。若要核对证据，请在详情中看原文。下载的摘要最多含 240 字正文。
 5. 按 `Ctrl+C` 停止服务。演示使用内存数据库，退出后重置。浏览器另行下载的摘要会保留。
-
 <a name="queue"></a>
 ## 用自己的数据
 只用获准的非个人资料，先清除联系方式。用 UTF-8 CSV，首行列名不要重复。`source_id` 和 `url` 至少填一个。
