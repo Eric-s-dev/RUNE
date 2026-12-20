@@ -3,7 +3,7 @@
 <a name="zh"></a>
 # RUNE 版本记录
 
-## 0.2.0-dev.20261224 · 未发布
+## 0.2.0-dev.20261223 · 未发布
 
 - 补充物流、AI 搜索和本地服务的常见说法。可预览整页审核、撤销上次操作或在详情里连续审核。按账号和计划比较当前结果，样本少时有提示。本人可预览并删除任务，丢失拒绝和撤回限制需另行确认。
 - 把广告后台下载的 XLSX、CSV 或 TSV 拖进工作台即可预览。自己的广告按意向排队，没有留言也能审，命中排除词的留在待确认。没有线索编号时用本机密钥生成假名编号。
@@ -68,7 +68,7 @@
 <a name="en"></a>
 # RUNE changelog
 
-## 0.2.0-dev.20261224 · Unreleased
+## 0.2.0-dev.20261223 · Unreleased
 
 - Recognize more shipping, AI discovery and local service phrases. Preview page reviews, undo the last review or advance from details. Compare current outcomes by account and campaign with small sample warnings. Operators can preview task removal and must separately accept loss of refusal and withdrawal holds.
 - Drop XLSX, CSV or TSV into the desk. Own ads are ranked by intent. Empty messages remain reviewable and exclusions go to unmatched. A local key supplies pseudonymous IDs where needed.
@@ -133,7 +133,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 <a name="ko"></a>
 # RUNE 변경 기록
 
-## 0.2.0-dev.20261224 · 미배포
+## 0.2.0-dev.20261223 · 미배포
 
 - 물류, AI 검색 및 지역 서비스 표현을 추가했습니다. 페이지 검토를 미리 보고 마지막 검토를 취소하거나 상세에서 다음 건으로 이동하세요. 계정과 캠페인별 결과를 비교하고 표본 부족 안내를 확인하세요. 작업 삭제 시 운영자가 범위를 미리 보고 거절 및 철회 차단 해제를 별도로 확인합니다.
 - XLSX, CSV 또는 TSV를 작업대로 끌어 놓으세요. 자사 광고는 문의 의도순으로 표시합니다. 빈 문의도 검토할 수 있고 제외 단어가 있으면 확인 대기로 보냅니다. 번호가 없으면 로컬 키로 가명을 생성합니다.
