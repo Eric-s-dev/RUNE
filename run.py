@@ -242,7 +242,7 @@ def parser():
         if mode in ('mcp','preview'):
             s.add_argument('--allow-follow',action='store_true',help='Record only user-specified follow-up outcomes')
             s.add_argument('--allow-assess',action='store_true',help='Save unverified host agent suggestions only')
-            s.add_argument('--allow-create',action='store_true',help='Workspace only. Enable creation with bundled profiles')
+            s.add_argument('--allow-create',action='store_true',help='Workspace only. Enable profile trials and empty task creation')
             s.add_argument('--import-basis',default='',help='Workspace only. Enable two-step inline imports on this operator basis')
             s.add_argument('--allow-export-context',action='store_true',help='Permit include_context with --allow-export')
         if mode == 'mcp':

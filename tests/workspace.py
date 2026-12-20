@@ -95,6 +95,32 @@ WRITE = ['--allow-create','--import-basis','synthetic','--allow-review','--allow
 
 
 class Workspace(unittest.TestCase):
+    def test_industry_stdio(self):
+        with self.session('--allow-create') as call:
+            proposal = dict(business='expo',topics=['展会搭建'],intent=['造价'])
+            self.assertTrue(self.tools['preview_profile']['annotations']['readOnlyHint'])
+            call('create_task','preview_required',task='expo',**proposal)
+            call('preview_profile','sensitive_or_markup',samples=['a@b.invalid'],**proposal)
+            plan = call('preview_profile',samples=['预算展会搭建','无关'],**proposal)
+            self.assertEqual([v['status'] for v in plan['items']],['pending','unmatched'])
+            call('create_task','plan_changed',task='expo',plan_id=plan['plan_id'],discard_unmatched=True,**proposal)
+            self.assertFalse(self.folder.exists())
+            self.assertEqual(call('create_task',task='expo',plan_id=plan['plan_id'],**proposal)['total'],0)
+            for name in ['review','preview_import','export_approved','assess']:
+                self.assertNotIn(name,self.tools)
+        with self.session(*WRITE,'--allow-assess') as call:
+            items=[row('展会搭建造价')]
+            plan=call('preview_import',task='expo',items=items)
+            call('confirm_import',task='expo',items=items,plan_id=plan['plan_id'])
+            call('assess',task='expo',items=[dict(id=1,expected=0,category='customer',reason='询价')])
+            call('review',task='expo',id=1,status='approved',expected='pending')
+            self.assertEqual(call('item',task='expo',id=1)['status'],'approved')
+            proposal = dict(business='expo',from_task='expo')
+            plan=call('preview_profile',samples=['展会搭建造价'],**proposal)
+            copy=call('create_task',task='copy',plan_id=plan['plan_id'],**proposal)
+            self.assertEqual(copy['total'],0)
+            self.assertEqual(copy['config'],call('task_info',task='expo')['config'])
+
     def test_assess_reconnect_priority_and_approved_export(self):
         rows=[row(text,str(i)) for i,text in enumerate(
               ('GEO quote','GEO','GEO quote','GEO','GEO','GEO','unrelated'))]
@@ -578,7 +604,7 @@ class Plugin(unittest.TestCase):
             call('follow','set --allow-follow')
         self.cli('grant','set','--allow-follow')
         with self.session() as (tools,call):
-            self.assertEqual(tools,self.BASE|{'create_task','follow'})
+            self.assertEqual(tools,self.BASE|{'preview_profile','create_task','follow'})
 
     def test_separate_assessment_grant_and_legacy_file(self):
         self.cli('grant','set','--allow-review')
@@ -586,11 +612,11 @@ class Plugin(unittest.TestCase):
         self.assertFalse(data.pop('allow_assess'))
         self.file.write_text(json.dumps(data))
         with self.session() as (tools,call):
-            self.assertEqual(tools,self.BASE|{'create_task','review'})
+            self.assertEqual(tools,self.BASE|{'preview_profile','create_task','review'})
             call('assess','set --allow-assess')
         self.cli('grant','set','--allow-assess')
         with self.session() as (tools,call):
-            self.assertEqual(tools,self.BASE|{'create_task','assess'})
+            self.assertEqual(tools,self.BASE|{'preview_profile','create_task','assess'})
             call('review','set --allow-review')
         self.file.write_text(json.dumps(dict(data,allow_assess=1)))
         with self.session(warning=True) as (tools,_):
@@ -661,7 +687,7 @@ class Plugin(unittest.TestCase):
         self.cli('--state','other','grant','show',fail=True)
         self.assertEqual(self.cli('grant','show'),{})
         with self.session() as (tools,call):
-            self.assertEqual(tools,self.BASE|{'create_task'})
+            self.assertEqual(tools,self.BASE|{'preview_profile','create_task'})
             self.assertEqual(call('list_tasks')['tasks'],[])
             call('review','set --allow-review')
             self.assertFalse(self.folder.parent.parent.exists())
@@ -704,7 +730,7 @@ class Plugin(unittest.TestCase):
         with self.session(self.command+['--user-state','mcp']) as (tools,_):
             self.assertEqual(tools,self.BASE)
         with self.session() as (tools,call):
-            self.assertEqual(tools,self.BASE|{'create_task','preview_import','confirm_import',
+            self.assertEqual(tools,self.BASE|{'preview_profile','create_task','preview_import','confirm_import',
                                              'review','add_selection','export_approved'})
             call('create_task',task='one',business='geo')
             args=dict(task='one',items=[row('sample')])
@@ -713,12 +739,12 @@ class Plugin(unittest.TestCase):
             call('item',task='one',id=1)
         self.cli('grant','set','--allow-export')
         with self.session() as (tools,call):
-            self.assertEqual(tools,self.BASE|{'create_task','export_approved'})
+            self.assertEqual(tools,self.BASE|{'preview_profile','create_task','export_approved'})
             call('export_approved','set --allow-export --allow-export-context',task='one',include_context=True)
         self.cli('grant','revoke')
         self.assertFalse(self.file.exists())
         with self.session() as (tools,_):
-            self.assertEqual(tools,self.BASE|{'create_task'})
+            self.assertEqual(tools,self.BASE|{'preview_profile','create_task'})
 
     def test_invalid_grants(self):
         self.cli('grant','set','--allow-review')
@@ -779,7 +805,7 @@ class Plugin(unittest.TestCase):
         self.assertTrue((root/'skills/local-review/SKILL.md').is_file())
         for i,path in enumerate(('.claude-plugin/plugin.json','mcp.json','mcp_config.json')):
             with self.session(self.launch(root,path)) as (tools,call):
-                self.assertEqual(tools,self.BASE|{'create_task'})
+                self.assertEqual(tools,self.BASE|{'preview_profile','create_task'})
                 self.assertEqual(len(call('list_tasks')['tasks']),i)
                 call('create_task',task='test'+str(i),business='geo')
         upgrade=self.package('升级 版本')
