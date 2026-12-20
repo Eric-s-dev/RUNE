@@ -1,5 +1,4 @@
 """Permission-aware intake of minimal, operator-provided form exports. No remote I/O."""
-import csv
 import hashlib
 import io
 import re
@@ -66,17 +65,14 @@ def _raw_rows(raw, fmt, *, limit=len(FIELDS)):
             yield item
         return
     require(fmt in ('csv', 'tsv'), 'invalid_format')
-    reader = csv.reader(io.StringIO(raw, newline=''), strict=True,
-                        delimiter='\t' if fmt == 'tsv' else ',')
-    try:
-        names = next(reader, [])
-        require(names and len(names) <= limit and len(set(names)) == len(names), 'invalid_header')
-        for n,fields in enumerate(reader,1):
-            if n>MAX_ROWS:
-                core.check_row_count(n+sum(1 for _ in reader))
-            yield dict(zip(names, fields)) if len(fields)==len(names) else Problem('invalid_csv')
-    except csv.Error:
-        raise Problem('invalid_csv') from None
+    stream = io.StringIO(raw,newline='')
+    reader = core.csv_records(stream,fmt)
+    names = next(reader, [])
+    require(names and len(names) <= limit and len(set(names)) == len(names), 'invalid_header')
+    for n,fields in enumerate(reader,1):
+        if n>MAX_ROWS:
+            core.check_row_count(n+sum(1 for _ in reader))
+        yield dict(zip(names, fields)) if len(fields)==len(names) else Problem('invalid_csv')
 
 
 def _mapped(item,mapping,ref,limit):

@@ -1,6 +1,5 @@
 """Explicit local lead sheets. Only projected, permitted fields survive planning."""
 import codecs
-import csv
 import hashlib
 import io
 import re
@@ -158,62 +157,59 @@ def project(raw, fmt, mapping, *, not_permission=()):
         fmt = 'tsv' if '\t' in first else 'csv'
     require(fmt in ('csv','tsv'),'save_csv_utf8')
     stream = io.StringIO(raw,newline='')
-    reader = csv.reader(stream,delimiter='\t' if fmt=='tsv' else ',',strict=True)
-    try:
-        leading = 0
+    reader = core.csv_records(stream,fmt)
+    leading = 0
+    names = next(reader,None)
+    while names is not None and not any(c.strip() for c in names):
+        leading += 1
         names = next(reader,None)
-        while names is not None and not any(c.strip() for c in names):
-            leading += 1
-            names = next(reader,None)
-        require(names and len(names)<=128,'invalid_sheet_header')
-        unnamed = [i for i,n in enumerate(names) if not n.strip()]
-        named = [n for n in names if n.strip()]
-        start = stream.tell()
-        refusals = set()
-        populated = set()
-        boolean = set(named)
-        numbers = []
-        count = 0
-        blanks = leading
-        for line,cells in enumerate(reader,1):
-            if not any(c.strip() for c in cells):
-                blanks += 1
-                continue
-            for i in unnamed:
-                if i<len(cells) and cells[i].strip():
-                    raise Problem('unnamed_column',column=i+1,row=line)
-            if len(cells)<len(names) and not any(n.strip() for n in names[len(cells):]):
-                cells.extend(['']*(len(names)-len(cells)))
-            count += 1
-            if count<=intake.MAX_ROWS and len(cells)==len(names):
-                numbers.append(line)
-                for name,cell in zip(names,cells):
-                    value = core.norm(cell)
-                    if not value:
-                        continue
-                    populated.add(name)
-                    if value not in BOOLEANS:
-                        boolean.discard(name)
-                    if value in REFUSALS:
-                        refusals.add(name)
-        if count>intake.MAX_ROWS:
-            raise Problem('split_sheet',received=count,limit=intake.MAX_ROWS)
-        require(count and len(numbers)==count,'invalid_csv')
-        resolved = columns(named,mapping,not_permission=not_permission,refusals=refusals)
-        indexes = {field:names.index(name) for field,name in resolved.items()}
-        meta = dict(format=fmt,mapping=resolved,dropped=[n for n in named if n not in resolved.values()],
-                    empty_columns=[i+1 for i in unnamed],blank_rows=blanks,row_numbers=numbers,
-                    not_permission=[n for n in names if n in not_permission])
-        flags = [n for n in meta['dropped'] if n in boolean and n in populated and not permission_candidate(n)]
-        if flags:
-            meta.update(boolean_columns=flags,
-                        boolean_notice='Ignored yes/no columns. Check that they are unrelated to permission.')
-        # Re-read the bounded input so that no discarded cells are cached.
-        stream.seek(start)
-        rows = [{field:cells[i] for field,i in indexes.items()} for cells in reader if any(c.strip() for c in cells)]
-        return meta,rows
-    except csv.Error:
-        raise Problem('invalid_csv') from None
+    require(names and len(names)<=128,'invalid_sheet_header')
+    unnamed = [i for i,n in enumerate(names) if not n.strip()]
+    named = [n for n in names if n.strip()]
+    start = stream.tell()
+    refusals = set()
+    populated = set()
+    boolean = set(named)
+    numbers = []
+    count = 0
+    blanks = leading
+    for line,cells in enumerate(reader,1):
+        if not any(c.strip() for c in cells):
+            blanks += 1
+            continue
+        for i in unnamed:
+            if i<len(cells) and cells[i].strip():
+                raise Problem('unnamed_column',column=i+1,row=line)
+        if len(cells)<len(names) and not any(n.strip() for n in names[len(cells):]):
+            cells.extend(['']*(len(names)-len(cells)))
+        count += 1
+        if count<=intake.MAX_ROWS and len(cells)==len(names):
+            numbers.append(line)
+            for name,cell in zip(names,cells):
+                value = core.norm(cell)
+                if not value:
+                    continue
+                populated.add(name)
+                if value not in BOOLEANS:
+                    boolean.discard(name)
+                if value in REFUSALS:
+                    refusals.add(name)
+    if count>intake.MAX_ROWS:
+        raise Problem('split_sheet',received=count,limit=intake.MAX_ROWS)
+    require(count and len(numbers)==count,'invalid_csv')
+    resolved = columns(named,mapping,not_permission=not_permission,refusals=refusals)
+    indexes = {field:names.index(name) for field,name in resolved.items()}
+    meta = dict(format=fmt,mapping=resolved,dropped=[n for n in named if n not in resolved.values()],
+                empty_columns=[i+1 for i in unnamed],blank_rows=blanks,row_numbers=numbers,
+                not_permission=[n for n in names if n in not_permission])
+    flags = [n for n in meta['dropped'] if n in boolean and n in populated and not permission_candidate(n)]
+    if flags:
+        meta.update(boolean_columns=flags,
+                    boolean_notice='Ignored yes/no columns. Check that they are unrelated to permission.')
+    # Re-read the bounded input so that no discarded cells are cached.
+    stream.seek(start)
+    rows = [{field:cells[i] for field,i in indexes.items()} for cells in core.csv_records(stream,fmt) if any(c.strip() for c in cells)]
+    return meta,rows
 
 
 def reference(value):

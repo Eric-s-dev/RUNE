@@ -35,6 +35,7 @@ def validating(name, expected):
 TIME_FORMAT = 'ISO 8601 with seconds and UTC offset, e.g. 2026-01-01T00:00:00Z'
 URL_FORMAT = 'HTTPS without query, fragment or @ account. Use source_id instead or preview eligible queries with --strip-query.'
 HINTS = {
+    'invalid_csv': 'Check CSV/TSV quotes, delimiters and column counts. Line identifies the start of the record.',
     'reverse_permission': 'Yes means refusal in these columns. Exclude opted-out rows first, then remove the columns and export again. No or blank does not grant permission.',
     'unnamed_column': 'Name the indicated nonempty column or remove it before previewing again.',
     'choose_headers': 'Supply --mapping with a JSON object mapping each unresolved field to one listed header.',
@@ -391,9 +392,22 @@ def check_batch(rows):
     check_row_count(len(rows))
 
 
+def csv_records(stream, fmt='csv'):
+    reader = csv.reader(stream, delimiter='\t' if fmt=='tsv' else ',', strict=True)
+    while True:
+        line = reader.line_num + 1
+        try:
+            row = next(reader, None)
+        except csv.Error:
+            raise Problem('invalid_csv',line=line) from None
+        if row is None:
+            return
+        yield row
+
+
 def parse(raw, fmt, *, ignore_extra_columns=False):
     if fmt == 'csv':
-        reader = csv.reader(io.StringIO(raw, newline=''), strict=True)
+        reader = csv_records(io.StringIO(raw, newline=''))
         keys = next(reader,[])
         require(len(set(keys)) == len(keys) and (ignore_extra_columns or set(keys) <= FIELDS), "invalid_header")
         rows = []

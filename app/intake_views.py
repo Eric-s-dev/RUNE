@@ -419,6 +419,8 @@ def _error(t, error, back, csrf):
     elif reason=='confirm_batch_required':
         key = 'batch_needed'
     message = t[key].format(**details) if key in ('split_sheet','unnamed_column') else t[key]
+    if key=='invalid_csv' and 'line' in details:
+        message += ' (line '+str(int(details['line']))+')'
     public = code if re.fullmatch(r'(?:row_\d+:)?[a-z_0-9]{1,48}',code) else 'invalid_form'
     return (f'<section class="panel" role="alert"><h2>{message}</h2><p><code>{h(public)}</code></p>{issues}'
             f'<a class="btn" href="{back}">← {t["again"]}</a></section>')

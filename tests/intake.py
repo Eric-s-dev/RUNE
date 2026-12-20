@@ -34,6 +34,19 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_csv_line(self):
+        import leads
+        for raw,line in [('"text',1),('id,text\n1,"private\nunterminated',2),
+                         ('id,text\n1,"a\nb"\n2,"x"y',4)]:
+            for parse in (lambda:core.parse(raw,'csv',ignore_extra_columns=True),
+                          lambda:list(intake._raw_rows(raw,'csv')),lambda:leads.project(raw,'csv',None)):
+                with self.assertRaisesRegex(core.Problem,'^invalid_csv$') as exc:
+                    parse()
+                error = core.error_detail(exc.exception)
+                self.assertEqual(error['line'],line)
+                self.assertIn('quotes',error['hint'])
+                self.assertNotIn('private',str(error))
+
     def test_contract_sku_and_model_identifiers(self):
         import assessment
         import leads
