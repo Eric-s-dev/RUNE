@@ -1046,7 +1046,8 @@ class Walkthrough(unittest.TestCase):
         self.assertIn('examples/leads.csv --lead-sheet',guide['leadPreview'])
         for lang in LANGS:
             self.assertIn('name="leads"',source('docs/intake',lang))
-            for flag in ('--not-permission','CP949','Y/N','true/false'):
+            for flag in ('--not-permission','CP949','Y/N','true/false','是否退订','不愿意','refused',
+                         '거부','boolean_columns','SKU','薇❤','企鹅号'):
                 self.assertIn(flag,source('docs/intake',lang))
             for doc in ['README','docs/guide','docs/channels','docs/agents']:
                 self.assertIn('intake'+lang+'.md#leads',source(doc,lang))
