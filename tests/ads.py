@@ -25,6 +25,30 @@ class Ads(unittest.TestCase):
                   confirm_holds=bool(plan['new_holds']))
         return plan
 
+    def test_page_transactions(self):
+        import queue_review as review
+        self.apply(leads.Batch(b'id,text\na,hello\nb,hello\nc,hello'))
+        args = self.db,'sales'
+        filters = dict(order='arrival',limit=2,offset=0)
+        def snap():
+            return review.snapshot(*args,filters,core.search(*args,**filters))
+        before = snap()
+        core.review(*args,[1],'approved')
+        core.review(*args,[1],'pending',expected='approved')
+        with self.assertRaisesRegex(core.Problem,'stale_page'):
+            review.change(*args,filters,before,'approved')
+        self.assertEqual(core.details(*args)['counts']['pending'],3)
+        core.review(*args,[1],'rejected')
+        undo = review.change(*args,filters,snap(),'approved')
+        self.assertEqual(core.details(*args)['counts']['approved'],2)
+        review.restore(*args,undo)
+        self.assertEqual([core.get(*args,i)['status'] for i in (1,2,3)],['rejected','pending','pending'])
+        undo = review.change(*args,filters,snap(),'approved')
+        core.review(*args,[1],'pending',expected='approved')
+        with self.assertRaisesRegex(core.Problem,'stale_page'):
+            review.restore(*args,undo)
+        self.assertEqual(core.get(*args,2)['status'],'approved')
+
     def test_sources(self):
         import follow
         import mcp

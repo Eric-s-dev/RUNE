@@ -1077,15 +1077,21 @@ def review(db, task, ids, status, note='', expected='pending'):
     with db:
         if not db.in_transaction:
             db.execute('BEGIN IMMEDIATE')
-        config(db, task)
-        scope,params = ledger.visible(db,task)
-        for id in ids:
-            require(db.execute("UPDATE leads SET status=? WHERE task=? AND id=? AND status=?"+scope,
-                               [status,task,id,expected]+params).rowcount, "missing_or_stale")
-            db.execute("INSERT INTO history VALUES(?,?,?,?,?)", (id, expected, status, stamp(), note))
-            ledger.log(db,task,'review',lead=id,previous=expected,current=status)
-        check_intake_links(db,task,ids)
+        review_changes(db,task,[(i,expected,status) for i in ids],note)
     return dict(updated=len(ids), status=status)
+
+
+def review_changes(db, task, changes, note=''):
+    """Apply trusted per-row transitions inside the caller's write transaction."""
+    require(db.in_transaction,'transaction_required')
+    config(db,task)
+    scope,params = ledger.visible(db,task)
+    for ident,previous,current in changes:
+        require(db.execute("UPDATE leads SET status=? WHERE task=? AND id=? AND status=?"+scope,
+                           [current,task,ident,previous]+params).rowcount, "missing_or_stale")
+        db.execute("INSERT INTO history VALUES(?,?,?,?,?)",(ident,previous,current,stamp(),note))
+        ledger.log(db,task,'review',lead=ident,previous=previous,current=current)
+    check_intake_links(db,task,[i for i,_,_ in changes])
 
 
 def matching(db, task, *, status='', region='', platform='', query='', alias='', bio='',
