@@ -82,6 +82,21 @@ QUICK = {
 }
 
 
+def windows_test_env(home):
+    # PowerShell must discover modules using the actual Windows profile.
+    # Keep the test store disposable even when the runner has a real one.
+    env = os.environ.copy()
+    env.pop('PSMODULEPATH', None)
+    env['LOCALAPPDATA'] = str(home)
+    return env
+
+
+def suite_env(name, home):
+    if portable.WINDOWS and name == 'windows':
+        return windows_test_env(home)
+    return portable.child_env(home)
+
+
 def run_suite(name, selected, env):
     result = dict(suite=name, ok=False, tests=0, skipped=0)
     path = ROOT/'tests'/(name+'.py')
@@ -136,7 +151,7 @@ def verify(full=False, progress=None):
         def run(name):
             home = Path(folder)/name
             home.mkdir(mode=0o700)
-            return run_suite(name, [] if full else QUICK[name], portable.child_env(home))
+            return run_suite(name, [] if full else QUICK[name], suite_env(name, home))
 
         def record(row):
             result['suites'].append(row)

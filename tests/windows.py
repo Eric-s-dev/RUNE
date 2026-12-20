@@ -15,6 +15,11 @@ class Policy(unittest.TestCase):
         sys.path.insert(0,str(ROOT/'tests'))
         import ci_windows as ci
         verify = ci.verify
+        with patch.dict(os.environ, RUNE_TEST_MARKER='user', PSMODULEPATH='override'):
+            user = verify.windows_test_env(ROOT)
+            self.assertEqual(user['RUNE_TEST_MARKER'],'user')
+            self.assertEqual(user['LOCALAPPDATA'],str(ROOT))
+            self.assertNotIn('PSMODULEPATH',user)
         with tempfile.TemporaryDirectory() as folder, patch.object(verify.tempfile,'TemporaryDirectory') as temp:
             temp.return_value.__enter__.return_value = folder
             temp.return_value.__exit__.side_effect = PermissionError("secret")
@@ -361,10 +366,9 @@ class Native(unittest.TestCase):
         env['PATH'] = os.pathsep.join([f'"{alias}"',str(Path(sys.executable).parent),env['PATH']])
         # Execute fixed, doc-matched commands only in the disposable installation.
         powershell = Path(env['SYSTEMROOT'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
-        ps_env = dict(env,EXE=sys.executable,INSTALL=str(install),
-                      PSModulePath=str(powershell.parent/'Modules'),PATHEXT='.COM;.EXE;.BAT;.CMD')
-        self.assertIn('.EXE',ps_env['PATHEXT'].split(';'))
-        self.assertTrue(Path(ps_env['PSModulePath']).is_dir())
+        ps_env = dict(os.environ, LOCALAPPDATA=str(data), PATH=env['PATH'],
+                      EXE=sys.executable, INSTALL=str(install))
+        ps_env.pop('PSMODULEPATH', None)  # Also when running this suite directly.
         for step,key in zip(steps,('replaced','allow_review','revoked')):
             script = '$python=$env:EXE\n$root=$env:INSTALL\n'+step+'\nexit $LASTEXITCODE'
             result = subprocess.run([str(powershell),'-NoProfile','-NonInteractive','-Command',script],

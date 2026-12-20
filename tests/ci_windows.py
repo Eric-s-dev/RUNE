@@ -40,7 +40,7 @@ def trace(name):
     with tempfile.TemporaryDirectory() as home:
         cmd = [sys.executable,'-ISB','-X','utf8',str(ROOT/'tests'/(name+'.py')),'-v']
         try:
-            result = subprocess.run(cmd, cwd=ROOT, env=verify.portable.child_env(home),
+            result = subprocess.run(cmd, cwd=ROOT, env=verify.suite_env(name, home),
                                     stdin=subprocess.DEVNULL, capture_output=True, timeout=540)
             log = result.stderr
         except subprocess.TimeoutExpired as exc:
