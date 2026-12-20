@@ -106,6 +106,17 @@ no more discounts
         self.assertEqual(err.exception.details['rows'][0]['sheet_row'],2)
         self.assertEqual(self.sheet(data.replace('redX','redZ')).run(*self.args)['would_add'],0)
 
+    def test_reported_refusals(self):
+        import calls
+        for phrase in ('别再打来','不让打电话','不愿意接受推销电话','拒绝任何形式的回访','再打就投诉',
+                       '要求删除联系方式','停止推送','said never to call him again',
+                       'asked to be taken off the list','번호 삭제 요청','전화하면 신고','연락 안 받겠다고'):
+            with self.subTest(phrase=phrase):
+                self.assertTrue(calls.refusal(phrase))
+        for phrase in ('之前退订过短信，这次主动加微信要方案','客户不想联系上家了，找我们做',
+                       'do not email, call his mobile','别打电话，加微信','晚上别打'):
+            self.assertFalse(calls.refusal(phrase))
+
     def test_numeric_wechat(self):
         p = self.apply(self.sheet('id,微信号,手机号\na,+86 138-0000-1234,\nb,,13800001234'))
         self.assertEqual(p['rows'][0]['customer_count'],2)

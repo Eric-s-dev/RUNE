@@ -27,13 +27,57 @@ _EXCEPTION = re.compile(
     r'|(?:오전|오후|야간|주말|오늘).{0,4}(?:전화|연락)|(?:거부|취소)(?:아님|해제|취소)',re.I)
 
 
-def refusal(note):
+# Only fixed vocabulary is returned. Never copy arbitrary text matched by
+# proximity rules into a plan, report or audit event.
+_DIRECT = re.compile(
+    r'(?:拒绝|不愿意?|不接受|不让|不要|不许|别|请勿|不想|停止|禁止|谢绝|不再|不要再|要求停止|不同意)'
+    r'(?:再|接受|接收|接听|任何形式的?|一切|所有|这种|我们的?|给我|向我|营销|推销|广告|销售|商业|电话|的|继续|进行){0,6}'
+    r'(?:打来|打过来|打电话|来电|致电|电话|拨号|拨打|回访|联络|联系|推送|发送|接收|短信|外呼|骚扰|打扰)'
+    r'|(?:删除|删掉|清除|注销|移除|去掉|抹掉|删去)(?:我|本人|用户|客户|他|她|的|个人|手机|电话|联系){0,4}(?:号码|信息|资料|联系方式|电话|手机号|名单|记录)'
+    r'|(?:从|在)(?:联系|电话|客户|营销|你们的?){0,3}名单(?:里|中|上)?(?:删除|移除|去掉|划掉|删掉)'
+    r'|(?:投诉|举报)(?:了|我们|你们|电话)?骚扰|(?:营销|推销|骚扰)电话(?:投诉|举报)'
+    r'|(?:再|继续|还)(?:给我|给他|给她|来|有|打|发|接到|收到){0,3}(?:打|电话|短信|联系|回访|来电|骚扰)(?:就|会|要|我就|的话就)'
+    r'|(?:号码|电话|信息|联系方式)(?:请|要求|必须)?(?:删掉|删除|注销)|停止(?:发送|推送)|不再接收'
+    r'|\b(?:never to (?:call|contact|phone|text)|(?:take|taken|remove|removed|strike) (?:me |him |her |us |them )?(?:off|from) (?:your |the |all )?(?:call |mailing |contact |marketing )?lists?'
+    r'|(?:delete|erase|remove|purge) (?:my |his |her |their |our |this )?(?:personal |contact |phone |mobile )?(?:details|data|information|number|records?)'
+    r'|(?:stop|cease|no further|no more) (?:all |any |sales |marketing |follow-up )?(?:outreach|calls?|messages?|calling|texts?|emails?|communication)'
+    r'|(?:do not|don.t|never) (?:ring|reach|message)|(?:refused|declined) (?:all |any |further )*(?:contact|calls|messages|communication)'
+    r'|(?:threatened|threatening) to (?:report us|sue us|call the police|file a complaint))\b'
+    r'|(?:번호|연락처|개인정보|고객정보|명단)(?:을|를|에서)?(?:삭제|지워|제거|빼|제외)'
+    r'|(?:전화|연락|문자)(?:를|을|이|가)?(?:하면|하시면|오면|주시면|할경우)(?:경찰에)?(?:신고|고소|민원|항의)'
+    r'|(?:전화|연락|문자)(?:를|을|은|는)?(?:다시|더이상|일체|절대)?(?:안받겠|받지않겠|걸지마|걸지말|수신거부|발송중단|그만|사절|하지말|하지마)',re.I)
+_CONCERN = re.compile(
+    r'拒|投诉|举报|报警|反感|反对|不愿|不许|不想|禁|打扰|骚扰|屏蔽|拉黑|勿|不要|别再|不让|停止|暂停|取消|撤|退订|删|清除|去掉|移除|注销|打来|再打就'
+    r'|\b(?:refus\w*|reject\w*|declin\w*|never|no|stop\w*|complain\w*|report\w*|police|harass\w*|threat\w*|block\w*|delete\w*|eras\w*|remov\w*|cease|withdraw\w*|revok\w*|cancel\w*|don.t|not|off)\b'
+    r'|거부|거절|신고|민원|항의|차단|취소|철회|삭제|제외|빼|중단|금지|사절|싫|하지|말아|그만|않|안받',re.I)
+_CHANNEL = re.compile(
+    r'联[络系]|电话|号码|手机|来电|回电|致电|拨|再打|打来|外呼|回访|消息|信息|短信|名单|推销|推送|资料|骚扰|打扰|营销|微信|通知|退订|客户档案'
+    r'|\b(?:call\w*|phon\w*|ring\w*|text\w*|contact\w*|messag\w*|email\w*|marketing|outreach|follow.up|communication\w*|list\w*|numbers?|details|data|information|hear from|harassment|promotions?|offers?)\b'
+    r'|전화|연락|문자|번호|휴대폰|메시지|수신|광고|마케팅|명단|정보|상담|구독',re.I)
+_REDIRECT = re.compile(
+    r'(?:联系|联络|回访|电话)(?:上家|对方|别人|其他公司|别家|前任|同行|原来)|(?:之前|曾经|以前|上次).{0,30}(?:主动|重新|同意|自己又)'
+    r'|(?:电话|来电|打了|再打|短信|联系|微信).{0,8}(?:加微信|用微信|微信聊|微信沟通|直接找|改用|发短信|改发|改打|改成|只发|晚点|稍后|明天再)'
+    r'|(?:改用|只用|只加|请加|先加)微信|(?:未|没有|并非|不是)(?:说|要求)?(?:退订|拒绝|不要|别|禁止|不让)'
+    r'|(?:do not|don.t|no) (?:email|call|phone|text)\w*[, ]+ *(?:please |just |only |instead )?(?:call|text|email|phone|use|message)\b'
+    r'|(?:instead|only)[, ]+(?:do not|don.t|no) (?:email|call|phone|text)|(?:电话|联系|短信)(?:请)?(?:改为|换成)'
+    r'|(?:전화|문자|연락)(?:는|은)?(?:대신|말고)|(?:카톡|문자|이메일)(?:으로|로)(?:연락|문의|주세요)|(?:취소|삭제)(?:방법|절차)',re.I)
+
+
+def classify(note):
     text = ' '.join(unicodedata.normalize('NFKC',note).split())
     text = re.sub(r'(?<=[가-힣一-鿿]) +(?=[가-힣一-鿿])','',text)
-    for match in _STOP.finditer(text):
-        if not _EXCEPTION.search(text[max(0,match.start()-14):match.end()+28]):
-            return match[0]
-    return ''
+    if not text:
+        return '',False
+    for pattern in (_STOP,_DIRECT):
+        for match in pattern.finditer(text):
+            context = text[max(0,match.start()-24):match.end()+36]
+            if not (_EXCEPTION.search(context) or _REDIRECT.search(context)):
+                return match[0],False
+    return '',bool(_CONCERN.search(text) and _CHANNEL.search(text))
+
+
+def refusal(note):
+    return classify(note)[0]
 
 
 # The original ad ID hashes :00 for minute-only exports. Keep the first ID as
