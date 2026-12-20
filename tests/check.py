@@ -137,6 +137,43 @@ class Review(Db):
         with self.assertRaises(core.Problem):
             industry.configure(PROFILES,dict(proposal,business='geo'))
 
+    def test_speaker_direction(self):
+        import csv
+        import industry
+        cfg = industry.configure(PROFILES,dict(business='local',topics=['sampletopic']))
+        # Both reference columns are actual 4fe2c56 scores for this profile.
+        with (ROOT/'examples/speaker_cases.csv').open(encoding='utf-8',newline='') as rows:
+            for row in csv.DictReader(rows):
+                for field,prefix in [('own',''),('keyword','sampletopic ')]:
+                    text = prefix+row['message']
+                    with self.subTest(mode=field,text=text):
+                        value,why = core.score(dict(text=text,own_ad=not prefix),cfg)
+                        if row['label']=='seller':
+                            self.assertLessEqual(value,int(row[field]))
+                            self.assertLess(value,100)
+                            self.assertTrue(why.get('promotion'))
+                        else:
+                            self.assertGreaterEqual(value,int(row[field]))
+                            self.assertNotIn('promotion',why)
+                        self.assertEqual(value,sum(why['points'].values()))
+        for text in ('老板需要贷款吗','你们有需求吗','Are you looking for a cleaner?',
+                     'Would you like help?','보험 필요하신가요'):
+            score,why = core.score(dict(text=text,own_ad=True),cfg)
+            self.assertEqual(score,50,text)
+            self.assertNotIn('promotion',why)
+        for term in cfg['offer']:
+            for query in ('{}到哪天','How long is {} valid','{} 언제까지예요'):
+                for prefix in ('','sampletopic '):
+                    score,why = core.score(dict(text=prefix+query.format(term),own_ad=not prefix),cfg)
+                    self.assertEqual(score,100,query.format(term))
+                    self.assertNotIn('promotion',why)
+        for question in ('几个','几年','哪天','到哪天','多久','什么时候','怎么','언제','몇','어디','얼마'):
+            score,why = core.score(dict(text='限时优惠 '+question,own_ad=True),cfg)
+            self.assertEqual(score,100,question)
+        previous = dict(cfg,patterns=['speaker-v1'])
+        self.assertEqual(core.score(dict(text='我们提供短信群发，要吗',own_ad=True),previous)[0],100)
+        self.assertEqual(core.score(dict(text='名额有限是剩几个',own_ad=True),previous)[0],0)
+
     def test_speakers(self):
         import industry
         clean = industry.configure(PROFILES,dict(business='clean',topics=['保洁','cleaning','청소']))
@@ -191,8 +228,8 @@ class Review(Db):
             self.assertTrue(r=='excluded' or core.initial_status(r[1])=='unmatched',text)
 
     def test_shared_signals(self):
-        for key,digest in [('geo','0f299fe65efea5818ebdc96787e53dcc07a0b2606b3b95438392c7c653d2d080'),
-                           ('logistics','2a05dc3db10b7b1ad5e7812bab3c0fd277812b17fb6813789aaf566ebc2d179d')]:
+        for key,digest in [('geo','eb162c160fc186799b9c25fe738e85eb88580b96ccf3bf981baf6ae2bb18256d'),
+                           ('logistics','c8b16a9173572792124a3a470181a8cf09ca978c7e95ed092f9d110f0291ec20')]:
             self.assertEqual(core.digest(core.task_config(PROFILES,key)),digest)
         legacy = dict(topics=['展会搭建'],intent=['询价','quote','견적'],exclude=[])
         rows = [dict(text=x.replace('X','展会搭建')) for x in

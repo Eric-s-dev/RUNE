@@ -1,0 +1,73 @@
+language,label,message,own,keyword
+zh,seller,我们提供短信群发，要吗,0,0
+zh,seller,贵司需要库存系统吗？我司做这个十年了,100,100
+zh,seller,您想了解我们的新品吗,50,50
+zh,seller,老板有需求吗，厂家直供,100,100
+zh,seller,您需要小程序吗我们帮你搭建,100,100
+zh,seller,你们对我们的产品感兴趣吗,50,50
+zh,seller,我们提供免费体检，您要不要,0,0
+zh,seller,要不要给你介绍一下我们的产品,50,50
+zh,seller,本店提供保洁，你们需要吗,100,100
+zh,seller,我们专做物流，有需要吗,50,50
+zh,seller,老板想换个供应商吗？联系我们,100,100
+zh,seller,您需要代运营吗，我可以帮您,100,100
+zh,buyer,我们提供场地，你们来安装可以吗,0,0
+zh,buyer,贵司能提供样品吗,50,50
+zh,buyer,我们公司需要保洁，能免费上门吗,100,100
+zh,buyer,你们提供发票吗,50,50
+zh,buyer,我司想采购一批配件,50,50
+zh,buyer,我们店想装摄像头，谁能做,100,100
+zh,buyer,请问你们是厂家直供吗,50,50
+zh,buyer,请介绍一下你们的产品,50,50
+zh,buyer,你们需要我提供什么材料,100,100
+zh,buyer,我司提供图纸，你们能生产吗,0,0
+zh,buyer,我们需要先付首款吗,100,100
+zh,buyer,名额有限是剩几个,50,50
+en,seller,Would you like a free SEO audit from our agency,0,0
+en,seller,Are you looking for a distributor? We can help,100,100
+en,seller,"We provide installation, do you need it?",50,50
+en,seller,Can I introduce our products to you?,100,100
+en,seller,Interested in our new cleaning service?,50,50
+en,seller,Do you need a business loan? DM me,100,100
+en,seller,Looking for an SEO agency? Contact us for details,85,85
+en,seller,Would you like to see our product catalog?,50,50
+en,seller,Does your company need a supplier? We manufacture parts,100,100
+en,seller,We help brands grow. Are you interested?,0,0
+en,seller,Need an electrician? We can come today,100,100
+en,seller,Are you interested in a demo of our software?,50,50
+en,buyer,"We provide the venue, can you install the equipment?",0,0
+en,buyer,Do you provide invoices?,50,50
+en,buyer,We need a sample before ordering,100,100
+en,buyer,How much for same-day service,100,100
+en,buyer,Our agency is looking for a cleaning crew,85,85
+en,buyer,Please introduce your product to us,50,50
+en,buyer,Can you help me set up the store?,50,50
+en,buyer,Would you like us to send the measurements?,50,50
+en,buyer,We are interested in your new service,50,50
+en,buyer,What details do you need from us?,100,100
+en,buyer,I need a quote for a team event,100,100
+en,buyer,Is your special offer still valid?,50,50
+ko,seller,홈페이지 필요하신가요? 저희가 해드립니다,50,50
+ko,seller,보험 상담 필요하세요? 연락 주세요,100,100
+ko,seller,저희 제품 소개해 드릴까요,50,50
+ko,seller,광고에 관심 있으신가요? 저희가 도와드립니다,0,0
+ko,seller,설치 필요하십니까 저희가 직접 해드립니다,50,50
+ko,seller,청소 업체 찾고 계세요? 문의하세요,85,85
+ko,seller,저희 서비스에 관심 있으세요,50,50
+ko,seller,신규 고객 필요하세요? 저희가 찾아드립니다,100,100
+ko,seller,우리 회사 상품을 설명해 드릴까요,50,50
+ko,seller,저희가 제작합니다. 필요하세요?,100,100
+ko,seller,대출 필요하신 분 계신가요? 상담 환영,50,50
+ko,seller,새 제품 보여 드릴까요? 저희가 판매합니다,50,50
+ko,buyer,할인 이벤트 언제까지예요,100,100
+ko,buyer,저희가 장소를 제공하면 설치해 주실 수 있나요,100,100
+ko,buyer,샘플 제공 가능하신가요,50,50
+ko,buyer,우리 회사에 필요한 제품입니다,100,100
+ko,buyer,무료 견적 어디서 받죠,100,100
+ko,buyer,업체를 찾고 있어요,100,100
+ko,buyer,설치 전에 어떤 서류가 필요하세요,100,100
+ko,buyer,저희가 도면을 드릴게요 견적 부탁드려요,100,100
+ko,buyer,귀사 제품 소개 부탁합니다,100,100
+ko,buyer,첫 이용 할인 몇 퍼센트,50,50
+ko,buyer,저희 매장 청소가 필요합니다,100,100
+ko,buyer,방문 서비스 비용 얼마예요,100,100

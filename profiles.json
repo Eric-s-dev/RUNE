@@ -1,6 +1,6 @@
 {
   "_common": {
-    "patterns": ["speaker-v1"],
+    "patterns": ["speaker-v2"],
     "intent": [
       "询价", "多少钱", "looking for", "quote", "pricing", "견적", "업체 추천", "how much",
       "비용", "need", "需要", "필요", "까지", "本月", "需求", "价格",

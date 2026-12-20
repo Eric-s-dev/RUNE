@@ -127,3 +127,48 @@ def transport(text,terms):
             or (_PLACE.search(text) and (_ACTION.search(text) or _CARGO.search(text)))):
         return ['transport-v1']
     return []
+
+
+# v2 separates a question about the reader's needs from the writer's
+# request. Keep v1 intact for tasks created before this distinction.
+_SEEKING = re.compile(
+    r'(?:我司|本公司|本店|我们(?:公司|店)?|我方|我)(?:想|要|需要|打算|正在找|希望|有需求)|'
+    r'(?:你们|贵司|贵店|您)(?:能否|能|可以|是否|可不可以|可)?(?:提供|出具|给我|做|开票|来安装)|'
+    r'需要(?:我(?:们)?(?:准备|提供|做|付|发)|哪些|什么|多少)|(?:请|帮我).{0,6}介绍.{0,5}(?:贵司|你们|您的)|'
+    r'\b(?:(?:we|i) (?:need|want|require|would like|am interested|are interested)|(?:can|could|do) you (?:provide|install|supply|send)|'
+    r'you need (?:from|me to|us to)|would you like (?:me|us) to (?:send|supply) (?:the |our )?(?:measurements|specs)|'
+    r'(?:i.m|we.re|we are|our \w+ is) looking for)\b|'
+    r'어떤 .{0,8}필요|귀사.{0,10}(?:소개|제공)|(?:저희|우리).{0,20}(?:필요합니다|부탁|주실)|(?:견적|소개) 부탁')
+_OUTBOUND = re.compile(
+    r'(?:您|你们|贵司|老板|贵店|你家).{0,12}(?:需不需要|需要|想要|想换|要不要|想了解|考虑|有兴趣|感兴趣)|'
+    r'(?:需要|需求|要不要|有兴趣|感兴趣|了解一下|想了解|要试试|想不想|想要).{0,28}(?:吗|不[?]?|[?])|'
+    r'要吗|有需求|有需要|给(?:您|你).{0,5}介绍|介绍.{0,6}(?:我们的|我司)|'
+    r'\b(?:would you like|(?:are )?you (?:looking for|interested)|(?:do you|does your \w+) (?:need|want)|'
+    r'(?:need|looking for|interested in) [^?]{1,60}\?|(?:can|could|may) (?:i|we) (?:introduce|show|offer|send you|help you))|'
+    r'필요 ?하(?:신|세|십)|관심 ?있으|찾고 ?계|(?:소개|설명|보여|해) ?(?:해 )?드릴까요')
+_SUPPLY = re.compile(
+    r'(?:我们|我司|本公司|本店|我方|本厂|我)(?:可以|能|可|专门|专)?(?:提供|做|供应|承接|帮|为您|代理|生产|主营|有|给你|给您)|'
+    r'(?:我司|我们|我家|本公司|本店|本厂)(?:的)?(?:产品|新品|业务|方案|系统|服务|项目)|厂家直供|源头工厂|私信我|加我|联系我|'
+    r'\b(?:(?:we|i) (?:can|could|offer|provide|sell|deliver|supply|manufacture|help|specialize|introduce|show)|'
+    r'our (?:new )?(?:\w+ )?(?:agency|team|products?|services?|platform|software|company|solution|demo|tool|catalog|program)|'
+    r'(?:dm|message|contact|call|email) (?:me|us)|let (?:us|me) (?:show|help))\b|'
+    r'(?:저희|우리)(?:가| 회사|의)? ?(?:제품|서비스|상품|솔루션|직접|제작|판매|제공|도와|해|찾아)|'
+    r'(?:해|보여|도와|소개|설명) ?드(?:립니다|릴까요)|연락 ?주세요|문의 ?주세요')
+_INTERROGATIVE = re.compile(
+    r'几个|几年|几天|几次|几号|多少|哪天|哪里|多久|什么时候|怎么|何时|何种|啥时候|'
+    r'\b(?:how (?:long|many|much|soon)|where|when|what time|which day)\b|언제|몇|어디|얼마')
+
+
+def direction(text):
+    if _REPORTED.search(text) and not re.search('광고에 관심',text):
+        return 'reported speech'
+    if re.search(r'(?:想|可以|能否)?给(?:您|你).{0,5}介绍.{0,8}(?:我司|我们|本店|产品)|'
+                 r'\b(?:can|may|could) (?:i|we) (?:introduce|show you) (?:our|my)\b',text):
+        return 'pitch'
+    if _SEEKING.search(text):
+        return 'customer question'
+    if _OUTBOUND.search(text):
+        return 'pitch' if _SUPPLY.search(text) or _INVITE.search(text) else 'neutral'
+    if _INTERROGATIVE.search(text) and not re.search('月入.{1,15}私信|扫码报名|私信领资料',text):
+        return 'customer question'
+    return request(text)

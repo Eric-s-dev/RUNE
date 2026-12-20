@@ -483,7 +483,7 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
     for key, words in cfg.items():
         require(isinstance(words, list) and len(words) <= 100 + credits.get(key,0), "invalid_terms")
         cfg[key] = sorted(set(norm(clean(w, 64)) for w in words))
-    require(set(cfg.get('patterns',())) <= {'speaker-v1','discovery-v1','transport-v1'},'invalid_profile')
+    require(set(cfg.get('patterns',())) <= {'speaker-v1','speaker-v2','discovery-v1','transport-v1'},'invalid_profile')
     require(cfg['topics'] and (cfg['intent'] or allow_empty_intent), "empty_profile")
     require(type(include_unknown_region) is bool)
     if include_unknown_region:
@@ -623,9 +623,19 @@ def score(r, cfg, *, retained=False, known_context=()):
     for phrase in _provider_phrases(body, why['topics'], cfg.get('promotion_prefix')):
         if phrase not in promotion:
             promotion.append(phrase)
-    if body and 'speaker-v1' in cfg.get('patterns',()) and (promotion or owned):
-        request = signals.request(body)
-        if request:
+    patterns = cfg.get('patterns',())
+    modern = 'speaker-v2' in patterns
+    if body and (modern or ('speaker-v1' in patterns and (promotion or owned))):
+        request = signals.direction(body) if modern else signals.request(body)
+        if request=='neutral':
+            # A question about the reader's needs is not a buying signal.
+            promotion, buyer, why['intent'], points['intent'] = [], [], [], 0
+        elif request=='pitch':
+            promotion = promotion or ['speaker-v2']
+            buyer = []
+            if not any(w in cfg['intent'] for w in why['intent']):
+                why['intent'], points['intent'] = [], 0
+        elif request and (promotion or owned):
             promotion = []
             if request!='reported speech' and not buyer and not why['intent'] and not ignored:
                 buyer = [request]
