@@ -1261,6 +1261,11 @@ class Web(unittest.TestCase):
                 self.request('/profile-preview',dict(draft,csrf='bad'),status=403)
                 self.request('/review',dict(ids='1',status='approved',expected='pending'),status=403)
                 self.request('/profile-preview',dict(draft,topics='a@b.invalid'),status=400)
+                split = self.request('/profile-preview',dict(draft,topics='园林绿化、草坪养护；绿植租摆;苗木销售',
+                                                            samples='绿植租摆费用'))
+                for term in ['园林绿化','草坪养护','绿植租摆','苗木销售']:
+                    self.assertIn('>'+term+'</span>',split)
+                self.assertIn('Pending · Score 100',split)
                 preview = self.request('/profile-preview',draft)
                 self.assertIn('100',preview)
                 self.assertIn('we provide',preview)

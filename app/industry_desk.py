@@ -8,9 +8,9 @@ from views import h, hidden, languages, page, tags
 
 TEXT = {
     'title': ('其他行业','Other industry','기타 업종'),
-    'intro': ('各组词用逗号或换行分隔。只填虚构留言，每行一句。不要填联系方式。试算不会保存。',
-              'Separate terms with commas or new lines. Use one synthetic message per line. No contact details. Trials are never saved.',
-              '키워드는 쉼표나 줄바꿈으로 구분하세요. 가상 문의만 한 줄에 하나씩 입력하세요. 연락처는 제외하세요. 시험 결과는 저장되지 않습니다.'),
+    'intro': ('各组词用逗号、顿号、分号或换行分隔。只填虚构留言，每行一句。不要填联系方式。试算不会保存。',
+              'Separate terms with commas, semicolons or new lines. Use one synthetic message per line. No contact details. Trials are never saved.',
+              '키워드는 쉼표, 세미콜론 또는 줄바꿈으로 구분하세요. 가상 문의만 한 줄에 하나씩 입력하세요. 연락처는 제외하세요. 시험 결과는 저장되지 않습니다.'),
     'code': ('行业代号（小写英文开头）','Industry code (start with a lowercase letter)','업종 코드 (영문 소문자로 시작)'),
     'samples': ('试算留言','Sample messages','가상 문의'),
     'common': ('加入通用询价、求购、推销和排除词','Include common inquiry, buyer, promotion and exclusion terms','공통 견적, 구매, 홍보 및 제외 키워드 사용'),
@@ -32,10 +32,12 @@ def parse(profiles,data):
     options = dict(business=data.get('business'),use_common='use_common' in data)
     for key in industry.KEYS:
         if key in data:
-            options[key] = [v.strip() for v in re.split('[,，\r\n]',data[key]) if v.strip()]
+            options[key] = [v.strip() for v in re.split('[,，、;；\r\n]',data[key]) if v.strip()]
     cfg,removed = industry.prepare(profiles,options)
     samples = [v.strip() for v in data.get('samples','').splitlines() if v.strip()]
-    return cfg,industry.preview(cfg,samples,removed)
+    report = industry.preview(cfg,samples,removed)
+    report['topics'] = cfg['topics']
+    return cfg,report
 
 
 def render(task,ui,token,data=None,report=None,error=None):
@@ -48,7 +50,8 @@ def render(task,ui,token,data=None,report=None,error=None):
     if error:
         output = f'<p role="alert">{t["invalid"]} · {h(error)}</p>'
     if report:
-        output = f'<p>{t["exclude"]} · {tags(report["exclude"]) or "—"}</p>'
+        output = f'<p>{t["topics"]} · {tags(report["topics"])}</p>'
+        output += f'<p>{t["exclude"]} · {tags(report["exclude"]) or "—"}</p>'
         for key,words in report['removed_common'].items():
             output += f'<p>{t["removed"]} · {t[key]} · {tags(words)}</p>'
         for warning in report['warnings']:
