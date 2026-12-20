@@ -279,6 +279,8 @@ aside[data-panel=license] pre{line-height:1.65}
 .metrics>div:nth-child(2) b{color:var(--green)}
 .metrics>div:nth-child(3) b{color:#ffce89}
 .proportions{display:flex;gap:0;margin:16px 0 19px;height:6px;overflow:hidden;border-radius:5px}
+.proportions i{background:#4169c1}
+.confirm-panel .permission.update,.intake .hold>label{display:flex;gap:10px;margin-top:14px;align-items:center}
 .proportions i:first-child{background:#54c9a9}
 .proportions i:nth-child(2){background:#e4b365}
 .proportions i:last-child{background:#4b576c}

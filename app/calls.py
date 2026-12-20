@@ -342,7 +342,7 @@ def placeholder(value):
 
 
 # Match an entire cell. Never fish a plausible substring out of prose.
-_WECHAT_LABEL = r'(?:微信(?:号|id)?|we\s?chat(?:\s?id)?|weixin|wx|위챗|qq(?:号)?)'
+_WECHAT_LABEL = r'(?:微信(?:号|id)?|we\s?chat(?:\s?id)?|weixin(?:[-_ ]?(?:hao(?:ma)?|id|zhanghao))?|wx(?:hao)?|위챗|qq(?:号)?)'
 _WECHAT_LABEL_NAME = re.compile(_WECHAT_LABEL+r'|whatsapp|telegram|kakao(?:talk)?|instagram|facebook|douyin|xiaohongshu|tiktok')
 _WECHAT_VALUE = re.compile(rf'(?:{_WECHAT_LABEL}\s*:\s*(.+)|(.+?)\s*\(\s*{_WECHAT_LABEL}\s*\))')
 _WECHAT = re.compile('[a-z][a-z0-9_-]{5,19}')

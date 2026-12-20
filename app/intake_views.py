@@ -462,9 +462,14 @@ def _preview(t, session, csrf, ui):
             extra += f'<a href="#sheet-{pos}">#{pos}</a> '
         if row.get('legacy_ids'):
             text += ' · '+t['legacy_ids']+' '+', '.join(map(str,row['legacy_ids']))
+        ref = row['ref']
+        number = row.get("sheet_row",row["row"])
+        caption = f'{number} · {h(ref)}'
+        if plan.get('sheet') and len(ref)>=20:
+            caption = f'{number}<br><bdi title="{h(ref)}">{h(ref[:7])}…{h(ref[-4:])}</bdi>'
         marker = ' data-possible' if row.get('possible_refusal') else ''
         rows.append(f'<li data-outcome="{row["outcome"]}" data-reason="{key}"{marker}>'
-                    f'<b id="sheet-{row.get("sheet_row",row["row"])}">{row.get("sheet_row",row["row"])} · {h(row["ref"])}{_ticket_label(t,row)}</b><span dir="auto">{h(row["excerpt"]) or "—"}{extra}</span>'
+                    f'<b id="sheet-{row.get("sheet_row",row["row"])}">{caption}{_ticket_label(t,row)}</b><span dir="auto">{h(row["excerpt"]) or "—"}{extra}</span>'
                     f'<em>{h(text)}</em></li>')
     if plan.get('sheet') and len(rows)>100:
         rows = rows[:100]+['<li class="more-rows"><details><summary>'+

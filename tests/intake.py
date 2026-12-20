@@ -1630,6 +1630,15 @@ class Web(unittest.TestCase):
             self.assertIn('#3 · 缺少创建时间',body)
             self.assertIn('跳过 1 行',body)
 
+    def test_preview_spacing(self):
+        ref = '123456789012345678901234'
+        import sheets
+        raw = sheets.write([['id','text'],[ref,'GEO']])
+        page = self.request('/intake-preview',self.sheet_upload(raw))
+        self.assertIn('1234567…1234',page)
+        self.assertIn('.proportions i{background',page)
+        self.assertIn('.confirm-panel .permission.update',page)
+
     def test_daily_change(self):
         from html import unescape
         import sheets
