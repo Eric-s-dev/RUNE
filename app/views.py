@@ -228,6 +228,8 @@ def table(t, params, result, writable):
         if item['matches'].get('promotion'):
             signals = f'<small>{t["promotion"]}</small>'+tags(item['matches']['promotion'],2)
         source = h(item['platform'])
+        if item.get('source_id'):
+            source += '<small><bdi>'+h(item['source_id'])+'</bdi></small>'
         if item['platform']==core.IG_INTERACTION:
             source+='<br>'+h(t['ig_notice'])
         state = item['status']
@@ -451,7 +453,7 @@ def review_return(db, task, raw, ids, expected):
     fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order','assessment'}
     core.require(isinstance(args,dict) and set(args)==fields and
                  all(type(v) is (int if k in NUMERIC else str) for k,v in args.items()))
-    page = core.search(db,task,**args)
+    page = core.search(db,task,desk_search=True,**args)
     selected = set(ids).intersection(item['id'] for item in page['items'])
     if args['status'] == expected and page['total']-len(selected) <= args['offset']:
         args['offset'] = max(0,args['offset']-args['limit'])
@@ -459,15 +461,15 @@ def review_return(db, task, raw, ids, expected):
 
 
 def render(db, task, q, token, basis, writable, demo=None, allow_stop=False, allow_export=False, *,
-           guided=None, intake_enabled=False, intake_demo=False):
+           guided=None, intake_enabled=False, intake_demo=False, page_export=False):
     # GuidedSample owns an isolated in-memory DB and its own preview transaction.
     with (nullcontext() if guided is not None else core.read_snapshot(db)):
         return _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
-                       guided,intake_enabled,intake_demo)
+                       guided,intake_enabled,intake_demo,page_export)
 
 
 def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
-            guided,intake_enabled,intake_demo):
+            guided,intake_enabled,intake_demo,page_export):
     ui = q.get('ui','zh')
     t = labels(ui)
     info = core.details(db,task)
@@ -475,7 +477,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status','assessment') if k not in NUMERIC}
     args.update({k:int(q.get(k,v)) for k,v in NUMERIC.items()})
     args['order'] = q.get('order','priority')
-    result = core.search(db,task,**args)
+    result = core.search(db,task,desk_search=not page_export,**args)
     params = dict(args,ui=ui)
     csrf = hidden('csrf',token)+hidden('ui',ui)
     review_fields = csrf + hidden('queue',core.dumps(args)) if writable else ''
@@ -510,7 +512,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
             content += evidence_approval(t,item,review_fields)
 
     page_link = '' if params['status']=='unmatched' else (
-        f'''<a href="{href(params,path='./export')}">↓ {t['export']}</a>''')
+        f'''<a href="{href(params,path='./export')}">↓ {t['export']}{' · '+t['body'] if params['query'] else ''}</a>''')
     approved_link = ''
     if can_export and result['total']:
         approved_link = f'<a href="{href(params,panel="approved_export")}">↓ {t["approved_export"]}</a>'

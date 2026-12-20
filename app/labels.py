@@ -164,7 +164,7 @@ TEXT = {
     'text': ('所选正文', 'Selected text', '선택한 본문'),
     'language': ('内容语言', 'Content language', '원문 언어'),
     'url': ('来源 HTTPS 链接', 'Source HTTPS URL', '출처 HTTPS 링크'),
-    'query': ('搜索需求内容', 'Search inquiries', '문의 내용 검색'),
+    'query': ('搜索内容或完整线索编号', 'Text or full lead ID', '내용 또는 전체 리드 번호'),
     'platform': ('平台', 'Platform', '플랫폼'),
     'region': ('地区', 'Region', '지역'),
     'alias': ('昵称', 'Alias', '별명'),

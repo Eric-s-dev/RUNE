@@ -987,7 +987,7 @@ def review(db, task, ids, status, note='', expected='pending'):
 
 
 def matching(db, task, *, status='', region='', platform='', query='', alias='', bio='',
-             since='', until='', minimum=0, work_url='', author_ref='', after_id=0, follow=''):
+             since='', until='', minimum=0, work_url='', author_ref='', after_id=0, follow='', source_id='', desk_search=False):
     """A single definition of task scope and filters for the desk, MCP and exports."""
     config(db, task)
     require(in_range('minimum', minimum), "invalid_range")
@@ -1015,7 +1015,27 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
         if target:
             db.create_function('exact_'+field,1,lambda raw,key=field,v=target: decode(raw).get(key)==v)
             conditions.append('exact_'+field+'(evidence)')
-    if status:
+    if source_id or (desk_search and query):
+        needle = clean(source_id or query,240).strip(" \t'").casefold()
+        require(needle,'invalid_filter')
+        if desk_search:
+            # Only exact references may cross the current tab. Body matches
+            # stay in the selected queue (the main list excludes unmatched).
+            text_needle = norm(query)
+            require(text_needle,'invalid_filter')
+            def lookup(raw,state):
+                row = json.loads(raw)
+                local = state==status if status else state!='unmatched'
+                return (row.get('source_id','').casefold()==needle or
+                        (local and text_needle in norm(row['text'])))
+            db.create_function('desk_lookup',2,lookup)
+            conditions.append('desk_lookup(evidence,status)')
+            query = ''
+        else:
+            db.create_function('source_lookup',1,
+                               lambda raw: json.loads(raw).get('source_id','').casefold()==needle)
+            conditions.append('source_lookup(evidence)')
+    elif status:
         conditions.append("status=?")
         bind.append(status)
     else:
@@ -1046,13 +1066,14 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
 @consistent_read
 def search(db, task, status='', region='', platform='', query='', alias='', bio='',
            since='', until='', order='score', limit=20, offset=0, minimum=0,
-           work_url='', author_ref='', after_id=0, assessment='', follow=''):
+           work_url='', author_ref='', after_id=0, assessment='', follow='', source_id='', desk_search=False):
     require(assessment in ASSESSMENT_FILTERS,'invalid_filter')
     require(in_range('limit', limit) and in_range('offset', offset), "invalid_range")
     require(order in SORTS, "invalid_filter")
     where, bind = matching(db,task,status=status,region=region,platform=platform,query=query,
                            alias=alias,bio=bio,since=since,until=until,minimum=minimum,
-                           work_url=work_url,author_ref=author_ref,after_id=after_id,follow=follow)
+                           work_url=work_url,author_ref=author_ref,after_id=after_id,follow=follow,
+                           source_id=source_id,desk_search=desk_search)
     available = ledger.exists(db,'assessments')
     if assessment and available:
         if assessment == 'none':

@@ -111,6 +111,7 @@ class Page(BaseHTTPRequestHandler):
                 core.require(set(params) <= {'ui'})
                 return self.reply(200, intake_views.render(s.intake,ui,s.token))
             body, result = render(s.db,s.task,q,s.token,s.basis,s.writable,s.demo,s.allow_stop,s.allow_export,
+                                  page_export=u.path == s.prefix+'/export',
                                   guided=s.guided,intake_enabled=s.intake.kind if s.intake else None,
                                   intake_demo=s.intake is not None and s.intake.synthetic)
             if u.path == s.prefix+'/export':

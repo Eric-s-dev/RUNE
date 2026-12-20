@@ -57,6 +57,22 @@ class Follow(unittest.TestCase):
         core.review(db,'t',[3],'approved')
         self.assertEqual(core.get(db,'t',3)['follow']['note'],'call again')
 
+    def test_lookup(self):
+        import mcp, views
+        db = self.db
+        core.ingest(db,'t',[lead('XS001'),lead('xs001','unrelated'),lead('XS0012'),
+                            lead('xs002','GEO XS001'),lead('XS003','unrelated XS001')],'json','synthetic')
+        core.review(db,'t',[6],'rejected')
+        s = mcp.Server(db,'t')
+        page = s.invoke('list_items',dict(source_id=" \t'Xs001\t "))
+        self.assertEqual({i['source_id']:i['status'] for i in page['items']},
+                         {'XS001':'rejected','xs001':'unmatched'})
+        self.assertEqual(s.invoke('list_items',dict(query='XS001'))['total'],1)
+        self.assertEqual(s.invoke('list_items',dict(source_id='XS00'))['total'],0)
+        html,page = views.render(db,'t',dict(query='XS001',status='pending'),'x','',True)
+        self.assertEqual(page['total'],3)
+        self.assertIn('xs001',html)
+
     def test_mcp(self):
         import mcp
         self.assertNotIn('follow',mcp.Server(self.db,'t',writable=True).tools)
@@ -109,6 +125,8 @@ class Commands(unittest.TestCase):
         self.call(*args,'--apply',plan['plan_id'],data=data)
 
     def test_cli(self):
+        self.assertEqual(self.call('list','t','--query','A003')['total'],0)
+        self.assertEqual(self.call('list','t','--source-id',"'a003 ")['items'][0]['id'],4)
         self.call('follow','t','contacted','3','4','--expected','0')
         self.call('follow','t','won','3','--expected','0',error=True)
         self.assertEqual(self.call('info','t')['follow_counts']['contacted'],2)
