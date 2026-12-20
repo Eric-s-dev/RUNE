@@ -117,7 +117,7 @@ class Native(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
-        self.folder = self.root/"中 文&%TEMP%!()'한"
+        self.folder = self.root/"中 文&%TEMP%!()'$x[1]한"
         portable.mkdir(self.folder)
 
     def expose(self, path):
@@ -346,6 +346,7 @@ class Native(unittest.TestCase):
             self.assertEqual(text.splitlines().count(':missing'),1)
             self.assertLess(text.index('set "RUNE_ACTION='),text.index(':missing'))
             self.assertIn('pause',text)
+            self.assertNotRegex(text,r'(?i)\b(Write-Host|Join-Path|Get-Content)\b')
             self.assertIn('Extract the entire folder first',text)
             codes = text.split('[char[]](')[1].split(')')[0]
             prompt = ''.join(chr(int(v)) for v in codes.split(','))
@@ -372,6 +373,9 @@ class Native(unittest.TestCase):
             self.assertTrue(any(lang in line and 'py install 3.13' in line
                                 for line in prompt.splitlines()),lang)
         self.assertIn('python-required.txt',text)
+        self.assertNotRegex(text,r'(?i)\b(Write-Host|Join-Path|Get-Content)\b')
+        self.assertIn('[IO.File]::ReadAllText',text)
+        self.assertIn('pause\nexit /b 2',text)
         self.assertNotIn('py install',text)
         steps = ["& $python -I -S -B (Join-Path $root 'run.py') grant "+op for op in
                  ('set --allow-review --allow-export --operator desk-a','show','revoke')]
@@ -400,6 +404,14 @@ class Native(unittest.TestCase):
         data = self.root/'data'
         data.mkdir()
         env = portable.child_env(data)
+        # Hide all interpreter search locations in this child only.
+        missing = dict(env, PATH=str(data), ProgramFiles=str(data), RUNE_ACTION='--help')
+        missing['ProgramFiles(x86)'] = str(data)
+        result = subprocess.run(['cmd.exe','/d','/c',r'app\launch.cmd'],cwd=install,
+                                env=missing,input=b'\r\n',capture_output=True,timeout=5)
+        self.assertEqual(result.returncode,2,result.stderr)
+        for line in prompt.splitlines():
+            self.assertIn(line.encode(),result.stdout)
         # Shadow both executable names with placeholders without runtime DLLs.
         alias = self.folder/'Store aliases'
         alias.mkdir()

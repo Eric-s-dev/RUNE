@@ -19,7 +19,7 @@ for /d %%D in ("%LOCALAPPDATA%\Python\pythoncore-*" "%LOCALAPPDATA%\Programs\Pyt
 if defined RUNE_PY goto run
 set "RUNE_APP=%~dp0."
 echo Install Python 3.9+ with SQLite from https://www.python.org/downloads/windows/
-"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Get-Content -LiteralPath (Join-Path $env:RUNE_APP 'python-required.txt') -Encoding UTF8"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "$s=[IO.File]::ReadAllText([IO.Path]::Combine($env:RUNE_APP,'python-required.txt'),[Text.Encoding]::UTF8); if ([Console]::IsOutputRedirected) { $b=[Text.Encoding]::UTF8.GetBytes($s); [Console]::OpenStandardOutput().Write($b,0,$b.Length) } else { [Console]::OutputEncoding=[Text.Encoding]::Unicode; [Console]::Write($s) }"
 pause
 exit /b 2
 
