@@ -35,6 +35,7 @@ def validating(name, expected):
 TIME_FORMAT = 'ISO 8601 with seconds and UTC offset, e.g. 2026-01-01T00:00:00Z'
 URL_FORMAT = 'HTTPS without query, fragment or @ account. Use source_id instead or preview eligible queries with --strip-query.'
 HINTS = {
+    'unnamed_column': 'Name the indicated nonempty column or remove it before previewing again.',
     'choose_headers': 'Supply --mapping with a JSON object mapping each unresolved field to one listed header.',
     'invalid_sheet_mapping': 'Map each field to one distinct header from this file.',
     'invalid_sheet_header': 'Use 1 to 128 nonblank printable headers up to 100 characters each.',

@@ -146,10 +146,13 @@ def project(raw, fmt, mapping, *, not_permission=()):
         while names is not None and not any(c.strip() for c in names):
             leading += 1
             names = next(reader,None)
-        require(names,'invalid_sheet_header')
-        resolved = columns(names,mapping,not_permission=not_permission)
+        require(names and len(names)<=128,'invalid_sheet_header')
+        unnamed = [i for i,n in enumerate(names) if not n.strip()]
+        named = [n for n in names if n.strip()]
+        resolved = columns(named,mapping,not_permission=not_permission)
         indexes = {field:names.index(name) for field,name in resolved.items()}
-        meta = dict(format=fmt,mapping=resolved,dropped=[n for n in names if n not in resolved.values()])
+        meta = dict(format=fmt,mapping=resolved,dropped=[n for n in named if n not in resolved.values()],
+                    empty_columns=[i+1 for i in unnamed])
         meta['not_permission'] = [n for n in names if n in not_permission]
         rows = []
         count = 0
@@ -158,6 +161,11 @@ def project(raw, fmt, mapping, *, not_permission=()):
             if not any(c.strip() for c in cells):
                 meta['blank_rows'] += 1
                 continue
+            for i in unnamed:
+                if i<len(cells) and cells[i].strip():
+                    raise Problem('unnamed_column',column=i+1,row=line)
+            if len(cells)<len(names) and not any(n.strip() for n in names[len(cells):]):
+                cells.extend(['']*(len(names)-len(cells)))
             count += 1
             if count<=intake.MAX_ROWS and len(cells)==len(names):
                 meta['row_numbers'].append(line)

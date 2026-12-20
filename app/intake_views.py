@@ -14,6 +14,10 @@ TEXT = {
                   '로컬 처리가 허용된 CSV 또는 TSV를 선택하세요. 연락처 열은 제외합니다. 미리보기 후 허가를 확인하세요.'),
     'offset': ('本地时间的 UTC 偏移（选填）','UTC offset for local times (optional)','현지 시각의 UTC 오프셋 (선택)'),
     'skipped_times': ('缺少 UTC 偏移，以下行不保存时间','No UTC offset. Times omitted on rows','UTC 오프셋이 없어 시각을 생략한 행'),
+    'unnamed_column': ('第 {column} 列有数据却没有标题，请补上标题或移除这一列。',
+                       'Column {column} contains data. Add a header or remove the column.',
+                       '{column}열에 값이 있습니다. 머리글을 입력하거나 열을 삭제하세요.'),
+    'empty_columns': ('已忽略的空列序号','Empty columns ignored by position','제외된 빈 열 번호'),
     'blank_rows': ('忽略空白行','Blank rows ignored','무시한 빈 행'),
     'dropped': ('已忽略的列','Dropped columns','제외한 열'),
     'cleaned': ('联系方式已替换 · {n} 行','Contacts replaced · {n} rows','연락처 대체 · {n}행'),
@@ -250,6 +254,8 @@ def _recognition(t,plan):
         return ''
     info = line(sheet['encoding'],[sheet['format'].upper(),sheet['offset'] or '—'])
     info += line(t['mapping'],[f'{k} ← {v}' for k,v in sheet['mapping'].items()])
+    if sheet['empty_columns']:
+        info += line(t['empty_columns'],sheet['empty_columns'])
     info += line(t['blank_rows'],[sheet['blank_rows']])
     info += line(t['dropped'],sheet['dropped'])
     info += line(t['cleaned'].format(n=plan['redacted']),sheet['redacted_rows'])
@@ -329,11 +335,11 @@ def _error(t, error, back):
     elif reason in ('invalid_mapping','invalid_json','duplicate_key'):
         key = 'bad_mapping'
     elif reason in ('invalid_reference','invalid_time','missing_text','invalid_sheet_header',
-                    'invalid_offset','phone_reference','save_csv_utf8','invalid_csv','invalid_permission','split_sheet'):
+                    'invalid_offset','phone_reference','save_csv_utf8','invalid_csv','invalid_permission','split_sheet','unnamed_column'):
         key = reason
     elif reason=='confirm_batch_required':
         key = 'batch_needed'
-    message = t[key].format(**details) if key=='split_sheet' else t[key]
+    message = t[key].format(**details) if key in ('split_sheet','unnamed_column') else t[key]
     public = code if re.fullmatch(r'(?:row_\d+:)?[a-z_0-9]{1,48}',code) else 'invalid_form'
     return (f'<section class="panel" role="alert"><h2>{message}</h2><p><code>{h(public)}</code></p>{issues}'
             f'<a class="btn" href="{back}">← {t["again"]}</a></section>')

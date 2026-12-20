@@ -34,6 +34,17 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_unnamed_columns(self):
+        import leads
+        for data in [b'id,message,\na,GEO,\nb,GEO',b'id,,message,\na, ,GEO,']:
+            batch = leads.Batch(data)
+            self.assertIn(3 if len(batch.rows)==2 else 4,batch.sheet['empty_columns'])
+            self.assertEqual(batch.rows[0][1]['text'],'GEO')
+        with self.assertRaisesRegex(core.Problem,'unnamed_column') as err:
+            leads.Batch(b'id,message,\na,GEO,\nb,GEO,NEVER')
+        self.assertEqual(err.exception.details['column'],3)
+        self.assertNotIn('NEVER',str(err.exception.details))
+
     def test_blank_sheet_rows_keep_source_positions(self):
         import leads
         data = b'id,message,permission\nA,GEO,Y\n\n , , \nB,,N\nA,GEO,Y\n\n'
