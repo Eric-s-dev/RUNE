@@ -6,7 +6,7 @@ import shlex
 import core
 import ledger
 
-from industry import configure, profile, KEYS
+from industry import configure, edit, profile, KEYS
 
 
 def info(db,task):
@@ -46,21 +46,32 @@ def _revision(db,task):
     return revision.hexdigest()
 
 
-def run(db,task,profiles,expected=None,*,from_task=None):
+def run(db,task,profiles,expected=None,*,from_task=None,edits=None):
     core.require(not db.in_transaction,'transaction_in_progress')
     with db:
         db.execute('BEGIN' if expected is None else 'BEGIN IMMEDIATE')
         cfg = core.config(db,task)
         old = profile(cfg)
-        if from_task is None:
-            new = profile(core.task_config(profiles,cfg['business']))
+        if edits:
+            core.require(from_task is None,'conflicting_edits')
+            replacement = edit(profiles,cfg,edits)
+        elif from_task is not None:
+            replacement = configure(profiles,dict(business=cfg['business']),core.config(db,from_task))
         else:
-            new = profile(configure(profiles,dict(business=cfg['business']),core.config(db,from_task)))
+            if isinstance(profiles,dict) and cfg['business'] not in profiles:
+                raise core.Problem('custom_profile_required',
+                    hint=f'Preview edits with rescore {task} --add-topic WORD or --remove-topic WORD. '
+                         'Alternatively use --profiles FILE or --from-task TASK. Review before --apply PLAN_ID.')
+            replacement = core.task_config(profiles,cfg['business'])
+        new = profile(replacement)
         if old == new:
             core.require(expected is None,'stale_plan')
             return dict(task=task,up_to_date=True,applied=False)
         cfg = {k:v for k,v in cfg.items() if k not in KEYS}
         cfg.update(new)
+        cfg.pop('common_overrides',None)
+        if 'common_overrides' in replacement:
+            cfg['common_overrides'] = replacement['common_overrides']
         core.check_intake_links(db,task)
         changes = {}
         for key in KEYS:
@@ -99,7 +110,10 @@ def run(db,task,profiles,expected=None,*,from_task=None):
         if result['truncated_context_ids']:
             result['warning'] += ' New terms cannot be checked against discarded ticket context.'
         result.update(total=len(updates),excluded=len(result['excluded_ids']))
-        plan = core.digest(['rescore',db.store_id,_revision(db,task),result,updates])
+        inputs = ['rescore',db.store_id,_revision(db,task),result,updates]
+        if 'common_overrides' in cfg:
+            inputs.append(cfg['common_overrides'])
+        plan = core.digest(inputs)
         result['plan_id'] = plan
         if expected is not None:
             core.require(expected==plan,'stale_plan')

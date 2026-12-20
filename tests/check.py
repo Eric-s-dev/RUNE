@@ -60,6 +60,9 @@ class Review(Db):
             with self.assertRaisesRegex(core.Problem,'topic_excluded') as err:
                 industry.configure(PROFILES,dict(proposal,exclude=['招聘'],use_common=common))
             self.assertEqual((err.exception.details['topic'],err.exception.details['exclude']),('招聘外包','招聘'))
+        manual = industry.configure(PROFILES,dict(proposal,topics=['猎头'],exclude=['招聘']))
+        with self.assertRaisesRegex(core.Problem,'topic_excluded'):
+            industry.edit(PROFILES,manual,dict(topics=(['招聘外包'],[])))
         cfg = industry.configure(PROFILES,dict(proposal,topics=['shipping'],exclude=['hip']))
         self.assertIn('hip',cfg['exclude'])
 

@@ -122,7 +122,12 @@ def parser():
     command('info','Show rules and review counts')
     refresh = command('rescore','Preview new industry terms. Take a snapshot before applying')
     replacement = refresh.add_mutually_exclusive_group()
-    replacement.add_argument('--profiles',default=str(ROOT/'profiles.json'))
+    replacement.add_argument('--profiles')
+    for action in ('add','remove'):
+        for key in industry.KEYS:
+            suffix = 'topic' if key=='topics' else key.replace('_','-')
+            refresh.add_argument('--'+action+'-'+suffix,dest=action+'_'+key,action='append',default=[],
+                                 metavar='TERM',help=action.title()+' a '+suffix+' term (repeatable)')
     replacement.add_argument('--from-task',help='Copy industry terms only from a task in the same business')
     refresh.add_argument('--apply',metavar='PLAN_ID')
     audit = command('audit','Page through local operation receipts without excerpts or notes')
@@ -313,7 +318,14 @@ def execute(db, args):
     if op == 'info':
         return rescore.info(db,t)
     if op == 'rescore':
-        return rescore.run(db,t,core.decode(read(args.profiles)),args.apply,from_task=args.from_task)
+        edits = {}
+        for key in industry.KEYS:
+            add,remove = getattr(args,'add_'+key),getattr(args,'remove_'+key)
+            if add or remove:
+                edits[key] = add,remove
+        core.require(not edits or (args.from_task is None and args.profiles is None),'conflicting_edits')
+        profiles = core.decode(read(args.profiles if args.profiles is not None else ROOT/'profiles.json'))
+        return rescore.run(db,t,profiles,args.apply,from_task=args.from_task,edits=edits)
     if op == 'import':
         fmt = args.format or ('csv' if args.file.lower().endswith('.csv') else 'json')
         items = core.parse(read(args.file), fmt,ignore_extra_columns=args.ignore_extra_columns)

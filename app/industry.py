@@ -87,13 +87,61 @@ def prepare(profiles, options, source=None):
             terms[key] = sorted({checked(word,64) for word in words})
     conflicts(terms['topics'],terms['exclude'])
     defaults = common_terms(profiles) if common else {}
+    # Preserve deliberate choices even when a term also occurs in the defaults.
+    manual = {k:sorted(v.intersection(terms.get(k,()))) for k,v in defaults.items()}
     removed = overlaps(terms['topics'],defaults)
     for key,words in defaults.items():
         terms[key] = sorted(words.difference(removed.get(key,())).union(terms.get(key,())))
         if len(terms[key])>100:
             raise core.Problem('invalid_terms',field=key)
     cfg = core.task_config({business:terms},business,discard_unmatched=discard,allow_empty_intent=True)
+    if common:
+        cfg['common_overrides'] = {k:v for k,v in manual.items() if v}
+    elif source is not None and 'common_overrides' in source:
+        cfg['common_overrides'] = checked_overrides(source)
     return cfg,removed
+
+
+def checked_overrides(cfg):
+    choices = cfg['common_overrides']
+    require(isinstance(choices,dict) and choices.keys()<=set(KEYS),'invalid_profile')
+    for key,words in choices.items():
+        require(isinstance(words,list) and len(words)<=100 and
+                all(w in cfg.get(key,()) for w in words),'invalid_profile')
+    return choices
+
+
+def edit(profiles,cfg,edits):
+    """Patch frozen terms only. Never fill back previously removed defaults."""
+    current = profile(cfg)
+    overrides = checked_overrides(cfg) if 'common_overrides' in cfg else None
+    defaults = common_terms(profiles) if overrides is not None else {}
+    manual = {k:set(v) for k,v in (overrides or {}).items()}
+    for key,(add,remove) in edits.items():
+        with core.validating(key,'distinct additions and existing removals'):
+            require(key in KEYS and max(len(add),len(remove))<=100,'invalid_terms')
+            additions = {checked(w,64) for w in add}
+            deletions = {checked(w,64) for w in remove}
+            words = set(current.get(key,()))
+            require(not additions & deletions,'conflicting_edits')
+            require(deletions<=words,'unknown_term')
+            if key in defaults:
+                manual[key] = (manual.get(key,set())-deletions) | (additions & defaults[key])
+            words = (words-deletions) | additions
+            if words or key in ('topics','intent','exclude'):
+                current[key] = sorted(words)
+            else:
+                current.pop(key,None)
+    require(current['topics'],'topics_required')
+    automatic = {k:words.intersection(current.get(k,()))-manual.get(k,set()) for k,words in defaults.items()}
+    for key,skip in overlaps(current['topics'],automatic).items():
+        current[key] = sorted(set(current[key])-set(skip))
+    conflicts(current['topics'],current['exclude'])
+    business = cfg['business']
+    result = core.task_config({business:current},business,allow_empty_intent=True)
+    if overrides is not None:
+        result['common_overrides'] = {k:sorted(v) for k,v in manual.items() if v}
+    return result
 
 
 def warnings(cfg):

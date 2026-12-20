@@ -267,6 +267,41 @@ class Commands(unittest.TestCase):
         self.call('follow','t','won','3','--expected','3','--clear-note')
         self.assertEqual(self.call('show','t','3')['follow']['note'],'')
 
+    def test_rescore_edits(self):
+        create = ('profile','jobs','agency','--topic','猎头')
+        trial = self.call(*create,'--sample','猎头报价')
+        self.call(*create,'--apply',trial['plan_id'])
+        self.assertIn('--add-topic',self.call('rescore','jobs',error=True)['hint'])
+        edit = ('rescore','jobs','--remove-topic','猎头','--add-topic','招聘外包','--add-topic','headhunter')
+        before = self.call('info','jobs')['config']
+        plan = self.call(*edit)
+        self.assertEqual(set(plan['changes']['exclude']['removed']),{'招聘','hiring','채용'})
+        self.assertIn('外包',plan['changes']['intent']['removed'])
+        self.assertEqual(self.call('info','jobs')['config'],before)
+        for extra in [('--from-task','t'),('--profiles','profiles.json'),('--add-topic','a@b.invalid'),
+                      ('--remove-topic','unknown'),('--add-topic','猎头'),('--add-exclude','招聘')]:
+            self.call(*edit,*extra,error=True)
+        self.call('rescore','jobs','--remove-topic','猎头',error=True)
+        self.call(*edit,'--apply',plan['plan_id'])
+        cfg = self.call('info','jobs')['config']
+        self.assertEqual(cfg['topics'],['headhunter','招聘外包'])
+        self.assertEqual(cfg['exclude'],['we offer'])
+        args = ['rescore','t','--remove-topic','ＧＥＯ']
+        for key in ['intent','exclude','buyer','promotion','intent-ignore','promotion-prefix']:
+            args.extend(['--add-'+key,'custom '+key])
+        plan = self.call(*args)
+        self.assertEqual(len(plan['changes']),7)
+        self.assertEqual(plan['to_unmatched'],3)
+        self.call('review','t','rejected','1')
+        self.assertEqual(self.call(*args,'--apply',plan['plan_id'],error=True)['error'],'stale_plan')
+        plan = self.call(*args)
+        self.call(*args,'--apply',plan['plan_id'])
+        self.assertEqual(self.call('info','t')['counts']['approved'],2)
+        self.assertEqual(self.call('info','t')['counts']['unmatched'],2)
+        reverse = ['rescore','t','--add-topic','geo']+[v.replace('--add-','--remove-') for v in args[4:]]
+        self.call(*reverse,'--apply',self.call(*reverse)['plan_id'])
+        self.assertEqual(self.call('info','t')['counts']['unmatched'],0)
+
     def test_profile_cli(self):
         def create(name,topic):
             args = ('profile',name,'expo','--topic',topic)
