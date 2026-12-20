@@ -28,7 +28,14 @@ function inspect(kind, language) {
   check(document.documentElement.lang === language, 'language');
   check(!find('script,img,iframe,video,audio,link,object,embed'), 'inline document');
   fit(document.documentElement, 'page');
-  if (kind.startsWith('support-') || kind.startsWith('intake-')) {
+  if (kind === 'profile') {
+    fit(find('.file-form'), 'industry');
+    button('input[name=business]');
+    button('textarea[name=topics]');
+    button('textarea[name=samples]');
+    button('.file-form button');
+    button('button[formaction="./profile-create"]');
+  } else if (kind.startsWith('support-') || kind.startsWith('intake-')) {
     const ticket = kind.startsWith('support-');
     kind = kind.replace(/^support-/,'intake-');
     fit(find('.intake'), 'intake');

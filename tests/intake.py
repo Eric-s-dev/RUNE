@@ -1085,6 +1085,11 @@ class Native(unittest.TestCase):
                         'content="default-src \'none\'; style-src \'unsafe-inline\'; form-action \'none\'">')
                 self.assertNotRegex(body, r'(?:href|action|src)="(?:https?:|//)')
                 pages.append(dict(kind='intake-'+kind,language=ui,html=body.replace('<head>','<head>'+policy)))
+            import industry_desk
+            draft = dict(business='expo',topics='展会搭建,服务',use_common='yes',samples='展会搭建预算')
+            _,report = industry_desk.parse(PROFILES,draft)
+            page = industry_desk.render('sales',ui,'synthetic',draft,report)
+            pages.append(dict(kind='profile',language=ui,html=page))
             add('start')
             add('file',upload)
             with self.assertRaises(core.Problem) as err:
@@ -1107,7 +1112,7 @@ class Native(unittest.TestCase):
                     text=True,input=json.dumps(pages),capture_output=True,timeout=45)
             self.assertEqual(p.returncode,0,p.stderr[:180])
             result=json.loads(p.stdout)
-            self.assertEqual(result['checks'],72)
+            self.assertEqual(result['checks'],81)
             self.assertFalse(result['issues'],result['issues'][:4])
 
     @unittest.skipUnless(sys.platform=='darwin' and Path('/usr/bin/osascript').is_file(),
