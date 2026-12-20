@@ -1,0 +1,53 @@
+"""Pass unpacked dca31e1, 4fe2c56 and 9726200 roots to test real upgrades."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+if sys.argv[1:2]!=['--stage']:
+    if len(sys.argv)<2:
+        raise SystemExit('Supply one or more archived source directories')
+    with tempfile.TemporaryDirectory() as tmp:
+        for i,directory in enumerate(sys.argv[1:]):
+            for stage,root in [('before',Path(directory)),('after',Path(__file__).resolve().parents[1])]:
+                subprocess.run([sys.executable,'-ISB',__file__,'--stage',str(root.resolve()),
+                                str(Path(tmp)/str(i)),stage,Path(directory).name],check=True,
+                               env=dict(HOME=tmp,PATH='/usr/bin:/bin',TMPDIR=tmp))
+    sys.exit()
+
+root,folder,stage,ref=sys.argv[2:]
+sys.path.insert(0,str(Path(root)/'app'))
+import core,leads
+Path(folder).mkdir(exist_ok=True)
+db=core.database(Path(folder)/'local.sqlite')
+before=stage=='before'
+if before:core.create(db,'t',core.task_config(core.decode((Path(root)/'profiles.json').read_text()),'geo'))
+else:import writeback
+cases=[('用户编号,手机号','red1,13810000001'),('座机,微信号','02155550188,wx1'),('手机号1,手机号','13800000002,13810000002'),('小红书号,手机号','无,13810000003'),('小红书号,手机号','-,13810000004'),('平台用户编号,微信号','p101,wx2'),('固话,微信','02155550189,wx3'),('휴대폰번호,위챗','01012349876,wx4'),('uid,微信号','0,wx5'),('landline,phone','01055550123,13810000008')]
+errors=[]
+for i,(header,values) in enumerate(cases):
+    source='ads'+str(i)
+    args=db,'t',source,'synthetic'
+    raw=(header+',创建时间,留言,许可\n'+values+',2026-10-01 12:07:49,hi,allowed\n'+('9,holdwx5' if i==8 else values.translate(str.maketrans('0123456789','9876543210')).replace('wx','holdwx'))+',2026-10-01 13:07:49,hi,declined').encode('utf-8-sig')
+    def add(data):
+        batch=leads.Batch(data,db=db)
+        plan=batch.run(*args)
+        return batch.run(*args,expected=plan['plan_id'],confirm_holds=True,**({} if before else dict(confirm_updates=True)))
+    if before:
+        assert add(raw)['added']==1
+        core.review(db,'t',[i+1],'approved')
+        continue
+    try:
+        for data in (raw,raw.replace(b':49',b'')):
+            path=Path(folder)/'copy.xlsx'
+            assert writeback.run(*args[:3],data,path)['written']==1,'copy'
+            path.unlink()
+            assert add(data)['added']==0,'add'
+            assert add(data.replace(b'declined',b'allowed'))['filtered']['withheld']==1,'hold'
+        assert add(data.replace(b'hi',b'GEO budget'))['updated']==1
+        assert add(data.replace(b'allowed',b'declined'))['approved_hidden']==1
+    except Exception as e:errors.append((i,header,str(e)))
+print(ref,stage,len(cases),errors,flush=True)
+assert not errors

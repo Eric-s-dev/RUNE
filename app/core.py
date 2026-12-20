@@ -66,6 +66,7 @@ HINTS = {
     'xlsx_cache': 'Recalculate formulas locally and export values.',
     'xlsx_date': 'Invalid spreadsheet date. Export date columns as plain text.',
     'choose_sheet': 'Select one listed worksheet with --sheet NAME.',
+    'ambiguous_identity': 'Legacy and current identity columns match different records. Check the indicated rows.',
     'ambiguous_minute': 'Several leads share a minute. Export the indicated rows with seconds or lead IDs.',
     'no_complete_rows': 'No complete rows. Supply a lead ID or identity and creation time.',
     'missing_ad_key': 'Restore ad.key and local.sqlite from the same snapshot.',

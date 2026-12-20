@@ -26,7 +26,7 @@ python3 -I -S -B tests/guides.py
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
-| [ads.py](../tests/ads.py) | 28 | OK |
+| [ads.py](../tests/ads.py) | 29 | OK |
 | [follow.py](../tests/follow.py) | 14 | OK |
 | [workspace.py](../tests/workspace.py) | 35 | OK |
 | [check.py](../tests/check.py) | 80 | OK |
@@ -42,7 +42,7 @@ python3 -I -S -B tests/guides.py
 | [ted.py](../tests/ted.py) | 11 | OK |
 | [connectors.py](../tests/connectors.py) | 15 | OK |
 | [guides.py](../tests/guides.py) | 34 | OK |
-| **Total** | **509** | **OK** |
+| **Total** | **510** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录

@@ -96,6 +96,16 @@ no more discounts
     def sheet(self,data):
         return leads.Batch(data.encode('utf-8-sig'),db=self.db)
 
+    def test_alias_collision(self):
+        stamp = ',2026-12-03 10:30:47'
+        self.apply(self.sheet('phone,time\n13800000001'+stamp))
+        self.apply(self.sheet('用户编号,time\nredX'+stamp))
+        data = '用户编号,phone,time\nredX,13800000001'+stamp
+        with self.assertRaisesRegex(core.Problem,'ambiguous_identity') as err:
+            self.sheet(data[:-3]).run(*self.args)
+        self.assertEqual(err.exception.details['rows'][0]['sheet_row'],2)
+        self.assertEqual(self.sheet(data.replace('redX','redZ')).run(*self.args)['would_add'],0)
+
     def test_cumulative(self):
         import follow
         first = 'id,text,广告名称,备注,线索标签,手机号\na,想做GEO,广告,本人,一般,13810000001'

@@ -62,6 +62,7 @@ IDENTITIES = ('小红书号 用户小红书号 用户小红书id 小红书id 用
               '手机号 手机号码 联系电话 电话号码 电话 手机 客户手机号 客户电话 联系手机 phone mobile telephone 휴대폰 전화번호 휴대폰번호 手机号1 座机 固话 landline',
               '微信号 微信 微信id wechat wechatid weixin 위챗')
 IDENTITY = {key(n):i for i,group in enumerate(IDENTITIES) for n in group.split()}
+NEW_ALIASES = {key(n) for n in '平台用户编号 用户编号 휴대폰번호 手机号1 座机 固话 landline'.split()}
 RESERVED = re.compile(r'小红书id|创意id|计划id|标注客服|链接|url|客服姓名|广告主id|^客服$')
 FLAGS = {'是否开口','是否留资','是否自动识别'}
 
@@ -277,6 +278,7 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
     contacts = _contact_columns(named,resolved.get('permission'))
     personal = {n for n in named if private(n) and n!=resolved.get("permission")}
     roles = {n:IDENTITY[alias(n)] for n in identity}
+    old_identity = [name for name in identity if alias(name) not in NEW_ALIASES]
     staff_columns = [i for i,n in enumerate(names) if alias(n) in KEYS['remark']|KEYS['tag']
                      or n in (resolved.get('remark'),resolved.get('tag'))]
     for line,cells in enumerate(core.csv_records(stream,fmt),1):
@@ -313,25 +315,33 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
                                         for role,v in contact})
         if 'source_id' not in row or (not row['source_id'].strip() and identity and 'published' in row):
             require(secret,'ad_key_required')
-            for name in identity:
-                value = cells[names.index(name)].strip().lstrip("'").strip()
-                if value and not calls.placeholder(core.norm(value)):
-                    used = meta.setdefault('identity',[])
-                    if name not in used:
-                        used.append(name)
-                    if re.fullmatch(r'[+-]?\d+(?:\.\d*)?e[+-]?\d+',core.norm(value)):
-                        row['_error'] = 'scientific_reference'
-                    group = IDENTITY[alias(name)]
-                    if group==1:
-                        value = re.sub(r'[ ()-]','',value)
-                    stamp = canonical_time(row['published'])
-                    row['source_id'] = 'ad-'+adkey.digest(secret,'identity',group,value,stamp)[:24]
-                    parsed = LOCAL_TIME.fullmatch(row['published'].strip().replace('年','-').replace('月','-').replace('日',' '))
-                    if parsed:
-                        row['_minute'] = (*calls.clock(secret,group,value,stamp,bool(parsed[7]),legacy),row['source_id'])
-                    if not stamp and '_error' not in row:
-                        row['_error'] = 'missing_creation_time'
-                    break
+            stamp = canonical_time(row['published'])
+            parsed = LOCAL_TIME.fullmatch(row['published'].strip().replace('年','-').replace('月','-').replace('日',' '))
+            def candidate(name,value):
+                group = roles[name]
+                if group==1:
+                    value = re.sub(r'[ ()-]','',value)
+                ref = 'ad-'+adkey.digest(secret,'identity',group,value,stamp)[:24]
+                if parsed:
+                    return (*calls.clock(secret,group,value,stamp,bool(parsed[7]),legacy),ref)
+                return ref,True,(),ref
+            values = {name:cells[names.index(name)].strip().lstrip("'").strip() for name in identity}
+            old = next((k for k in old_identity if values[k]),None)
+            name = next((k for k,v in values.items() if v and not calls.placeholder(core.norm(v))),None)
+            if name:
+                used = meta.setdefault('identity',[])
+                if name not in used:
+                    used.append(name)
+                if re.fullmatch(r'[+-]?\d+(?:\.\d*)?e[+-]?\d+',core.norm(values[name])):
+                    row['_error'] = 'scientific_reference'
+                current = candidate(name,values[name])
+                row['source_id'] = current[-1]
+                if parsed or old and old!=name:
+                    row['_minute'] = current
+                if old and old!=name:
+                    row['_legacy'] = candidate(old,values[old])
+                if not stamp and '_error' not in row:
+                    row['_error'] = 'missing_creation_time'
             else:
                 row['_error'] = 'missing_identity'
         if unsafe and any((line+leading+1,i+1) in unsafe for i,n in enumerate(names)
@@ -463,7 +473,7 @@ class Batch(intake.Batch):
         self.sheet = sheet
         self.fmt = sheet['format']
         self.content_id = core.digest(['leads-v1',hashlib.sha256(data).hexdigest(),fmt,mapping,offset])
-        self.people,self.stops,self.times = {},{},{}
+        self.people,self.stops,self.times,self.legacy = {},{},{},{}
         self.blank_contacts = set()
         self.numbers,complete,self.skipped = [],[],[]
         for i,(n,row) in enumerate(zip(sheet.pop('row_numbers'),rows),1):
@@ -480,6 +490,8 @@ class Batch(intake.Batch):
             self.people[n] = row.pop('_people',[])
             if '_stop' in row:
                 self.stops[n] = row.pop('_stop')
+            if '_legacy' in row:
+                self.legacy[n] = row.pop('_legacy')
             if '_minute' in row:
                 self.times[n] = row.pop('_minute')
             self.numbers.append(n)

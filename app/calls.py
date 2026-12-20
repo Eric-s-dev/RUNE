@@ -57,8 +57,27 @@ def resolve(db,task,source,batch):
     known = set()
     if ledger.exists(db,'intake_keys'):
         known = {r[0] for r in db.execute('SELECT ref FROM intake_keys WHERE task=? UNION SELECT ref FROM intake_holds WHERE task=?',(task,task))}
+    # Compare both recipes against stored references before creating any
+    # new minute aliases. An older hold has the same priority as an old lead.
+    def matches(entry):
+        bucket,precise,candidates,raw = entry
+        entries = existing[bucket]
+        found = {ref for ref,exact in entries.items() if not precise or not exact or exact==raw}
+        for ref in candidates or (bucket,raw):
+            if ref not in entries and core.digest([task,source,ref]) in known:
+                found.add(ref)
+        return found
+    times = batch.times.copy()
+    for n,old in batch.legacy.items():
+        earlier = matches(old)
+        if earlier:
+            current = matches(times[n])
+            if current and current!=earlier:
+                raise core.Problem('ambiguous_identity',rows=[dict(sheet_row=n+batch.sheet['header_row'],
+                                   row=n,reason='ambiguous_identity')])
+            times[n] = old
     groups = defaultdict(list)
-    for n,entry in batch.times.items():
+    for n,entry in times.items():
         groups[entry[0]].append(n)
     mapping = {}
     batch.resolved = {}
@@ -67,7 +86,7 @@ def resolve(db,task,source,batch):
         incoming = set()
         coarse = False
         for n in positions:
-            _,precise,candidates,raw = batch.times[n]
+            _,precise,candidates,raw = times[n]
             for ref in candidates or (bucket,raw):
                 if ref not in prior and core.digest([task,source,ref]) in known:
                     prior[ref] = None if ref==bucket else ref
@@ -82,14 +101,17 @@ def resolve(db,task,source,batch):
             raise core.Problem('ambiguous_minute',rows=[dict(sheet_row=n+batch.sheet['header_row'],
                                row=n,reason='ambiguous_minute') for n in positions])
         for n in positions:
-            _,precise,_,raw = batch.times[n]
+            _,precise,_,raw = times[n]
             second = raw if precise else next(iter(exact),None)
             ref = exact.get(second) or (unknown[0] if unknown else raw)
             if ref in prior and prior[ref] and second!=prior[ref]:
                 # A coarse first upload was subsequently disambiguated. Its
                 # original :00 identifier is already in use.
                 ref = 'ad-'+core.digest(['exact',bucket,second])[:24]
-            mapping[raw] = ref
+            original = batch.times[n][-1]
+            if mapping.get(original,ref)!=ref:
+                raise core.Problem("ambiguous_identity",rows=[dict(sheet_row=n+batch.sheet["header_row"],row=n,reason="ambiguous_identity")])
+            mapping[original] = ref
             batch.resolved[n] = (bucket,ref,second)
     batch.refusals = {mapping.get(k,k):v for k,v in batch.raw_refusals.items()}
     batch.undecided = {mapping.get(k,k) for k in batch.raw_unknown}
