@@ -3,6 +3,8 @@ from collections import Counter
 import os
 from pathlib import Path
 
+import ad_labels
+import labels
 import core
 from core import require
 import intake
@@ -10,11 +12,22 @@ import leads
 import ledger
 import sheets
 
-WARNINGS = {'contact_changed':'联系方式与导入时不同，请核对','unverified':'旧版导入，无法比对',
-            'changed':'其他列与导入时不同'}
-COLUMNS = ['RUNE status','RUNE score','RUNE follow','RUNE assessment','RUNE reason','RUNE ID','RUNE evidence','RUNE 核对提示']
-NOTICE = ('Approval grants no permission to contact anyone. The new workbook contains contact '
-          'details. Keep it private and delete it when no longer needed.')
+COLUMNS = ('review_status','score','follow','assessment','assessment_reason',
+           'lead_number','scoring_basis','check_copy')
+
+
+def _headers(header,t):
+    used = set(map(core.norm,header))
+    result = list(header)
+    for field in COLUMNS:
+        name = base = 'RUNE '+t[field]
+        index = 1
+        while core.norm(name) in used:
+            index += 1
+            name = f'{base} ({index})'
+        used.add(core.norm(name))
+        result.append(name)
+    return result
 
 
 def _publish(path,data):
@@ -30,9 +43,9 @@ def _publish(path,data):
         os.fsync(fd)
 
 
-def _join(db,task,source,batch,original,all_rows):
+def _join(db,task,source,batch,original,all_rows,waiting_only,t):
     header = original[0]
-    result = [header+COLUMNS]
+    result = [_headers(header,t)]
     reported = {}
     for skip in batch.skipped:
         reported.setdefault(skip['reason'],[]).append(skip['sheet_row'])
@@ -87,6 +100,10 @@ def _join(db,task,source,batch,original,all_rows):
                     if status=='approved':
                         require(item['history'] and item['history'][-1]['current']=='approved',
                                 'review_evidence_missing')
+                    follow = item.get('follow',{}).get('status')
+                    if waiting_only and follow!='waiting':
+                        reported.setdefault('not_waiting',[]).append(number)
+                        continue
                     advice = item['assessment'] or {}
                     evidence = item['evidence']
                     basis = ['own_ad'] if evidence.get('own_ad') else ['keywords']
@@ -94,9 +111,9 @@ def _join(db,task,source,batch,original,all_rows):
                         basis.append('no_message')
                     if evidence.get('staff_note'):
                         basis.append('staff_note')
-                    result.append(cells+[status,item['score'],item.get('follow',{}).get('status',''),
-                                         advice.get('category',''),advice.get('reason',''),ref,', '.join(basis),
-                                         WARNINGS.get(reason,'')])
+                    result.append(cells+[t[status],item['score'],t.get(follow,''),
+                                         t.get(advice.get('category'),''),advice.get('reason',''),ref,
+                                         ' · '.join(t[key] for key in basis),t.get(reason,'')])
         if reason:
             reported.setdefault(reason,[]).append(number)
     missing = []
@@ -111,13 +128,17 @@ def _join(db,task,source,batch,original,all_rows):
                 missing.append(record['source_id'])
     report = dict(received=len(batch.rows)+len(batch.skipped),written=len(result)-1,rows=reported,
                   counts={k:len(v) for k,v in reported.items()},missing_approved=missing,missing_count=len(missing),
-                  notice=NOTICE+(' 请下载更长时间范围的表。' if missing else ''))
+                  notice=t['sensitive_copy']+(' '+t['missing_approved'] if missing else ''))
     return report,result
 
 
-def run(db,task,source,data,output,*,all_rows=False,**options):
+def run(db,task,source,data,output,*,all_rows=False,waiting_only=False,lang='zh',**options):
     require(not db.in_transaction and db.via!='mcp','local_operator_required')
     intake.source_name(source)
+    require(not (all_rows and waiting_only),'invalid_filter')
+    t = labels.labels(lang)
+    index = tuple(labels.LANGUAGES).index(lang)
+    t.update({k:v[index] for k,v in ad_labels.TEXT.items()})
     path = Path(output).expanduser()
     require(path.suffix.lower()=='.xlsx','export_extension')
     require(not path.is_symlink() and not path.exists(),'export_exists')
@@ -126,7 +147,7 @@ def run(db,task,source,data,output,*,all_rows=False,**options):
     with db:
         db.execute('BEGIN IMMEDIATE')
         core.config(db,task)
-        report,rows = _join(db,task,source,batch,original,all_rows)
+        report,rows = _join(db,task,source,batch,original,all_rows,waiting_only,t)
         ledger.log(db,task,'writeback',amount=report['written'],receipt=core.digest([batch.content_id,report]))
         if report['written']:
             _publish(path,sheets.write(rows))

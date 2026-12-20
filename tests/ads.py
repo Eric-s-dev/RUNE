@@ -253,8 +253,8 @@ class Ads(unittest.TestCase):
             self.assertEqual(path.stat().st_mode & 0o777,0o600)
             contents = sheets.read(path.read_bytes())[0]
             self.assertIn('001,01000000000,=cmd',contents)
-            self.assertIn('won',contents)
-            self.assertIn('customer',contents)
+            self.assertIn('成交',contents)
+            self.assertIn('客户',contents)
             with self.assertRaisesRegex(core.Problem,'export_exists'):
                 copy(path)
             path.unlink()
@@ -271,6 +271,41 @@ class Ads(unittest.TestCase):
             self.assertEqual(report['rows']['contact_changed'],[4])
             self.assertEqual(report['rows']['unmatched'],[5])
             self.assertIn('20000000000',sheets.read(path.read_bytes())[0])
+
+    def test_copy_language(self):
+        import sheets
+        import tempfile
+        import writeback
+        data = sheets.write([['id','RUNE 审核状态','RUNE 审核状态 (2)'],['x','first','second']])
+        self.apply(leads.Batch(data,db=self.db))
+        core.review(self.db,'sales',[1],'approved')
+        with tempfile.TemporaryDirectory() as tmp:
+            for lang,words in [('zh',['RUNE 审核状态 (3)','通过','待联系','没有留言']),
+                               ('ko',['승인','연락 전','메시지 없음']),('en',['Approved','To contact','No message'])]:
+                path = Path(tmp)/(lang+'.xlsx')
+                writeback.run(self.db,'sales','ads',data,path,**({} if lang=='zh' else dict(lang=lang)))
+                raw = sheets.read(path.read_bytes())[0]
+                self.assertTrue(raw.startswith('id,RUNE 审核状态,RUNE 审核状态 (2),'))
+                for word in words:
+                    self.assertIn(word,raw)
+                for code in ('own_ad','no_message','approved','waiting'):
+                    self.assertNotIn(code,raw)
+
+    def test_waiting_copy(self):
+        import follow
+        import sheets
+        import tempfile
+        import writeback
+        data = b'id,text\na,x\nb,y\nc,z'
+        self.apply(leads.Batch(data,db=self.db))
+        core.review(self.db,'sales',[1,2],'approved')
+        follow.save(self.db,'sales',[dict(id=1,expected=0,status='contacted')])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'waiting.xlsx'
+            report = writeback.run(self.db,'sales','ads',data,path,waiting_only=True)
+            self.assertEqual(report['written'],1)
+            self.assertEqual(report['rows'],dict(not_waiting=[2],not_approved=[4]))
+            self.assertIn('b,y,',sheets.read(path.read_bytes())[0])
 
     def test_daily_copy(self):
         import sheets
@@ -387,8 +422,13 @@ class Ads(unittest.TestCase):
                     report = call('writeback','sales','-','--source','ads','--output',str(out),data=raw)
                     self.assertEqual(report['written'],day)
                     contents = sheets.read(out.read_bytes())[0]
-                    self.assertEqual(contents.count('uncertain'),day)
+                    self.assertEqual(contents.count('不确定'),day)
                     self.assertIn(markers[1],contents)
+                extra = base/'ko.xlsx'
+                result = call('writeback','sales','-','--source','ads','--output',str(extra),
+                              '--lang','ko','--waiting-only',data=raw)
+                self.assertEqual(result['written'],2)
+                self.assertIn('연락 전',sheets.read(extra.read_bytes())[0])
                 call('audit','sales')
                 call('intake-log','sales')
                 call('export','sales')

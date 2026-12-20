@@ -131,13 +131,14 @@ class Session:
                 self.pending = None
                 raise
 
-    def writeback(self,fields):
+    def writeback(self,fields,ui='zh'):
         import writeback
         require(fields.get('fmt')=='leads' and fields.get('upload') and not fields['pasted'],'choose_one_input')
         require(fields.get('output','').startswith(('/','~/')),'output_required')
         mapping,excluded = sheet_choices(fields,core.decode(fields['mapping']) if fields['mapping'].strip() else None)
         return writeback.run(self.db,self.task,self.source,fields['upload'],fields['output'],
-                             all_rows=fields.get('allrows')=='yes',sheet_name=fields.get('sheet') or None,
+                             all_rows=fields.get('allrows')=='yes',lang=ui,
+                             waiting_only=fields.get('allrows')=='waiting',sheet_name=fields.get('sheet') or None,
                              suffix=fields.get('suffix',''),mapping=mapping,not_permission=excluded)
 
     def preview(self, fields):

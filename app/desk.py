@@ -211,7 +211,7 @@ class Page(BaseHTTPRequestHandler):
                     if not (s.allow_export and s.writable and s.intake.kind=='form' and multipart):
                         return self.reply(403,'Disabled')
                     try:
-                        result = s.intake.writeback(data)
+                        result = s.intake.writeback(data,ui)
                     except OSError:
                         raise core.Problem('output_required') from None
                 elif action == 'preview':

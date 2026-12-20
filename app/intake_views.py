@@ -195,7 +195,8 @@ def _sheet_form(t,csrf,controls='',*,expanded=False,can_return=False,mode='own_a
         output = f"""<details><summary>{t['writeback']}</summary>
         <p>{t['sensitive_copy']}</p><label>{t['output_required']}
         <input name="output" placeholder="~/calls.xlsx" spellcheck="false"></label>
-        <label class="permission"><input type="checkbox" name="allrows" value="yes">{t['allrows']}</label>
+        <label>{t['status']}<select name="allrows"><option value="no">{t['approved']}</option>
+        <option value="waiting">{t['waiting_only']}</option><option value="yes">{t['allrows']}</option></select></label>
         <button type="submit" formaction="./intake-writeback">{t['writeback']}</button></details>"""
     example = '' if controls else h('{"source_id":"Lead ID","text":"Message"}')
     return f"""<details class="sheet"{" open" if controls or expanded else ""}><summary>{t['leads']} · XLSX / CSV / TSV</summary>

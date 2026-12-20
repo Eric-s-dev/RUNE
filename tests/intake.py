@@ -1441,6 +1441,13 @@ class Web(unittest.TestCase):
         self.assertIn('1 row',page)
         self.assertNotIn('13800000000',page)
         self.assertIn('13800000000',sheets.read(output.read_bytes())[0])
+        self.assertIn('Uncertain',sheets.read(output.read_bytes())[0])
+        import follow
+        follow.save(self.db,'sales',[dict(id=1,expected=0,status='contacted')])
+        dest = self.path.with_name('filtered.xlsx')
+        page = self.request('/intake-writeback',workbook(output=str(dest),allrows='waiting',ui='ko'))
+        self.assertIn('연락 전 상태가 아님',page)
+        self.assertFalse(dest.exists())
         self.assertEqual(output.stat().st_mode & 0o777,0o600)
         self.request('/intake-writeback',workbook(output=str(output)),status=400)
         data = sheets.write([['创建时间','手机号','备注','广告计划'],['2026-12-01 12:35','13800000000','怎么收费','A'],

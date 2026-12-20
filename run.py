@@ -185,7 +185,10 @@ def parser():
     output.add_argument('file')
     output.add_argument('--source',required=True)
     output.add_argument('--output',required=True,type=Path)
-    output.add_argument('--all',action='store_true',help='Also include pending and unmatched leads')
+    output.add_argument('--lang','--language',choices=('zh','en','ko'),default='zh')
+    scope = output.add_mutually_exclusive_group()
+    scope.add_argument('--waiting-only',action='store_true',help='Only approved leads still waiting for contact')
+    scope.add_argument('--all',action='store_true',help='Also include pending and unmatched leads')
     output.add_argument('--sheet')
     output.add_argument('--mapping')
     output.add_argument('--not-permission',action='append',default=[])
@@ -352,6 +355,7 @@ def execute(db, args):
     if op=='writeback':
         import writeback
         return writeback.run(db,t,args.source,read_bytes(args.file),args.output,all_rows=args.all,
+                             waiting_only=args.waiting_only,lang=args.lang,
                              suffix=Path(args.file).suffix,sheet_name=args.sheet,
                              mapping=core.decode(read(args.mapping)) if args.mapping else None,
                              not_permission=args.not_permission)
