@@ -172,3 +172,57 @@ def direction(text):
     if _INTERROGATIVE.search(text) and not re.search('月入.{1,15}私信|扫码报名|私信领资料',text):
         return 'customer question'
     return request(text)
+
+
+# Transport v2. Treat a route as a topic only with cargo or business
+# evidence. A passenger count or a place mentioned in a chat is not cargo.
+_PERSONAL = re.compile(
+    r'移居|留学|游学|读书|读研|交换生|旅行|度假|出游|酒店|行李|登机|座位|车票|每人|车次表|入学|上学|访学|读大学|探亲|购物|代购|包邮|免邮|运费券|'
+    r'(?:想买|购买|买了|买到|去买|帮买|买.{0,7}(?:鞋|包包|衣服|手机|家具))|邮件|短信|发消息|发照片|发图片|'
+    r'\b(?:vacation|sightseeing|travell?ing|travel|tourist|passengers?|boarding|baggage|luggage|hotel|university|'
+    r'study abroad|study in|moving abroad|move to|shopping|buying|bought|free shipping|online order|email|e-mail|postcard|text message)\b|'
+    r'쇼핑|구매했|직구했|이삿짐|유학생|항공편|여권|휴가|관광|통학|비자|문자|이메일|수하물|여행객|입학|유학원|공항버스|공항철도')
+_MOVEMENT = re.compile(
+    r'到|往|去|飞|走|出口|进口|寄|发往|起运|装运|送货|派送|运[去至达]|'
+    r'\b(?:to|into|bound for|destined for|via|by air|by sea|export\w*|import\w*|collect|haul|pickup|transport\w*)\b|'
+    r'에서|까지|으로|행|납품|입고|출고|발송|운송|부쳐|보내|보낼')
+_PRODUCTS_IN_TRANSIT = re.compile(
+    r'货物|批货|普货|带电|电池|电芯|电器|充电|手机|耳机|光伏|电机|电缆|配件|零件|五金|模具|汽车|汽配|轮胎|灯具|机器|仪器|'
+    r'设备|机械|玩具|桌椅|家具|样衣|小样|样本|面料|布料|服装|衣服|鞋子|卫衣|纺织|化妆品|食品|茶叶|液体|粉末|原料|'
+    r'\b(?:stock|volume|units?|loads?|shipments?|cases?|skids?|batches|batter(?:y|ies)|lithium|packs?|parts?|'
+    r'clothing|garments?|textiles?|shoes?|clothes|electronics|phones?|laptops?|computers?|clocks?|bikes?|bicycles?|chairs?|cameras?|equipment|machines?|furniture|tools?|cosmetics|prototypes?|'
+    r'products?|lamps?|toys?|supplies|food|inventory|auto parts|orders?|merchandise)\b|'
+    r'납품|부품|의류|화장품|식품|가구|자재|전지|배터리|원단|기계|전자제품|상품|상자|견본|침대|물량|수량|출고')
+_QUANTITY = re.compile(
+    r'(?:\d{1,7}(?:[.,]\d{1,3})?|[一二两三四五六七八九十百千万几半]{1,7})\s*(?:多|余)?\s*'
+    r'(?:件|套|台|批|票|箱|双|包|袋|吨|斤|公斤|方|立方|板|托|柜|桶|卷|辆|千克|个(?!人|家庭|朋友|同事|学生|孩子|月|星期|小时|大人|小孩)|只|块|条|盏|张|把|根|米货|瓶|罐|'
+    r'kg|kgs|cbm|m3|lbs?|pcs|units?|boxes|pallets?|crates?|cartons?|sets?|pieces?|pairs?|'
+    r'개|건|벌|대|상자|톤|박스|키로|킬로|파렛트|팔레트)')
+_TRADE = re.compile(
+    r'装柜|装箱|发车|定舱|定.{0,2}舱|截单|截关|截仓|每月.{0,8}票|固定.{0,5}票|目的港|出发港|起运港|'
+    r'到手价|完税价|包税|含税|双包|运价|运费|出口|进口|船期|航次|提货|上门取|派送|到仓|入仓|送仓|物流渠道|运输渠道|有渠道|报价|时效|交货|装货|'
+    r'\b(?:landed cost|duties paid|port of (?:loading|discharge|destination)|consolidation|warehouse|'
+    r'pickup|pick up|sailing|sailings|export\w*|import\w*|load\w*|dispatch\w*|door delivery|haulage)\b|'
+    r'창고|납품|물량|입고|출고|출항|운임|단가|선박|선적|수출|수입|적재|운송비|운송료|배송비|물류센터')
+
+
+def shipment(text,terms):
+    if _PERSONAL.search(text) or _NOT_FREIGHT.search(text):
+        return []
+    if terms:
+        return terms
+    if '走' in text and not (_FREIGHT.search(text) or _TRADE.search(text) or _CARGO.search(text) or
+                              _PRODUCTS_IN_TRANSIT.search(text) or _QUANTITY.search(text)):
+        return []
+    if transport(text,[]):
+        return ['transport-v2']
+    if re.search(r'창고.{0,6}납품|(?:出口|수출).{0,8}(?:文件|资料|单据|서류)',text):
+        return ['transport-v2']
+    movement = _MOVEMENT.search(text)
+    trade = _TRADE.search(text)
+    if trade or _ACTION.search(text) or _CARGO.search(text) or (
+            movement and (_QUANTITY.search(text) or _PRODUCTS_IN_TRANSIT.search(text))):
+        import destinations
+        if destinations.contains(text) or re.search(r'\b(?:to|into|from) (?:the )?u\.?s\.?\b',text):
+            return ['transport-v2']
+    return []

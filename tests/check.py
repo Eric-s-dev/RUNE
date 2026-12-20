@@ -197,6 +197,38 @@ class Review(Db):
                 self.assertIn('promotion',why)
                 self.assertLess(value,100)
 
+    def test_transport_destinations(self):
+        cfg = core.config(self.db,'two')
+        def state(text,profile=cfg):
+            result = core.score(dict(text=text),profile)
+            return core.initial_status(result[1])
+        for text in ('200套灯具到利马','发车去阿拉木图走哪边','几台仪器飞奥斯陆多少天',
+                     '目的港达累斯萨拉姆，能做完税价么','往哈萨克斯坦每月固定十票',
+                     '样衣装柜去蒙得维的亚','到马耳他有渠道么','去科特迪瓦怎么装货',
+                     'Get 32 lamps to Accra','Twenty cases going to Glasgow',
+                     'Coffee machines by air to Tallinn','Need 3 skids over to Brisbane',
+                     '정기 물량 카자흐스탄행','폴란드 창고로 납품','콜롬비아로 의류 250벌 보내고 싶습니다'):
+            self.assertEqual(state(text),'pending',text)
+        for text in ('走美国','下周去亚特兰大','3 friends going to Lima','送孩子去韩国上学','去利马旅游','去慕尼黑买两双鞋','到乌干达办签证','留学搬家去华沙','六个人去雅典',
+                     '飞机到吉隆坡几点','到葡萄牙两张机票','发车去学校','给我发邮件到德国',
+                     'Going to Nairobi for a vacation','Buying three watches in Brussels',
+                     'Moving to Warsaw with 8 boxes','Going to the airport in Lima',
+                     '밴쿠버 가는 비행기표 두 장','마닐라 여행 비용','홍콩 쇼핑하러 가요','독일 유학 이삿짐'):
+            self.assertEqual(state(text),'unmatched',text)
+        legacy = dict(cfg,patterns=['speaker-v1','transport-v1'])
+        self.assertEqual(state('200套灯具到利马',legacy),'unmatched')
+        import destinations
+        self.assertEqual(len(destinations.REGIONS),257)
+        for code,names in destinations.REGIONS.items():
+            self.assertEqual(len(names),3,code)
+            for place in names:
+                self.assertTrue(destinations.contains(core.norm(place)),place)
+        for row in destinations.HUBS:
+            self.assertEqual(len(row.split('|')),3,row)
+            for column in row.split('|'):
+                for name in column.split('/'):
+                    self.assertTrue(destinations.contains(core.norm(name)),name)
+
     def test_cross_border_sentences(self):
         for task,requests,irrelevant in [
             ('two',['家具想从佛山发到悉尼','样品三公斤寄到首尔多少钱','Got 12 pallets in Shenzhen that need to get to Dallas',
@@ -229,7 +261,7 @@ class Review(Db):
 
     def test_shared_signals(self):
         for key,digest in [('geo','eb162c160fc186799b9c25fe738e85eb88580b96ccf3bf981baf6ae2bb18256d'),
-                           ('logistics','c8b16a9173572792124a3a470181a8cf09ca978c7e95ed092f9d110f0291ec20')]:
+                           ('logistics','b129769fed01af8484fdf74c8c3742de66ffca7134d2fc8326b75db81eec6c34')]:
             self.assertEqual(core.digest(core.task_config(PROFILES,key)),digest)
         legacy = dict(topics=['展会搭建'],intent=['询价','quote','견적'],exclude=[])
         rows = [dict(text=x.replace('X','展会搭建')) for x in

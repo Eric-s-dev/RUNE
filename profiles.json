@@ -111,7 +111,7 @@
     "qualified": ["豆包", "元宝", "文心", "夸克"]
   },
   "logistics": {
-    "patterns": ["transport-v1"],
+    "patterns": ["transport-v2"],
     "use_common": true,
     "topics": [
       "国际物流", "跨境运输", "海运", "货代", "freight", "shipping", "국제 배송", "해상 운송",

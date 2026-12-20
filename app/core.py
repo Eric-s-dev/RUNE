@@ -483,7 +483,7 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
     for key, words in cfg.items():
         require(isinstance(words, list) and len(words) <= 100 + credits.get(key,0), "invalid_terms")
         cfg[key] = sorted(set(norm(clean(w, 64)) for w in words))
-    require(set(cfg.get('patterns',())) <= {'speaker-v1','speaker-v2','discovery-v1','transport-v1'},'invalid_profile')
+    require(set(cfg.get('patterns',())) <= {'speaker-v1','speaker-v2','discovery-v1','transport-v1','transport-v2'},'invalid_profile')
     require(cfg['topics'] and (cfg['intent'] or allow_empty_intent), "empty_profile")
     require(type(include_unknown_region) is bool)
     if include_unknown_region:
@@ -569,6 +569,8 @@ def score(r, cfg, *, retained=False, known_context=()):
                          ('discovery-v1' in patterns or _qualified_topic(w,text)))
             if 'discovery-v1' in patterns:
                 return signals.discovery(text,terms)
+            if 'transport-v2' in patterns:
+                return signals.shipment(text,terms)
             if 'transport-v1' in patterns:
                 return signals.transport(text,terms)
         return terms
