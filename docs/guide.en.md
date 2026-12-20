@@ -4,6 +4,10 @@
 
 [Lead sheets](intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths. Use `--not-permission` only for confirmed unrelated columns.
 
+**Review a page.** Filter to Pending, then Tab to approve or reject the page. Verify the count and local and source IDs before confirming. Rows already in the target state stay unchanged. If the order, total or page records change, refresh and retry. Approve or reject from details to advance. Filters and position persist, moving back one page if the last empties. Undo restores the last review in this session and keeps history. Intervening edits block undo. Restoring approval counts as a new approval.
+
+`inquiry` and `offer` count once with intent and promotion respectively. `qualified` requires shipping or AI context for ambiguous terms. Preview `rescore` for older tasks. For custom profiles copy tested rules with `--from-task`. Compare sources with `summary sales` and preview deletion with `--operator owner delete-task sales`.
+
 Drop XLSX into the lead desk. Own ads supply topic context by default. Distinguish missing messages from staff notes. Only the operator uses `adopt-ads` for migration or `writeback` for copies with phones. Keep both files away from agents. Approval grants no contact permission. Search notes or campaigns. Choose Create call sheet and optionally limit it to leads still waiting for contact. Check changed contacts and missing approvals. Only the local operator may use `--waiting-only` and `--lang zh|en|ko`.
 
 Exercises in sections 1–10 use `--discard-unmatched` to preserve example IDs and counts. Omit it for new tasks to retain permitted keyword misses as `unmatched`. See the [default queue](../README.en.md#queue).
@@ -723,7 +727,7 @@ See the [offline MCP check](guide.en.md#mcp) and [host configuration matrix](age
 python3 -I -S -B verify.py
 ```
 
-Quick mode stops at the first failing suite. With `--full`, all 16 suites run (487 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
+Quick mode stops at the first failing suite. With `--full`, all 16 suites run (495 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
 
 <!-- example: verify -->
 ```sh

@@ -4,6 +4,10 @@
 
 [广告线索表](intake.md#leads) · `intake --lead-sheet` · 仅用合成数据，未用真实平台导出验证。仅由用户确认许可，MCP 不读取文件路径。 仅在确认疑似许可列无关时才用 `--not-permission`。
 
+**按页审核。** 先选待审，再按 Tab 选择本页通过或排除。核对数量、本地编号及原编号后确认。已在目标状态的行不变。顺序、总量或本页记录变化会中止，刷新再试。详情可通过或排除后看下一条。列表保留筛选和页位置，末页空了退一页。会话内可撤销最后一次审核，恢复各行原状态并保留历史。跟进等改动会阻止撤销。恢复通过算一次新通过。
+
+新词组 `inquiry` 和 `offer` 分别并入意向和推销，同类只计一次。`qualified` 结合运输或 AI 语境辨别柜、快递、专线、豆包等词。旧任务先用 `rescore` 预览，自定义行业用 `--from-task` 复制试算过的词表。来源比较用 `summary sales`，删除预览用 `--operator owner delete-task sales`。
+
 广告表可直接拖入 XLSX。自家广告默认已有业务背景，空留言和客服备注须分开看。仅操作人可运行 `adopt-ads` 迁移或用 `writeback` 生成带电话的副本。不要把原表或副本交给 agent。审核不授权联系。 在列表点「生成带电话的表」，可选只写待联系。备注和计划名可搜索。请核对联系方式变化和缺少的已通过编号。 仅本机操作人可用 `--waiting-only` 和 `--lang zh|en|ko`。
 
 本页第 1 至 10 节的固定练习用 `--discard-unmatched` 保持示例编号与数量。新任务省略此选项时，获准但未命中业务关键词的内容会进入 `unmatched`，详见[默认队列](../README.md#queue)。
@@ -723,7 +727,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 python3 -I -S -B verify.py
 ```
 
-快速检查遇到失败就停止。加 `--full` 会跑完全部 16 组 487 项，可单跑失败组。加 `--json` 检查 `ok` 和 `skipped`。
+快速检查遇到失败就停止。加 `--full` 会跑完全部 16 组 495 项，可单跑失败组。加 `--json` 检查 `ok` 和 `skipped`。
 
 <!-- example: verify -->
 ```sh

@@ -5,6 +5,7 @@
 
 ## 0.2.0-dev.20261223 · 未发布
 
+- 补充物流、AI 搜索和本地服务的常见说法。可预览整页审核、撤销上次操作或在详情里连续审核。按账号和计划比较当前结果，样本少时有提示。本人可预览并删除任务，丢失拒绝和撤回限制需另行确认。
 - 把广告后台下载的 XLSX、CSV 或 TSV 拖进工作台即可预览。自己的广告按意向排队，没有留言也能审，命中排除词的留在待确认。没有线索编号时用本机密钥生成假名编号。
 - 审完再选一次原表，就能得到一份带电话和审核结果的新表。仅由本人操作，默认只写已通过的行。通过审核不代表获准联系。
 - 备注和计划名可以搜索。缺少身份或时间的行会单独列出，无法登记拒绝或撤回时整批停止。电话表可以只选待联系的人，改过标签也会写出，联系方式变化和当天表里缺少的已通过编号会提醒核对。
@@ -69,6 +70,7 @@
 
 ## 0.2.0-dev.20261223 · Unreleased
 
+- Recognize more shipping, AI discovery and local service phrases. Preview page reviews, undo the last review or advance from details. Compare current outcomes by account and campaign with small sample warnings. Operators can preview task removal and must separately accept loss of refusal and withdrawal holds.
 - Drop XLSX, CSV or TSV into the desk. Own ads are ranked by intent. Empty messages remain reviewable and exclusions go to unmatched. A local key supplies pseudonymous IDs where needed.
 - Select the original again to make a private workbook with phone numbers and reviews. Operator only, approved rows by default. Approval grants no contact permission.
 - Search staff notes or campaigns and create a call sheet for leads still waiting. Changed contacts and missing approvals are flagged. Incomplete rows are listed separately. Unidentifiable refusals or withdrawals stop the import.
@@ -133,6 +135,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 
 ## 0.2.0-dev.20261223 · 미배포
 
+- 물류, AI 검색 및 지역 서비스 표현을 추가했습니다. 페이지 검토를 미리 보고 마지막 검토를 취소하거나 상세에서 다음 건으로 이동하세요. 계정과 캠페인별 결과를 비교하고 표본 부족 안내를 확인하세요. 작업 삭제 시 운영자가 범위를 미리 보고 거절 및 철회 차단 해제를 별도로 확인합니다.
 - XLSX, CSV 또는 TSV를 작업대로 끌어 놓으세요. 자사 광고는 문의 의도순으로 표시합니다. 빈 문의도 검토할 수 있고 제외 단어가 있으면 확인 대기로 보냅니다. 번호가 없으면 로컬 키로 가명을 생성합니다.
 - 운영자가 원본을 다시 선택하면 전화번호와 검토 결과를 담은 새 사본을 만들 수 있습니다. 기본은 승인 건만 포함합니다. 승인은 연락 허가가 아닙니다.
 - 메모와 캠페인을 검색하고 연락 전 목록을 만들 수 있습니다. 변경된 연락처와 누락된 승인 번호를 알려 줍니다. 번호를 만들 수 없는 행은 별도로 표시하고 철회나 거절을 처리할 수 없으면 중단합니다.

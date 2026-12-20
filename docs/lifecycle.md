@@ -46,3 +46,9 @@ python3 -I -S -B run.py --state "${LIFE_DIR:?}" --operator demo-a purge trial --
 从当前 SQLite 库删除记录、证据、身份字段、依据、关联键和审核备注。保留防止重放的指纹、编号、限制摘要、工单版本水位、审计与统计。这些元数据仍应保密。普通输入仅阻止完全相同的去重指纹重新入库，修改后的内容、其他来源或任务可能再次进入。到期的工单仍可接收获准的新版本。
 
 此操作不清理原始文件、其他数据库、快照、旧下载、已打开页面、宿主缓存、浏览器授权策略中的网址、任务配置或发送给模型的内容。SQLite 启用 `secure_delete` 也不保证磁盘、日志或备份的物理擦除。请单独核查这些副本和权限。参阅[安全边界](../SECURITY.md#zh)和[工单版本](support.md)。
+
+## 删除整个任务
+
+关闭其他会话。仅本人在原库使用 `--operator owner delete-task sales` 预览，检查数量，重复命令加 `--apply PLAN_ID --confirm-erase`。若有拒绝、撤回或已清除记录，重新导入会失去原限制，必须另加 `--confirm-holds`。也可用 `leads sales --allow-delete` 或 `desk sales --allow-delete` 启动，在列表底部预览并分别确认。默认关闭，重新启动可撤销此权限。代理无此权限。
+
+整库中此任务的证据、备注、审核、审计和限制不可恢复，删除审计仅保留数量。其他任务、共享密钥、备份和导出仍在。重建同名任务后旧会话报 `task_changed_reconnect`。计划变化须重试。若出现 `deleted_close_readers_checkpoint_required`，任务已删除，请关闭全部连接以完成 WAL 清理。不要用旧版继续写入。

@@ -14,6 +14,10 @@ Run `python3 -I -S -B run.py leads sales` yourself. It shares plugin storage and
 
 ## Lead sheets
 
+**Source summary.** Keep one source per account. Use the platform offset, typically +08:00 for Chinese platforms. Lists show minutes and abbreviated IDs. Copy the full ID and check the offset in details. Check IDs before page review and undo if needed. Copy results show the saved path. Import and review new rows first.
+
+Open Source summary or run `summary sales` in the same store. Campaigns are grouped within accounts. Add `--group-by source` for account totals. `--format csv --output report.csv` writes a new file in a private directory. `--since 2026-01-01T00:00:00+08:00 --until 2027-01-01T00:00:00+08:00` includes the start and excludes the end by creation time, falling back to intake time. Includes visible forms and excludes tickets and ordinary imports. Missing campaigns appear as Unrecorded. `own_ad` counts own ads. Follow-ups are current states of approved leads. Approval and win rates divide by all leads in the group. Below 30, samples are too small to compare. Larger counts alone cannot establish causality or return on spend.
+
 Synthetic data only. **No real platform export has been verified.** Start in a terminal at the source root. This exercise creates a task that keeps unmatched items. Use only files you may process locally.
 
 **Drop the file.** Try the synthetic [ad-leads.xlsx](../examples/ad-leads.xlsx). Your own ad form contributes 50 topic points. Intent, buying and promotional signals determine order. Blank messages remain and exclusions go to unmatched. Choose `--keywords` for external sheets. Whether someone spoke, left details or was auto-detected never grants permission. Select the worksheet with `--sheet NAME`. Hidden rows count. Limits are 256 ZIP entries, 16 MiB expanded and 100,000 cells. Only cached formula results are read. Re-export long IDs as text at source. Reformatting cannot restore digits.

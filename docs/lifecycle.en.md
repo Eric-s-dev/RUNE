@@ -46,3 +46,9 @@ Expect 5 new items, an audit event for task creation and 5 for insertions. Initi
 The active SQLite store loses the record, evidence, identity fields, basis, association keys and review notes. Replay fingerprints, IDs, suppression digests, ticket revision watermarks, audit events and counts remain private metadata. For ordinary imports only an identical deduplication fingerprint is blocked. Changed content, other sources or other tasks may enter again. A later permitted revision can follow an expired ticket.
 
 This operation does not clear source files, other databases, snapshots, previous downloads, open pages, host caches, URLs in browser grants, task settings or content already sent to a model. SQLite `secure_delete` cannot guarantee physical erasure on disks, logs or backups. Check those copies and permissions separately. See [security boundaries](../SECURITY.md#en) and [ticket revisions](support.en.md).
+
+## Delete a whole task
+
+Close other sessions. Only an operator may preview `--operator owner delete-task sales` in the original store. Check counts and repeat with `--apply PLAN_ID --confirm-erase`. Refusals, withdrawals and erasures lose their re-import protection. A separate `--confirm-holds` is required when present. Alternatively launch `leads sales --allow-delete` or `desk sales --allow-delete` and use the preview and confirmations below the list. Restart without this option to disable it. Agents have no deletion permission.
+
+Task evidence, notes, reviews, audit and holds are permanently removed. Only counts remain in deletion receipts. Other tasks, shared keys, backups and exports remain. Reusing a name makes old sessions return `task_changed_reconnect`. Preview again if data changes. For `deleted_close_readers_checkpoint_required` deletion has committed. Close all connections to finish WAL cleanup. Avoid older writers.

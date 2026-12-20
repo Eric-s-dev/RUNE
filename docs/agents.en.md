@@ -168,7 +168,7 @@ The optional `config.intent_ignore` in `task_info` lists intent exceptions. `ite
 | Tool | Input | Permission and output |
 | --- | --- | --- |
 | `sources` | Optional `platform` and `capability` | Available by default. `connected` stays empty. No arguments list coverage. Specifying a platform [replays a bundled sample](channels.en.md). No raw response inputs |
-| `task_info` | Empty object | Default. Task, rules and review counts |
+| `task_info` | Empty by default. With `summary=true`, choose `source` or `campaign` for `group_by`. Optional `since`, `until`, `limit`, `offset` | Read only. Returns rules and counts by default. Summary returns current outcomes for visible forms. Page using `next_offset`. Avoid comparisons for `small_sample`. Never delete tasks |
 | `list_items` | Optional `query`, `region`, `platform`, `status`, `minimum`, `since`, `until`, `work_url`, `after_id`, `limit`, `offset`, `order`, `assessment`, `source_id`, `follow` | Default. Up to 100 per page. See [queries](guide.en.md#queries) |
 | `item` | Integer `id` | Default. Evidence and state changes without aliases, bios, author codes, private permission statements or review notes |
 | `export_approved` | Filters from `list_items` except `source_id`, assessment, status, offset and order. Accepts `limit` | Separate `--allow-export` flag. Approved summaries only. No file path. See [exports](guide.en.md#export) for limits and fields |
