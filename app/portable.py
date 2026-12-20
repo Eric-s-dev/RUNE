@@ -205,9 +205,9 @@ def check_target(path):
         winfiles.local(path)
 
 
-def failure(exc):
+def failure(exc, *, sheet=False):
     if getattr(exc, 'winerror', None) in (32, 33):
-        return 'sheet_busy'
+        return 'sheet_busy' if sheet else 'storage_busy'
     return 'invalid_input_or_storage'
 
 
@@ -281,3 +281,16 @@ def writable(path):
         return winfiles.writable(path)
     return all(p.stat().st_mode & 0o200 and os.access(p, os.W_OK)
                for p in (path, path.parent))
+
+
+def require_new_sheet(path):
+    import core
+    from core import require
+    if WINDOWS and path.is_file() and not path.is_symlink():
+        try:
+            with input_file(path):
+                pass
+        except OSError as error:
+            if failure(error, sheet=True)=='sheet_busy':
+                raise core.Problem('sheet_busy') from None
+    require(not path.is_symlink() and not path.exists(),'export_exists')

@@ -242,7 +242,7 @@ def run(db,task,source,data,output,*,all_rows=False,waiting_only=False,include_p
     path = portable.expand_output(output)
     require(path.suffix.lower()=='.xlsx','export_extension')
     require(path.parent.is_dir(),'missing_directory')
-    require(not path.is_symlink() and not path.exists(),'export_exists')
+    portable.require_new_sheet(path)
     original = []
     batch = leads.Batch(data,db=db,original=original,create_key=False,**options)
     if not batch.key_check and any(maybe for signals in batch.signals.values() for _,_,_,maybe in signals):

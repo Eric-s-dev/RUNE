@@ -37,8 +37,14 @@ def read_bytes(path,limit=2**20):
         data = sys.stdin.buffer.read(limit + 1)
     else:
         target = Path(path)
-        with portable.input_file(target) as f:
-            data = f.read(limit + 1)
+        try:
+            with portable.input_file(target) as f:
+                data = f.read(limit + 1)
+        except OSError as error:
+            sheet = target.suffix.lower() in ('.csv','.tsv','.xlsx')
+            if portable.failure(error, sheet=sheet) == 'sheet_busy':
+                raise core.Problem('sheet_busy') from None
+            raise
     core.require(len(data) <= limit, 'size_limit')
     return data
 

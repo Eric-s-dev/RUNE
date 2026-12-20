@@ -90,9 +90,9 @@ class Native(unittest.TestCase):
     def test_redirect(self):
         alias = self.root/'alias'
         if portable.WINDOWS:
+            self.folder.rename(self.root/'target')
             subprocess.run(['cmd.exe','/d','/c','mklink','/j','alias', 'target'],
                            cwd=self.root, check=True, capture_output=True)
-            self.folder.rename(self.root/'target')
         else:
             alias.symlink_to(self.folder, target_is_directory=True)
         with self.assertRaises(core.Problem):
@@ -150,7 +150,6 @@ class Native(unittest.TestCase):
     def test_busy(self):
         # A sharing violation has a specific message through all three CLI paths.
         from unittest.mock import patch
-        import sys
         with patch.dict('os.environ',{},clear=True), patch.object(Path,'home',side_effect=RuntimeError):
             self.assertIsNone(portable.download_home())
         import intake_views
@@ -170,6 +169,8 @@ class Native(unittest.TestCase):
                                            capture_output=True,timeout=10)
                     self.assertEqual(child.returncode,2)
                     self.assertIn('先在 Excel'.encode(),child.stderr)
+                with self.assertRaisesRegex(core.Problem,'sheet_busy'):
+                    portable.require_new_sheet(path)
                 with self.assertRaises(OSError) as caught:
                     portable.input_file(path)
                 error = caught.exception
@@ -178,7 +179,8 @@ class Native(unittest.TestCase):
         else:
             error = OSError()
             error.winerror = 32
-        self.assertIn('先在 Excel',core.error_detail(portable.failure(error))['hint'])
+        self.assertIn('先在 Excel',core.error_detail(portable.failure(error, sheet=True))['hint'])
+        self.assertEqual(portable.failure(error),'storage_busy')
 
 
     def test_launchers(self):

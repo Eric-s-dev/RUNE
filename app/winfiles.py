@@ -141,12 +141,12 @@ def local(path):
     return path
 
 
-def obtain(path, code, *, folder=False, private=True, access=0, disposition=OPEN_EXISTING, sa=None):
+def obtain(path, code, *, folder=False, private=True, access=0, disposition=OPEN_EXISTING, sa=None, share=3):
     rights = ATTRIBUTES | access | (READ_CONTROL if private else 0)
     flags = OPEN_REPARSE | (BACKUP_SEMANTICS if folder else 0)
     # SHARE_READ | SHARE_WRITE, never SHARE_DELETE. The object cannot be
     # replaced between inspection and the path-based SQLite open.
-    h = open_handle(str(path), rights, 3, sa, disposition, flags, None)
+    h = open_handle(str(path), rights, share, sa, disposition, flags, None)
     if h == P(-1).value:
         raise c.WinError(c.get_last_error())
     try:
@@ -221,7 +221,8 @@ def stream(path, mode, code, private=True):
     with directory(path.parent, private=private and mode != 'wb'):
         with protection(False) as sa:
             handle = retry(obtain, path, code, private=private, access=access,
-                           disposition=disposition, sa=sa if mode != 'rb' else None)
+                           disposition=disposition, sa=sa if mode != 'rb' else None,
+                           share=3 if private else 1)
         try:
             fd = msvcrt.open_osfhandle(handle, flags|os.O_BINARY)
         except BaseException:
