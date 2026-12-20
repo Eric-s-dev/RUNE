@@ -28,8 +28,7 @@ def database_path(folder, *, existing=False):
 
 
 def require_writable(path):
-    require(all(p.stat().st_mode & 0o200 and os.access(p, os.W_OK)
-                for p in (path, path.parent)), 'writable_database_required')
+    require(portable.writable(path), 'writable_database_required')
 
 
 def _recover(db):

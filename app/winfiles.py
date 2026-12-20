@@ -169,13 +169,19 @@ def directory(path, create=False, private=True):
         for parent in [*reversed(path.parents), path]:
             if parent == Path(path.anchor) and parent != path:
                 continue
-            if create:
+            def pin():
+                return obtain(parent, 'private_state_required', folder=True, private=private and parent == path)
+            try:
+                h = pin()
+            except FileNotFoundError:
+                if not create:
+                    raise
                 try:
                     with protection(True) as sa:
                         check(make_directory(str(parent), sa))
                 except FileExistsError:
                     pass
-            h = obtain(parent, 'private_state_required', folder=True, private=private and parent == path)
+                h = pin()
             stack.callback(close, h)
         yield path
 
@@ -249,3 +255,14 @@ def pipe_ready(stream, timeout):
             return True
         time.sleep(.005)
     return False
+
+
+def writable(path):
+    # The DOS read-only flag alone says nothing about a directory's ACL.
+    try:
+        with directory(path.parent):
+            close(obtain(path.parent, 'private_state_required', folder=True, access=2))  # FILE_ADD_FILE
+            close(obtain(path, 'unsafe_database', access=WRITE))
+        return True
+    except OSError:
+        return False

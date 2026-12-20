@@ -110,7 +110,7 @@ class Native(unittest.TestCase):
     def test_minimal_child(self):
         env = portable.child_env(self.root)
         env['PYTHONIOENCODING'] = 'cp1252'
-        cmd = [sys.executable, '-ISB', str(ROOT/'run.py'), '--state', str(self.folder)]
+        cmd = [sys.executable, '-ISB', '-X', 'utf8=0', str(ROOT/'run.py'), '--state', str(self.folder)]
         for args in (['create','sales','geo'], ['tasks']):
             subprocess.run(cmd+args, env=env, check=True, capture_output=True)
         result = subprocess.run(cmd+['export','sales','--new'], env=env, capture_output=True, check=True)
@@ -126,6 +126,9 @@ class Native(unittest.TestCase):
             shutil.copytree(ROOT/'app',install/'app')
             for name in ('plugin.py','run.py','profiles.json'):
                 shutil.copyfile(ROOT/name,install/name)
+            for bad in ['NUL.csv','COM1.xlsx','foo.','foo ','foo:stream']:
+                with self.assertRaisesRegex(core.Problem, 'unsafe_windows_path'):
+                    portable.check_target(self.folder/bad)
             for key in ('USERPROFILE','HOME','SYSTEMROOT','LOCALAPPDATA'):
                 env.pop(key,None)
                 result = subprocess.run([sys.executable,'-ISB',str(install/'plugin.py'),'plugin'],
@@ -145,6 +148,13 @@ class Native(unittest.TestCase):
                 other.bind(server.server_address)
 
     def test_busy(self):
+        # A sharing violation has a specific message through all three CLI paths.
+        from unittest.mock import patch
+        import sys
+        with patch.dict('os.environ',{},clear=True), patch.object(Path,'home',side_effect=RuntimeError):
+            self.assertIsNone(portable.download_home())
+        import intake_views
+        self.assertTrue(Path(intake_views._output_path('con')).name.startswith('RUNE-con-'))
         path = self.folder/'表.xlsx'
         path.write_bytes(b'test')
         if portable.WINDOWS:
@@ -152,6 +162,14 @@ class Native(unittest.TestCase):
             h = win.open_handle(str(path), win.READ, 0, None, win.OPEN_EXISTING, 0, None)
             win.check(h != win.P(-1).value)
             try:
+                cmd = [sys.executable,'-ISB',str(ROOT/'run.py'),'--state',str(self.folder)]
+                subprocess.run(cmd+['create','sales','geo'],check=True,capture_output=True)
+                for op,extra in [('intake',['--basis','synthetic','--lead-sheet']),
+                                 ('writeback',['--output',str(self.folder/'out.xlsx')]),('return-calls',[])]:
+                    child = subprocess.run(cmd+[op,'sales',str(path),'--source','ads',*extra],
+                                           capture_output=True,timeout=10)
+                    self.assertEqual(child.returncode,2)
+                    self.assertIn('先在 Excel'.encode(),child.stderr)
                 with self.assertRaises(OSError) as caught:
                     portable.input_file(path)
                 error = caught.exception

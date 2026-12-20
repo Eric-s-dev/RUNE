@@ -2,7 +2,6 @@
 from collections import Counter
 import os
 import portable
-from pathlib import Path
 
 import ad_labels
 import labels
@@ -240,7 +239,7 @@ def run(db,task,source,data,output,*,all_rows=False,waiting_only=False,include_p
     t = labels.labels(lang)
     index = tuple(labels.LANGUAGES).index(lang)
     t.update({k:v[index] for k,v in ad_labels.TEXT.items()})
-    path = Path(output).expanduser()
+    path = portable.expand_output(output)
     require(path.suffix.lower()=='.xlsx','export_extension')
     require(path.parent.is_dir(),'missing_directory')
     require(not path.is_symlink() and not path.exists(),'export_exists')

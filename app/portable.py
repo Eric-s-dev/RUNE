@@ -194,6 +194,8 @@ def input_file(path):
     if WINDOWS:
         import winfiles
         return winfiles.stream(path, 'rb', 'expected_regular_file', private=False)
+    from core import require
+    require(path.is_file() and not path.is_symlink(), 'expected_regular_file')
     return path.open('rb')
 
 
@@ -254,3 +256,28 @@ def open_browser(address):
                               text=True,capture_output=True,timeout=10).returncode==0
     except (OSError,subprocess.TimeoutExpired):
         return False
+
+
+def download_home():
+    try:
+        return Path.home()
+    except RuntimeError:
+        return None
+
+
+def expand_output(value):
+    from core import Problem
+    try:
+        path = Path(value).expanduser()
+    except RuntimeError:
+        raise Problem('missing_directory') from None
+    check_target(path)
+    return path
+
+
+def writable(path):
+    if WINDOWS:
+        import winfiles
+        return winfiles.writable(path)
+    return all(p.stat().st_mode & 0o200 and os.access(p, os.W_OK)
+               for p in (path, path.parent))

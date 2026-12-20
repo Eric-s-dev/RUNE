@@ -37,7 +37,6 @@ def read_bytes(path,limit=2**20):
         data = sys.stdin.buffer.read(limit + 1)
     else:
         target = Path(path)
-        core.require(target.is_file() and not target.is_symlink(), 'expected_regular_file')
         with portable.input_file(target) as f:
             data = f.read(limit + 1)
     core.require(len(data) <= limit, 'size_limit')
@@ -58,7 +57,8 @@ def parser():
     state.add_argument('--user-state', dest='state', action='store_const', const='user',
                        help='Use the shared RUNE user data directory')
     state.add_argument('--state', type=Path,
-                   help='Private state directory for persistent tasks (default: LOCALAPPDATA/rune on Windows, .state beside run.py elsewhere)')
+                   help='Private state directory for persistent tasks (default: '+
+                        ('LOCALAPPDATA/rune' if portable.WINDOWS else '.state beside run.py')+')')
     p.add_argument('--operator',help='Local operator code, never a name, credential or contact detail')
     commands = p.add_subparsers(dest='action', required=True)
     commands.add_parser('plugin', help='Serve the plugin workspace with per-user grants')
