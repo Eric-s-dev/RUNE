@@ -1,4 +1,5 @@
 """Server-rendered form and ticket intake in the same three languages as the review desk."""
+from datetime import datetime
 import re
 
 import core
@@ -189,7 +190,10 @@ def _history(t, session):
             + (f'<ul>{data}</ul>' if data else f'<p>{t["no_changes"]}</p>') + '</section>')
 
 
-def _sheet_form(t,csrf,controls='',*,expanded=False,can_return=False,mode='own_ad'):
+def _sheet_form(t,csrf,controls='',*,expanded=False,can_return=False,mode='own_ad',offset=None):
+    if offset is None:
+        zone = datetime.now().astimezone().strftime('%z')
+        offset = zone[:3]+':'+zone[3:]
     output = ''
     if can_return:
         output = f"""<details><summary>{t['writeback']}</summary>
@@ -207,7 +211,7 @@ def _sheet_form(t,csrf,controls='',*,expanded=False,can_return=False,mode='own_a
     <label>{t['local_file']}<input name="upload" type="file" accept=".xlsx,.csv,.tsv"></label>
     <small>UTF-8 · GB18030 · UTF-16 BOM · 1 MiB · ≤ 500</small>
     <label>{t['paste']}<textarea name="pasted" rows="2" spellcheck="false"></textarea></label>
-    <label>{t['offset']}<input name="offset" placeholder="+09:00" maxlength="6"></label>
+    <label>{t['offset']}<input name="offset" value="{h(offset)}" placeholder="+09:00" maxlength="6"></label>
     <details><summary>{t['advanced_mapping']}</summary>
     <textarea name="mapping" aria-label="{t['mapping']}" rows="2" spellcheck="false" maxlength="1024"
         placeholder="{example}"></textarea></details>
@@ -258,7 +262,8 @@ def _metrics(t, data, preview):
     slots = ('received','would_add' if preview else 'added','duplicates','filtered')
     total = data['received']
     nums = [data[k] if k!='filtered' else sum(data[k].values()) for k in slots]
-    cells = ''.join(f'<div><small>{t[k]}</small><b>{n}</b></div>' for k,n in zip(slots, nums))
+    cells = ''.join(f'<div><small>{t[k]}</small><b>{n}</b></div>' for k,n in zip(slots, nums)
+                    if n or not data.get("sheet"))
     bar = ''.join(f'<i style="width:{100*n/total:.4f}%"></i>' for n in nums[1:])
     line = f'<small class="row-counts">{t["row_counts"].format(**data)}</small>' if 'input_rows' in data else ''
     if data.get('unmatched'):
@@ -299,42 +304,46 @@ def _skipped(t,plan):
     return f'<b>{t["skipped_rows"].format(n=plan["skipped_count"])}</b><ul>{rows}</ul>'
 
 
+def _line(label,values):
+    if not values:
+        return ''
+    return f'<p><b>{h(label)}</b> · {h(", ".join(map(str,values)))}</p>'
+
+
 def _recognition(t,plan):
-    def line(label,values):
-        return f'<p><b>{h(label)}</b> · {h(", ".join(map(str,values)) or "—")}</p>'
     if plan.get('possible_contact_rows'):
-        return line(t['warn_contacts'],plan['possible_contact_rows'])
+        return _line(t['warn_contacts'],plan['possible_contact_rows'])
     sheet = plan.get('sheet')
     if not sheet:
         return ''
     def positions(numbers):
         return [n+sheet['header_row'] for n in numbers]
-    info = _skipped(t,plan)+line(t['leads'],[t[sheet['mode']]])
-    info += line(sheet['encoding'],[sheet['format'].upper(),sheet['offset'] or '—'])
-    info += line(t['column_matches'],[f'{t["lead_"+k]} ← {v}' for k,v in sheet['mapping'].items()])
-    for key in ('worksheet','hidden_rows','identity','bind_original_rows'):
-        value = sheet.get(key,plan.get(key))
-        if key=='bind_original_rows' and value:
-            value = positions(value)
-        if value:
-            info += line(t[key],value if isinstance(value,list) else [value])
-    if sheet['not_permission']:
-        info += line(t['not_permission'],sheet['not_permission'])
-    if sheet['empty_columns']:
-        info += line(t['empty_columns'],sheet['empty_columns'])
-    info += line(t['blank_rows'],[sheet['blank_rows']])
-    if sheet['missing_text_rows']:
-        info += line(t['missing_text_rows'].format(n=len(sheet['missing_text_rows'])),positions(sheet['missing_text_rows']))
-    info += line(t['dropped'],sheet['dropped'])
-    if sheet.get('boolean_columns'):
-        info += line(t['boolean_columns'],sheet['boolean_columns'])
-    info += line(t['cleaned'].format(n=plan['redacted']),positions(sheet['redacted_rows']))
-    if sheet['omitted_times']:
-        info += line(t['omitted_times'],positions(sheet['omitted_times']))
-    if sheet['missing_timezone']:
-        info += line(t['skipped_times'],positions(sheet['missing_timezone']))
+    info = _line(t['leads'],[t[sheet['mode']]])
     permission = t['batch_needed' if sheet.get('statement') else 'per_row']
-    return f'<section class="recognition">{info}<p>{permission} {t["check_contacts"]}</p></section>'
+    info += f'<p>{permission} {t["check_contacts"]}</p>'+_skipped(t,plan)
+    if sheet.get('hidden_rows'):
+        info += _line(t['hidden_rows'],[sheet['hidden_rows']])
+    if sheet['offset']:
+        info += _line(t['offset'],['UTC'+sheet['offset']])
+    info += _line(t['bind_original_rows'],positions(plan.get('bind_original_rows',[])))
+    info += _line(t['boolean_columns'],sheet.get('boolean_columns'))
+    info += _line(t['cleaned'].format(n=plan['redacted']),positions(sheet['redacted_rows']))
+    info += _line(t['omitted_times'],positions(sheet['omitted_times']))
+    info += _line(t['skipped_times'],positions(sheet['missing_timezone']))
+    missing = positions(sheet['missing_text_rows'])
+    info += _line(t['missing_text_rows'].format(n=len(missing)),missing)
+    return f'<section class="recognition">{info}</section>'
+
+
+def _columns(t,sheet):
+    fmt = sheet['format'].upper()
+    info = _line(t['format'],[fmt,sheet['worksheet']] if fmt=='XLSX' else [fmt,sheet['encoding']])
+    if sheet['blank_rows']:
+        info += _line(t['blank_rows'],[sheet['blank_rows']])
+    info += _line(t['column_matches'],[f'{t["lead_"+k]} ← {v}' for k,v in sheet['mapping'].items()])
+    for key in ('identity','not_permission','empty_columns','dropped'):
+        info += _line(t[key],sheet.get(key))
+    return f'<section class="recognition">{info}</section>'
 
 
 def _preview(t, session, csrf):
@@ -373,8 +382,8 @@ def _preview(t, session, csrf):
                 options.append(f'<option value="{h(column)}"{selected}>{h(column)}</option>')
             controls += (f'<label>{t["lead_"+field]}<select name="{name}">'
                          f'<option value="">—</option>{"".join(options)}</select></label>')
-        remap = ('<details><summary>'+t['remap']+'</summary>'+
-                 _sheet_form(t,csrf,controls,mode=sheet['mode'],can_return=session.can_return)+'</details>')
+        remap = (_columns(t,sheet)+'<details><summary>'+t['remap']+'</summary>'+
+                 _sheet_form(t,csrf,controls,mode=sheet['mode'],offset=sheet['offset'] or '',can_return=session.can_return)+'</details>')
     consent = ''
     if plan.get('sheet',{}).get('statement'):
         consent = f"""<label class="permission hold"><input type="checkbox" name="confirm_batch" value="yes" required>
@@ -392,18 +401,20 @@ def _preview(t, session, csrf):
         hold = f"""<div class="hold"><b>{warning}</b>{impact}<p>{t['hold_warning']}</p>
         <label class="permission"><input type="checkbox" name="confirm_holds" value="yes" required>
         <span>{t['confirm_holds']}</span></label></div>"""
+    conclusion = '' if plan.get('sheet') and not plan['would_add'] else (
+        '<p>'+t['will_add'].format(n=plan['would_add'])+'</p>')
     return f"""<section class="panel"><h2>{t['preview_heading']}</h2><p>{t['expires_in']}</p>
-    {_metrics(t,plan,True)}{_recognition(t,plan)}{remap}
+    {_metrics(t,plan,True)}{_recognition(t,plan)}
     <div class="preview-grid">
     <ol class="results" aria-label="{t['show_plan']}" tabindex="0">{''.join(rows)}</ol>
     <section class="confirm-panel"><h3>{t['review_changes']}</h3>
-    <p>{t['will_add'].format(n=plan['would_add'])}</p>
+    {conclusion}
     <form action="./intake-apply" method="post" id="commit">{csrf}{ticket}{consent}{hold}
     {_updates(t,plan,current['rows'])}</form>
     <div class="confirm-row"><form action="./intake-cancel" method="post">{csrf}{ticket}
     <button type="submit" class="btn">{t['cancel_intake']}</button></form>
     <button type="submit" form="commit" class="accent">{t['apply_intake']} →</button></div>
-    </section></div></section>"""
+    </section></div>{remap}</section>"""
 
 
 def _summary(t, result, queue, back):

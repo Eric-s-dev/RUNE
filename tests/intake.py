@@ -1409,6 +1409,43 @@ class Web(unittest.TestCase):
         self.request('/review',dict(ids=3,status='pending',expected='approved'))
         self.assertEqual(json.loads(self.request('/batch',dict(batch=1,format='json')))['skipped'],1)
 
+    def sheet_upload(self,data,offset='',**opts):
+        body = self.form(fmt='leads',upload=data,ui='zh',**opts)
+        return body.replace(b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n'+offset.encode()).replace(
+            b'ignored.csv',b'ignored.xlsx')
+
+    def test_offset_default(self):
+        import datetime
+        import leads
+        import sheets
+        data = sheets.write([['创建时间','小红书号'],['2026-12-01 12:35','TESTONLY']])
+        page = self.request('/intake')
+        offset = re.search(r'name="offset" value="([^"]+)"',page)[1]
+        self.assertEqual(offset.replace(':',''),datetime.datetime.now().astimezone().strftime('%z'))
+        raw = leads.Batch(data,db=self.db)
+        self.assertNotIn('published',raw.rows[0][1])
+        for value in (offset,'-04:00',''):
+            page = self.request('/intake-preview',self.sheet_upload(data,value))
+            row = self.session.pending['batch'].rows[0][1]
+            self.assertEqual(row['source_id'],raw.rows[0][1]['source_id'])
+            self.assertEqual('published' in row,bool(value))
+            self.assertIn('UTC'+value if value else '缺少 UTC 偏移',page)
+            self.assertIn('name="offset" value="'+value+'"',page)
+
+    def test_concise_preview(self):
+        import sheets
+        data = sheets.write([['创建时间','手机号'],['2026-12-01 12:35','13800000000'],['','13800000001']])
+        page = self.request('/intake-preview',self.sheet_upload(data,'+08:00'))
+        for noise in ['忽略空白行','联系方式已替换','XLSX</b> · XLSX','<small>重复</small>']:
+            self.assertNotIn(noise,page)
+        self.assertLess(page.index('缺少创建时间'),page.index('列的对应关系'))
+        self.assertLess(page.index('确认并写入'),page.index('列的对应关系'))
+        self.assertIn('2 · ad-',page)
+        result = self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],ui='zh',confirm_batch='yes'))
+        for body in (page,result):
+            self.assertIn('#3 · 缺少创建时间',body)
+            self.assertIn('跳过 1 行',body)
+
     def test_workbook_return(self):
         import sheets
         output = self.path.with_name('calls.xlsx')
