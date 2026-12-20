@@ -251,6 +251,9 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
     rows = []
     if original is not None:
         original.append(names)
+    contacts = {n:IDENTITY.get(alias(n),key(n)) for n in named
+                if n!=resolved.get('permission') and (alias(n) in IDENTITY or
+                   re.search(r'电话|手机|座机|微信|phone|mobile|wechat|weixin|휴대|전화|위챗|^tel$|^wx$',key(n)))}
     for line,cells in enumerate(core.csv_records(stream,fmt),1):
         if not any(c.strip() for c in cells):
             continue
@@ -259,7 +262,10 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
             original.append(cells)
         row = {field:cells[i] for field,i in indexes.items()}
         if secret:
-            row['_seal'] = adkey.digest(secret,'row',sorted(zip(names,cells)))
+            contact = sorted((str(contacts[n]),v) for n,v in zip(names,cells) if n in contacts)
+            other = sorted((n,v) for n,v in zip(names,cells) if n not in contacts)
+            row['_seal'] = dict(contact=adkey.digest(secret,'contact',contact),
+                                other=adkey.digest(secret,'other',other))
         if 'source_id' not in row or (not row['source_id'].strip() and identity and 'published' in row):
             require(secret,'ad_key_required')
             for name in identity:

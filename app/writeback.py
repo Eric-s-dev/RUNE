@@ -10,7 +10,9 @@ import leads
 import ledger
 import sheets
 
-COLUMNS = ['RUNE status','RUNE score','RUNE follow','RUNE assessment','RUNE reason','RUNE ID','RUNE evidence']
+WARNINGS = {'contact_changed':'联系方式与导入时不同，请核对','unverified':'旧版导入，无法比对',
+            'changed':'其他列与导入时不同'}
+COLUMNS = ['RUNE status','RUNE score','RUNE follow','RUNE assessment','RUNE reason','RUNE ID','RUNE evidence','RUNE 核对提示']
 NOTICE = ('Approval grants no permission to contact anyone. The new workbook contains contact '
           'details. Keep it private and delete it when no longer needed.')
 
@@ -31,10 +33,12 @@ def _publish(path,data):
 def _join(db,task,source,batch,original,all_rows):
     header = original[0]
     result = [header+COLUMNS]
-    skipped = {}
+    reported = {}
     initialized,_ = core.intake_schema(db)
-    known = initialized and db.execute('SELECT 1 FROM intake_log WHERE task=? AND source=? LIMIT 1',
-                                       (task,source)).fetchone()
+    kinds = {core.decode(r[0]).get('kind') for r in db.execute(
+        'SELECT summary FROM intake_log WHERE task=? AND source=?',(task,source))} if initialized else set()
+    known = 'leads' in kinds
+    ad_only = kinds=={'leads'}
     counts = Counter(row['source_id'] for _,row in batch.rows)
     scope,params = ledger.visible(db,task)
     for n,(state,row),cells in zip(batch.numbers,batch.rows,original[1:]):
@@ -65,13 +69,18 @@ def _join(db,task,source,batch,original,all_rows):
             else:
                 ident,raw,status = matches[0]
                 seal = core.decode(raw).get('_seal')
-                if not seal:
-                    reason = 'unverified'
-                elif batch.extras[n].get('_seal')!=seal:
-                    reason = 'changed'
+                if not seal and not ad_only:
+                    reason = 'wrong_source'
                 elif status!='approved' and not all_rows:
                     reason = 'not_approved'
                 else:
+                    current = batch.extras[n].get('_seal')
+                    if not isinstance(seal,dict) or not current:
+                        reason = 'unverified'
+                    elif seal['contact']!=current['contact']:
+                        reason = 'contact_changed'
+                    elif seal['other']!=current['other']:
+                        reason = 'changed'
                     item = core.get(db,task,ident)
                     if status=='approved':
                         require(item['history'] and item['history'][-1]['current']=='approved',
@@ -84,11 +93,23 @@ def _join(db,task,source,batch,original,all_rows):
                     if evidence.get('staff_note'):
                         basis.append('staff_note')
                     result.append(cells+[status,item['score'],item.get('follow',{}).get('status',''),
-                                         advice.get('category',''),advice.get('reason',''),ref,', '.join(basis)])
+                                         advice.get('category',''),advice.get('reason',''),ref,', '.join(basis),
+                                         WARNINGS.get(reason,'')])
         if reason:
-            skipped.setdefault(reason,[]).append(number)
-    report = dict(received=len(batch.rows),written=len(result)-1,rows=skipped,
-                  counts={k:len(v) for k,v in skipped.items()},notice=NOTICE)
+            reported.setdefault(reason,[]).append(number)
+    missing = []
+    if known:
+        approved = db.execute('''SELECT l.evidence FROM leads l JOIN intake_keys k
+            ON k.task=l.task AND k.lead=l.id WHERE l.task=? AND l.origin=? AND l.status='approved'
+            AND NOT EXISTS (SELECT 1 FROM intake_holds h WHERE h.task=k.task AND h.ref=k.ref)'''
+            +scope+' ORDER BY l.id',[task,'intake:'+source]+params)
+        for raw, in approved:
+            record = core.decode(raw)
+            if (ad_only or record.get('_seal')) and record['source_id'] not in counts:
+                missing.append(record['source_id'])
+    report = dict(received=len(batch.rows),written=len(result)-1,rows=reported,
+                  counts={k:len(v) for k,v in reported.items()},missing_approved=missing,missing_count=len(missing),
+                  notice=NOTICE+(' 请下载更长时间范围的表。' if missing else ''))
     return report,result
 
 

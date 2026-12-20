@@ -45,6 +45,9 @@ def checksum(key):
 def get(db, *, create=True):
     known = ledger.exists(db,'ad_key_check')
     if db.path:
+        # Pre-key stores can still join explicit IDs. A registered key is always required.
+        if not create and not known and not (Path(db.path).parent/NAME).exists():
+            return None
         secret = read(Path(db.path).parent,create=create and not known)
     else:
         if not hasattr(db,'ad_secret'):
@@ -62,7 +65,7 @@ def verify(db,secret):
 
 def bind(db,expected):
     secret = get(db,create=False)
-    core.require(checksum(secret)==expected,'missing_ad_key')
+    core.require(secret and checksum(secret)==expected,'missing_ad_key')
     if not ledger.exists(db,'ad_key_check'):
         db.execute('CREATE TABLE ad_key_check(checksum TEXT PRIMARY KEY)')
         db.execute('INSERT INTO ad_key_check VALUES(?)',(expected,))

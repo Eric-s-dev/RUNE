@@ -397,6 +397,9 @@ def _summary(t, result, queue, back):
         title = t['written'].format(n=result['written']) if result['written'] else t['no_copy']
         rows = ''.join(f'<p>{t["not_found_row" if k=="unmatched" else k]} ({len(v)}) · {", ".join(map(str,v))}</p>'
                        for k,v in result['rows'].items())
+        if result.get('missing_count'):
+            rows += (f'<p>{t["missing_approved"]} ({result["missing_count"]}) · '
+                     f'{h(", ".join(result["missing_approved"]))}</p>')
         return (f'<section class="panel"><h2>{title}</h2><p>{t["sensitive_copy"]}</p>{rows}'
                 f'<a class="btn" href="{back}">{t["again"]}</a>{queue}</section>')
     message = t['result_changes'].format(n=result['new_holds'],hide=result['hidden'],approved=result['approved_hidden'])

@@ -211,9 +211,60 @@ class Ads(unittest.TestCase):
             modified = [rows[0],rows[1],rows[1],['002','20000000000',*rows[2][2:]],['999','','','','Y']]
             report = copy(path,modified,all_rows=True)
             self.assertEqual(report['rows']['duplicate'],[2,3])
-            self.assertEqual(report['rows']['changed'],[4])
+            self.assertEqual(report['rows']['contact_changed'],[4])
             self.assertEqual(report['rows']['unmatched'],[5])
+            self.assertIn('20000000000',sheets.read(path.read_bytes())[0])
+
+    def test_daily_copy(self):
+        import sheets
+        import tempfile
+        import writeback
+        header = ['id','小红书号','电话','微信号','线索标签','备注']
+        rows = [header]+[[k,'RED','13800000000','WX','tag','note'] for k in 'abcdef']
+        self.apply(leads.Batch(sheets.write(rows),db=self.db))
+        core.review(self.db,'sales',list(range(1,7)),'approved')
+        today = [r[:] for r in rows[:5]]
+        for n,column in enumerate((4,2,3,1),1):
+            today[n][column] = 'new'+str(n)
+        today[1][5] = 'updated'
+        self.apply(leads.Batch(sheets.write(today),db=self.db))
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)/'today.xlsx'
+            report = writeback.run(self.db,'sales','ads',sheets.write(today),out)
+            self.assertEqual(report['written'],4)
+            self.assertEqual(report['counts'],dict(changed=1,contact_changed=3))
+            self.assertEqual(report['rows'],dict(changed=[2],contact_changed=[3,4,5]))
+            self.assertEqual(report['missing_approved'],['e','f'])
+            self.assertEqual(report['missing_count'],2)
+            raw = sheets.read(out.read_bytes())[0]
+            self.assertEqual(raw.count('联系方式与导入时不同，请核对'),3)
+            self.assertIn('new1,updated',raw)
+            self.assertIn('new2',raw)
+
+    def test_missing_approvals(self):
+        import tempfile
+        import writeback
+        self.apply(leads.Batch(b'id,text\na,x\nb,y\nc,z',db=self.db))
+        core.review(self.db,'sales',[1,2],'approved')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'calls.xlsx'
+            report = writeback.run(self.db,'sales','ads',b'id,text\nc,z',path)
             self.assertFalse(path.exists())
+            self.assertEqual(report['missing_approved'],['a','b'])
+            self.assertIn('更长时间范围',report['notice'])
+
+    def test_legacy_copy(self):
+        import tempfile
+        import writeback
+        import sheets
+        raw = b'id,text\na,hello'
+        self.apply(leads.Batch(raw,owned=False))
+        core.review(self.db,'sales',[1],'approved',expected='unmatched')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'calls.xlsx'
+            report = writeback.run(self.db,'sales','ads',raw,path)
+            self.assertEqual(report['written'],1)
+            self.assertIn('旧版导入，无法比对',sheets.read(path.read_bytes())[0])
 
     def test_adopt(self):
         data = b'id,text\na,hello\nb,hello'
