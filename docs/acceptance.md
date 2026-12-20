@@ -6,6 +6,7 @@
 
 <!-- example: verify -->
 ```sh
+python3 -I -S -B tests/follow.py
 python3 -I -S -B tests/workspace.py
 python3 -I -S -B tests/check.py
 python3 -I -S -B tests/offline.py
@@ -24,21 +25,22 @@ python3 -I -S -B tests/guides.py
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
-| [workspace.py](../tests/workspace.py) | 32 | OK |
+| [follow.py](../tests/follow.py) | 10 | OK |
+| [workspace.py](../tests/workspace.py) | 33 | OK |
 | [check.py](../tests/check.py) | 71 | OK |
 | [offline.py](../tests/offline.py) | 27 | OK |
 | [contracts.py](../tests/contracts.py) | 35 | OK |
 | [browser.py](../tests/browser.py) | 39 | OK |
 | [sources.py](../tests/sources.py) | 20 | OK |
-| [exports.py](../tests/exports.py) | 26 | OK |
-| [intake.py](../tests/intake.py) | 66 | OK |
+| [exports.py](../tests/exports.py) | 28 | OK |
+| [intake.py](../tests/intake.py) | 67 | OK |
 | [support.py](../tests/support.py) | 33 | OK |
-| [lifecycle.py](../tests/lifecycle.py) | 18 | OK |
+| [lifecycle.py](../tests/lifecycle.py) | 19 | OK |
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [ted.py](../tests/ted.py) | 11 | OK |
 | [connectors.py](../tests/connectors.py) | 15 | OK |
 | [guides.py](../tests/guides.py) | 34 | OK |
-| **Total** | **435** | **OK** |
+| **Total** | **450** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
