@@ -211,7 +211,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info inbox
 
 `feed-file` 支持本地 RSS 2.0 的 title、description、pubDate 以及 Atom 1.0 的 title、summary、published。Atom 的 updated 不作发布时间。只读取文本字段，不展开链接或附件。每份 XML 最多 512 KiB、100 条、32 层、5000 个元素，每个元素最多 40 个属性。拒绝 DTD 和实体声明。条目需有 guid、id 或可用链接，作为标识的值最多 159 字符。给不同订阅源使用不同且稳定的名字，换名会改变去重键。`feed` 在线命令在本版固定拒绝。
 
-CLI 新建内置任务也可以追加词，例如 `profile lane logistics --topic 冷链 --sample 冷链询价`。内置组合规则保存在 `patterns`，不占词数。按词筛选时，单独的 AI 产品名不够，还要有品牌、引用或曝光等语境。物流会组合地名、寄送动作和装载单位。新规则尝试识别提问和广告转述，自家广告扣分需要更明确的招揽证据。口语可能漏判，请同时查看待确认。旧任务保留原规则，先备份并预览 `rescore` 再决定是否应用。
+CLI 新建内置任务也可以追加词，例如 `profile lane logistics --topic coldchain --sample coldchain`。内置组合规则保存在 `patterns`，不占词数。按词筛选时，单独的 AI 产品名不够，还要有品牌、引用或曝光等语境。物流会组合地名、寄送动作和装载单位。新规则尝试识别提问和广告转述，自家广告扣分需要更明确的招揽证据。口语可能漏判，请同时查看待确认。旧任务保留原规则，先备份并预览 `rescore` 再决定是否应用。
 
 <a name="scoring"></a>
 ## 4. 理解评分与去重
