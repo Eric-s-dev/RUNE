@@ -33,7 +33,7 @@ class Ads(unittest.TestCase):
         self.assertGreater(plan['rows'][0]['score'],plan['rows'][1]['score'])
         self.assertGreater(plan['rows'][1]['score'],plan['rows'][2]['score'])
         self.assertEqual(core.get(self.db,'sales',2)['evidence']['text'],'')
-        options = dict(edits={'topics':(['newword'],[])})
+        options = dict(edits={'topics':(['newword'],['geo'])})
         p = rescore.run(self.db,'sales',PROFILES,**options)
         rescore.run(self.db,'sales',PROFILES,p['plan_id'],**options)
         self.assertEqual(core.get(self.db,'sales',5)['status'],'pending')

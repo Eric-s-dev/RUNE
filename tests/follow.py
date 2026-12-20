@@ -245,7 +245,7 @@ class Commands(unittest.TestCase):
     def sheet(self,start,end):
         data = 'lead_id,text,permission\n'+''.join(
             f'A00{i},GEO quote,allowed\n' for i in range(start,end))
-        args = ('intake','t','-','--source','ad','--basis','synthetic','--lead-sheet')
+        args = ('intake','t','-','--source','ad','--basis','synthetic','--lead-sheet','--keywords')
         plan = self.call(*args,data=data)
         self.call(*args,'--apply',plan['plan_id'],data=data)
 
