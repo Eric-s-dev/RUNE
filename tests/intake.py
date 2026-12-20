@@ -1434,6 +1434,55 @@ class Web(unittest.TestCase):
         return body.replace(b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n'+offset.encode()).replace(
             b'ignored.csv',b'ignored.xlsx')
 
+    def test_uncertain_calls(self):
+        from html import unescape
+        import sheets
+        def form(page,action):
+            body = page.split('action="./'+action+'"',1)[1].split('</form>',1)[0]
+            return {k:unescape(v) for k,v in re.findall('type="hidden" name="([^"]+)" value="([^"]*)"',body)}
+        def send(action,value,**opts):
+            raw = sheets.write([['id','phone','备注'],['A','13844440001',value]])
+            return self.request('/intake-'+action,self.sheet_upload(raw,**opts))
+        def apply():
+            return self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],ui='zh',
+                                                      confirm_batch='yes',confirm_updates='yes'))
+        send('preview','ok')
+        apply()
+        self.request('/review',dict(ids='1',status='approved',expected='pending'))
+        out = self.path.with_name('refusals.xlsx')
+        note = '고객이 수신거부 요청'
+        page = send('writeback',note,output=str(out))
+        self.assertFalse(out.exists())
+        for value in ('没有写电话','第 2 行','possible_refusal=yes'):
+            self.assertIn(value,page)
+        self.assertIn('1 条可能是拒绝',self.request('/intake?panel=writeback&ui=zh'))
+        self.request('/note-decision',dict(form(self.request('/?id=1'),'note-decision'),decision='allow'))
+        send('writeback',note,output=str(out))
+        self.assertTrue(out.exists())
+        out.unlink()
+        note = 'customer opted out of contact'
+        send('writeback',note,output=str(out))
+        self.assertFalse(out.exists())
+        for page in (send('preview',note),apply()):
+            self.assertIn('1 条可能是拒绝',page)
+        self.request('/review',dict(ids='1',status='pending',expected='approved'))
+        for action in ('review-page','review'):
+            fields = form(self.request('/?ui=zh'),action)
+            if action=='review':
+                fields.update(ids='1',expected='pending')
+            page = self.request('/'+action,dict(fields,status='approved',ui='zh'))
+            self.assertIn('1 条可能是拒绝',page)
+            page = self.request('/review-confirm',form(page,'review-confirm'))
+            self.assertTrue(core.get(self.db,'sales',1)['possible_refusal'])
+            self.request('/review-undo',form(page,'review-undo'))
+        detail = self.request('/?id=1')
+        page = self.request('/review-next',dict(form(detail,'review-next'),status='approved'))
+        self.assertNotIn('possible_refusal',core.get(self.db,'sales',1))
+        send('writeback',note,output=str(out))
+        self.assertTrue(out.exists())
+        self.request('/review-undo',form(page,'review-undo'))
+        self.assertTrue(core.get(self.db,'sales',1)['possible_refusal'])
+
     def test_page_review(self):
         from html import unescape
         def form(page,action):

@@ -14,6 +14,9 @@ from views import MARK, h, hidden, href, page, customer
 
 TEXT = {
     **ad_labels.TEXT,
+    'possible_only': ('只看这批可能拒绝的行','Show only possible refusals in this upload','이번 표의 거부 의심 행만 보기'),
+    'possible_list': ('查看待确认列表','Review flagged leads','확인할 리드 보기'),
+    'possible_before': ('当前任务中有 {n} 条可能是拒绝，确认前不写电话。生成时还会检查上传的原表。','This task has {n} possible refusals. Their numbers stay out until confirmed. The uploaded sheet will also be checked.','이 작업의 거부 의심 {n}건은 확인 전까지 전화번호를 뺍니다. 올린 원본도 다시 확인합니다.'),
     'column_matches': ('列的对应关系','Column matches','열 연결'),
     'lead_source_id': ('编号','Lead ID','번호'),
     'lead_campaign': ('广告计划','Campaign','광고 캠페인'),
@@ -205,7 +208,7 @@ def _output_path(task):
 
 
 def _output(t,task):
-    return f"""<p>{t['sensitive_copy']}</p><label>{t['output_required']}
+    return f"""{t.get('_before_copy','')}<p>{t['sensitive_copy']}</p><label>{t['output_required']}
         <input name="output" value="{h(_output_path(task))}" spellcheck="false"></label>
         <label>{t['status']}<select name="allrows"><option value="no">{t['approved']}</option>
         <option value="waiting">{t['waiting_only']}</option><option value="yes">{t['allrows']}</option></select></label>
@@ -392,6 +395,26 @@ def _columns(t,sheet):
     return f'<section class="recognition">{info}</section>'
 
 
+def _warning(t,ui,session,positions=(),*,copy=False,before=False):
+    n = len(positions)
+    if not (n or before):
+        return ''
+    if before:
+        n = sum(core.search(session.db,session.task,status=status,possible_refusal='yes',limit=1)['total']
+                for status in ('','unmatched'))
+    key = 'possible_before' if before else 'possible_skipped' if copy else 'possible_total'
+    message = t[key].format(n=n)
+    links = ''
+    if n:
+        links = f'<a class="btn" href="{href({},ui=ui,possible_refusal="yes")}">{t["possible_list"]} →</a>'
+        if core.search(session.db,session.task,status='unmatched',possible_refusal='yes',limit=1)['total']:
+            links += f'<a class="btn" href="{href({},ui=ui,status="unmatched",possible_refusal="yes")}">{t["unmatched"]} →</a>'
+    if not n:
+        return f'<p>{message}</p>'
+    rows = f'<p class="warning-rows" tabindex="0">{_positions(t,positions)[0]}</p>' if positions else ''
+    return f'<div class="hold" role="alert"><strong>{message}</strong>{rows}{links}</div>'
+
+
 def _preview(t, session, csrf, ui):
     current = session.pending
     plan = current['plan']
@@ -439,7 +462,8 @@ def _preview(t, session, csrf, ui):
             extra += f'<a href="#sheet-{pos}">#{pos}</a> '
         if row.get('legacy_ids'):
             text += ' · '+t['legacy_ids']+' '+', '.join(map(str,row['legacy_ids']))
-        rows.append(f'<li data-outcome="{row["outcome"]}" data-reason="{key}">'
+        marker = ' data-possible' if row.get('possible_refusal') else ''
+        rows.append(f'<li data-outcome="{row["outcome"]}" data-reason="{key}"{marker}>'
                     f'<b id="sheet-{row.get("sheet_row",row["row"])}">{row.get("sheet_row",row["row"])} · {h(row["ref"])}{_ticket_label(t,row)}</b><span dir="auto">{h(row["excerpt"]) or "—"}{extra}</span>'
                     f'<em>{h(text)}</em></li>')
     if plan.get('sheet') and len(rows)>100:
@@ -483,9 +507,13 @@ def _preview(t, session, csrf, ui):
         <span>{t['confirm_holds']}</span></label></div>"""
     if plan.get('note_excluded'):
         hold += '<div class="hold"><b>'+t['note_impact'].format(**plan)+'</b></div>'
+    warning = ''
+    if plan.get('possible_refusals'):
+        warning = (f'<div class="hold"><b>{t["possible_total"].format(n=plan["possible_refusals"])}</b>'
+                   f'<label><input type="checkbox" id="only-possible"> {t["possible_only"]}</label></div>')
     conclusion = '' if plan.get('sheet') and (not plan['would_add'] or plan.get('note_excluded')) else (
         '<p>'+t['will_add'].format(n=plan['would_add'])+'</p>')
-    return f"""<section class="panel"><h2>{t['preview_heading']}</h2><p>{t['expires_in']}</p>
+    return f"""<section class="panel"><h2>{t['preview_heading']}</h2>{warning}<p>{t['expires_in']}</p>
     {_metrics(t,plan,True)}{_recognition(t,plan)}
     <div class="preview-grid">
     <ol class="results" aria-label="{t['show_plan']}" tabindex="0">{''.join(rows)}</ol>
@@ -499,11 +527,14 @@ def _preview(t, session, csrf, ui):
     </section></div>{remap}</section>"""
 
 
-def _summary(t, result, queue, back):
+def _summary(t, result, queue, back, session, ui):
+    copy = 'written' in result
+    positions = result['rows'].get('possible_refusal',[]) if copy else result.get('possible_refusal_rows',[])
+    warning = _warning(t,ui,session,positions,copy=copy)
     if 'written' in result:
         title = t['written'].format(n=result['written']) if result['written'] else t['no_copy']
         rows = ''.join(f'<p>{t["not_found_row" if k=="unmatched" else k]} ({len(v)}) · {_positions(t,v)[0]}</p>'
-                       for k,v in result['rows'].items())
+                       for k,v in result['rows'].items() if k!='possible_refusal')
         if result.get('output'):
             rows = f'<pre>{h(result["output"])}</pre>'+rows
         if result['rows'].get('unmatched'):
@@ -511,7 +542,7 @@ def _summary(t, result, queue, back):
         if result.get('missing_count'):
             rows += (f'<p>{t["missing_approved"]} ({result["missing_count"]}) · '
                      f'{h(", ".join(result["missing_approved"]))}</p>')
-        return (f'<section class="panel"><h2>{title}</h2><p>{t["sensitive_copy"]}</p>{rows}'
+        return (f'<section class="panel">{warning}<h2>{title}</h2><p>{t["sensitive_copy"]}</p>{rows}'
                 f'<div class="confirm-row"><a class="btn" href="{back}">{t["again"]}</a>{queue}</div></section>')
     message = t['result_changes'].format(n=result['new_holds'],hide=result['hidden'],approved=result['approved_hidden'])
     for key,label in [('updated','updated_total'),('skipped_updates','skipped_updates')]:
@@ -523,7 +554,7 @@ def _summary(t, result, queue, back):
         message += ' · '+t['result_updates'].format(**result)
     return f"""<section class="panel" data-added="{result['added']}" data-hidden="{result['hidden']}"
     data-replaced="{result.get('replaced',0)}">
-    <h2>{t['done_intake']}</h2><p>{message}</p>{_metrics(t,result,False)}{_skipped(t,result)}
+    <h2>{t['done_intake']}</h2>{warning}<p>{message}</p>{_metrics(t,result,False)}{_skipped(t,result)}
     <div class="confirm-row"><a class="btn" href="{back}">{t['again']}</a>{queue}</div></section>"""
 
 
@@ -636,13 +667,15 @@ def _render(session, ui, token, result, error, cancelled, copy):
     step = 3 if result else 2 if session.pending else 1
     steps = ''.join(f'<li aria-current="{"step" if idx==step else "false"}"><b>0{idx}</b>'
                     f'<span>{t["step"+str(idx)]}</span></li>' for idx in (1,2,3))
+    if copy or (session.can_return and session.kind=='form' and not result):
+        t['_before_copy'] = _warning(t,ui,session,before=True)
     if error:
         content = _error(t,error,back,csrf,session.task if session.can_return else None,copy)
     elif copy:
         steps = ''
         content = _sheet_form(t,csrf,task=session.task,copy=True)
     elif result:
-        content = _summary(t,result,queue,back)
+        content = _summary(t,result,queue,back,session,ui)
     elif session.pending:
         content = _preview(t,session,csrf,ui)
     else:

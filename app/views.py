@@ -672,9 +672,12 @@ def page_confirmation(ui,csrf,rows,status,args,token):
         return (f'<li>#{row["id"]} · <bdi>{h(row.get("source_id",""))}</bdi> · {t[row["status"]]}'
                 f'<div dir="auto">{prefix}<bdi>{snippet}</bdi></div></li>')
     lines = ''.join(line(row) for row in rows)
+    pending = sum(bool(row.get('possible_refusal')) for row in rows)
+    warning = (f'<p class="hold">{t["possible_total"].format(n=pending)} · {t["possible_batch"]}</p>'
+               if pending and status=='approved' else '')
     controls = (f'<nav class="decide"><a class="btn" href="{href(args,ui=ui)}">{t["back"]}</a>'
                 f'<button>{title}</button></nav>')
-    return page(ui,title,f"""<main class="receipt"><h1>{title}</h1>
+    return page(ui,title,f"""<main class="receipt"><h1>{title}</h1>{warning}
         <form method="post" action="./review-confirm">{hidden('csrf',csrf)}{hidden('ui',ui)}
         {hidden('plan',token)}{controls}<ol>{lines}</ol><p>{t['notice']}</p>{controls}</form></main>""")
 
@@ -781,7 +784,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
             version = calls.note_version(db,task,item['id'])
             content = f"""<form method="post" action="./note-decision" class="hold">{csrf}
                 {hidden("ids",item["id"])}{hidden("version",version)}
-                <b>{t["possible_refusal"]}</b>
+                <b>{t["possible_refusal"]}</b><p>{t["possible_detail"]}</p>
                 <button name="decision" value="stop">{t["note_stop"]}</button>
                 <button name="decision" value="allow">{t["note_allow"]}</button></form>"""+content
         if writable and 'follow' in item:

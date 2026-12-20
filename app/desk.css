@@ -391,3 +391,7 @@ dd input[readonly]{width:100%;font-family:monospace}
 .results li[data-reason=staff_refusal] em,.caution{color:#ffce89;font-weight:700}
 .metrics:has(>div:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr));overflow-wrap:anywhere}
 @media(max-width:600px){.metrics:has(>div:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.intake .panel:has(#only-possible:checked) .results li:not([data-possible]):not(:has([data-possible])){display:none}
+.intake .hold{overflow-wrap:anywhere}
+.intake .hold .warning-rows{max-height:9em;overflow:auto}

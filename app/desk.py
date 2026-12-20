@@ -156,13 +156,13 @@ class Page(BaseHTTPRequestHandler):
             with core.read_snapshot(db):
                 rows = queue_review.targets(db,task,args,data['version'],data['status'])
             token = secrets.token_hex(20)
-            s.review_plan = token,args,data['version'],data['status']
+            s.review_plan = token,args,data['version'],data['status'],()
             return self.reply(200,views.page_confirmation(ui,s.token,rows,data['status'],args,token))
         if action=='review-confirm':
             core.require(not ids and set(data)=={'plan'} and s.review_plan and
                          data['plan']==s.review_plan[0],'stale_page')
-            _,args,version,status = s.review_plan
-            s.undo = queue_review.change(db,task,args,version,status)
+            _,args,version,status,selection = s.review_plan
+            s.undo = queue_review.change(db,task,args,version,status,*selection)
         elif action=='review-undo':
             core.require(not ids and set(data)=={'undo'} and s.undo and
                          data['undo']==s.undo['token'],'stale_page')
@@ -173,8 +173,18 @@ class Page(BaseHTTPRequestHandler):
             core.require(set(data)-{'note'}=={'queue','version','status','expected'})
             core.require(all(re.fullmatch('[1-9][0-9]{0,18}',v) for v in ids))
             args = views.queue_args(data['queue'])
-            s.undo = queue_review.change(db,task,args,data['version'],data['status'],list(map(int,ids)),
-                                         data['expected'],data.get('note',''),advance=action=='review-next')
+            selected = list(map(int,ids))
+            status,version = data['status'],data['version']
+            selection = selected,data['expected'],data.get('note','')
+            if action=='review' and status=='approved':
+                with core.read_snapshot(db):
+                    rows = queue_review.targets(db,task,args,version,status,selected,data['expected'])
+                if any(r.get('possible_refusal') for r in rows):
+                    core.clean(selection[2],300,True)
+                    token = secrets.token_hex(20)
+                    s.review_plan = token,args,version,status,selection
+                    return self.reply(200,views.page_confirmation(ui,s.token,rows,status,args,token))
+            s.undo = queue_review.change(db,task,args,version,status,*selection,advance=action=='review-next')
         s.review_plan = None
         q = dict(args,ui=ui)
         with core.read_snapshot(db):

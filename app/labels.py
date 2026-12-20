@@ -5,6 +5,9 @@ LANGUAGES = {'zh': '简体中文', 'en': 'English', 'ko': '한국어'}
 
 # Chinese, English and Korean, in the order above.
 TEXT = {
+    'possible_total': ('{n} 条可能是拒绝','{n} possible refusals','거부 의심 {n}건'),
+    'possible_batch': ('批量通过不会确认这些提醒。请逐条看原表，确认前不会写电话。','Bulk approval leaves these warnings open. Check each original row before including its phone number.','일괄 승인해도 경고는 남습니다. 원본을 한 건씩 확인할 때까지 전화번호를 뺍니다.'),
+    'possible_detail': ('请以最新原表为准，库中内容可能更早。详情页点通过也表示确认并未拒绝。','Check the latest source sheet. Saved text may be older. Approving here also confirms no refusal.','저장된 내용이 이전 버전일 수 있으니 최신 원본을 확인하세요. 여기서 승인하면 거부가 아닌 것으로 확정합니다.'),
     'possible_refusal': ('留言或备注可能是拒绝，先看原文','Possible refusal in the message or notes. Check the original first.','문의 또는 메모에 연락 거부 가능성 · 먼저 원문을 확인하세요'),
     'note_stop': ('确认拒绝并排除','Confirm refusal and exclude','거부 확인 후 제외'),
     'note_allow': ('确认并未拒绝','Confirm no refusal','거부 아님 확인'),

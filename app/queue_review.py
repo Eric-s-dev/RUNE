@@ -60,8 +60,15 @@ def change(db,task,args,version,status,ids=None,expected=None,note='',advance=Fa
             after = core.search(db,task,desk_search=True,**next_page)['items']
             if after:
                 next_id = after[0]['id']
+        confirmed = []
+        if advance and status=='approved' and rows[0].get('possible_refusal'):
+            require(db.via!='mcp','local_operator_required')
+            confirmed = [r[0] for r in db.execute(
+                "SELECT field FROM ad_notes WHERE lead=? AND decision='possible'",ids)]
+            db.execute("UPDATE ad_notes SET decision='allow' WHERE lead=? AND decision='possible'",ids)
+            ledger.log(db,task,'note_allow',lead=ids[0])
         core.review_changes(db,task,changes,note)
-        return dict(args=args,changes=changes,revision=_revision(db,task,ids),
+        return dict(args=args,changes=changes,confirmed=confirmed,revision=_revision(db,task,ids),
                     token=secrets.token_hex(20),next_id=next_id)
 
 
@@ -73,3 +80,8 @@ def restore(db,task,undo):
         changes = [(i,new,old) for i,old,new in undo['changes']]
         require(undo['revision']==_revision(db,task,[i for i,_,_ in changes]),'stale_page')
         core.review_changes(db,task,changes)
+        if undo['confirmed']:
+            ident = changes[0][0]
+            db.executemany("UPDATE ad_notes SET decision='possible' WHERE lead=? AND field=?",
+                           [(ident,field) for field in undo['confirmed']])
+            ledger.log(db,task,'note_undo',lead=ident)
