@@ -6,7 +6,7 @@
 ## 0.2.0-dev.20261225 · 未发布
 
 - 每天可重导最多 5000 行的广告表。先看留言、备注和联系方式有哪些变化，再决定是否更新。原来的审核和跟进都保留。生成电话表时会再查拒绝记录，同一客户在别的广告账号拒绝过也会跳过。
-- 客户留言、备注和标签都会检查。用 `list sales --possible-refusal` 筛出可能拒绝的线索，联系前在工作台详情核对原文。只有人能确认或纠正，原话不变就保留判断。
+- 客户留言、备注和标签都会检查。用 `list sales --possible-refusal` 筛出可能拒绝的线索，联系前在工作台详情核对原文。只有人能确认或纠正，原话不变就保留判断。未确认的疑似拒绝默认不写电话。详情页通过会确认并未拒绝，批量通过不会。
 - 整页确认从标题开始，列表上下都能操作。来源汇总用“查看”提交。补充跨境目的地，区分客户询价和提问式推销。
 - 每组可另加 100 个自定义词。提问和转述广告更少被当作推销。整页确认显示留言摘要。来源汇总可选日期，按已审数量计算通过率。
 - 补充物流、AI 搜索和本地服务的常见说法。可预览整页审核、撤销上次操作或在详情里连续审核。按账号和计划比较当前结果，样本少时有提示。本人可预览并删除任务，丢失拒绝和撤回限制需另行确认。
@@ -75,7 +75,7 @@
 ## 0.2.0-dev.20261225 · Unreleased
 
 - Reimport up to 5000 ad leads daily. Review message, note and contact changes before updating. Reviews and follow-up remain. Call sheets recheck refusals across linked advertising accounts.
-- Messages, notes and tags are checked. Use `list sales --possible-refusal` and verify flagged wording in the desk before contact. Only a person can confirm or correct it. The decision holds for the same wording.
+- Messages, notes and tags are checked. Use `list sales --possible-refusal` and verify flagged wording in the desk before contact. Only a person can confirm or correct it. The decision holds for the same wording. Unconfirmed possible refusals are omitted from call sheets by default. Approval in details confirms no refusal. Bulk approval leaves warnings open.
 - Page confirmation opens at the heading with controls at both ends. Choose View for the source summary. More destinations are recognized and sales pitches phrased as questions are distinguished from buyer inquiries.
 - Add up to 100 custom terms per group. Questions and quoted ads are less likely to count as pitches. Page confirmations show excerpts. Pick dates in the summary and compare approval among reviewed leads.
 - Recognize more shipping, AI discovery and local service phrases. Preview page reviews, undo the last review or advance from details. Compare current outcomes by account and campaign with small sample warnings. Operators can preview task removal and must separately accept loss of refusal and withdrawal holds.
@@ -144,7 +144,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 ## 0.2.0-dev.20261225 · 미배포
 
 - 매일 광고 표를 최대 5000행까지 다시 가져옵니다. 메시지, 메모, 연락처 변경을 확인한 뒤 업데이트하세요. 검토와 후속 기록은 유지됩니다. 전화 목록을 만들 때 다른 광고 계정의 동일 고객 거부도 확인합니다.
-- 문의·메모·태그를 확인합니다. `list sales --possible-refusal`로 거부 의심 건을 찾아 연락 전 작업대 상세에서 원문을 확인하세요. 사람만 판단을 확정하거나 수정할 수 있고 같은 문구에는 결정이 유지됩니다.
+- 문의·메모·태그를 확인합니다. `list sales --possible-refusal`로 거부 의심 건을 찾아 연락 전 작업대 상세에서 원문을 확인하세요. 사람만 판단을 확정하거나 수정할 수 있고 같은 문구에는 결정이 유지됩니다. 미확인 거부 의심 건은 기본적으로 전화 목록에서 빠집니다. 상세 승인은 거부 아님을 확정하지만 일괄 승인은 경고를 유지합니다.
 - 페이지 확인 화면이 제목부터 열리고 목록 위아래에서 확인할 수 있습니다. 출처 요약은 조회를 누르세요. 해외 목적지를 추가하고 질문형 영업 문구와 고객 문의를 구분합니다.
 - 그룹별로 표현 100개를 추가할 수 있습니다. 질문이나 광고 인용을 홍보와 구분하고 페이지 확인 시 문의 요약을 표시합니다. 집계 날짜를 고를 수 있고 검토 건수로 승인율을 계산합니다.
 - 물류, AI 검색 및 지역 서비스 표현을 추가했습니다. 페이지 검토를 미리 보고 마지막 검토를 취소하거나 상세에서 다음 건으로 이동하세요. 계정과 캠페인별 결과를 비교하고 표본 부족 안내를 확인하세요. 작업 삭제 시 운영자가 범위를 미리 보고 거절 및 철회 차단 해제를 별도로 확인합니다.

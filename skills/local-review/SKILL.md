@@ -18,9 +18,9 @@ Only the operator drops an XLSX or CSV into the desk, previews `adopt-ads` for a
 广告表每次最多 5000 行。累计表按来源和编号更新，先核对差异。工作台默认勾选更新，CLI 确认时加 `--confirm-updates`。同一客户跨广告账号关联，拒绝联系会拦住关联电话。只有人能纠正客服备注造成的排除。
 Import up to 5000 ad rows. Check changes by source and ID. Updates are checked by default in the desk. Add `--confirm-updates` when applying in the CLI. Refusals block linked customers across ad accounts. Only a person may reverse rejection based on staff notes.
 광고 표는 최대 5000행입니다. 출처와 번호별 변경을 확인하세요. 작업대에서는 업데이트가 기본 선택되며 CLI 적용 시 `--confirm-updates`를 추가합니다. 연락 거부는 다른 광고 계정의 동일 고객에게도 적용됩니다. 상담원 메모로 반려된 건은 사람만 되돌릴 수 있습니다.
-客户留言、备注和标签都会检查。用 `list sales --possible-refusal` 筛出可能拒绝的线索，联系前在工作台详情核对原文。只有人能确认或纠正，原话不变就保留判断。
-Messages, notes and tags are checked. Use `list sales --possible-refusal` and verify flagged wording in the desk before contact. Only a person can confirm or correct it. The decision holds for the same wording.
-문의·메모·태그를 확인합니다. `list sales --possible-refusal`로 거부 의심 건을 찾아 연락 전 작업대 상세에서 원문을 확인하세요. 사람만 판단을 확정하거나 수정할 수 있고 같은 문구에는 결정이 유지됩니다.
+客户留言、备注和标签都会检查。用 `list sales --possible-refusal` 筛出可能拒绝的线索，联系前在工作台详情核对原文。只有人能确认或纠正，原话不变就保留判断。未确认的疑似拒绝默认不写电话。详情页通过会确认并未拒绝，批量通过不会。
+Messages, notes and tags are checked. Use `list sales --possible-refusal` and verify flagged wording in the desk before contact. Only a person can confirm or correct it. The decision holds for the same wording. Unconfirmed possible refusals are omitted from call sheets by default. Approval in details confirms no refusal. Bulk approval leaves warnings open.
+문의·메모·태그를 확인합니다. `list sales --possible-refusal`로 거부 의심 건을 찾아 연락 전 작업대 상세에서 원문을 확인하세요. 사람만 판단을 확정하거나 수정할 수 있고 같은 문구에는 결정이 유지됩니다. 미확인 거부 의심 건은 기본적으로 전화 목록에서 빠집니다. 상세 승인은 거부 아님을 확정하지만 일괄 승인은 경고를 유지합니다.
 Read `related` IDs in existing list and item results. Flag `before_update` advice. Never reverse a staff refusal. Waiting-only copies skip customers followed up on another lead.
 
 1. Start with `list_tasks` in the plugin workspace. Agree on a fresh task name and business. For built-ins `geo` or `logistics`, call `create_task` only after confirmation. For another industry or a copy, follow the steps below. Keep unmatched items. An empty task grants no permission. Confirm the chosen task with `task_info`. Use `sources` for scope. Platform and capability examples only replay synthetic fixtures. Separate unverified capabilities, simulations and real connections. Catalog sizes cannot establish customer counts.

@@ -26,7 +26,7 @@ python3 -I -S -B tests/guides.py
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
-| [ads.py](../tests/ads.py) | 38 | OK |
+| [ads.py](../tests/ads.py) | 39 | OK |
 | [follow.py](../tests/follow.py) | 14 | OK |
 | [workspace.py](../tests/workspace.py) | 35 | OK |
 | [check.py](../tests/check.py) | 80 | OK |
@@ -35,14 +35,14 @@ python3 -I -S -B tests/guides.py
 | [browser.py](../tests/browser.py) | 39 | OK |
 | [sources.py](../tests/sources.py) | 20 | OK |
 | [exports.py](../tests/exports.py) | 29 | OK |
-| [intake.py](../tests/intake.py) | 79 | OK |
+| [intake.py](../tests/intake.py) | 80 | OK |
 | [support.py](../tests/support.py) | 34 | OK |
 | [lifecycle.py](../tests/lifecycle.py) | 21 | OK |
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [ted.py](../tests/ted.py) | 11 | OK |
 | [connectors.py](../tests/connectors.py) | 15 | OK |
 | [guides.py](../tests/guides.py) | 34 | OK |
-| **Total** | **519** | **OK** |
+| **Total** | **521** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
