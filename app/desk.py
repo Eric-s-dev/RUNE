@@ -19,6 +19,7 @@ import intake_desk
 import intake_views
 import industry_desk
 import lifecycle
+import queue_review
 import views
 
 from labels import LANGUAGES
@@ -124,7 +125,7 @@ class Page(BaseHTTPRequestHandler):
                     return self.reply(200,industry_desk.render(s.task,ui,s.token))
                 return self.reply(200, intake_views.render(s.intake,ui,s.token,copy=copy))
             body, result = render(s.db,s.task,q,s.token,s.basis,s.writable,s.demo,s.allow_stop,s.allow_export,
-                                  allow_delete=s.allow_delete,page_export=u.path == s.prefix+'/export',
+                                  undo=s.undo,allow_delete=s.allow_delete,page_export=u.path == s.prefix+'/export',
                                   guided=s.guided,intake_enabled=s.intake.kind if s.intake else None,
                                   intake_demo=s.intake is not None and s.intake.synthetic)
             if u.path == s.prefix+'/export':
@@ -144,6 +145,55 @@ class Page(BaseHTTPRequestHandler):
             if str(exc)=='database_recovery_required':
                 return self.reply(503,core.HINTS[str(exc)])
             self.reply(400,receipt(ui,error='invalid'))
+
+    def review_page(self,ui,ids,data):
+        s = self.server
+        db,task = s.db,s.task
+        action = self.path[len(s.prefix)+1:]
+        if action=='review-page':
+            core.require(not ids and set(data)=={'queue','version','status'})
+            args = views.queue_args(data['queue'])
+            with core.read_snapshot(db):
+                rows = queue_review.targets(db,task,args,data['version'],data['status'])
+            token = secrets.token_hex(20)
+            s.review_plan = token,args,data['version'],data['status']
+            return self.reply(200,views.page_confirmation(ui,s.token,rows,data['status'],args,token))
+        if action=='review-confirm':
+            core.require(not ids and set(data)=={'plan'} and s.review_plan and
+                         data['plan']==s.review_plan[0],'stale_page')
+            _,args,version,status = s.review_plan
+            s.undo = queue_review.change(db,task,args,version,status)
+        elif action=='review-undo':
+            core.require(not ids and set(data)=={'undo'} and s.undo and
+                         data['undo']==s.undo['token'],'stale_page')
+            args = s.undo['args']
+            queue_review.restore(db,task,s.undo)
+            s.undo = None
+        else:
+            core.require(set(data)-{'note'}=={'queue','version','status','expected'})
+            core.require(all(re.fullmatch('[1-9][0-9]{0,18}',v) for v in ids))
+            args = views.queue_args(data['queue'])
+            s.undo = queue_review.change(db,task,args,data['version'],data['status'],list(map(int,ids)),
+                                         data['expected'],data.get('note',''),advance=action=='review-next')
+        s.review_plan = None
+        q = dict(args,ui=ui)
+        with core.read_snapshot(db):
+            page = core.search(db,task,desk_search=True,**args)
+            if not page['items'] and args['offset']:
+                q['offset'] = max(0,args['offset']-args['limit'])
+            if s.undo and s.undo['next_id']:
+                target = s.undo['next_id']
+                if not any(r['id']==target for r in page['items']):
+                    following = dict(args,offset=args['offset']+args['limit'])
+                    page = core.search(db,task,desk_search=True,**following)
+                    if any(r['id']==target for r in page['items']):
+                        q.update(following)
+                if any(r['id']==target for r in page['items']):
+                    q['id'] = target
+            body,_ = render(db,task,q,s.token,s.basis,s.writable,s.demo,s.allow_stop,s.allow_export,
+                            undo=s.undo,allow_delete=s.allow_delete,intake_enabled=s.intake.kind if s.intake else None,
+                            intake_demo=s.intake is not None and s.intake.synthetic)
+        return self.reply(200,body)
 
     def do_POST(self):
         s = self.server
@@ -209,6 +259,10 @@ class Page(BaseHTTPRequestHandler):
                 s.setup_profile = None
                 s.task,s.db = s.intake.task,s.intake.db
                 return self.reply(200,intake_views.render(s.intake,ui,s.token))
+            if s.writable and s.guided is None and (
+                    self.path in {s.prefix+'/review-'+key for key in ('page','confirm','undo','next')}
+                    or (self.path==s.prefix+'/review' and 'version' in data)):
+                return self.review_page(ui,ids,data)
             if self.path == s.prefix+'/delete-task' and s.allow_delete:
                 core.require(not ids)
                 if not data:
@@ -304,7 +358,7 @@ class Page(BaseHTTPRequestHandler):
         except (KeyError,ValueError,sqlite3.Error) as exc:
             if str(exc) in ('task_changed_reconnect','database_changed_reconnect'):
                 return self.reply(409,receipt(ui,error='reconnect'))
-            if authenticated and str(exc) in ('close_readers','deleted_close_readers_checkpoint_required'):
+            if authenticated and str(exc) in ('stale_page','close_readers','deleted_close_readers_checkpoint_required'):
                 return self.reply(409,receipt(ui,error=str(exc)))
             if authenticated and action and s.intake is not None:
                 code = str(exc) if isinstance(exc,core.Problem) else 'invalid_input_or_storage'
@@ -451,6 +505,7 @@ def server(db, task, basis, writable, demo=None, allow_stop=False, allow_export=
 
 def _listener(db,task,basis,writable,demo,trial,intake,allow_stop,allow_export):
     s = Local(('127.0.0.1',0),Page)
+    s.undo = s.review_plan = None
     s.allow_delete = False
     s.demo = demo
     s.guided = trial

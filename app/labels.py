@@ -6,6 +6,13 @@ LANGUAGES = {'zh': '简体中文', 'en': 'English', 'ko': '한국어'}
 # Chinese, English and Korean, in the order above.
 TEXT = {
     'call_sheet': ('生成带电话的表','Create call sheet','전화 목록 만들기'),
+    'page_approved': ('本页全部通过','Approve page','이 페이지 모두 승인'),
+    'page_rejected': ('本页全部排除','Reject page','이 페이지 모두 반려'),
+    'next_approved': ('通过并查看下一条','Approve and next','승인 후 다음'),
+    'next_rejected': ('排除并查看下一条','Reject and next','반려 후 다음'),
+    'review_confirm': ('确认{state} {n} 条','Confirm {state} · {n} leads','{state} {n}건 확인'),
+    'undo': ('撤销刚才的审核（{n} 条）','Undo last review ({n})','방금 검토한 {n}건 취소'),
+    'stale_page': ('列表或记录已变化，本批未修改。请刷新再试。','The page or records changed. Nothing updated. Refresh and retry.','목록이나 기록이 바뀌어 수정하지 않았습니다. 새로 고친 후 다시 시도하세요.'),
     'delete_task': ('删除任务','Delete task','작업 삭제'),
     'confirm_task': ('永久删除该任务及其历史记录。备份和另存的文件不会删除。','Permanently delete this task and history. Backups and saved files remain.','이 작업과 기록을 영구 삭제합니다. 백업 및 별도 저장 파일은 남습니다.'),
     'lost_holds': ('含 {n} 条拒绝、撤回或清除限制。删除后重新导入将失去这些限制，我确认继续。','{n} refusal, withdrawal or erasure holds. I accept that re-import will lose these restrictions.','거절, 철회 또는 삭제 차단 {n}건이 있습니다. 다시 가져올 때 차단이 사라짐을 확인합니다.'),

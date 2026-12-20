@@ -11,6 +11,7 @@ import handoff
 import notice
 import rescore
 import performance
+import queue_review
 import selection
 from labels import LANGUAGES, labels
 
@@ -578,15 +579,40 @@ def check_query(q, *, page_export=False):
 def review_return(db, task, raw, ids, expected):
     if raw is None:
         return {}
-    args = core.decode(raw)
-    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order','assessment','follow'}
-    core.require(isinstance(args,dict) and set(args)==fields and
-                 all(type(v) is (int if k in NUMERIC else str) for k,v in args.items()))
+    args = queue_args(raw)
     page = core.search(db,task,desk_search=True,**args)
     selected = set(ids).intersection(item['id'] for item in page['items'])
     if args['status'] == expected and page['total']-len(selected) <= args['offset']:
         args['offset'] = max(0,args['offset']-args['limit'])
     return args
+
+
+def queue_args(raw):
+    args = core.decode(raw)
+    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order','assessment','follow'}
+    core.require(isinstance(args,dict) and set(args)==fields and
+                 all(type(v) is (int if k in NUMERIC else str) for k,v in args.items()))
+    return args
+
+
+def page_confirmation(ui,csrf,rows,status,args,token):
+    t = labels(ui)
+    title = t['review_confirm'].format(state=t[status],n=len(rows))
+    lines = ''.join(f'<li>#{r["id"]} · <bdi>{h(r.get("source_id",""))}</bdi> · {t[r["status"]]}</li>' for r in rows)
+    return page(ui,title,f"""<main class="receipt"><h1>{title}</h1>
+        <ol>{lines}</ol><p>{t['notice']}</p>
+        <form method="post" action="./review-confirm">{hidden('csrf',csrf)}{hidden('ui',ui)}
+        {hidden('plan',token)}<nav><a class="btn" autofocus href="{href(args,ui=ui)}">{t['back']}</a>
+        <button>{title}</button></nav></form></main>""")
+
+
+def fast_form(t,fields,rows,item=None):
+    action = 'next' if item else 'page'
+    if item:
+        fields += hidden('ids',item['id'])+hidden('expected',item['status'])
+    choices = ''.join(f'<button name="status" value="{key}">{t[action+"_"+key]}</button>'
+                      for key in ('approved','rejected') if any(r['status']!=key for r in rows))
+    return f'<form class="fast" method="post" action="./review-{action}">{fields}{choices}</form>'
 
 
 def delete_preview(ui,csrf,report):
@@ -605,15 +631,15 @@ def delete_preview(ui,csrf,report):
 
 
 def render(db, task, q, token, basis, writable, demo=None, allow_stop=False, allow_export=False, *,
-           guided=None, intake_enabled=False, intake_demo=False, page_export=False, allow_delete=False):
+           guided=None, intake_enabled=False, intake_demo=False, page_export=False, allow_delete=False, undo=None):
     # GuidedSample owns an isolated in-memory DB and its own preview transaction.
     with (nullcontext() if guided is not None else core.read_snapshot(db)):
         return _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
-                       guided,intake_enabled,intake_demo,page_export,allow_delete)
+                       guided,intake_enabled,intake_demo,page_export,allow_delete,undo)
 
 
 def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
-            guided,intake_enabled,intake_demo,page_export,allow_delete):
+            guided,intake_enabled,intake_demo,page_export,allow_delete,undo):
     ui = q.get('ui','zh')
     t = labels(ui)
     info = core.details(db,task)
@@ -627,6 +653,14 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     params = dict(args,ui=ui)
     csrf = hidden('csrf',token)+hidden('ui',ui)
     review_fields = csrf + hidden('queue',core.dumps(args)) if writable else ''
+    fast = writable and guided is None and result['items'] and not page_export
+    fast_fields = review_fields
+    if fast:
+        fast_fields += hidden('version',queue_review.snapshot(db,task,args,result))
+    undo_form = ''
+    if undo and writable:
+        undo_form = (f'<form class="fast" method="post" action="./review-undo">{csrf}'
+                     f'{hidden("undo",undo["token"])}<button>{t["undo"].format(n=len(undo["changes"]))}</button></form>')
     panel = q.get('panel','')
     browser = allow_stop or handoff.has_history(db, task)
     panels = {'summary':'summary','':'evidence', 'rules':'rules', 'selection':'permitted', 'channels':'channels',
@@ -671,8 +705,10 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
         content = evidence_panel(t,item)
         if writable and 'follow' in item:
             content += follow_form(t,[item],review_fields,single=True)
-        if writable and (guided is not None or (intake_enabled and item['status']=='pending')):
+        if writable and guided is not None:
             content += evidence_approval(t,item,review_fields)
+        elif fast and any(r['id']==item['id'] for r in result['items']):
+            content = fast_form(t,fast_fields,[item],item)+undo_form+content
 
     page_link = '' if params['status']=='unmatched' else (
         f'''<a href="{href(params,path='./export')}">↓ {t['export']}{' · '+t['body'] if params['query'] else ''}</a>''')
@@ -706,7 +742,11 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     if writable and result['items']:
         states = {item['status'] for item in result['items']}
         controls = review_controls(t, states.pop() if len(states)==1 else None)
-        grid = f'<form method="post" action="./review">{review_fields}{grid}{controls}</form>'
+        grid = f'<form method="post" action="./review">{fast_fields}{grid}{controls}</form>'
+        if fast:
+            grid = fast_form(t,fast_fields,result['items'])+grid
+    if undo_form:
+        grid = (f'<nav class="fast"><a autofocus href="{href(params)}">{t["back"]}</a>{undo_form}</nav>'+grid)
     license_link = f'<a href="{href(params,panel="license")}">{t["license"]} · {notice.SPDX}</a>'
     if allow_delete:
         license_link += f'<form method="post" action="./delete-task">{csrf}<button>{t["delete_task"]}…</button></form>'

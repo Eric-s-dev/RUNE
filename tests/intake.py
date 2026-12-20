@@ -1423,6 +1423,36 @@ class Web(unittest.TestCase):
         return body.replace(b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n'+offset.encode()).replace(
             b'ignored.csv',b'ignored.xlsx')
 
+    def test_page_review(self):
+        from html import unescape
+        def form(page,action):
+            body = page.split('action="./'+action+'"',1)[1].split('</form>',1)[0]
+            return {k:unescape(v) for k,v in re.findall('type="hidden" name="([^"]+)" value="([^"]*)"',body)}
+        core.ingest(self.db,'sales',[dict(platform='demo',source_id=str(i),text='GEO') for i in range(5)],'json','test')
+        path = '/?status=pending&limit=2&order=arrival&query=GEO'
+        page = self.request(path)
+        preview = self.request('/review-page',dict(form(page,'review-page'),status='approved'))
+        self.assertIn('#1',preview)
+        self.assertIn('#2',preview)
+        self.assertNotIn('<li>#3',preview)
+        data = form(preview,'review-confirm')
+        core.review(self.db,'sales',[2],'rejected')
+        self.request('/review-confirm',data,status=409)
+        self.assertEqual(core.get(self.db,'sales',1)['status'],'pending')
+        page = self.request(path)
+        preview = self.request('/review-page',dict(form(page,'review-page'),status='approved'))
+        page = self.request('/review-confirm',form(preview,'review-confirm'))
+        self.assertIn('value="GEO"',page)
+        self.assertIn('value="4"',page)
+        self.assertEqual(core.details(self.db,'sales')['counts']['approved'],2)
+        page = self.request('/review-undo',form(page,'review-undo'))
+        self.assertEqual(core.details(self.db,'sales')['counts']['approved'],0)
+        self.assertIn('value="1"',page)
+        detail = self.request(path+'&id=3')
+        after = self.request('/review-next',dict(form(detail,'review-next'),status='rejected'))
+        self.assertIn('#4',after.split('<aside')[1])
+        self.assertIn('value="GEO"',after)
+
     def test_remove(self):
         import ledger
         ledger.bind(self.db,None,'desk')

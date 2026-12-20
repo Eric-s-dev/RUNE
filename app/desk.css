@@ -369,3 +369,10 @@ form[action="./batch"] nav,.receipt a.btn{margin-top:12px}
 .industry details label{display:block;margin-top:16px}
 .industry summary{color:var(--blue);cursor:pointer}
 .industry [role=alert]{color:#ffda9c}
+
+.fast{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 16px}
+.fast .fast,aside .fast{padding-inline:0}
+.fast button,.receipt button{white-space:normal;min-height:38px;height:auto}
+.fast button[value=rejected]{background:#512c35;border-color:#a9566c;color:#ffdee8}
+.receipt{overflow-wrap:anywhere}
+dd input[readonly]{width:100%;font-family:monospace}
