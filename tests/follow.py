@@ -30,6 +30,23 @@ class Follow(unittest.TestCase):
         core.review(db,'t',[3,4],'approved')
 
 
+    def test_note_contacts(self):
+        import assessment
+        for text in ('加他abc_12345微信|abc_12345 是他微信|v：abc12345|lihua88（微信）|一三八零零零零一二三四|q 12345678|12345678（QQ）|a(at)b.com|abc_12345 is his WeChat ID|abc_12345 (KakaoTalk)|abc_12345 카톡 아이디|abc_12345（위챗）|qq99881（微信号）|Q: 543210|yuki99 (Telegram)|이메일 a (at) b.co.kr|幺三八〇〇〇〇一二三四|abc_777 是她的微訊|12345678 是他的QQ号|abc12345 (LINE)|jackie 微信|salesman 的微信|a99xyz 是对方的微信|jackie (WeChat)|jackie WeChat ID|Q：12345|abc_12（카카오톡）|ab(at)xy(dot)net|test001是我微信号|test_id 가 카카오톡').split('|'):
+            with self.subTest(text=text), self.assertRaises(core.Problem):
+                assessment.validate_reason(text)
+        for text in ('报价5000|首月 5000，合同 12 个月|下周三 14:30 回访|预算 100000-200000|GEO2026方案|合同编号 HT20261228|v2 方案再报一次|微信聊过|加了微信，等他回|用 iPhone15 看的|2026-12-28 再打|要 SEO+GEO|Send pricing via WeChat|WeChat: marketing strategy|카톡으로 견적 상담|Q2 review|明天电话沟通|微信支付 5000 元').split('|'):
+            with self.subTest(text=text):
+                assessment.validate_reason(text)
+
+        # An older store may still contain a value rejected on new writes.
+        follow.save(self.db,'t',[change(note='older')])
+        with self.db:
+            self.db.execute("UPDATE followups SET note='abc_12345 是他微信' WHERE lead=3")
+        self.assertEqual(core.get(self.db,'t',3)['follow']['note'],'abc_12345 是他微信')
+        follow.save(self.db,'t',[dict(id=3,status='won',expected=1)])
+        self.assertEqual(core.get(self.db,'t',3)['follow']['note'],'abc_12345 是他微信')
+
     def test_separate_review(self):
         db = self.db
         with self.assertRaises(core.Problem):

@@ -786,6 +786,22 @@ no more discounts
         follow.save(self.db,'sales',[dict(id=1,status='waiting',expected=2)])
         self.assertEqual(read(a)['conflicts'],[2])
 
+    def test_private_return_cells(self):
+        output,read = self.call_fixture()
+        rows = output()
+        for value in '加他abc_12345微信|abc_12345 是他微信|v：abc12345|lihua88（微信）|一三八零零零零一二三四|q 12345678|12345678（QQ）|a(at)b.com|abc_12345 is his WeChat ID|abc_12345 (KakaoTalk)|abc_12345 카톡 아이디|abc_12345（위챗）|qq99881（微信号）|Q: 543210|yuki99 (Telegram)|이메일 a (at) b.co.kr|幺三八〇〇〇〇一二三四|abc_777 是她的微訊|12345678 是他的QQ号|abc12345 (LINE)'.split('|'):
+            rows[1][-10],rows[2][-3] = value,value
+            rows[2][-10] = '成交'
+            p = read(rows)
+            with self.subTest(value=value):
+                self.assertNotIn(value,str(p))
+                self.assertEqual(p['unknown_groups'],[])
+                self.assertEqual(p['issues']['invalid_note'],[3])
+                self.assertEqual(p['issues']['unknown_status'],[2])
+                self.assertEqual(p['rows'][0]['after']['status'],'won')
+        read(rows,expected=p['plan_id'])
+        self.assertEqual(core.get(self.db,'sales',2)['follow']['note'],'')
+
     def test_return_fields(self):
         import outcomes
         output,read = self.call_fixture()

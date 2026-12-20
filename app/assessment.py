@@ -21,11 +21,34 @@ def _validate(entry):
     validate_reason(entry['reason'])
 
 
+# Extra checks for new free-text writes and call-sheet previews only.
+# Keep historical notes readable and ordinary lead ingestion unchanged.
+_PLATFORM = (
+    r'微信|微讯|微訊|薇信|v信|企鹅|抖音|小红书|电报|威信|'
+    r'위챗|카톡|카카오톡|텔레그램|라인|큐큐|'
+    r'(?:wechat|weixin|wx|vx|qq|kakao(?:talk)?|telegram|line|whatsapp|douyin|xiaohongshu)(?![a-z])')
+_ACCOUNT = r'(?<![a-z0-9_])[a-z0-9_][a-z0-9_.-]{4,}'
+_NOTE_CONTACT = re.compile(
+    # A standalone initial requires a separator, so version labels like v2 survive.
+    r'(?<![a-z0-9_])[vq](?: *[:=] *| +)' + _ACCOUNT +
+    # A trailing platform can follow a bracket, possessive, ID label or handle.
+    r'|' + _ACCOUNT + r' *(?:'
+    r'[(【\[] *|(?:是|为) *(?:(?:他|她|我|客户|对方) *的?)? *|(?:他|她|我|客户|对方)?的 *|'
+    r'(?:(?:is |on )?(?:his |her |my |their |the )|is )|[은는이가] *|[:=] *|'
+    r'(?=[一-鿿가-힣])|(?=(?:' + _PLATFORM + r') *id\b))'
+    r'(?:' + _PLATFORM + r')'
+    r'|(?=[a-z0-9_.-]*[0-9_-])' + _ACCOUNT + r' *(?:' + _PLATFORM + r')'
+    r'|[a-z0-9._%+-] *[\[(] *at *[\])] *[a-z0-9-]+ *(?:\.|\(dot\)) *[a-z]{2,}'
+    r'|[零〇○一幺二两三四五六七八九]{7,}')
+
+
 def validate_reason(reason, limit=REASON):
     text = selection.excerpt(reason, limit, check_digits=False)
-    core.check_numbers(core.mask_business(core.norm(text)))
+    normalized = core.norm(text)
+    core.check_numbers(core.mask_business(normalized))
     core.safe_prefix(text)
-    require(not core.chat_contact(text) and text.isprintable() and not re.search(r'[<>@]|https?://|www\.',core.norm(text)),
+    require(not core.chat_contact(text) and text.isprintable() and not _NOTE_CONTACT.search(normalized)
+            and not re.search(r'[<>@]|https?://|www\.',normalized),
             'sensitive_or_markup')
 
 
