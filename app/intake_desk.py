@@ -94,6 +94,7 @@ def sheet_choices(fields,mapping):
 class Session:
     """Scope changes invalidate existing previews and open upload forms."""
     def __init__(self, db, task, source, basis, *, synthetic=False, kind='form', lead_sheet=False):
+        self.daily = False
         self.lead_sheet = lead_sheet
         self.can_return = False
         require(kind in ('form','support'),'invalid_intake_kind')
@@ -122,6 +123,8 @@ class Session:
         intake.source_name(source)
         basis = basis.strip() or self.accounts.get(source,'')
         selection.excerpt(basis,240)
+        import assessment
+        assessment.validate_reason(basis)
         self.source,self.basis = source,basis
         self.accounts[source] = basis
         self.scopekey = secrets.token_hex(16)
@@ -283,7 +286,11 @@ class Session:
             require(pending['version'] == self._version('sheet' in pending['plan']) and time.monotonic() < pending['expiry'],
                     'plan_changed')
             if self.lead_sheet and pending['plan'].get('sheet'):
-                self.remember()
+                if self.daily:
+                    import workbench
+                    workbench.remember(self)
+                else:
+                    self.remember()
 
         options = {}
         if pending['plan'].get('sheet'):

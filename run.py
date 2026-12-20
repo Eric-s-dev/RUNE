@@ -96,6 +96,9 @@ def parser():
     batch = commands.add_parser('intake-demo',allow_abbrev=False,help='Try fixed synthetic form or support batches in memory')
     batch.add_argument('--kind',choices=('form','support'),default='form')
     batch.add_argument('business',choices=['geo','logistics'],nargs='?',default='geo')
+    daily = commands.add_parser('workbench',allow_abbrev=False,help='Open or resume the private sales desk')
+    daily.add_argument('--task',help='Choose another local task')
+    daily.add_argument('--manual',action='store_true',help='Show the link on an interactive terminal only')
     leads = command('leads','Open the shared lead sheet desk with local review, follow-up and export')
     leads.add_argument('--source',default='ads',help='Use a stable distinct name per ad account')
     leads.add_argument('--basis',help='Permission reference without personal information')
@@ -611,6 +614,12 @@ def lead_desk(args):
     import intake
     from intake_desk import Session
     folder = args.state or permissions.user_state()
+    import workbench
+    daily = args.action=='workbench'
+    def session_for(db,name):
+        session = Session(db,name,args.source,args.basis,lead_sheet=True)
+        return workbench.attach(session) if daily else session
+    launch = ('manual' if args.manual else 'auto') if daily else None
     task = core.tag(args.task)
     intake.source_name(args.source)
     try:
@@ -649,11 +658,11 @@ def lead_desk(args):
             try:
                 ledger.bind(db,args.operator,'desk')
                 new = core.create(db,task,cfg,pin=True)['task']
-                return Session(db,new,args.source,args.basis,lead_sheet=True)
+                return session_for(db,new)
             except BaseException:
                 db.close()
                 raise
-        return desk.setup_industry(task,core.decode(read(ROOT/'profiles.json')),create,allow_delete=args.allow_delete)
+        return desk.setup_industry(task,core.decode(read(ROOT/'profiles.json')),create,allow_delete=args.allow_delete,launch=launch)
     if existing:
         connection = storage.open_existing(folder,readonly=False)
     else:
@@ -666,8 +675,8 @@ def lead_desk(args):
             core.require(not args.business or args.business==cfg['business'],'business_mismatch')
         else:
             existing = core.create(db,task,cfg,pin=True)['task']
-        session = Session(db,existing,args.source,args.basis,lead_sheet=True)
-        return desk.serve(db,existing,'',True,allow_export=True,intake=session,allow_delete=args.allow_delete)
+        session = session_for(db,existing)
+        return desk.serve(db,existing,'',True,allow_export=True,intake=session,allow_delete=args.allow_delete,launch=launch)
 
 
 def main():
@@ -688,6 +697,10 @@ def main():
             return session.serve()
         finally:
             session.close()
+    if args.action=='workbench':
+        import workbench
+        core.require(args.state in (None,'user'),'user_state_required')
+        return workbench.launch(args,lead_desk,ask_industry)
     if args.action=='leads' and args.state is None:
         args.state = 'user'
     args.state = permissions.user_state() if args.state == 'user' else args.state or ROOT/'.state'

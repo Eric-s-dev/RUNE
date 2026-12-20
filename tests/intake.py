@@ -1351,6 +1351,48 @@ class Web(unittest.TestCase):
                 server.wait(timeout=5)
                 server.stderr.close()
 
+    def test_workbench_launcher(self):
+        import pty, select, shutil
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            install = home/'install'
+            shutil.copytree(ROOT/'app',install/'app')
+            for name in ('run.py','profiles.json','Workbench.command'):
+                shutil.copyfile(ROOT/name,install/name)
+            env = dict(HOME=tmp,PATH='/usr/bin:/bin')
+            command = ['/bin/sh',str(install/'Workbench.command'),'--manual']
+            for inputs in (b'sales\ngeo\nshop\nsynthetic\n',b''):
+                master,slave = pty.openpty()
+                p = subprocess.Popen(command,env=env,stdin=subprocess.PIPE,stderr=slave,stdout=subprocess.PIPE)
+                os.close(slave)
+                try:
+                    p.stdin.write(inputs)
+                    p.stdin.close()
+                    output = b''
+                    while b'/intake' not in output:
+                        self.assertTrue(select.select([master],[],[],6)[0],output)
+                        chunk = os.read(master,4096)
+                        self.assertTrue(chunk,output)
+                        output += chunk
+                    address = urlsplit(re.search(rb'http://[^ ]+/intake',output)[0].decode())
+                    self.s = SimpleNamespace(host=address.netloc,server_port=address.port,handle_request=lambda:None,
+                                             prefix=address.path[:-7])
+                    self.assertIn('shop',self.request('/intake'))
+                    again = subprocess.run(command,input=b'',env=env,capture_output=True,timeout=6)
+                    self.assertIn(b'already open',again.stderr)
+                    self.assertNotIn(address.path.encode(),again.stderr+again.stdout)
+                finally:
+                    p.terminate()
+                    p.wait(timeout=6)
+                    self.assertNotIn(b'http://',p.stdout.read())
+                    p.stdout.close()
+                    os.close(master)
+            db = home/'.local/share/rune/local.sqlite'
+            self.assertEqual(db.stat().st_mode&0o777,0o600)
+            with sqlite3.connect(db) as saved:
+                self.assertEqual(saved.execute('SELECT task,source FROM desk_settings').fetchone(),('sales','shop'))
+
     def test_leads_command(self):
         from html import unescape
         from types import SimpleNamespace
