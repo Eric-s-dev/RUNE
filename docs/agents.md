@@ -2,6 +2,8 @@
 
 # Coding agent 与浏览器接入
 
+用 `list_items` 的 `due="yes"` 查本机今天和逾期的线索，按日期和编号排序，用 `offset` 翻页。`follow.next_contact` 只在有日期时返回。仅有 `--allow-follow` 且本人明确指定时，才能用 `follow` 写 `next_contact`（`YYYY-MM-DD`），省略保留，空字符串清除。沿用 `expected` 版本。电话表和 `return-calls` 只由本人操作，agent 不读、不导回、不确认拒绝，不代为联系。
+
 [广告线索表](intake.md#leads) · `intake --lead-sheet` · 仅用合成数据，未用真实平台导出验证。仅由用户确认许可，MCP 不读取文件路径。
 
 广告表可直接拖入 XLSX。自家广告默认已有业务背景，空留言和客服备注须分开看。仅操作人可运行 `adopt-ads` 迁移或用 `writeback` 生成带电话的副本。不要把原表或副本交给 agent。审核不授权联系。 在列表点「生成带电话的表」，可选只写待联系。备注和计划名可搜索。请核对联系方式变化和缺少的已通过编号。 仅本机操作人可用 `--waiting-only` 和 `--lang zh|en|ko`。

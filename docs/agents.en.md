@@ -2,6 +2,8 @@
 
 # Coding agents and browsers
 
+Use `list_items` with `due="yes"` for overdue items and those due today locally. Page by `offset` in date and ID order. `follow.next_contact` appears only when set. Only with `--allow-follow` and explicit user direction may `follow` set `next_contact` (`YYYY-MM-DD`). Omit to keep, send an empty string to clear. Use the current `expected` version. Only the operator handles call sheets and `return-calls`. Agents must never read or import them, resolve refusals or contact anyone.
+
 [Lead sheets](intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths.
 
 Drop XLSX into the lead desk. Own ads supply topic context by default. Distinguish missing messages from staff notes. Only the operator uses `adopt-ads` for migration or `writeback` for copies with phones. Keep both files away from agents. Approval grants no contact permission. Search notes or campaigns. Choose Create call sheet and optionally limit it to leads still waiting for contact. Check changed contacts and missing approvals. Only the local operator may use `--waiting-only` and `--lang zh|en|ko`.

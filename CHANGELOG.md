@@ -5,6 +5,7 @@
 
 ## 0.2.0-dev.20261225 · 未发布
 
+- 双击打开真实工作台，不用重启就能换广告账号。多份表可逐一核对。把电话表里的跟进结果、备注和下次联系日期导回来，遇到冲突自己选。今天该联系谁、哪个账号有成交，打开工作台就能查。
 - 每天可重导最多 5000 行的广告表。先看留言、备注和联系方式有哪些变化，再决定是否更新。原来的审核和跟进都保留。生成电话表时会再查拒绝记录，同一客户在别的广告账号拒绝过也会跳过。
 - 客户留言、备注和标签都会检查。用 `list sales --possible-refusal` 筛出可能拒绝的线索，联系前在工作台详情核对原文。只有人能确认或纠正，原话不变就保留判断。未确认的疑似拒绝默认不写电话。详情页通过会确认并未拒绝，批量通过不会。
 - 整页确认从标题开始，列表上下都能操作。来源汇总用“查看”提交。补充跨境目的地，区分客户询价和提问式推销。
@@ -74,6 +75,7 @@
 
 ## 0.2.0-dev.20261225 · Unreleased
 
+- Double-click to resume the desk, switch ad accounts and review multiple files in sequence. Bring back outcomes, notes and dates from a call sheet, choose how to handle conflicts and see who is due and which accounts won business.
 - Reimport up to 5000 ad leads daily. Review message, note and contact changes before updating. Reviews and follow-up remain. Call sheets recheck refusals across linked advertising accounts.
 - Messages, notes and tags are checked. Use `list sales --possible-refusal` and verify flagged wording in the desk before contact. Only a person can confirm or correct it. The decision holds for the same wording. Unconfirmed possible refusals are omitted from call sheets by default. Approval in details confirms no refusal. Bulk approval leaves warnings open.
 - Page confirmation opens at the heading with controls at both ends. Choose View for the source summary. More destinations are recognized and sales pitches phrased as questions are distinguished from buyer inquiries.
@@ -143,6 +145,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 
 ## 0.2.0-dev.20261225 · 미배포
 
+- 더블 클릭으로 작업대를 다시 열고 광고 계정을 바꾸며 여러 파일을 차례로 확인하세요. 전화 목록에서 결과, 메모, 날짜를 가져오고 충돌은 직접 선택합니다. 오늘 연락할 고객과 계정별 계약 현황을 볼 수 있습니다.
 - 매일 광고 표를 최대 5000행까지 다시 가져옵니다. 메시지, 메모, 연락처 변경을 확인한 뒤 업데이트하세요. 검토와 후속 기록은 유지됩니다. 전화 목록을 만들 때 다른 광고 계정의 동일 고객 거부도 확인합니다.
 - 문의·메모·태그를 확인합니다. `list sales --possible-refusal`로 거부 의심 건을 찾아 연락 전 작업대 상세에서 원문을 확인하세요. 사람만 판단을 확정하거나 수정할 수 있고 같은 문구에는 결정이 유지됩니다. 미확인 거부 의심 건은 기본적으로 전화 목록에서 빠집니다. 상세 승인은 거부 아님을 확정하지만 일괄 승인은 경고를 유지합니다.
 - 페이지 확인 화면이 제목부터 열리고 목록 위아래에서 확인할 수 있습니다. 출처 요약은 조회를 누르세요. 해외 목적지를 추가하고 질문형 영업 문구와 고객 문의를 구분합니다.
