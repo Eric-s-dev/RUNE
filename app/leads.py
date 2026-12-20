@@ -216,6 +216,7 @@ class Batch(intake.Batch):
 
         sheet['redaction_notice'] = 'Check original rows manually. Contact detection can miss details.'
         sheet['redacted_rows'] = []
+        sheet['missing_text_rows'] = [n for n,(state,_) in zip(self.numbers,self.rows) if state=='missing_text']
         for n,(_,row) in zip(self.numbers,self.rows):
             changed = False
             for field in ('text','context','region','language'):
@@ -245,7 +246,9 @@ class Batch(intake.Batch):
         with core.validating('permission','allowed, declined, withdrawn or unknown'):
             state = PERMISSIONS.get(core.norm(row.get('permission','allowed')))
             require(state,'invalid_permission')
-            row['permission'] = state
+            # Only permitted records can be skipped for lack of a message.
+            # A refusal or withdrawal still has to establish the hold.
+            row['permission'] = 'missing_text' if state=='allowed' and not row['text'].strip() else state
         return row
 
 

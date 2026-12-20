@@ -34,6 +34,21 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_skip_missing_messages_but_apply_refusals(self):
+        import leads
+        args = self.db,'sales','web','synthetic'
+        data = b'id,message,permission,context\na,GEO,y,\nb, ,Y,NEVER\n\nc,,N,\nd,,withdrawn,\ne,,,'
+        batch = leads.Batch(data)
+        plan = batch.run(*args)
+        self.assertEqual(plan['sheet']['missing_text_rows'],[2])
+        self.assertEqual(plan['filtered'],dict(missing_text=1,declined=1,withdrawn=1,unknown=1))
+        self.assertEqual((plan['new_holds'],plan['would_add']),(2,1))
+        self.assertNotIn('NEVER',str(vars(batch)))
+        batch.run(*args,expected=plan['plan_id'],confirm_holds=True)
+        self.assertEqual(leads.Batch(b'id,text\nc,GEO\nd,GEO').run(*args)['filtered'],dict(withheld=2))
+        with self.assertRaisesRegex(core.Problem,'missing_text'):
+            self.plan(dict(ONE,service_request=''))
+
     def test_unnamed_columns(self):
         import leads
         for data in [b'id,message,\na,GEO,\nb,GEO',b'id,,message,\na, ,GEO,']:
@@ -947,8 +962,7 @@ class Web(unittest.TestCase):
             self.assertIn(term,page)
             self.assertNotIn('13800000000',page)
         for data,expected in [(b'id,message,time\n1,GEO,bad','date'),
-                              (b'id,message\n=bad,GEO','letters'),
-                              (b'id,message\n1,','message text')]:
+                              (b'id,message\n=bad,GEO','letters')]:
             page = self.request('/intake-preview',form(data),status=400)
             self.assertIn(expected,page)
         for token in [b'FAKE_NICK',b'13800000000',b'fake_wx000',b'example_wx123']:

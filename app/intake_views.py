@@ -42,6 +42,8 @@ TEXT = {
     'invalid_time': ('请检查日期和时区，例如 2026-12-18T10:20:31+09:00。',
                      'Check the date and offset, e.g. 2026-12-18T10:20:31+09:00.',
                      '날짜와 시차를 확인하세요. 예시 2026-12-18T10:20:31+09:00.'),
+    'plan_missing_text': ('没有留言，跳过','No message, skipped','메시지가 없어 제외'),
+    'missing_text_rows': ('无留言跳过 {n} 行','Skipped {n} rows without messages','메시지 없는 {n}행 제외'),
     'missing_text': ('请为获准行填写留言正文。','Add message text for each permitted row.','허가된 행마다 문의 본문을 입력하세요.'),
     'invalid_sheet_header': ('请保留 1–128 列，每列写一个非空标题，最多 100 字。',
                              'Use 1–128 columns with a nonblank header of up to 100 characters each.',
@@ -257,6 +259,8 @@ def _recognition(t,plan):
     if sheet['empty_columns']:
         info += line(t['empty_columns'],sheet['empty_columns'])
     info += line(t['blank_rows'],[sheet['blank_rows']])
+    if sheet['missing_text_rows']:
+        info += line(t['missing_text_rows'].format(n=len(sheet['missing_text_rows'])),sheet['missing_text_rows'])
     info += line(t['dropped'],sheet['dropped'])
     info += line(t['cleaned'].format(n=plan['redacted']),sheet['redacted_rows'])
     if sheet['missing_timezone']:
