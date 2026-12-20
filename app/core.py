@@ -1221,7 +1221,7 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
 def search(db, task, status='', region='', platform='', query='', alias='', bio='',
            since='', until='', order='score', limit=20, offset=0, minimum=0,
            work_url='', author_ref='', after_id=0, assessment='', follow='', source_id=None, desk_search=False,
-           agent_page=False, updated=''):
+           agent_page=False, updated='', possible_refusal=''):
     require(assessment in ASSESSMENT_FILTERS,'invalid_filter')
     require(in_range('limit', limit) and in_range('offset', offset), "invalid_range")
     require(order in SORTS, "invalid_filter")
@@ -1229,6 +1229,10 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
                            alias=alias,bio=bio,since=since,until=until,minimum=minimum,
                            work_url=work_url,author_ref=author_ref,after_id=after_id,follow=follow,
                            source_id=source_id,desk_search=desk_search)
+    require(possible_refusal in ('','yes'),'invalid_filter')
+    if possible_refusal:
+        where += (" AND id IN (SELECT lead FROM ad_notes WHERE decision='possible')"
+                  if ledger.exists(db,'ad_notes') else ' AND 0')
     require(updated in ('','yes'),'invalid_filter')
     if updated:
         where += (' AND id IN (SELECT lead FROM ad_changes WHERE reviewed=1)'

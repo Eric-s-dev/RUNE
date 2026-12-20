@@ -5,6 +5,9 @@ LANGUAGES = {'zh': '简体中文', 'en': 'English', 'ko': '한국어'}
 
 # Chinese, English and Korean, in the order above.
 TEXT = {
+    'possible_refusal': ('备注可能是拒绝，先看原文','Possible refusal. Check the original message or note first.','연락 거부 가능성 · 먼저 원문을 확인하세요'),
+    'note_stop': ('确认拒绝并排除','Confirm refusal and exclude','거부 확인 후 제외'),
+    'note_allow': ('确认并未拒绝','Confirm no refusal','거부 아님 확인'),
     'updated': ('审核后有更新','Updated after review','검토 후 변경됨'),
     'old_advice': ('初判早于更新','Assessment predates update','변경 전 예비 판단'),
     'customer_group': ('同一客户 · {n} 条','Same customer · {n} leads','동일 고객 · {n}건'),

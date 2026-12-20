@@ -106,6 +106,28 @@ no more discounts
         self.assertEqual(err.exception.details['rows'][0]['sheet_row'],2)
         self.assertEqual(self.sheet(data.replace('redX','redZ')).run(*self.args)['would_add'],0)
 
+    def test_note_decision(self):
+        import tempfile,writeback,ledger,lifecycle
+        ledger.bind(self.db,'sales','cli')
+        raw = 'id,phone,备注\na,13810000001,请不要再联系了\nb,13810000001,ok'
+        self.apply(self.sheet(raw))
+        core.review(self.db,'sales',[2],'approved')
+        core.review(self.db,'sales',[1],'approved',expected='rejected')
+        with tempfile.TemporaryDirectory() as d:
+            def copy(s):
+                return writeback.run(self.db,'sales','ads',s.encode('utf-8-sig'),Path(d)/'copy.xlsx')
+            self.assertEqual(copy(raw)['written'],2)
+            (Path(d)/"copy.xlsx").unlink()
+            self.assertEqual(copy(raw.replace('请','以后请'))['written'],0)
+        self.assertNotIn('staff_refusal_rows',self.apply(self.sheet(raw)))
+        self.assertEqual(core.get(self.db,'sales',1)['status'],'approved')
+        self.apply(self.sheet(raw.replace('请','以后请')))
+        self.assertEqual(core.get(self.db,'sales',1)['status'],'rejected')
+        core.review(self.db,'sales',[1],'approved',expected='rejected')
+        p = lifecycle.purge(self.db,'sales','id',ident=1)
+        lifecycle.purge(self.db,'sales','id',ident=1,expected=p['plan_id'],confirm=True)
+        self.assertFalse(self.db.execute('SELECT 1 FROM ad_notes WHERE lead=1').fetchone())
+
     def test_reported_refusals(self):
         import calls
         for phrase in ('别再打来','不让打电话','不愿意接受推销电话','拒绝任何形式的回访','再打就投诉',
@@ -116,6 +138,35 @@ no more discounts
         for phrase in ('之前退订过短信，这次主动加微信要方案','客户不想联系上家了，找我们做',
                        'do not email, call his mobile','别打电话，加微信','晚上别打'):
             self.assertFalse(calls.refusal(phrase))
+
+    def test_possible_refusal(self):
+        import calls,writeback,tempfile,sheets
+        raw = 'id,备注\na,客户对回访有投诉倾向'
+        p = self.apply(self.sheet(raw))
+        self.assertTrue(p['rows'][0]['possible_refusal'])
+        self.assertEqual(core.search(self.db,'sales',possible_refusal='yes')['total'],1)
+        core.review(self.db,'sales',[1],'approved')
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/'calls.xlsx'
+            writeback.run(self.db,'sales','ads',raw.encode('utf-8-sig'),path)
+            self.assertIn('先看原文',str(sheets.read(path.read_bytes())[0]))
+        version = calls.note_version(self.db,'sales',1)
+        calls.decide(self.db,'sales',1,version,'allow')
+        self.assertFalse(self.apply(self.sheet(raw))['rows'][0].get('possible_refusal'))
+        self.assertEqual(core.search(self.db,'sales',possible_refusal='yes')['total'],0)
+        self.apply(self.sheet(raw+'，待核对'))
+        with self.assertRaises(core.Problem):
+            calls.decide(self.db,'sales',1,version,'allow')
+        calls.decide(self.db,'sales',1,calls.note_version(self.db,'sales',1),'stop')
+        self.assertEqual(core.get(self.db,'sales',1)['status'],'rejected')
+        self.assertNotIn('possible_refusal',core.get(self.db,'sales',1))
+
+    def test_customer_message(self):
+        raw = 'id,留言\na,别再给我打电话了\nb,退订\nc,不要打电话，加微信聊，GEO多少钱'
+        p = self.apply(self.sheet(raw))
+        self.assertEqual(p['staff_refusal_rows'],[2,3])
+        self.assertEqual([core.get(self.db,'sales',i)['status'] for i in (1,2,3)],
+                         ['rejected','rejected','pending'])
 
     def test_numeric_wechat(self):
         p = self.apply(self.sheet('id,微信号,手机号\na,+86 138-0000-1234,\nb,,13800001234'))

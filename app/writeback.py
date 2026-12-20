@@ -113,6 +113,10 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t):
                         reason = 'contact_changed'
                     elif seal['other']!=current['other']:
                         reason = 'changed'
+                    check = t.get(reason,'')
+                    if n in batch.possible:
+                        check = ' · '.join(filter(None,[t['possible_refusal'],check]))
+                        reported.setdefault('possible_refusal',[]).append(number)
                     checked.append(ident)
                     follow = None
                     if status=='approved':
@@ -142,7 +146,7 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t):
                         basis.append('staff_note')
                     result.append(cells+[t[status],score,t.get(follow,''),
                                          t.get(advice.get('category'),''),advice.get('reason',''),ref,
-                                         ' · '.join(t[key] for key in basis),t.get(reason,'')])
+                                         ' · '.join(t[key] for key in basis),check])
         if reason:
             reported.setdefault(reason,[]).append(number)
     for start in range(0,len(checked),400):

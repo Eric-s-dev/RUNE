@@ -306,6 +306,11 @@ class Updates:
 
 
 def flags(db,items):
+    if items and ledger.exists(db,'ad_notes'):
+        lookup = {i['id']:i for i in items}
+        slots = ','.join('?' for _ in items)
+        for (ident,) in db.execute(f"SELECT lead FROM ad_notes WHERE decision='possible' AND lead IN ({slots})",list(lookup)):
+            lookup[ident]['possible_refusal'] = True
     if items and ledger.exists(db,'ad_changes'):
         lookup = {i['id']:i for i in items}
         slots = ','.join('?' for _ in items)
@@ -353,6 +358,72 @@ def schema(db):
     db.execute('CREATE INDEX IF NOT EXISTS ad_stop_lead ON ad_stops(lead)')
 
 
+def note_schema(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS ad_notes(task TEXT,lead INTEGER REFERENCES leads(id)
+        ON DELETE CASCADE,field TEXT,token TEXT,decision TEXT,PRIMARY KEY(lead,field))""")
+
+
+def note_checks(db,task,source,batch):
+    # A local override applies only to this reference, field and exact value.
+    allowed = set()
+    known = set()
+    if ledger.exists(db,'ad_notes'):
+        for ref,field,token,decision in db.execute("""SELECT k.ref,n.field,n.token,n.decision
+                FROM ad_notes n JOIN intake_keys k ON k.lead=n.lead WHERE n.task=?""",(task,)):
+            known.add((ref,field))
+            if decision=='allow':
+                allowed.add((ref,field,token))
+    batch.stops,batch.possible,batch.note_changes,batch.stop_fields = {},set(),{},{}
+    for n,(state,row) in zip(batch.numbers,batch.rows):
+        if state!='allowed' or not batch.signals.get(n):
+            continue
+        ref = core.digest([task,source,row['source_id']])
+        for field,token,hit,maybe in batch.signals[n]:
+            if (ref,field,token) in allowed:
+                continue
+            if hit:
+                batch.stops[n] = hit
+                batch.stop_fields[n] = field
+            elif maybe:
+                batch.possible.add(n)
+            elif (ref,field) not in known:
+                continue
+            decision = 'stop' if hit else 'possible' if maybe else ''
+            batch.note_changes.setdefault(n,[]).append((field,token,decision))
+        if n in batch.stops:
+            batch.possible.discard(n)
+
+
+def note_version(db,task,ident):
+    # The form carries only an audit sequence, never a note digest.
+    return str(db.execute('SELECT max(id) FROM audit_events WHERE task=?',(task,)).fetchone()[0])
+
+
+def decide(db,task,ident,version,decision):
+    core.require(db.via!='mcp' and not db.in_transaction,'local_operator_required')
+    core.require(decision in ('stop','allow'),'invalid_transition')
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        core.config(db,task)
+        core.require(ledger.exists(db,'ad_notes') and version==note_version(db,task,ident),'stale_page')
+        scope,params = ledger.visible(db,task)
+        row = db.execute("""SELECT l.status,k.ref FROM leads l JOIN intake_keys k ON k.lead=l.id
+            WHERE l.task=? AND l.id=? AND l.status!='withheld'"""+scope,[task,ident]+params).fetchone()
+        core.require(row and db.execute("""UPDATE ad_notes SET decision=? WHERE lead=? AND task=?
+                     AND decision='possible'""",(decision,ident,task)).rowcount,'stale_page')
+        if decision=='stop':
+            previous,key = row
+            if previous!='rejected':
+                core.review_changes(db,task,[(ident,previous,'rejected')],'staff_refusal')
+            tokens = [stop_token(r[0]) for r in db.execute(
+                'SELECT token FROM ad_people WHERE lead=? AND role!=3',(ident,))]
+            db.executemany("INSERT OR IGNORE INTO ad_stops VALUES(?,?,?,?,'staff')",
+                           [(task,key,ident,t) for t in ['']+tokens])
+            guard(db,task)
+        ledger.log(db,task,'note_'+decision,lead=ident)
+    return dict(updated=1)
+
+
 def restricted(db,ident):
     return ledger.exists(db,'ad_stops') and db.execute(
         "SELECT 1 FROM ad_stops WHERE lead=? AND reason='staff'",(ident,)).fetchone()
@@ -368,6 +439,16 @@ def release(db,task,changes):
         if previous=='rejected' and restricted(db,ident):
             core.require(db.via!='mcp','local_operator_required')
             db.execute("DELETE FROM ad_stops WHERE lead=? AND reason='staff'",(ident,))
+            note_schema(db)
+            if not db.execute("UPDATE ad_notes SET decision='allow' WHERE lead=? AND decision='stop'",(ident,)).rowcount:
+                # A pre-upgrade stop may have only redacted evidence.
+                record = core.decode(db.execute('SELECT evidence FROM leads WHERE id=?',(ident,)).fetchone()[0])
+                secret = adkey.get(db,create=False)
+                for field in ('remark','tag','text'):
+                    note = record.get(field,'').strip()
+                    if note and secret and refusal(note):
+                        db.execute("INSERT OR REPLACE INTO ad_notes VALUES(?,?,?,?,'allow')",
+                                   (task,ident,field,adkey.digest(secret,'note',field,note)))
             reset = True
     if reset:
         guard(db,task)
@@ -436,6 +517,7 @@ class Customers:
                 if token:
                     self.link(ident,role,token)
         if batch:
+            note_checks(db,task,source,batch)
             for n,(state,row) in zip(batch.numbers,batch.rows):
                 key = core.digest([task,source,row['source_id']])
                 self.add(-n,key)
@@ -518,7 +600,10 @@ class Customers:
             n = row['row']
             if n in self.batch.stops:
                 row['staff_refusal'] = self.batch.stops[n]
+                row['refusal_field'] = self.batch.stop_fields[n].split('-')[0]
                 counts.setdefault('staff_refusal_rows',[]).append(row['sheet_row'])
+            if n in self.batch.possible:
+                row['possible_refusal'] = True
             self.describe(-n,row)
             if n in previews:
                 previews[n].update(row)
@@ -526,6 +611,8 @@ class Customers:
     def save(self,outcomes,apply):
         db,task = self.db,self.task
         schema(db)
+        if self.batch.note_changes:
+            note_schema(db)
         records = {r['row']:r for r in outcomes}
         owners = defaultdict(list)
         for ident,key in db.execute('SELECT lead,ref FROM intake_keys WHERE task=?',(task,)):
@@ -536,6 +623,13 @@ class Customers:
             ids = owners[key]
             hard = state in ('withdrawn','declined')
             soft = n in self.batch.stops and state=='allowed' and ids and row.get('reason')!='withheld'
+            if ids and state=='allowed' and row.get('reason')!='withheld':
+                for field,token,decision in self.batch.note_changes.get(n,()):
+                    if not decision:
+                        if apply:
+                            db.execute("DELETE FROM ad_notes WHERE lead=? AND field=? AND decision!='stop'",(ids[0],field))
+                        continue
+                    db.execute("INSERT OR REPLACE INTO ad_notes VALUES(?,?,?,?,?)",(task,ids[0],field,token,decision))
             if hard or soft:
                 lead = ids[0] if ids else None
                 tokens = set(self.links[-n])
@@ -587,6 +681,8 @@ def withdraw(db,task,affected):
             db.executemany("INSERT OR IGNORE INTO ad_stops VALUES(?,?,?,?,'hold')",
                            [(task,ref,ident,t) for t in ['']+tokens])
             changed = True
+        if ledger.exists(db,'ad_notes'):
+            db.execute('DELETE FROM ad_notes WHERE lead=?',(ident,))
         db.execute('DELETE FROM ad_people WHERE lead=?',(ident,))
         if ledger.exists(db,'ad_changes'):
             db.execute('DELETE FROM ad_changes WHERE lead=?',(ident,))

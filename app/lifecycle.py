@@ -151,7 +151,7 @@ def purge(db,task,mode,*,ident=None,expected=None,confirm=False):
         members = ledger.exists(db,'approval_members')
         outcomes = ledger.exists(db,'followups')
         history = hashlib.sha256()
-        tables = [t for t in ('ad_people','ad_changes','ad_stops') if ledger.exists(db,t)]
+        tables = [t for t in ('ad_people','ad_changes','ad_stops','ad_notes') if ledger.exists(db,t)]
         for row in rows:
             for table in tables:
                 for entry in db.execute(f'SELECT * FROM {table} WHERE lead=? ORDER BY rowid',(row['id'],)):
@@ -227,7 +227,7 @@ def delete_task(db,task,*,expected=None,confirm=False,confirm_holds=False):
                 db.execute(f'DELETE FROM {table} WHERE '+linked,(task,))
         if ledger.exists(db,'browser_events'):
             db.execute('DELETE FROM browser_events WHERE run IN (SELECT run FROM browser_runs WHERE task=?)',(task,))
-        for table in ('ad_stops','ad_people','ad_changes','ad_minutes','support_cases','intake_keys','intake_holds','intake_log','approval_batches',
+        for table in ('ad_notes','ad_stops','ad_people','ad_changes','ad_minutes','support_cases','intake_keys','intake_holds','intake_log','approval_batches',
                       'retention','erased_leads','selections','browser_runs','audit_events','leads'):
             if ledger.exists(db,table):
                 db.execute(f'DELETE FROM {table} WHERE task=?',(task,))

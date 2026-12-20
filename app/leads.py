@@ -279,8 +279,13 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
     personal = {n for n in named if private(n) and n!=resolved.get("permission")}
     roles = {n:IDENTITY[alias(n)] for n in identity}
     old_identity = [name for name in identity if alias(name) not in NEW_ALIASES]
-    staff_columns = [i for i,n in enumerate(names) if alias(n) in KEYS['remark']|KEYS['tag']
-                     or n in (resolved.get('remark'),resolved.get('tag'))]
+    note_columns = [(names.index(resolved[field]),field) for field in ('remark','tag','text')
+                    if field in resolved]
+    for i,name in enumerate(names):
+        if name not in resolved.values():
+            for field in ('remark','tag'):
+                if alias(name) in KEYS[field]:
+                    note_columns.append((i,field+'-'+key(name)))
     for line,cells in enumerate(core.csv_records(stream,fmt),1):
         if not any(c.strip() for c in cells):
             continue
@@ -291,17 +296,20 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
         for field in ('text','context','campaign','creative','remark','tag'):
             if field in row and not row[field].strip():
                 row[field] = ''
-        for i in staff_columns:
-            note = cells[i]
-            hard = PERMISSIONS.get(core.norm(note)) if (alias(names[i]) in KEYS['tag'] or
-                    names[i]==resolved.get('tag')) else None
+        for i,field in note_columns:
+            note = cells[i].strip()
+            if not note:
+                continue
+            hard = PERMISSIONS.get(core.norm(note)) if field.startswith('tag') else None
             if hard in intake.HOLD:
                 if PERMISSIONS.get(core.norm(row.get('permission','')))!='withdrawn':
                     row['permission'] = hard
-            elif note and '_stop' not in row:
-                hit = calls.refusal(note)
-                if hit:
-                    row['_stop'] = hit
+                continue
+            hit,maybe = calls.classify(note)
+            if hit:
+                row['_stop'] = hit
+            token = adkey.digest(secret,'note',field,note) if secret else ''
+            row.setdefault('_signals',[]).append((field,token,hit,maybe))
         if secret:
             row['_people'] = [token for n,v in zip(names,cells) if n in roles
                               for token in [calls.identity(secret,roles[n],v)] if token]
@@ -481,6 +489,7 @@ class Batch(intake.Batch):
         self.fmt = sheet['format']
         self.content_id = core.digest(['leads-v1',hashlib.sha256(data).hexdigest(),fmt,mapping,offset])
         self.people,self.stops,self.times,self.legacy = {},{},{},{}
+        self.signals = {}
         self.blank_contacts = set()
         self.numbers,complete,self.skipped = [],[],[]
         for i,(n,row) in enumerate(zip(sheet.pop('row_numbers'),rows),1):
@@ -495,6 +504,7 @@ class Batch(intake.Batch):
             if row.pop('_blank_contacts',False):
                 self.blank_contacts.add(n)
             self.people[n] = row.pop('_people',[])
+            self.signals[n] = row.pop('_signals',[])
             if '_stop' in row:
                 self.stops[n] = row.pop('_stop')
             if '_legacy' in row:
