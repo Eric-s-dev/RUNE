@@ -302,12 +302,21 @@ class Workflow(unittest.TestCase):
         with self.desk() as web:
             self.assertNotIn(b'action="./follow"',web('?id=1'))
             web('?panel=follow',code=400)
-        with self.desk('--allow-review') as web:
+        with self.desk('--allow-review','--allow-export') as web:
             pages = []
             for lang in ('zh','en','ko'):
                 page = web('?panel=follow&status=approved&ui='+lang)
                 self.assertIn(b'value="1:0"',page)
                 pages.append(dict(kind='follow',language=lang,html=page.decode()))
+                listing = web('?status=approved&ui='+lang)
+                pages.append(dict(kind='batch-list',language=lang,html=listing.decode()))
+                panel = web('?panel=batches&ui='+lang)
+                response = web('new',Download(panel,'new').hidden)
+                pages.append(dict(kind='batch-receipt',language=lang,html=response.decode()))
+                panel = web('?panel=batches&ui='+lang)
+                pages.append(dict(kind='batches',language=lang,html=panel.decode()))
+                self.run_cli('review','sales','pending','1','2','--expected','approved')
+                self.run_cli('review','sales','approved','1','2')
             data = dict(Download(page,'follow').hidden,ids=['1:0','2:0'],status='contacted',note='waiting again')
             web('follow',data)
             web('follow',data,400)
@@ -321,7 +330,7 @@ class Workflow(unittest.TestCase):
                 p = subprocess.run(['/usr/bin/osascript','-l','JavaScript',str(ROOT/'tests/desk.js')],
                                    cwd=self.base,env=self.env,text=True,input=json.dumps(pages),
                                    capture_output=True,timeout=45,check=True)
-                self.assertEqual(json.loads(p.stdout),dict(checks=9,issues=[]))
+                self.assertEqual(json.loads(p.stdout),dict(checks=36,issues=[]))
 
     def test_assessment_desk_and_download_boundary(self):
         from labels import labels

@@ -599,7 +599,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     if can_export and result['total']:
         approved_link = f'<a href="{href(params,panel="approved_export")}">↓ {t["approved_export"]}</a>'
     if allow_export:
-        approved_link += f'<a href="{href({},ui=ui,panel="batches")}">{t["batches"]}</a>'
+        approved_link += f'<a class="btn" href="{href({},ui=ui,panel="batches")}">{t["batches"]}</a>'
     if writable and approved:
         approved_link += f'<a class="btn" href="{href(params,panel="follow")}">{t["save_follow"]}</a>'
     banner = sample_label(t,demo,params) if demo else ''

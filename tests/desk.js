@@ -109,6 +109,15 @@ function inspect(kind, language) {
       button('aside [value="json"]');
       button('aside [value="csv"]');
     }
+  } else if (kind === 'batch-list') {
+    fit(find('.meta'),'meta');
+    button('a[href*="panel=follow"]');
+    button('select[name=follow]');
+    button('a[href*="panel=batches"]');
+  } else if (kind === 'batches' || kind === 'batch-receipt') {
+    if (kind === 'batches') button('form[action="./new"] button');
+    button('form[action="./batch"] [value=json]');
+    button('form[action="./batch"] [value=csv]');
   } else if (kind === 'follow') {
     fit(find('aside'), 'drawer');
     const form = find('aside form[action="./follow"]');
