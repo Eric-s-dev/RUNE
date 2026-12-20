@@ -1492,10 +1492,17 @@ class Web(unittest.TestCase):
         args = self.db,'sales','web','synthetic'
         batch.run(*args,expected=batch.run(*args)['plan_id'],confirm_batch=True)
         page = self.request('/?panel=summary')
-        for word in ('未记录','ABC','样本不足','通过率','成交率'):
+        for word in ('未记录','ABC','样本不足','通过率','成交率','还没审','最近 7 天','最近 30 天','全部','type="date"','UTC'):
             self.assertIn(word,page)
         self.assertNotIn('ABC',self.request('/?panel=summary&end=2000-01-01T00:00:00Z').split('<aside')[1])
-        self.request('/?panel=summary&group_by=other',status=400)
+        from datetime import date
+        today = date.today().isoformat()
+        for interval in ('7','30','all'):
+            self.assertIn('ABC',self.request('/?panel=summary&span='+interval).split('<aside')[1])
+        self.assertIn('ABC',self.request(f'/?panel=summary&start={today}&end={today}').split('<aside')[1])
+        self.assertNotIn('ABC',self.request('/?panel=summary&end=2000-02-29').split('<aside')[1])
+        for invalid in ('group_by=other','start=2026-02-30','end=9999-12-31','span=300','start=2026-02-01&end=2026-01-30'):
+            self.request('/?panel=summary&'+invalid,status=400)
 
     def test_ad_entry(self):
         from unittest.mock import patch

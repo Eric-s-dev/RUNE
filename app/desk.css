@@ -354,6 +354,9 @@ aside[data-panel=license] pre{line-height:1.65}
 .outcome label:has([type=checkbox]){grid-template-columns:auto minmax(0,1fr);cursor:pointer}
 .outcome label:has(:checked){background:#20365b}
 .outcome input,.outcome select{font-size:16px}
+.outcome input[type=date]{width:100%;min-width:0}
+.outcome .ranges{display:flex;flex-wrap:wrap;gap:8px}
+.outcome small{overflow-wrap:anywhere}
 .outcome input[type=checkbox]{width:20px;height:20px}
 form[action="./new"] button,.receipt a.btn{height:auto;min-height:38px;white-space:normal}
 form[action="./batch"]{margin:15px 0}

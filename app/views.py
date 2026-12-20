@@ -1,5 +1,6 @@
 """Server-rendered desk. Only bounded, escaped records enter the page."""
 from contextlib import nullcontext
+from datetime import date, datetime, timedelta
 from html import escape
 import json
 from pathlib import Path
@@ -526,18 +527,50 @@ def export_panel(t, db, task, params, csrf, q):
     <small>SHA-256 · {report['items_sha256']}</small>"""
 
 
-def summary_panel(t,db,task,q,ui):
-    t = dict(t,start=t['since'],end=t['until'])
-    group = q.get('group_by','campaign')
+def summary_dates(q):
     start,end = q.get('start',''),q.get('end','')
+    span = q.get('span','')
+    core.require(span in ('','7','30','all'),'invalid_range')
+    if span:
+        today = date.today()
+        start,end = ('','') if span=='all' else ((today-timedelta(days=int(span)-1)).isoformat(),today.isoformat())
+
+    def boundary(value,after):
+        if not value:
+            return '',''
+        if 'T' in value:  # Old links already specify an exact, exclusive end.
+            core.instant(value)
+            return value,''
+        try:
+            day = date.fromisoformat(value)
+            core.require(day.isoformat()==value,'invalid_time')
+            midnight = datetime.combine(day+timedelta(days=after),datetime.min.time()).astimezone()
+            return midnight.isoformat(),value
+        except (ValueError,OverflowError,OSError):
+            raise core.Problem('invalid_time') from None
+
+    since,left = boundary(start,0)
+    until,right = boundary(end,1)
+    return since,until,left,right
+
+
+def summary_panel(t,db,task,q,ui):
+    group = q.get('group_by','campaign')
+    since,until,start,end = summary_dates(q)
     skip = int(q.get('skip','0'))
-    result = performance.summary(db,task,group_by=group,since=start,until=end,offset=skip,limit=20)
+    result = performance.summary(db,task,group_by=group,since=since,until=until,offset=skip,limit=20)
+    zone = datetime.now().astimezone().isoformat()[-6:]
+    bounds = f'<small>[{h(since) or "…"}, {h(until) or "…"})</small>' if since or until else ''
     form = f"""<h2>{t['summary']}</h2><p>{t['scope_help']}</p>
       <form class="outcome" method="get" action="./">{hidden('ui',ui)}{hidden('panel','summary')}
       <label>{t['group_by']}{choice(t,'group_by',('source','campaign'),group)}</label>
-      <label>{t['since']}{field(t,'start',start,'2026-01-01T00:00:00+08:00')}</label>
-      <label>{t['until']}{field(t,'end',end,'2027-01-01T00:00:00+08:00')}</label>
-      <button>{t['summary']}</button></form>"""
+      <p>{t['local_dates']} (UTC{zone})</p>
+      <label>{t['first_day']}<input type="date" name="start" value="{start}"></label>
+      <label>{t['last_day']}<input type="date" name="end" value="{end}"></label>
+      <button>{t['summary']}</button><nav class="ranges">
+      <button name="span" value="7" formnovalidate>{t['recent_days'].format(n=7)}</button>
+      <button name="span" value="30" formnovalidate>{t['recent_days'].format(n=30)}</button>
+      <button name="span" value="all" formnovalidate>{t['all']}</button></nav>{bounds}</form>"""
     body = form+f'<h3>{t["leads"]} · {result["total"]}</h3>'
     for row in result['items']:
         title = h(row['source'])
@@ -566,7 +599,7 @@ def check_query(q, *, page_export=False):
     if not page_export:
         fields.update(('panel', 'id'))
         if q.get('panel')=='summary':
-            fields.update(('group_by','start','end','skip'))
+            fields.update(('group_by','start','end','skip','span'))
         if q.get('panel')=='batches':
             fields.add('before')
         if q.get('panel')=='approved_export':

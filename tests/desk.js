@@ -42,12 +42,16 @@ function inspect(kind, language) {
   } else if (kind === 'comparison') {
     fit(find('aside'),'summary');
     button('aside select[name=group_by]');
-    button('aside input[name=start]');
+    button('aside input[name=start][type=date]');
+    button('aside input[name=end][type=date]');
+    for (const span of ['7','30','all']) button('aside button[name=span][value="'+span+'"]');
     button('aside button');
   } else if (kind === 'removal') {
     button('form[action="./delete-task"] button');
     check(!find('form').checkValidity(),'confirm deletion');
   } else if (kind === 'decision') {
+    fit(find('.receipt li'),'review summary');
+    check(find('.receipt li').innerText.includes('询价'),'staff excerpt');
     button('form[action="./review-confirm"] button');
   } else if (kind === 'profile') {
     fit(find('.file-form'), 'industry');
