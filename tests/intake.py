@@ -34,6 +34,28 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_sheet_redaction(self):
+        import leads
+        args = self.db,'sales','web','synthetic'
+        sensitive = ['加我微信 example_wx123','QQ号 000000','fake@example.invalid','https://example.invalid/x?q=1',
+                     '手机号: 13800000000','010-0000-0000','+82 10 0000 0000','02-000-0000','www.example.invalid']
+        clean = ['2026-05-14 10:00','1200-1500 2000-2500 kg','40HQ × 12','预算 1000000000',
+                 'PO 4500123456','订单号 202612180001','SKU A02-123-4567B','HS code 1234567890']
+        for text in clean:
+            self.assertEqual(leads.redact(text),text)
+        for value in sensitive:
+            for text in clean:
+                self.assertEqual(leads.redact(text+' '+value),text+' '+leads.MARK,(text,value))
+        raw = 'id,message,context\n'+'\n'.join(f'A{i},GEO quote {s},{s}' for i,s in enumerate(sensitive+clean))
+        batch = leads.Batch(raw.encode('utf-8-sig'))
+        plan = batch.run(*args)
+        self.assertEqual(plan['sheet']['redacted_rows'],list(range(1,len(sensitive)+1)))
+        result = batch.run(*args,expected=plan['plan_id'],confirm_batch=True)
+        self.assertEqual(result['redacted'],len(sensitive))
+        self.assertIn(leads.MARK,core.get(self.db,'sales',1)['evidence']['text'])
+        for value in sensitive:
+            self.assertNotIn(value,str(vars(batch))+str(plan)+str(result)+''.join(self.db.iterdump()))
+
     def test_sheet_time_and_binding(self):
         import leads
         args = self.db,'sales','web','synthetic'

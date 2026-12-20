@@ -153,7 +153,7 @@ def _collect(items,mapping,convert):
     return rows, refusals, undecided
 
 
-def _validate(row, platform, *, customer=False):
+def _validate(row, platform, *, customer=False, sheet=False):
     with core.validating('text','nonblank customer message up to 4000 characters'):
         require(row.get('text'), 'missing_text')
     for key, value in row.items():
@@ -162,7 +162,7 @@ def _validate(row, platform, *, customer=False):
         if key in ('text','context'):
             size = 4000 if key=='text' else 1024
             with core.validating(key,f'plain text up to {size} characters, without contacts, secrets or markup'):
-                selection.excerpt(core.input_lines({key:value})[key],size)
+                selection.excerpt(core.input_lines({key:value})[key],size,check_digits=not sheet)
                 if not customer:
                     # Non-form consumers retain the existing page safeguards.
                     reason = selection.barrier(value)
@@ -179,7 +179,7 @@ def _validate(row, platform, *, customer=False):
             require(value.isprintable() and value.strip()==value and len(value)<=64, 'invalid_label')
             selection.excerpt(value,64)
             core.safe_prefix(value)
-    return core.record(dict(row, platform=platform))
+    return core.record(dict(row, platform=platform),warn_only=sheet)
 
 
 def _initialized(db):
@@ -351,13 +351,18 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                 reason = 'unknown'
             else:
                 try:
-                    record = _validate(input_row,platform,customer=True)
+                    record = _validate(input_row,platform,customer=True,sheet=bool(batch.sheet))
                 except Problem as err:
                     errors.append(_issue(n,err,batch.mapping))
                     continue
-                if not batch.sheet and any(core.chat_contact(record.get(k,'')) for k in ('text','context')):
-                    counts.setdefault('possible_contact_rows',[]).append(n)
-                assessed = core._assess(cfg, [record], 'intake:'+source, basis)[0]
+                if batch.sheet:
+                    # Already projected and checked above. The strict number gate
+                    # would reject preserved business identifiers such as PO numbers.
+                    assessed = record,core.score(record,cfg),core.fingerprint(record)
+                else:
+                    if any(core.chat_contact(record.get(k,'')) for k in ('text','context')):
+                        counts.setdefault('possible_contact_rows',[]).append(n)
+                    assessed = core._assess(cfg,[record],'intake:'+source,basis)[0]
                 _, score, fingerprint = assessed
                 if isinstance(score, str):
                     reason = score
@@ -391,6 +396,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         core.reject_rows(errors)
         if batch.sheet:
             counts['sheet'] = batch.sheet
+            counts['redacted'] = len(batch.sheet['redacted_rows'])
         plan = core.digest(['rune-intake-v2', db.store_id, task,created,cfg,source,basis,revision,
                             batch.content_id,counts,outcomes,affected,pending])
         if expected is None:

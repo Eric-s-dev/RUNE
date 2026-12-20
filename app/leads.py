@@ -4,6 +4,7 @@ import csv
 import hashlib
 import io
 import re
+import unicodedata
 
 import core
 import intake
@@ -151,7 +152,17 @@ class Batch(intake.Batch):
         self.content_id = core.digest(['leads-v1',hashlib.sha256(data).hexdigest(),fmt,mapping,offset])
         self.rows,self.refusals,self.undecided = intake._collect(rows,self.mapping,self._convert)
 
+        sheet['redacted_rows'] = []
         for n,(_,row) in enumerate(self.rows,1):
+            changed = False
+            for field in ('text','context','region','language'):
+                if row.get(field):
+                    value = redact(row[field])
+                    if value!=row[field]:
+                        row[field] = value
+                        changed = True
+            if changed:
+                sheet['redacted_rows'].append(n)
             local = re.fullmatch(r'([0-9]{4})([-/])([0-9]{1,2})\2([0-9]{1,2})[ T]'
                                  r'([0-9]{1,2}:[0-9]{2})(:[0-9]{2})?',row.get('published',''))
             if local:
@@ -170,3 +181,55 @@ class Batch(intake.Batch):
             require(state,'invalid_permission')
             row['permission'] = state
         return row
+
+
+MARK = '[contact removed]'
+ONLINE = re.compile(
+    r'(?:https?://|www\.)[^\s<>，。！？；]+|[a-z0-9_.+%-]{1,80}@[a-z0-9.-]{1,254}\.[a-z]{2,24}|'
+    r'(?<![a-z0-9@])(?:[a-z0-9-]+\.)+(?:com|net|org|cn|kr|io|invalid)\b(?:/[^\s<>，。！？；]*)?',re.I)
+BUSINESS = re.compile(
+    r'(?:(?<![a-z])(?:po|order|budget)\b|订单号?|单号|预算|주문번호|예산)'
+    r'\s*(?:no\.?|number|编号)?\s*[:#]?\s*[a-z]{0,4}-?[0-9]{10,24}(?!\d)')
+NUMBER = re.compile(r'(?:(?:手机号|联系电话|연락처|电话|手机)\s*[:=]?\s*)?'
+                    r'(?:\+?\d(?:[ .()-]{0,3}\d){9,}|'+core.SEOUL.pattern+')')
+
+
+def redact(text):
+    # Keep offsets into the original. Width folding must not rewrite unrelated text.
+    folded = ''.join(unicodedata.normalize('NFKC',c) if len(unicodedata.normalize('NFKC',c))==1
+                     else c for c in text)
+    folded = re.sub('[A-Z]',lambda m:m[0].lower(),folded)
+    folded = re.sub(r'\s',' ',folded)
+    spans = []
+    def mask(m):
+        return '/'*len(m[0])
+    def remove(m):
+        spans.append(m.span())
+        return mask(m)
+    for pattern in (ONLINE,core.CHAT):
+        folded = pattern.sub(remove,folded)
+    def business(m):
+        digits = re.search(r'\d+$',m[0])[0]
+        if re.fullmatch(r'(?:1[3-9]\d{9}|01[016789]\d{7,8})',digits):
+            return m[0]
+        return mask(m)
+    folded = BUSINESS.sub(business,folded)
+    folded = re.sub(r'(?<![a-z0-9_-])(?:\+82[ -]?10|010)[ -]?\d{4}[ -]?\d{4}(?!\d)|'
+                    +core.SEOUL.pattern,remove,folded)
+    folded = re.sub(r'(?<!\d)\d{1,2}:\d{2}(?::\d{2})?(?!\d)',mask,folded)
+    folded = core.PRODUCT.sub(mask,folded)
+    folded = core.DATE.sub(lambda m:mask(m) if core._calendar_date(m)==' / ' else m[0],folded)
+    def quantity(m):
+        before = folded[max(0,m.start()-40):m.start()]
+        if re.search(r'\d *- *$',before) or core.PHONE.search(before+re.match('[0-9]+',m[0])[0]):
+            return m[0]
+        return mask(m)
+    folded = core.QUANTITY.sub(quantity,folded)
+    spans.extend(m.span() for m in NUMBER.finditer(folded))
+    parts = []
+    end = 0
+    for start,stop in sorted(spans):
+        parts.extend([text[end:start],MARK])
+        end = stop
+    result = ''.join(parts)+text[end:]
+    return re.sub(r'(?:手机号|联系电话|연락처|微信号)\s*[:：=]\s*'+re.escape(MARK),MARK,result) if spans else text
