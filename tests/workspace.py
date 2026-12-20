@@ -234,6 +234,7 @@ class Workspace(unittest.TestCase):
             call('preview_import','unknown field',task='demo',items=[],path='/synthetic')
             call('preview_import','unknown field',task='demo',items=[],basis='fake')
             call('preview_import','wrong type',task='demo',items='file')
+            call('preview_import','split_sheet',task='demo',items=[{}]*637)
             call('preview_import','Request too large',task='demo',items=[row('x'*66000)])
             call('preview_import','reserved_intake_source',task='demo',items=[dict(row('GEO'),platform='rune_form_a')])
             call('confirm_import','required',task='demo',items=[])

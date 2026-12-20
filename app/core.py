@@ -46,7 +46,7 @@ HINTS = {
     'invalid_offset': 'Use a UTC offset such as --utc-offset=+09:00 or omit it to skip local times.',
     'confirm_batch_required': 'Verify permission for every row before adding --confirm-batch to --apply.',
     'row_permission': 'Remove --confirm-batch. The permission column controls each row.',
-    'split_sheet': 'Split into files of at most 500 data rows each. Repeat the header and process refusals first.',
+    'split_sheet': 'Split into batches of at most 500 data rows. Repeat CSV/TSV headers or use separate JSON arrays. Process refusals first.',
     'save_csv_utf8': 'Save as CSV UTF-8 with BOM and upload again. Excel and HTML files are not supported.',
     'writable_home_required': 'Set HOME to an absolute, existing, writable home directory.',
     'unsafe_user_state': 'Choose XDG_DATA_HOME outside plugin and host plugin data directories.',
@@ -378,6 +378,19 @@ def record(obj, *, warn_only=False):
     return r
 
 
+MAX_INPUT_ROWS = 500
+
+
+def check_row_count(n):
+    if n>MAX_INPUT_ROWS:
+        raise Problem('split_sheet',received=n,limit=MAX_INPUT_ROWS)
+
+
+def check_batch(rows):
+    require(isinstance(rows,list) and rows,'expected_1_to_500')
+    check_row_count(len(rows))
+
+
 def parse(raw, fmt, *, ignore_extra_columns=False):
     if fmt == 'csv':
         reader = csv.reader(io.StringIO(raw, newline=''), strict=True)
@@ -387,14 +400,15 @@ def parse(raw, fmt, *, ignore_extra_columns=False):
         for row in reader:
             if not row:
                 continue
-            require(len(rows) < 500, "invalid_csv")
+            if len(rows)==MAX_INPUT_ROWS:
+                check_row_count(len(rows)+1+sum(1 for rest in reader if rest))
             # Preserve malformed rows in the plan hash even when skipping them.
             rows.append(dict(zip(keys,row)) if len(row)==len(keys) else row)
     else:
         rows = decode(raw)
         if isinstance(rows, dict):
             rows = [rows]
-    require(isinstance(rows, list) and 1 <= len(rows) <= 500, "expected_1_to_500")
+    check_batch(rows)
     return rows
 
 
@@ -772,7 +786,7 @@ def fingerprint(r):
 def _assess(cfg, items, origin, basis, *, skip=False, ignore=False, strip=False, audit=None):
     """Use exactly the same validation, filters and identity for previews and writes."""
     clean(basis, 240)
-    require(isinstance(items, list) and 1 <= len(items) <= 500, "expected_1_to_500")
+    check_batch(items)
     assessed, errors, ignored, changed = [], [], set(), set()
     for i, obj in enumerate(items, 1):
         try:

@@ -430,6 +430,10 @@ class Intake(unittest.TestCase):
 
     def test_sheet_limit(self):
         import leads
+        for fmt,raw in [('csv','text\n'+'“GEO”\n'*637),('json',core.dumps([{}]*637))]:
+            with self.assertRaisesRegex(core.Problem,'split_sheet') as error:
+                core.parse(raw,fmt)
+            self.assertEqual(error.exception.details,dict(received=637,limit=500))
         for n in [500,501,637]:
             raw = 'id,message\n'+'a,"line1\nline2"\n'*n
             if n==500:
@@ -1131,6 +1135,11 @@ class Native(unittest.TestCase):
 
 class Web(unittest.TestCase):
     def test_boolean_upload_warning(self):
+        for fmt,raw in [('csv',b'submission_ref,permission\na,allowed\n'+b'b,allowed\n'*600),
+                        ('json',core.dumps([ONE]*601).encode())]:
+            error = self.request('/intake-preview',self.form(fmt=fmt,upload=raw),status=400)
+            self.assertIn('601 rows',error)
+            self.assertIn('500',error)
         raw = 'id,message,是否新客,Other\nA,GEO,是,FAKE_OTHER'.encode('utf-8-sig')
         form = self.form(fmt='leads',upload=raw,ui='zh')
         form = form.replace(b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n')

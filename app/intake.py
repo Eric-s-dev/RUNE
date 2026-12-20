@@ -14,7 +14,7 @@ FIELDS = ('source_id', 'permission', 'text', 'context', 'region', 'language', 'p
 DEFAULT = {k:k for k in FIELDS}
 DEFAULT.update(source_id='submission_ref', text='service_request')
 LIMIT = 1024 * 1024
-MAX_ROWS = 500
+MAX_ROWS = core.MAX_INPUT_ROWS
 HOLD = ('declined', 'withdrawn')
 SAMPLES = {
     'inquiries':'40629d4decf7963cb71108d67a991fd4e90e93a1cf53193b9b2dca365b2a9af7',
@@ -61,7 +61,7 @@ def _raw_rows(raw, fmt, *, limit=len(FIELDS)):
         items = core.decode(raw)
         if isinstance(items, dict):
             items = [items]
-        require(isinstance(items, list) and 1 <= len(items) <= MAX_ROWS, 'expected_1_to_500')
+        core.check_batch(items)
         for item in items:
             yield item
         return
@@ -71,7 +71,9 @@ def _raw_rows(raw, fmt, *, limit=len(FIELDS)):
     try:
         names = next(reader, [])
         require(names and len(names) <= limit and len(set(names)) == len(names), 'invalid_header')
-        for fields in reader:
+        for n,fields in enumerate(reader,1):
+            if n>MAX_ROWS:
+                core.check_row_count(n+sum(1 for _ in reader))
             yield dict(zip(names, fields)) if len(fields)==len(names) else Problem('invalid_csv')
     except csv.Error:
         raise Problem('invalid_csv') from None

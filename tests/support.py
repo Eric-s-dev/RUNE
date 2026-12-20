@@ -322,7 +322,7 @@ class Tickets(unittest.TestCase):
                 ([BASE,CHANGE],'mixed_revisions'),([BASE,dict(BASE,message='changed')],'turn_conflict'),
                 ([BASE,dict(BASE,turn='2',region='CA')],'mixed_ticket_metadata'),
                 ([BASE,dict(BASE,turn='2',published='2026-03-28T12:00:00Z')],'turn_time_conflict'),
-                ([BASE]*501,'expected_1_to_500')]:
+                ([BASE]*501,'split_sheet')]:
             with self.subTest(reason=reason):
                 with self.assertRaisesRegex(core.Problem,reason):
                     self.run_batch(records)

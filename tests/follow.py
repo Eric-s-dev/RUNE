@@ -163,6 +163,9 @@ class Follow(unittest.TestCase):
 
     def test_mcp(self):
         import mcp
+        with self.assertRaisesRegex(core.Problem,'split_sheet') as error:
+            core.checked_import(self.db,'t',[{}]*543,'json','synthetic')
+        self.assertEqual(error.exception.details,dict(received=543,limit=500))
         self.assertNotIn('follow',mcp.Server(self.db,'t',writable=True).tools)
         s = mcp.Server(self.db,'t',allow_follow=True,allow_export=True)
         s.invoke('follow',dict(items=[change(note='private outcome')]))
