@@ -1,4 +1,4 @@
-"""Local Windows files only. Inspect reparse flags, owner, DACL and links by handle."""
+"""Windows files. Inspect reparse tags, owner, DACL and links by handle."""
 from contextlib import contextmanager, ExitStack
 import ctypes as c
 from ctypes.wintypes import BOOL, DWORD, HANDLE, LPCWSTR
@@ -9,7 +9,7 @@ from pathlib import Path
 import sqlite3
 
 from core import Problem, require
-from portable import private_acl, retry, win_component
+from portable import allowed_tag, private_acl, retry, same_directory, win_path
 
 kernel = c.WinDLL('kernel32', use_last_error=True)
 security = c.WinDLL('advapi32', use_last_error=True)
@@ -37,6 +37,10 @@ ace = api(security, 'GetAce', BOOL, P, DWORD, OUT)
 make_directory = api(kernel, 'CreateDirectoryW', BOOL, LPCWSTR, P)
 open_handle = api(kernel, 'CreateFileW', HANDLE, LPCWSTR, DWORD, DWORD, P, DWORD, DWORD, HANDLE)
 info = api(kernel, 'GetFileInformationByHandle', BOOL, HANDLE, P)
+file_type = api(kernel, 'GetFileType', DWORD, HANDLE)
+tag_info = api(kernel, 'GetFileInformationByHandleEx', BOOL, HANDLE, DWORD, P, DWORD)
+final_name = api(kernel, 'GetFinalPathNameByHandleW', DWORD, HANDLE, c.c_wchar_p, DWORD, DWORD)
+long_name = api(kernel, 'GetLongPathNameW', DWORD, LPCWSTR, c.c_wchar_p, DWORD)
 volume = api(kernel, 'GetVolumeInformationW', BOOL, LPCWSTR, P, DWORD, DOUT, DOUT, DOUT, P, DWORD)
 drive_type = api(kernel, 'GetDriveTypeW', DWORD, LPCWSTR)
 peek = api(kernel, 'PeekNamedPipe', BOOL, HANDLE, P, DWORD, DOUT, DOUT, DOUT)
@@ -127,13 +131,15 @@ def permissions(handle, code, folder):
         free(sd)
 
 
-def local(path):
-    path = Path(path)
-    require(not path.drive or path.is_absolute(), 'unsafe_windows_path')
-    require(not path.root or path.drive, 'unsafe_windows_path')
-    require(all(part == '..' or win_component(part) for part in path.parts[bool(path.anchor):]),
-            'unsafe_windows_path')
+def regular_path(path):
+    require(win_path(Path(path)), 'unsafe_windows_path')
     path = Path(os.path.abspath(path))
+    require(win_path(path), 'unsafe_windows_path')
+    return path
+
+
+def local(path):
+    path = regular_path(path)
     require(len(path.drive) == 2 and drive_type(path.anchor) in (2, 3, 6), 'local_drive_required')
     flags = DWORD()
     check(volume(path.anchor, None, 0, None, None, c.byref(flags), None, 0))
@@ -141,7 +147,19 @@ def local(path):
     return path
 
 
-def obtain(path, code, *, folder=False, private=True, access=0, disposition=OPEN_EXISTING, sa=None, share=3):
+def verify_directory(handle, path):
+    buf = c.create_unicode_buffer(32768)
+    require(0 < final_name(handle, buf, len(buf), 0) < len(buf), 'redirected_directory')
+    actual = buf.value
+    expected = str(path)
+    if '~' in expected:  # Expand 8.3 names without resolving junctions.
+        require(0 < long_name(expected, buf, len(buf)) < len(buf), 'redirected_directory')
+        expected = buf.value
+    require(same_directory(expected,actual), 'redirected_directory')
+
+
+def obtain(path, code, *, folder=False, private=True, access=0, disposition=OPEN_EXISTING,
+           sa=None, share=3, state=True, verify_path=True):
     rights = ATTRIBUTES | access | (READ_CONTROL if private else 0)
     flags = OPEN_REPARSE | (BACKUP_SEMANTICS if folder else 0)
     # SHARE_READ | SHARE_WRITE, never SHARE_DELETE. The object cannot be
@@ -152,8 +170,16 @@ def obtain(path, code, *, folder=False, private=True, access=0, disposition=OPEN
     try:
         meta = FileInfo()
         check(info(h, c.byref(meta)))
-        require(not meta.attributes & 0x400 and bool(meta.attributes & 16) == folder, code)
+        require(file_type(h) == 1 and bool(meta.attributes & 16) == folder, code)
+        if meta.attributes & 0x400:
+            pair = (DWORD*2)()  # FileAttributeTagInfo
+            check(tag_info(h, 9, pair, c.sizeof(pair)))
+            tag = pair[1]
+            require(tag and allowed_tag(tag,False), code)
+            require(allowed_tag(tag,state), 'cloud_state')
         require(folder or meta.links == 1, code)
+        if folder and verify_path:
+            verify_directory(h,path)
         if private:
             permissions(h, code, folder)
         return h
@@ -163,14 +189,20 @@ def obtain(path, code, *, folder=False, private=True, access=0, disposition=OPEN
 
 
 @contextmanager
-def directory(path, create=False, private=True):
-    path = local(path)
+def directory(path, create=False, private=True, input_only=False):
+    require(not input_only or not (create or private), 'unsafe_windows_path')
+    path = regular_path(path) if input_only else local(path)
+    if private:
+        for name in ('OneDrive','OneDriveCommercial','OneDriveConsumer'):
+            root = Path(os.environ.get(name,''))
+            require(not root.is_absolute() or root != path and root not in path.parents, 'cloud_state')
     with ExitStack() as stack:
         for parent in [*reversed(path.parents), path]:
             if parent == Path(path.anchor) and parent != path:
                 continue
             def pin():
-                return obtain(parent, 'private_state_required', folder=True, private=private and parent == path)
+                return obtain(parent, 'private_state_required', folder=True, state=private,
+                              private=private and parent == path, verify_path=not input_only)
             try:
                 h = pin()
             except FileNotFoundError:
@@ -211,16 +243,19 @@ def database(path, mode, **kwargs):
         return sqlite3.connect(pinned.as_uri()+'?mode='+mode, uri=True, **kwargs)
 
 
-def stream(path, mode, code, private=True):
-    path = local(path)
+def stream(path, mode, code, private=True, sheet=False):
+    input_only = sheet and not private and mode == 'rb'
+    require(private or mode == 'rb', code)
+    path = regular_path(path) if input_only else local(path)
     access, disposition, flags = {
         'rb': (READ, OPEN_EXISTING, os.O_RDONLY),
         'wb': (WRITE, CREATE_NEW, os.O_WRONLY),
         'a+b': (READ|WRITE, OPEN_ALWAYS, os.O_RDWR|os.O_APPEND),
     }[mode]
-    with directory(path.parent, private=private and mode != 'wb'):
+    state = private and not sheet
+    with directory(path.parent, private=state, input_only=input_only):
         with protection(False) as sa:
-            handle = retry(obtain, path, code, private=private, access=access,
+            handle = retry(obtain, path, code, private=private, state=state, access=access,
                            disposition=disposition, sa=sa if mode != 'rb' else None,
                            share=3 if private else 1)
         try:
@@ -249,7 +284,6 @@ def system_root():
 
 
 def is_pipe(fd):
-    file_type = api(kernel, 'GetFileType', DWORD, HANDLE)
     return file_type(msvcrt.get_osfhandle(fd)) == 3  # FILE_TYPE_PIPE
 
 

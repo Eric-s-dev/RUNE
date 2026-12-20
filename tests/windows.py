@@ -57,6 +57,27 @@ class Policy(unittest.TestCase):
             self.assertFalse(portable.disconnected(OSError(errno.EINVAL,'bad'),file))
             self.assertEqual(portable.disconnected(OSError(errno.EINVAL,'bad'),pipe),portable.WINDOWS)
 
+    def test_windows_locations(self):
+        from pathlib import PureWindowsPath as Win
+        for path in [r'\\server\share\表.csv',r'Z:\表.xlsx',r'E:\one.csv','relative.csv']:
+            self.assertTrue(portable.win_path(Win(path)), path)
+        for path in [r'\\.\NUL',r'\\?\C:\one',r'\\host\pipe\test',r'\\server\share\con.csv',
+                     r'C:foo',r'\root',r'Z:\out:stream',r'\\server\share\trailing.']:
+            self.assertFalse(portable.win_path(Win(path)), path)
+
+    def test_reparse_tags(self):
+        for tag in (0xA0000003,0xA000000C,0x20000001):
+            self.assertFalse(portable.allowed_tag(tag,False))
+        for tag in (0x9000001A,0x9000F01A,0x80000015):
+            self.assertTrue(portable.allowed_tag(tag,False))
+            self.assertFalse(portable.allowed_tag(tag,True))
+        self.assertTrue(portable.allowed_tag(0x80000017,True))
+
+    def test_final_directory(self):
+        self.assertTrue(portable.same_directory(r'C:\Data\One',r'\\?\c:\Data\one'))
+        self.assertFalse(portable.same_directory(r'C:\Data\One',r'\\?\C:\Packages\Cache\One'))
+        self.assertFalse(portable.same_directory(r'C:\Data\One',r'\\?\D:\Data\One'))
+
     def test_acl(self):
         user, admin, system = 'S-1-5-21-1', 'S-1-5-32-544', 'S-1-5-18'
         for owner in (user, admin, system):
@@ -144,7 +165,53 @@ class Native(unittest.TestCase):
             alias.symlink_to(self.folder, target_is_directory=True)
         with self.assertRaises(core.Problem):
             storage.database_path(alias)
+        if portable.WINDOWS:
+            (self.root/'target'/'one.csv').write_bytes(b'x')
+            with self.assertRaises(core.Problem):
+                portable.input_file(alias/'one.csv')
 
+
+    def test_windows_handles(self):
+        if not portable.WINDOWS:
+            return
+        from unittest.mock import patch
+        import winfiles as win
+        source = self.folder/'表.csv'
+        source.write_bytes(b'input')
+        for drive in (2,4):
+            with patch.object(win,'drive_type',return_value=drive), patch.object(win,'volume',return_value=True):
+                with portable.input_file(source) as f:
+                    self.assertEqual(f.read(),b'input')
+                for target in (source,self.folder/'out.xlsx'):
+                    with self.assertRaisesRegex(core.Problem,'local_drive_required|persistent_acl_required'):
+                        portable.check_target(target)
+        link = self.folder/'other.csv'
+        os.link(source,link)
+        with self.assertRaisesRegex(core.Problem,'expected_regular_file'):
+            portable.input_file(link)
+        link.unlink()
+        # Real final path from an open directory, with a different expected location.
+        h = win.obtain(self.folder,'private_state_required',folder=True)
+        try:
+            win.verify_directory(h,self.folder)
+            with self.assertRaisesRegex(core.Problem,'redirected_directory'):
+                win.verify_directory(h,self.root)
+        finally:
+            win.close(h)
+        original = win.open_handle
+        def redirected(name,*args):
+            return original(str(self.root) if Path(name)==self.folder else name,*args)
+        with patch.object(win,'open_handle',redirected):
+            with self.assertRaisesRegex(core.Problem,'redirected_directory'):
+                portable.local_data({'LOCALAPPDATA':str(self.folder)})
+        with patch.dict(os.environ,OneDrive=str(self.folder)):
+            with self.assertRaisesRegex(core.Problem,'cloud_state'):
+                portable.mkdir(self.folder/'state')
+            self.assertFalse((self.folder/'state').exists())
+            with portable.input_file(source) as f:
+                self.assertEqual(f.read(),b'input')
+            with portable.new_file(self.folder/'out.xlsx',sheet=True) as f:
+                f.write(b'output')
 
     def test_local_app_data(self):
         base = str(self.folder)

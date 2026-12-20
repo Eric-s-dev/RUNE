@@ -1,7 +1,7 @@
 """OS boundary for the offline tools. Keep Unix modes and lock semantics intact."""
 from contextlib import contextmanager, nullcontext
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import shlex
 import stat
@@ -21,6 +21,31 @@ def win_component(name):
     return bool(name and not name.endswith((' ', '.')) and
                 not re.search(r'[<>:"/\\|?*\x00-\x1f]', name) and
                 not re.fullmatch(r'CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]', stem, re.I))
+
+
+def win_path(path):
+    if path.drive and not path.is_absolute() or path.root and not path.drive:
+        return False
+    if path.drive.startswith('\\\\'):
+        unc = path.drive[2:].split('\\')
+        if (len(unc) != 2 or not all(map(win_component,unc))
+                or unc[1].lower() in ('pipe','mailslot')):
+            return False
+    elif path.drive and not re.fullmatch('[A-Za-z]:',path.drive):
+        return False
+    return all(part == '..' or win_component(part) for part in path.parts[bool(path.anchor):])
+
+
+def allowed_tag(tag, state):
+    # Name surrogates include mount points, junctions and symbolic links.
+    if tag & 0x20000000:
+        return False
+    cloud = tag & 0xFFFF0FFF == 0x9000001A or tag == 0x80000015
+    return not (state and cloud)
+
+
+def same_directory(expected, actual):
+    return PureWindowsPath(expected) == PureWindowsPath(actual.removeprefix('\\\\?\\'))
 
 
 def powershell(argv):
@@ -88,10 +113,10 @@ def database(path, mode, **kwargs):
     return sqlite3.connect(target, uri=not memory, **kwargs)
 
 
-def new_file(path, exact=False):
+def new_file(path, exact=False, *, sheet=False):
     if WINDOWS:
         import winfiles
-        return winfiles.stream(path, 'wb', 'unsafe_output')
+        return winfiles.stream(path, 'wb', 'unsafe_output', sheet=sheet)
     f = os.fdopen(os.open(path, os.O_WRONLY|os.O_CREAT|os.O_EXCL, 0o600), 'wb')
     if exact:
         try:
@@ -154,6 +179,11 @@ def local_data(env):
     from core import require
     base = Path(env.get('LOCALAPPDATA', ''))
     require(base.is_absolute() and base.is_dir(), 'local_app_data_required')
+    if WINDOWS:
+        import winfiles
+        # Even an empty plugin workspace must see the intended user directory.
+        with winfiles.directory(base,private=False):
+            pass
     return base/'rune'
 
 
@@ -193,7 +223,8 @@ def stage(folder, prefix):
 def input_file(path):
     if WINDOWS:
         import winfiles
-        return winfiles.stream(path, 'rb', 'expected_regular_file', private=False)
+        return winfiles.stream(path, 'rb', 'expected_regular_file', private=False,
+                               sheet=path.suffix.lower() in ('.xlsx','.xls','.csv','.tsv'))
     from core import require
     require(path.is_file() and not path.is_symlink(), 'expected_regular_file')
     return path.open('rb')

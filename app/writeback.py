@@ -33,7 +33,7 @@ def _headers(header,t):
 def _publish(path,data):
     require(path.suffix.lower()=='.xlsx','export_extension')
     try:
-        stream = portable.new_file(path, exact=True)
+        stream = portable.new_file(path, exact=True, sheet=True)
     except FileExistsError:
         raise core.Problem('export_exists') from None
     with stream as out:

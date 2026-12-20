@@ -37,6 +37,8 @@ TIME_FORMAT = 'ISO 8601 with seconds and UTC offset, e.g. 2026-01-01T00:00:00Z'
 URL_FORMAT = 'HTTPS without query, fragment or @ account. Use source_id instead or preview eligible queries with --strip-query.'
 HINTS = {
     'unsafe_windows_path': 'Choose a regular local filename without device names, trailing dots or spaces.',
+    'redirected_directory': 'Windows redirected the folder. Use Python from python.org and a direct local path.',
+    'cloud_state': 'Keep private data outside cloud sync folders. Use local unsynced storage.',
     'local_drive_required': 'Use a local drive with persistent ACLs.',
     'persistent_acl_required': 'Use NTFS with persistent access controls. FAT and exFAT cannot protect private data.',
     'local_app_data_required': 'Pass the existing absolute LOCALAPPDATA directory to the host.',
