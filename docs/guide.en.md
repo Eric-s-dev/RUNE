@@ -192,7 +192,7 @@ The filters run in order, `region` → `blocked` → `trigger` → `excluded` �
 
 A topic in the text or context plus an intent or buyer term in the text guarantees at least 50 points. For a context-only topic with ordinary intent and a pitch, the deduction is −30, taking 80 to 50. Other scores stop at zero. Multiple pitches count once. *Looking for a GEO agency after an ad said “book a call”* scores 85.
 
-Two optional lists affect ranking only. Existing filters take precedence. Contact requests, price labels and service names alone carry no penalty. `promotion` matches pitches such as “we provide”. A `promotion_prefix` must immediately precede a topic in the text, with at most one normalized space. “We do shipping” matches, “we do not need shipping” does not. Selected Korean phrases include spaced and compact variants. Create a new task to use updated profiles. Existing scores stay frozen. Inspect `points` for actual adjustments. Approved exports keep their original columns, so the three components may no longer sum to the score.
+Two optional lists affect ranking only. Existing filters take precedence. Contact requests, price labels and service names alone carry no penalty. `promotion` matches pitches such as “we provide”. A `promotion_prefix` must immediately precede a topic in the text, with at most one normalized space. “We do shipping” matches, “we do not need shipping” does not. Selected Korean phrases include spaced and compact variants. Existing scores stay frozen until an explicit refresh. Inspect `points` for actual adjustments. Approved exports keep their original columns, so the three components may no longer sum to the score.
 
 The two topic scores are mutually exclusive. Each component counts once at most. Intent alone puts a record in the unmatched queue unless the task discards misses. Matching uses Unicode NFKC normalization, case folding and whitespace normalization. ASCII terms starting and ending with an alphanumeric character use ASCII alphanumeric boundaries. For example, `geo` does not match `geography`. Other terms use substring matching. The rules cannot interpret sarcasm, negation or unlisted synonyms.
 
@@ -252,6 +252,12 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" show sales 2
 ```
 
 ID 2 stays pending with an empty history. Re-read records before resolving a conflict. Do not blindly change the expected state to force a retry. Approval is a local review decision. It grants no permission to contact anyone and sends nothing.
+
+### Update industry terms for an existing task
+
+Close other sessions and back up with `snapshot`. For plugin storage preview with `python3 -I -S -B run.py --user-state rescore sales`. For other stores copy the command from `info`, `task_info` or the desk rules panel (`rescore_command`). Custom terms can also trigger this warning. Optionally add `--profiles FILE`. Repeat the same command with `--apply PLAN_ID` using the preview’s `plan_id`. Preview again after any task change. Identical terms cause no writes. MCP only offers the command.
+
+Check added and removed terms, counts of higher and lower scores, moves between pending and unmatched, sample local IDs and `excluded_ids`. Manually review retained exclusion hits. Previously filtered inputs were never stored and cannot be recovered. Region, trigger, block and future unmatched settings stay unchanged. Only visible rows are rescored. Approvals, rejections, history, assessments, follow-up, notes, evidence and batches survive. The audit records both profile digests. Reconnect afterwards. Build 8924162 reads updated scores and terms and exports ordinary summaries. It ignores outcomes and batches. Avoid purging with that build.
 
 <a name="follow"></a>
 ### Daily exports of newly approved leads
