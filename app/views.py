@@ -10,6 +10,7 @@ import exports
 import handoff
 import notice
 import rescore
+import performance
 import selection
 from labels import LANGUAGES, labels
 
@@ -519,11 +520,43 @@ def export_panel(t, db, task, params, csrf, q):
     <small>SHA-256 · {report['items_sha256']}</small>"""
 
 
+def summary_panel(t,db,task,q,ui):
+    t = dict(t,start=t['since'],end=t['until'])
+    group = q.get('group_by','campaign')
+    start,end = q.get('start',''),q.get('end','')
+    skip = int(q.get('skip','0'))
+    result = performance.summary(db,task,group_by=group,since=start,until=end,offset=skip,limit=20)
+    form = f"""<h2>{t['summary']}</h2><p>{t['scope_help']}</p>
+      <form class="outcome" method="get" action="./">{hidden('ui',ui)}{hidden('panel','summary')}
+      <label>{t['group_by']}{choice(t,'group_by',('source','campaign'),group)}</label>
+      <label>{t['since']}{field(t,'start',start,'2026-01-01T00:00:00+08:00')}</label>
+      <label>{t['until']}{field(t,'end',end,'2027-01-01T00:00:00+08:00')}</label>
+      <button>{t['summary']}</button></form>"""
+    body = form+f'<h3>{t["leads"]} · {result["total"]}</h3>'
+    for row in result['items']:
+        title = h(row['source'])
+        if group=='campaign':
+            title += ' · '+(t['missing_campaign'] if row['missing_campaign'] else h(row['campaign']))
+        counts = ' · '.join(f'{t[k]} {row[k]}' for k in performance.COUNTS if k!='own_ad')
+        body += (f'<section class="points"><h3>{title}</h3><p>{counts}</p>'
+                 f'<b>{t["rates"]} · {row["approval_rate"]:.1%} / {row["win_rate"]:.1%}</b>'
+                 f'<small>{t["own_ad"]} · {row["own_ad"]}</small>')
+        if row['small_sample']:
+            body += f'<p>{t["small_sample"]}</p>'
+        body += '</section>'
+    for pos,label in ((skip-20,'previous'),(skip+20,'next')):
+        if 0<=pos<result['groups']:
+            body += f'<a class="btn" href="{href(q,skip=pos)}">{t[label]}</a> '
+    return body
+
+
 def check_query(q, *, page_export=False):
     fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status', 'assessment','follow'}
     core.require(not page_export or q.get('status')!='unmatched','invalid_filter')
     if not page_export:
         fields.update(('panel', 'id'))
+        if q.get('panel')=='summary':
+            fields.update(('group_by','start','end','skip'))
         if q.get('panel')=='batches':
             fields.add('before')
         if q.get('panel')=='approved_export':
@@ -576,7 +609,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     review_fields = csrf + hidden('queue',core.dumps(args)) if writable else ''
     panel = q.get('panel','')
     browser = allow_stop or handoff.has_history(db, task)
-    panels = {'':'evidence', 'rules':'rules', 'selection':'permitted', 'channels':'channels',
+    panels = {'summary':'summary','':'evidence', 'rules':'rules', 'selection':'permitted', 'channels':'channels',
               'browser':'browser', 'license':'license'}
     approved = [i for i in result['items'] if 'follow' in i]
     if writable and approved:
@@ -588,6 +621,8 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
         panels['approved_export'] = 'approved_export'
     core.require(panel in panels and not (panel and 'id' in q))
     content = ''
+    if panel == 'summary':
+        content = summary_panel(t,db,task,q,ui)
     if panel == 'batches':
         content = batch_panel(t,db,task,csrf,q,writable,ui)
     if panel == 'follow':
@@ -631,6 +666,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
         approved_link += f'<a class="btn accent" data-writeback href="{target}">{t["call_sheet"]}</a>'
     if writable and approved:
         approved_link += f'<a class="btn" href="{href(params,panel="follow")}">{t["save_follow"]}</a>'
+    approved_link += f'<a class="btn" href="{href({},ui=ui,panel="summary")}">{t["summary"]}</a>'
     banner = sample_label(t,demo,params) if demo else ''
     if guided is not None:
         banner = guided_banner(t,ui,db,info,guided,csrf)

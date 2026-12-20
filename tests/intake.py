@@ -1423,6 +1423,17 @@ class Web(unittest.TestCase):
         return body.replace(b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n'+offset.encode()).replace(
             b'ignored.csv',b'ignored.xlsx')
 
+    def test_summary(self):
+        import leads
+        batch = leads.Batch('id,text,广告计划\na,hi,ABC\nb,hi,'.encode('utf-8-sig'),db=self.db)
+        args = self.db,'sales','web','synthetic'
+        batch.run(*args,expected=batch.run(*args)['plan_id'],confirm_batch=True)
+        page = self.request('/?panel=summary')
+        for word in ('未记录','ABC','样本不足','通过率','成交率'):
+            self.assertIn(word,page)
+        self.assertNotIn('ABC',self.request('/?panel=summary&end=2000-01-01T00:00:00Z').split('<aside')[1])
+        self.request('/?panel=summary&group_by=other',status=400)
+
     def test_ad_entry(self):
         from unittest.mock import patch
         import sheets
