@@ -81,6 +81,13 @@ class Intake(unittest.TestCase):
     def test_skip_missing_messages_but_apply_refusals(self):
         import leads
         args = self.db,'sales','web','synthetic'
+        blank = leads.Batch(b'id,message,phone\na,GEO,\n,,13800000000')
+        self.assertEqual(blank.run(*args)['filtered'],{'missing_text':1})
+        self.assertNotIn('13800000000',str(vars(blank)))
+        with self.assertRaisesRegex(core.Problem,'invalid_reference'):
+            leads.Batch(b'id,message,permission\n,,withdrawn')
+        with self.assertRaisesRegex(core.Problem,'row_2:scientific_reference'):
+            leads.Batch(b'id,message,time\na,GEO 13800000000,--\n7.31e18,GEO,')
         data = b'id,message,permission,context\na,GEO,y,\nb, ,Y,NEVER\n\nc,,N,\nd,,withdrawn,\ne,,,'
         batch = leads.Batch(data)
         plan = batch.run(*args)

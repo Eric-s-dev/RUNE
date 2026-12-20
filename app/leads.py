@@ -271,14 +271,16 @@ class Batch(intake.Batch):
             sheet['time_notice'] = 'Local times omitted. Preview with the correct --utc-offset, e.g. +09:00.'
 
     def _convert(self,row):
-        with core.validating('source_id','Original ID matching [A-Za-z0-9][A-Za-z0-9_.-]{0,63}, never a phone number.'):
-            row['source_id'] = reference(row['source_id'])
         with core.validating('permission','allowed, declined, withdrawn or unknown'):
             state = PERMISSIONS.get(core.norm(row.get('permission','allowed')))
             require(state,'invalid_permission')
             # Only permitted records can be skipped for lack of a message.
             # A refusal or withdrawal still has to establish the hold.
             row['permission'] = 'missing_text' if state=='allowed' and not row['text'].strip() else state
+        if row['permission']=='missing_text' and not row['source_id'].strip():
+            return dict(source_id='',permission='missing_text')
+        with core.validating('source_id','Original ID matching [A-Za-z0-9][A-Za-z0-9_.-]{0,63}, never a phone number.'):
+            row['source_id'] = reference(row['source_id'])
         return row
 
 

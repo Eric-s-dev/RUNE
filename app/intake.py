@@ -139,6 +139,10 @@ def _collect(items,mapping,convert,numbers=None):
         except Problem as exc:
             errors.append(core.row_problem(n,exc))
     if errors:
+        # Rows with explicit sheet positions have not been redacted or
+        # time-normalized yet. Do not run strict form checks on those cells.
+        if numbers is not None:
+            core.reject_rows(errors)
         for n,(permission,row) in zip(lines,rows):
             if permission=='allowed' and row['source_id'] not in refusals.keys() | undecided:
                 try:
