@@ -164,7 +164,8 @@ def parser():
     intake.add_argument('file', help='UTF-8 CSV, TSV or JSON file, or - for stdin')
     intake.add_argument('--source', required=True, help='Local source name, up to 30 characters')
     intake.add_argument('--basis', required=True, help='Permission reference, no personal information')
-    intake.add_argument('--format', choices=('csv','tsv','json'))
+    intake.add_argument('--format', choices=('csv','tsv','json','xlsx'))
+    intake.add_argument('--sheet',help='Exact XLSX worksheet name')
     intake.add_argument('--mapping', help='Optional local JSON mapping of field names to headers')
     intake.add_argument('--not-permission',action='append',default=[],metavar='HEADER',
                         help='Explicitly exclude a possible permission header. Repeat for each non-permission column.')
@@ -347,12 +348,13 @@ def execute(db, args):
         if args.lead_sheet:
             import leads
             core.require(args.kind=='form' and not args.confirm_updates,'form_only')
-            core.require(Path(args.file).suffix.lower() not in ('.xls','.xlsx','.html','.htm'),'save_csv_utf8')
+            core.require(Path(args.file).suffix.lower() not in ('.html','.htm'),'save_csv_utf8')
             batch = leads.Batch(read_bytes(args.file),args.format,mapping,db=db,offset=args.utc_offset,
-                                not_permission=args.not_permission,owned=not args.keywords)
+                                not_permission=args.not_permission,owned=not args.keywords,
+                                suffix=Path(args.file).suffix,sheet_name=args.sheet)
             return batch.run(db,t,args.source,args.basis,expected=args.apply,
                              confirm_batch=args.confirm_batch,confirm_holds=args.confirm_holds)
-        core.require(not args.keywords and args.utc_offset is None and not args.confirm_batch and not args.not_permission,'lead_sheet_required')
+        core.require(not args.sheet and not args.keywords and args.utc_offset is None and not args.confirm_batch and not args.not_permission,'lead_sheet_required')
         if args.kind=='support':
             import support
             batch = support.Batch(read(args.file),fmt,mapping)

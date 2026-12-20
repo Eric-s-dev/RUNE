@@ -93,5 +93,68 @@ class Ads(unittest.TestCase):
             with closing(storage.open_existing(backup,readonly=True)) as db:
                 self.assertEqual(leads.Batch(data,db=db).run(db,*self.args[1:])['duplicates'],1)
 
+    def test_workbook(self):
+        import sheets
+        import io
+        import zipfile
+        xml = '''<worksheet><sheetData>
+        <row r="1"><c r="A1" t="inlineStr"><is><t>Marketing</t></is></c></row>
+        <row r="3"><c r="A3" t="s"><v>0</v></c><c r="C3" t="str"><v>text</v></c>
+        <c r="D3" t="str"><v>time</v></c><c r="E3" t="str"><v>permission</v></c></row>
+        <row r="4" hidden="1"><c r="A4"><v>123</v></c><c r="C4" t="s"><v>1</v></c>
+        <c r="D4" s="1"><v>45292.5</v></c><c r="E4" t="b"><v>1</v></c></row>
+        <row r="6"><c r="A6" t="str"><f>UNTRUSTED()</f><v>abc</v></c>
+        <c r="E6" t="b"><v>0</v></c></row></sheetData></worksheet>'''
+        def make(content,extra=None):
+            out = io.BytesIO()
+            with zipfile.ZipFile(out,'w') as z:
+                z.writestr('xl/workbook.xml','<workbook xmlns:r="r"><sheets><sheet name="x" r:id="s"/><sheet name="y" r:id="t"/></sheets></workbook>')
+                z.writestr('xl/_rels/workbook.xml.rels','<Relationships><Relationship Id="s" Target="/xl/worksheets/a.xml"/><Relationship Id="t" Target="worksheets/b.xml"/></Relationships>')
+                z.writestr('xl/worksheets/a.xml',content)
+                z.writestr('xl/worksheets/b.xml',extra or '<worksheet><sheetData/></worksheet>')
+                z.writestr('xl/styles.xml','<styleSheet><cellXfs><xf/><xf numFmtId="22"/></cellXfs></styleSheet>')
+                z.writestr('xl/sharedStrings.xml','<sst><si><t>id</t></si><si><r><t>多</t></r><rPh><t>NO</t></rPh><r><t>少钱</t></r></si></sst>')
+            return out.getvalue()
+        batch = leads.Batch(make(xml),offset='+09:00')
+        csv = 'id,text,time,permission\n123,多少钱,2024-01-01 12:00:00,Y\n\nabc,,,N'
+        self.assertEqual(batch.rows,leads.Batch(csv.encode('utf-8-sig'),offset='+09:00').rows)
+        self.assertEqual(batch.sheet['hidden_rows'],1)
+        self.assertEqual(batch.sheet['header_row'],3)
+        with self.assertRaisesRegex(core.Problem,'choose_sheet'):
+            leads.Batch(make(xml,xml))
+        self.assertEqual(leads.Batch(make(xml,xml),sheet_name='y').rows,leads.Batch(make(xml)).rows)
+        with self.assertRaisesRegex(core.Problem,'scientific_reference'):
+            leads.Batch(make(xml.replace('123','1234567890123456')))
+        for bad in ('<!DOCTYPE sheet>'+xml,'<!ENTITY xx "test">'+xml,xml[:25]):
+            with self.assertRaises(core.Problem):
+                leads.Batch(make(bad))
+        with self.assertRaisesRegex(core.Problem,'xlsx'):
+            leads.Batch(b'id,text\na,b',suffix='.xlsx')
+        with self.assertRaisesRegex(core.Problem,'xlsx'):
+            leads.Batch(b'<html>',suffix='.xlsx')
+        self.assertEqual(leads.Batch(sheets.write([['id','text'],['001','abc']])).rows[0][1]['source_id'],'001')
+
+    def test_limits(self):
+        import io
+        import zipfile
+        import sheets
+        def archive(entries):
+            b = io.BytesIO()
+            with zipfile.ZipFile(b,'w',compression=zipfile.ZIP_DEFLATED) as f:
+                for k,v in entries:
+                    f.writestr(k,v)
+            return b.getvalue()
+        for entries,code in [([('../x','')],'xlsx_unsafe'),([('/xl/workbook.xml','')],'xlsx_unsafe'),
+                             ([('x.xml','<!DOCTYPE x>'.encode('utf-16'))],'xlsx_unsafe'),
+                             ([(str(i),'') for i in range(257)],'xlsx_limit'),
+                             ([('x','a'*(sheets.EXPANDED+1))],'xlsx_limit')]:
+            with self.assertRaisesRegex(core.Problem,code):
+                leads.Batch(archive(entries))
+        with self.assertRaisesRegex(core.Problem,'split_sheet'):
+            leads.Batch(sheets.write([['id']]+[['a']]*501))
+        for suffix,code in [('.xls','xlsx_legacy'),('.xlsm','xlsx_macro'),('.xlsx','xlsx_encrypted')]:
+            with self.assertRaisesRegex(core.Problem,code):
+                leads.Batch(b'\xd0\xcf\x11\xe0',suffix=suffix)
+
 if __name__ == '__main__':
     unittest.main()

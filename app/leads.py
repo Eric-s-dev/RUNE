@@ -7,6 +7,7 @@ import unicodedata
 
 import core
 import adkey
+import sheets
 import intake
 from core import Problem, require
 
@@ -187,7 +188,9 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
     reader = core.csv_records(stream,fmt)
     leading = 0
     names = next(reader,None)
-    while names is not None and not any(c.strip() for c in names):
+    while names is not None and (not any(c.strip() for c in names) or
+                                 (sum(bool(c.strip()) for c in names)==1 and
+                                  not any(alias(c) in HEADER_KEYS for c in names))):
         leading += 1
         names = next(reader,None)
     require(names and len(names)<=128,'invalid_sheet_header')
@@ -226,7 +229,7 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
     require(count and len(numbers)==count,'invalid_csv')
     resolved = columns(named,mapping,not_permission=not_permission,refusals=refusals)
     indexes = {field:names.index(name) for field,name in resolved.items()}
-    meta = dict(format=fmt,mapping=resolved,dropped=[n for n in named if n not in resolved.values()],
+    meta = dict(header_row=leading+1,format=fmt,mapping=resolved,dropped=[n for n in named if n not in resolved.values()],
                 empty_columns=[i+1 for i in unnamed],blank_rows=blanks,row_numbers=numbers,
                 not_permission=[n for n in names if n in not_permission])
     identity = sorted([n for n in named if alias(n) in IDENTITY],key=lambda n:IDENTITY[alias(n)])
@@ -355,13 +358,30 @@ def publication(row,n,sheet):
 
 
 class Batch(intake.Batch):
-    def __init__(self,data,fmt=None,mapping=None,*,offset=None,not_permission=(),owned=True,db=None,original=None,create_key=True):
+    def __init__(self,data,fmt=None,mapping=None,*,offset=None,not_permission=(),owned=True,db=None,original=None,create_key=True,
+                 suffix='',sheet_name=None):
         require(offset is None or re.fullmatch(r'[+-](?:0[0-9]|1[0-4]):[0-5][0-9]',offset)
                 and (offset[1:3]!='14' or offset.endswith(':00')),'invalid_offset')
-        raw,encoding = decode(data)
+        suffix = suffix.lower()
+        require(suffix!='.xlsm','xlsx_macro')
+        require(suffix!='.xls','xlsx_legacy')
+        if data.startswith(b'\xd0\xcf\x11\xe0'):
+            raise Problem('xlsx_encrypted' if suffix=='.xlsx' else 'xlsx_legacy')
+        details,unsafe = {},set()
+        if suffix=='.xlsx' or fmt=='xlsx' or (data.startswith(b'PK\x03\x04') and len(data)>4):
+            if not data.startswith(b'PK'):
+                raise Problem('xlsx_html' if data.lstrip(b'\xef\xbb\xbf \r\n\t').startswith(b'<') else
+                              'xlsx_delimited' if b',' in data or b'\t' in data else 'xlsx_invalid')
+            raw,details,unsafe = sheets.read(data,sheet_name)
+            fmt,encoding = 'csv','XLSX'
+        else:
+            require(not sheet_name,'xlsx_required')
+            raw,encoding = decode(data)
         secret = adkey.get(db,create=create_key) if db is not None else None
         self.key_check = adkey.checksum(secret) if secret else None
-        sheet,rows = project(raw,fmt,mapping,not_permission=not_permission,secret=secret,original=original)
+        sheet,rows = project(raw,fmt,mapping,not_permission=not_permission,secret=secret,original=original,unsafe=unsafe)
+        if details:
+            sheet.update(format='xlsx',**details)
         self.extras = {}
         sheet.update(encoding=encoding,offset=offset,missing_timezone=[],omitted_times=[],permission='per_row')
         self.owned = owned
