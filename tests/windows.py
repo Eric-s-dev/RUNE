@@ -113,6 +113,18 @@ import adkey
 
 
 class Native(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not portable.WINDOWS:
+            return
+        # Keep the system's first PowerShell load separate from launcher timings.
+        try:
+            powershell = Path(portable.child_env()['SYSTEMROOT'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
+            subprocess.run([str(powershell),'-NoProfile','-NonInteractive','-Command','exit 0'],
+                           stdin=subprocess.DEVNULL,capture_output=True,timeout=60,check=True)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise RuntimeError(f'Windows PowerShell 5.1 warm-up failed ({exc})') from exc
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
