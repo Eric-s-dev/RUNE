@@ -299,7 +299,13 @@ class Server:
             budget = MAX - 1024 - getattr(self,'request_id_bytes',0)
             for n,row in enumerate(page['items']):
                 row.get('follow',{}).pop('note',None)
-                budget -= len(json.dumps(dumps(row)))
+                size = len(json.dumps(dumps(row)))
+                if not n and size>budget:
+                    # Many overlapping custom terms can exceed the budget
+                    # by themselves. Keep the record reachable via item.
+                    row.update(matches={},matches_omitted=True,complete=False)
+                    size = len(json.dumps(dumps(row)))
+                budget -= size
                 if budget < 0:
                     require(n,'list_item_too_large')
                     del page['items'][n:]

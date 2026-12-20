@@ -200,6 +200,15 @@ class Follow(unittest.TestCase):
         self.assertEqual(seen,list(range(6,106)))
         page = s.invoke('list_items',dict(limit=100))
         self.assertEqual(page['next_offset'],len(page['items']))
+        # One profile can match more terms than fit on a single wire page.
+        terms = ['😀'*i for i in range(1,65)]
+        config = dict(geo=dict(topics=terms,intent=terms,promotion=terms,exclude=[]))
+        core.create(db,'large',core.task_config(config,'geo',triggers=terms))
+        core.ingest(db,'large',[lead('dense','😀'*64)],'json','synthetic')
+        page = mcp.Server(db,'large').invoke('list_items',{})
+        self.assertEqual(page['items'][0]['source_id'],'dense')
+        self.assertFalse(page['items'][0]['complete'])
+        self.assertTrue(page['items'][0]['matches_omitted'])
 
     def test_conflicts(self):
         db = self.db
