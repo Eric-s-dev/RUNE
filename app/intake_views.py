@@ -291,6 +291,13 @@ def _ticket_label(t, row):
     return f'<small class="turns">v{row["revision"]} · {label}</small>'
 
 
+def _skipped(t,plan):
+    if not plan.get('skipped_count'):
+        return ''
+    rows = ''.join(f'<li>#{r["sheet_row"]} · {t[r["reason"]]}</li>' for r in plan['skipped_rows'])
+    return f'<b>{t["skipped_rows"].format(n=plan["skipped_count"])}</b><ul>{rows}</ul>'
+
+
 def _recognition(t,plan):
     def line(label,values):
         return f'<p><b>{h(label)}</b> · {h(", ".join(map(str,values)) or "—")}</p>'
@@ -299,11 +306,15 @@ def _recognition(t,plan):
     sheet = plan.get('sheet')
     if not sheet:
         return ''
-    info = line(t['leads'],[t[sheet['mode']]])
+    def positions(numbers):
+        return [n+sheet['header_row'] for n in numbers]
+    info = _skipped(t,plan)+line(t['leads'],[t[sheet['mode']]])
     info += line(sheet['encoding'],[sheet['format'].upper(),sheet['offset'] or '—'])
     info += line(t['column_matches'],[f'{t["lead_"+k]} ← {v}' for k,v in sheet['mapping'].items()])
     for key in ('worksheet','hidden_rows','identity','bind_original_rows'):
         value = sheet.get(key,plan.get(key))
+        if key=='bind_original_rows' and value:
+            value = positions(value)
         if value:
             info += line(t[key],value if isinstance(value,list) else [value])
     if sheet['not_permission']:
@@ -312,15 +323,15 @@ def _recognition(t,plan):
         info += line(t['empty_columns'],sheet['empty_columns'])
     info += line(t['blank_rows'],[sheet['blank_rows']])
     if sheet['missing_text_rows']:
-        info += line(t['missing_text_rows'].format(n=len(sheet['missing_text_rows'])),sheet['missing_text_rows'])
+        info += line(t['missing_text_rows'].format(n=len(sheet['missing_text_rows'])),positions(sheet['missing_text_rows']))
     info += line(t['dropped'],sheet['dropped'])
     if sheet.get('boolean_columns'):
         info += line(t['boolean_columns'],sheet['boolean_columns'])
-    info += line(t['cleaned'].format(n=plan['redacted']),sheet['redacted_rows'])
+    info += line(t['cleaned'].format(n=plan['redacted']),positions(sheet['redacted_rows']))
     if sheet['omitted_times']:
-        info += line(t['omitted_times'],sheet['omitted_times'])
+        info += line(t['omitted_times'],positions(sheet['omitted_times']))
     if sheet['missing_timezone']:
-        info += line(t['skipped_times'],sheet['missing_timezone'])
+        info += line(t['skipped_times'],positions(sheet['missing_timezone']))
     permission = t['batch_needed' if sheet.get('statement') else 'per_row']
     return f'<section class="recognition">{info}<p>{permission} {t["check_contacts"]}</p></section>'
 
@@ -331,6 +342,8 @@ def _preview(t, session, csrf):
     ticket = hidden('ticket',current['ticket'])
     rows = []
     for row in current['rows']:
+        if 'first_sheet_row' in row:
+            row = dict(row,first_row=row['first_sheet_row'])
         key = row.get('reason',row['outcome'])
         text = t[key] if key in ('declined','withdrawn','unknown','withheld') else t['plan_'+key].format(**row)
         if row.get('status')=='unmatched':
@@ -342,7 +355,7 @@ def _preview(t, session, csrf):
         if row['row'] in plan.get('sheet',{}).get('missing_text_rows',[]):
             text += ' · '+t['no_message']
         rows.append(f'<li data-outcome="{row["outcome"]}" data-reason="{key}">'
-                    f'<b>{row["row"]} · {h(row["ref"])}{_ticket_label(t,row)}</b><span dir="auto">{h(row["excerpt"]) or "—"}</span>'
+                    f'<b>{row.get("sheet_row",row["row"])} · {h(row["ref"])}{_ticket_label(t,row)}</b><span dir="auto">{h(row["excerpt"]) or "—"}</span>'
                     f'<em>{h(text)}</em></li>')
     remap = ''
     if plan.get('sheet'):
@@ -370,7 +383,7 @@ def _preview(t, session, csrf):
         warning = t['preview_changes'].format(n=plan['new_holds'],hide=plan['would_hide'],
                                               approved=plan['approved_to_hide'])
         changes = ''.join(
-            f'<li><bdi>#{r["row"]} · {h(r["ref"])}</bdi> <span>{t["row_effect"].format(**r["new_hold"])}</span></li>'
+            f'<li><bdi>#{r.get("sheet_row",r["row"])} · {h(r["ref"])}</bdi> <span>{t["row_effect"].format(**r["new_hold"])}</span></li>'
             for r in current['rows'] if 'new_hold' in r)
         impact = f'<ul class="impact" tabindex="0">{changes}</ul>'
         if plan['new_holds'] > 2:
@@ -407,7 +420,7 @@ def _summary(t, result, queue, back):
         message += ' · '+t['result_updates'].format(**result)
     return f"""<section class="panel" data-added="{result['added']}" data-hidden="{result['hidden']}"
     data-replaced="{result.get('replaced',0)}">
-    <h2>{t['done_intake']}</h2><p>{message}</p>{_metrics(t,result,False)}
+    <h2>{t['done_intake']}</h2><p>{message}</p>{_metrics(t,result,False)}{_skipped(t,result)}
     <div class="confirm-row"><a class="btn" href="{back}">{t['again']}</a>{queue}</div></section>"""
 
 
@@ -446,8 +459,10 @@ def _pick_headers(t,details,csrf,back):
 def _error(t, error, back, csrf, can_return=False):
     code = str(error)
     rows = error.details.get('rows',()) if isinstance(error,core.Problem) else ()
-    issues = ''.join(f'<p>#{r["row"]} · {h(r["field"])} · {h(r["reason"])} · {h(r["expected"])}</p>'
-                     for r in rows)
+    issues = ''.join(f'<p>#{r.get("sheet_row",r["row"])} · {h(r["field"])} · {h(r["reason"])} · {h(r["expected"])}</p>'
+                     for r in rows if 'sheet_row' not in r)
+    issues += ''.join(f'<p>#{r["sheet_row"]} · {h(t.get(r["reason"],r["reason"]))}</p>'
+                      for r in rows if 'sheet_row' in r)
     key = {'source_conflict':'old_source','plan_changed':'stale_plan','confirm_holds_required':'requires_hold',
            'confirm_updates_required':'requires_update','revision_conflict':'version_issue',
            'invalid_encoding':'bad_encoding','choose_one_input':'one_input'}.get(code, 'check_input')
@@ -479,6 +494,10 @@ def _error(t, error, back, csrf, can_return=False):
     if key=='invalid_csv' and 'line' in details:
         message += ' (line '+str(int(details['line']))+')'
     public = code if re.fullmatch(r'(?:row_\d+:)?[a-z_0-9]{1,48}',code) else 'invalid_form'
+    if any('sheet_row' in r for r in rows):
+        public = reason
+    if 'sheet_row' in details:
+        message += ' #'+str(details['sheet_row'])
     return (f'<section class="panel" role="alert"><h2>{message}</h2><p><code>{h(public)}</code></p>{issues}'
             f'<a class="btn" href="{back}">← {t["again"]}</a></section>')
 

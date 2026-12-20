@@ -218,7 +218,7 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
             continue
         for i in unnamed:
             if i<len(cells) and cells[i].strip():
-                raise Problem('unnamed_column',column=i+1,row=line)
+                raise Problem('unnamed_column',column=i+1,row=line,sheet_row=line+leading+1)
         if len(cells)<len(names) and not any(n.strip() for n in names[len(cells):]):
             cells.extend(['']*(len(names)-len(cells)))
         count += 1
@@ -281,11 +281,13 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
                         value = re.sub(r'[ ()-]','',value)
                     stamp = canonical_time(row['published'])
                     row['source_id'] = 'ad-'+adkey.digest(secret,'identity',group,value,stamp)[:24]
-                    if not stamp:
+                    if not stamp and '_error' not in row:
                         row['_error'] = 'missing_creation_time'
                     break
             else:
                 row['_error'] = 'missing_identity'
+        elif not row['source_id'].strip():
+            row['_error'] = 'missing_identity'
         if any((line+leading+1,i+1) in unsafe for i,n in enumerate(names)
                if n==resolved.get('source_id') or n in identity):
             row['_error'] = 'scientific_reference'
@@ -413,8 +415,28 @@ class Batch(intake.Batch):
         self.sheet = sheet
         self.fmt = sheet['format']
         self.content_id = core.digest(['leads-v1',hashlib.sha256(data).hexdigest(),fmt,mapping,offset])
-        self.numbers = sheet.pop('row_numbers')
-        self.rows,self.refusals,self.undecided = intake._collect(rows,self.mapping,self._convert,self.numbers)
+        self.numbers,complete,self.skipped = [],[],[]
+        for i,(n,row) in enumerate(zip(sheet.pop('row_numbers'),rows),1):
+            reason = row.get('_error')
+            if reason in ('missing_identity','missing_creation_time'):
+                permission = PERMISSIONS.get(core.norm(row.get('permission','allowed')))
+                if permission in ('allowed','unknown'):
+                    self.skipped.append(dict(row=n,sheet_row=n+sheet['header_row'],reason=reason))
+                    continue
+            self.numbers.append(n)
+            complete.append(row)
+            if original is not None:
+                original[len(complete)] = original[i]
+        if original is not None:
+            del original[len(complete)+1:]
+        if not complete:
+            raise Problem('no_complete_rows',rows=self.skipped)
+        try:
+            self.rows,self.refusals,self.undecided = intake._collect(complete,self.mapping,self._convert,self.numbers)
+        except Problem as exc:
+            for error in exc.details.get('rows',[]):
+                error['sheet_row'] = error['row']+sheet['header_row']
+            raise
 
         sheet['redaction_notice'] = 'Check original rows manually. Contact detection can miss details.'
         sheet['redacted_rows'] = []

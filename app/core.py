@@ -64,6 +64,7 @@ HINTS = {
     'xlsx_cache': 'Recalculate formulas locally and export values.',
     'xlsx_date': 'Invalid spreadsheet date. Export date columns as plain text.',
     'choose_sheet': 'Select one listed worksheet with --sheet NAME.',
+    'no_complete_rows': 'No complete rows. Supply a lead ID or identity and creation time.',
     'missing_ad_key': 'Restore ad.key and local.sqlite from the same snapshot.',
     'unsafe_ad_key': 'Use the original 0600 ad.key file.',
     'writable_home_required': 'Set HOME to an absolute, existing, writable home directory.',

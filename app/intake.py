@@ -429,9 +429,27 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                 outcome.update(outcome='filtered',reason=reason)
             if n in changes:
                 outcome['new_hold'] = changes[n]
+            if batch.sheet:
+                header = batch.sheet['header_row']
+                outcome['sheet_row'] = n+header
+                if 'first_row' in outcome:
+                    outcome['first_sheet_row'] = outcome['first_row']+header
+                if 'new_hold' in outcome:
+                    outcome['new_hold']['sheet_row'] = n+header
             outcomes.append(outcome)
             if preview_rows is not None:
                 snippets.append(dict(outcome, ref=ref, excerpt=snippet))
+        if batch.sheet:
+            for error in errors:
+                error['sheet_row'] = error['row']+batch.sheet['header_row']
+            if batch.skipped:
+                counts.update(received=len(rows)+len(batch.skipped),skipped_count=len(batch.skipped),
+                              skipped_rows=batch.skipped)
+                for skip in batch.skipped:
+                    reason = skip['reason']
+                    counts['filtered'][reason] = counts['filtered'].get(reason,0)+1
+                    outcomes.append(dict(skip,outcome='filtered'))
+                outcomes.sort(key=lambda r:r['row'])
         core.reject_rows(errors)
         if batch.sheet:
             counts['sheet'] = batch.sheet

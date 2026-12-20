@@ -34,6 +34,8 @@ def _join(db,task,source,batch,original,all_rows):
     header = original[0]
     result = [header+COLUMNS]
     reported = {}
+    for skip in batch.skipped:
+        reported.setdefault(skip['reason'],[]).append(skip['sheet_row'])
     initialized,_ = core.intake_schema(db)
     kinds = {core.decode(r[0]).get('kind') for r in db.execute(
         'SELECT summary FROM intake_log WHERE task=? AND source=?',(task,source))} if initialized else set()
@@ -107,7 +109,7 @@ def _join(db,task,source,batch,original,all_rows):
             record = core.decode(raw)
             if (ad_only or record.get('_seal')) and record['source_id'] not in counts:
                 missing.append(record['source_id'])
-    report = dict(received=len(batch.rows),written=len(result)-1,rows=reported,
+    report = dict(received=len(batch.rows)+len(batch.skipped),written=len(result)-1,rows=reported,
                   counts={k:len(v) for k,v in reported.items()},missing_approved=missing,missing_count=len(missing),
                   notice=NOTICE+(' 请下载更长时间范围的表。' if missing else ''))
     return report,result

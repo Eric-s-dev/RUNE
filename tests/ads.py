@@ -77,7 +77,7 @@ class Ads(unittest.TestCase):
                 leads.columns(['id',name],{'permission':name})
         with self.assertRaisesRegex(core.Problem,'scientific_reference'):
             parse(one.replace('REDONLY','3.41E+20'))
-        with self.assertRaisesRegex(core.Problem,'row_1:missing_identity'):
+        with self.assertRaisesRegex(core.Problem,'no_complete_rows'):
             parse(two.replace('REDONLY','').replace('13800000000','').replace('wxONLY',''))
         with self.assertRaisesRegex(core.Problem,'reverse_permission'):
             parse(three.replace('姓名','姓名（拒绝联系）'))
@@ -147,6 +147,46 @@ class Ads(unittest.TestCase):
         with self.assertRaisesRegex(core.Problem,'xlsx'):
             leads.Batch(b'<html>',suffix='.xlsx')
         self.assertEqual(leads.Batch(sheets.write([['id','text'],['001','abc']])).rows[0][1]['source_id'],'001')
+
+    def test_partial_sheet(self):
+        import sheets
+        import tempfile
+        import writeback
+        rows = [['title'],[],['创建时间','手机号','许可']]
+        data = [['2026-01-01 09:00',f'1380000{i:04}','是'] for i in range(120)]
+        data[60][1] = ''
+        data[99][0] = ''
+        raw = sheets.write(rows+data)
+        batch = leads.Batch(raw,db=self.db)
+        plan = batch.run(*self.args)
+        self.assertEqual((plan['received'],plan['would_add'],plan['skipped_count']),(120,118,2))
+        self.assertEqual(plan['skipped_rows'],[
+            dict(row=61,sheet_row=64,reason='missing_identity'),
+            dict(row=100,sheet_row=103,reason='missing_creation_time')])
+        result = batch.run(*self.args,expected=plan['plan_id'])
+        self.assertEqual(result['skipped_rows'],plan['skipped_rows'])
+        self.assertEqual(result['added'],118)
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp)/'calls.xlsx'
+            report = writeback.run(self.db,'sales','ads',raw,dest,all_rows=True)
+            self.assertEqual(report['rows'],dict(missing_identity=[64],missing_creation_time=[103]))
+            self.assertEqual(report['written'],118)
+            self.assertIn(data[-1][1],sheets.read(dest.read_bytes())[0])
+        for permission in ('拒绝','撤回'):
+            with self.assertRaisesRegex(core.Problem,'row_2:missing_identity') as err:
+                leads.Batch(sheets.write(rows+[data[0],['time','',permission]]),db=self.db)
+            self.assertEqual(err.exception.details['rows'][0]['sheet_row'],5)
+        with self.assertRaisesRegex(core.Problem,'scientific_reference'):
+            leads.Batch(sheets.write(rows+[data[0],['','1E+17','是']]),db=self.db)
+        with self.assertRaisesRegex(core.Problem,'no_complete_rows'):
+            leads.Batch(sheets.write(rows+[data[60],data[99]]),db=self.db)
+
+    def test_sheet_positions(self):
+        import sheets
+        raw = sheets.write([['title'],[],['id','text'],['a','x'],[],['a','x']])
+        rows = leads.Batch(raw,db=self.db).run(*self.args)['rows']
+        self.assertEqual([(r['row'],r['sheet_row']) for r in rows],[(1,4),(3,6)])
+        self.assertEqual(rows[-1]['first_sheet_row'],4)
 
     def test_limits(self):
         import io

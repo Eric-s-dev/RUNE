@@ -36,6 +36,8 @@ TEXT = {
     'xlsx_empty': ('没有非空工作表','No populated worksheets','내용이 있는 시트가 없습니다.'),
     'xlsx_unsafe': ('压缩包路径或 XML 不安全，停止读取','Unsafe archive path or XML. Read stopped.','안전하지 않은 경로나 XML로 읽기를 중단했습니다.'),
     'xlsx_cache': ('请在本机重算公式并导出值','Recalculate locally and export values','로컬에서 수식 재계산 후 값으로 내보내세요.'),
+    'no_complete_rows': ('没有可导入的完整行，请补齐编号或身份和创建时间','No complete rows. Supply a lead ID or identity and creation time.','완전한 행이 없습니다. 번호 또는 식별 값과 생성 시각을 입력하세요.'),
+    'skipped_rows': ('资料不完整，跳过 {n} 行','Skipped {n} incomplete rows','불완전한 {n}행 제외'),
     'missing_identity': ('身份列全空，无法计算编号','All identity cells are empty','식별 값이 모두 비어 있습니다.'),
     'missing_creation_time': ('缺少创建时间，无法计算编号','Creation time required for a generated ID','가명 번호 생성에는 생성 시각이 필요합니다.'),
     'missing_ad_key': ('请从同一快照恢复密钥和库','Restore key and database from one snapshot','동일 백업에서 키와 DB를 복구하세요.'),
