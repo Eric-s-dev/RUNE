@@ -2,7 +2,7 @@
 
 # Operator guide
 
-[Lead sheets](intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths.
+[Lead sheets](intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths. Use `--not-permission` only for confirmed unrelated columns.
 
 Exercises in sections 1–10 use `--discard-unmatched` to preserve example IDs and counts. Omit it for new tasks to retain permitted keyword misses as `unmatched`. See the [default queue](../README.en.md#queue).
 
