@@ -47,6 +47,16 @@ class Policy(unittest.TestCase):
         with tempfile.TemporaryFile() as file:
             self.assertFalse(portable.console(file))
 
+    def test_disconnect(self):
+        import errno
+        read, write = os.pipe()
+        os.close(read)
+        with os.fdopen(write,'wb') as pipe, tempfile.TemporaryFile() as file:
+            self.assertTrue(portable.disconnected(BrokenPipeError(),pipe))
+            self.assertFalse(portable.disconnected(OSError(errno.ENOSPC,'full'),pipe))
+            self.assertFalse(portable.disconnected(OSError(errno.EINVAL,'bad'),file))
+            self.assertEqual(portable.disconnected(OSError(errno.EINVAL,'bad'),pipe),portable.WINDOWS)
+
     def test_acl(self):
         user, admin, system = 'S-1-5-21-1', 'S-1-5-32-544', 'S-1-5-18'
         for owner in (user, admin, system):

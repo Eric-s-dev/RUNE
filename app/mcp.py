@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 import sqlite3
 import storage
+import portable
 import sys
 
 import adapters
@@ -515,7 +516,9 @@ class Server:
             if reply is not None:
                 try:
                     print(json.dumps(reply,ensure_ascii=True), flush=True)
-                except BrokenPipeError:
+                except OSError as error:
+                    if not portable.disconnected(error,sys.stdout):
+                        raise
                     # Suppress the interpreter's final flush to the disconnected host.
                     with open(os.devnull,'wb') as sink:
                         os.dup2(sink.fileno(),sys.stdout.fileno())

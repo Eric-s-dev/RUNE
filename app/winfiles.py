@@ -248,6 +248,11 @@ def system_root():
     return buf.value
 
 
+def is_pipe(fd):
+    file_type = api(kernel, 'GetFileType', DWORD, HANDLE)
+    return file_type(msvcrt.get_osfhandle(fd)) == 3  # FILE_TYPE_PIPE
+
+
 def pipe_ready(stream, timeout):
     import time
     h = msvcrt.get_osfhandle(stream.fileno())

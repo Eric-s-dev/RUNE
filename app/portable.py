@@ -241,6 +241,16 @@ def child_env(folder=None):
     return env
 
 
+def disconnected(error, stream):
+    import errno
+    if isinstance(error, BrokenPipeError):
+        return True
+    if WINDOWS and error.errno == errno.EINVAL:
+        import winfiles
+        return winfiles.is_pipe(stream.fileno())
+    return False
+
+
 def pipe_ready(stream, timeout):
     if not WINDOWS:
         import select
