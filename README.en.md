@@ -3,7 +3,7 @@
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
 Drop the downloaded ad lead sheet straight into the desk. Review inquiries by intent, then select the original again for an Excel copy with phone numbers.
 
-**Development build 0.2.0-dev.20261222**. RUNE does not search platforms for customers or send messages. Platform integrations are planned. The public `v0.1.0` release predates these features.
+**Development build 0.2.0-dev.20261223**. RUNE does not search platforms for customers or send messages. Platform integrations are planned. The public `v0.1.0` release predates these features.
 
 | Available now | Unavailable |
 | --- | --- |

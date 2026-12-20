@@ -3,7 +3,10 @@
 <a name="zh"></a>
 # RUNE 版本记录
 
-## 0.2.0-dev.20261222 · 未发布
+## 0.2.0-dev.20261223 · 未发布
+
+- 把广告后台下载的 XLSX、CSV 或 TSV 拖进工作台即可预览。自己的广告按意向排队，没有留言也能审，命中排除词的留在待确认。没有线索编号时用本机密钥生成假名编号。
+- 审完再选一次原表，就能得到一份带电话和审核结果的新表。仅由本人操作，默认只写已通过的行。通过审核不代表获准联系。
 
 - 自定义行业跳过与业务词冲突的通用词，工作台保留输入并显示逐条试算。已有任务可用 `rescore` 预览单个词的增删。
 - 插件和工作台可用虚构留言试算行业词，再确认建空任务。可复制词表，或通过 `rescore --from-task` 预览后更新。
@@ -63,7 +66,10 @@
 <a name="en"></a>
 # RUNE changelog
 
-## 0.2.0-dev.20261222 · Unreleased
+## 0.2.0-dev.20261223 · Unreleased
+
+- Drop XLSX, CSV or TSV into the desk. Own ads are ranked by intent. Empty messages remain reviewable and exclusions go to unmatched. A local key supplies pseudonymous IDs where needed.
+- Select the original again to make a private workbook with phone numbers and reviews. Operator only, approved rows by default. Approval grants no contact permission.
 
 - Custom profiles skip defaults that conflict with topics. The desk retains drafts and shows sample text. Preview individual term edits with `rescore`.
 - Try industry terms with synthetic messages in the plugin or desk, then confirm an empty task. Copy terms or preview an update with `rescore --from-task`.
@@ -123,7 +129,10 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 <a name="ko"></a>
 # RUNE 변경 기록
 
-## 0.2.0-dev.20261222 · 미배포
+## 0.2.0-dev.20261223 · 미배포
+
+- XLSX, CSV 또는 TSV를 작업대로 끌어 놓으세요. 자사 광고는 문의 의도순으로 표시합니다. 빈 문의도 검토할 수 있고 제외 단어가 있으면 확인 대기로 보냅니다. 번호가 없으면 로컬 키로 가명을 생성합니다.
+- 운영자가 원본을 다시 선택하면 전화번호와 검토 결과를 담은 새 사본을 만들 수 있습니다. 기본은 승인 건만 포함합니다. 승인은 연락 허가가 아닙니다.
 
 - 맞춤 업종에서 충돌하는 기본 표현을 건너뜁니다. 작업대는 입력을 유지하고 예시 문장을 표시합니다. 기존 작업에서 `rescore`로 키워드 추가와 삭제를 미리 확인하세요.
 - 플러그인과 작업대에서 가상 문의로 업종 키워드를 시험한 뒤 빈 작업을 만드세요. 키워드를 복사하거나 `rescore --from-task`로 변경 내역을 미리 볼 수 있습니다.
