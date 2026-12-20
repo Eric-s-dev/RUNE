@@ -43,6 +43,17 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_shared_signals(self):
+        for key,digest in [('geo','228568c6cc07ccedc277c52e6a92b8f43d0bb02dff4d49f10d94bcc6a4c94e5c'),
+                           ('logistics','7251b673ea790410f78fdb7e5850ab521e84f38e21c33d4fa425a602cd3853f1')]:
+            self.assertEqual(core.digest(core.task_config(PROFILES,key)),digest)
+        legacy = dict(topics=['展会搭建'],intent=['询价','quote','견적'],exclude=[])
+        rows = [dict(text=x.replace('X','展会搭建')) for x in
+                ('X预算','想换一家X','X budget','X 예산','X','我们提供X','X欢迎咨询','we provide X','X 전문업체')]
+        for opts,expected in [({},[50]*9),({'use_common':True},[100]*4+[50]+[0]*4)]:
+            cfg = core.task_config(dict(PROFILES,expo=dict(legacy,**opts)),'expo')
+            self.assertEqual([core.score(row,cfg)[0] for row in rows],expected)
+
     def test_buyer_questions_versus_service_offers(self):
         examples={
             'one':(
@@ -396,7 +407,8 @@ class Review(Db):
         self.assertEqual(scored(rule('geo',['geo']),'')[0],50)
 
     def test_optional_intent_ignore_is_stored_and_bounded(self):
-        legacy = dict(PROFILES['logistics'])
+        import rescore
+        legacy = rescore.profile(core.task_config(PROFILES,'logistics'))
         legacy.pop('intent_ignore')
         old = core.task_config({'logistics':legacy},'logistics')
         core.create(self.db,'old',old)

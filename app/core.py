@@ -435,6 +435,15 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
     tag(business)
     require(isinstance(profiles, dict) and business in profiles, "unknown_business")
     p = profiles[business]
+    if isinstance(p,dict) and p.get('use_common') is True:
+        common = profiles.get('_common')
+        require(isinstance(common,dict),'invalid_profile')
+        p = dict(p)
+        del p['use_common']
+        for key, words in common.items():
+            extra = p.get(key,[])
+            require(isinstance(words,list) and isinstance(extra,list),'invalid_terms')
+            p[key] = words + extra
     required = {"topics", "intent", "exclude"}
     require(isinstance(p, dict) and required <= p.keys() <= required | {"intent_ignore", "promotion", "buyer", "promotion_prefix"},
             "invalid_profile")

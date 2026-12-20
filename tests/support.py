@@ -138,7 +138,7 @@ class Tickets(unittest.TestCase):
         self.assertTrue(item['evidence']['context_truncated'])
         self.assertEqual(item['evidence']['context'],first['message'][-1024:])
         import rescore
-        profiles = dict(geo=dict(PROFILES['geo'],exclude=['other']))
+        profiles = dict(geo=dict(rescore.profile(core.task_config(PROFILES,'geo')),exclude=['other']))
         plan = rescore.run(self.db,'sales',profiles)
         self.assertEqual(plan['truncated_context_ids'],[2])
         rescore.run(self.db,'sales',profiles,plan['plan_id'])
