@@ -108,6 +108,8 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t):
                     current = batch.extras[n].get('_seal')
                     if not isinstance(seal,dict) or not current:
                         reason = 'unverified'
+                    elif seal==batch.previous.get(n):
+                        pass
                     elif (any(seal['fields'].get(k)!=v for k,v in current['fields'].items() if v)
                           if 'fields' in seal else seal['contact']!=current['contact']):
                         reason = 'contact_changed'

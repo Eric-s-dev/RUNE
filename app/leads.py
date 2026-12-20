@@ -191,7 +191,7 @@ def columns(names, mapping=None, *, not_permission=(), refusals=()):
     return result
 
 
-def _contact_columns(names,permission):
+def _contact_columns(names,permission,*,previous=False):
     # Keep a unique phone/handle stable across aliases. With multiple numbers
     # the header matters too, so swapping primary and secondary is detectable.
     roles = {}
@@ -199,7 +199,7 @@ def _contact_columns(names,permission):
         if name==permission:
             continue
         label = alias(name)
-        if label in IDENTITY:
+        if label in IDENTITY and not (previous and label in NEW_ALIASES):
             roles[name] = str(IDENTITY[label])
         elif re.search(r'(电话|手机|座机|微信|phone|mobile|wechat|weixin|휴대|전화|위챗|^tel|^wx)'
                        r'(号|号码|id|number|no|번호)?[0-9]*$',label):
@@ -279,6 +279,7 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
     personal = {n for n in named if private(n) and n!=resolved.get("permission")}
     roles = {n:IDENTITY[alias(n)] for n in identity}
     old_identity = [name for name in identity if alias(name) not in NEW_ALIASES]
+    previous = _contact_columns(named,resolved.get('permission'),previous=True) if legacy and len(old_identity)!=len(identity) else None
     note_columns = [(names.index(resolved[field]),field) for field in ('remark','tag','text')
                     if field in resolved]
     for i,name in enumerate(names):
@@ -325,6 +326,11 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
             if contact and not any(v.strip() for _,v in contact):
                 row['_blank_contacts'] = True
             other = sorted((n,v) for n,v in zip(names,cells) if n not in contacts)
+            if previous is not None:
+                before = sorted((previous[n],v) for n,v in zip(names,cells) if n in previous)
+                rest = sorted((n,v) for n,v in zip(names,cells) if n not in previous)
+                row['_previous'] = dict(contact=adkey.digest(secret,'contact',before),
+                                        other=adkey.digest(secret,'other',rest))
             row['_seal'] = dict(contact=adkey.digest(secret,'contact',contact),
                                 other=adkey.digest(secret,'other',other),
                                 fields={role:adkey.digest(secret,'field',role,v) if v.strip() else ''
@@ -490,7 +496,7 @@ class Batch(intake.Batch):
         self.fmt = sheet['format']
         self.content_id = core.digest(['leads-v1',hashlib.sha256(data).hexdigest(),fmt,mapping,offset])
         self.people,self.stops,self.times,self.legacy = {},{},{},{}
-        self.signals = {}
+        self.signals,self.previous = {},{}
         self.blank_contacts = set()
         self.numbers,complete,self.skipped = [],[],[]
         for i,(n,row) in enumerate(zip(sheet.pop('row_numbers'),rows),1):
@@ -505,6 +511,8 @@ class Batch(intake.Batch):
             if row.pop('_blank_contacts',False):
                 self.blank_contacts.add(n)
             self.people[n] = row.pop('_people',[])
+            if '_previous' in row:
+                self.previous[n] = row.pop('_previous')
             self.signals[n] = row.pop('_signals',[])
             if '_stop' in row:
                 self.stops[n] = row.pop('_stop')

@@ -277,6 +277,12 @@ class Updates:
         compare = self.batch.has_contacts and n not in self.batch.blank_contacts
         changed = False
         if isinstance(seal,dict) and fresh:
+            # Only replace the legacy binding when both parts of the
+            # original row still match under the old column definitions.
+            if seal==self.batch.previous.get(n):
+                self.bindings.append((core.dumps(dict(old,**{
+                    '_blocked_seal' if '_blocked_seal' in old else '_seal':fresh})),ident))
+                seal = fresh
             if 'fields' in seal:
                 previous = seal['fields']
                 blanks = sum(not v and bool(previous.get(k)) for k,v in fresh['fields'].items())

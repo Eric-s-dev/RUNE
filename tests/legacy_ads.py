@@ -42,12 +42,18 @@ for i,(header,values) in enumerate(cases):
     try:
         for data in (raw,raw.replace(b':49',b'')):
             path=Path(folder)/'copy.xlsx'
-            assert writeback.run(*args[:3],data,path)['written']==1,'copy'
+            report=writeback.run(*args[:3],data,path)
+            assert report['written']==1,'copy'
+            if data==raw:
+                assert not report['rows'].get('contact_changed'),'same contacts'
+                assert not leads.Batch(raw,db=db).run(*args).get('contact_changed_rows'),'same import'
             path.unlink()
             assert add(data)['added']==0,'add'
             assert add(data.replace(b'declined',b'allowed'))['filtered']['withheld']==1,'hold'
         assert add(data.replace(b'hi',b'GEO budget'))['updated']==1
         assert add(data.replace(b'allowed',b'declined'))['approved_hidden']==1
-    except Exception as e:errors.append((i,header,str(e)))
+    except Exception as e:
+        path.unlink(missing_ok=True)
+        errors.append((i,header,str(e)))
 print(ref,stage,len(cases),errors,flush=True)
 assert not errors
