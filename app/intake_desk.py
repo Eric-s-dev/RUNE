@@ -107,21 +107,21 @@ class Session:
         self.synthetic = synthetic
         self.pending = None
 
-    def _version(self):
+    def _version(self,advertising=False):
         # A source commit, deletion or review (including an ABA transition)
         # invalidates cached excerpts. Recompute the full plan under lock on apply.
         scope = 'support:'+self.source if self.kind=='support' else self.source
         with core.read_snapshot(self.db):
             core.config(self.db,self.task)
             if not intake._initialized(self.db):
-                return None,0,None,None
+                return None,0,None,None,None
             last = self.db.execute('SELECT max(id) FROM intake_log WHERE task=? AND source=?',
                                    (self.task,scope)).fetchone()[0]
             version = self.db.execute("""SELECT count(DISTINCT l.id),max(l.id),max(h.rowid)
                 FROM leads l LEFT JOIN history h ON h.lead=l.id WHERE l.task=? AND l.origin=?""",
                 (self.task,'intake:'+scope)).fetchone()
             audit = self.db.execute('SELECT max(id) FROM audit_events WHERE task=?',(self.task,)).fetchone()[0] if (
-                self.kind=='form' and core.ledger.exists(self.db,'audit_events')) else None
+                advertising and core.ledger.exists(self.db,'audit_events')) else None
             return (last,*version,audit)
 
     def expire(self, *, check_changes=False):
@@ -131,7 +131,7 @@ class Session:
             self.pending = None
         elif check_changes:
             try:
-                if self.pending['version'] != self._version():
+                if self.pending['version'] != self._version('sheet' in self.pending['plan']):
                     self.pending = None
             except sqlite3.Error:
                 self.pending = None
@@ -189,9 +189,10 @@ class Session:
                         raise core.Problem('invalid_encoding') from None
                 batch = provider.Batch(payload, fields['fmt'], mapping)
         snippets = []
-        version = self._version()
+        advertising = isinstance(batch,leads.Batch)
+        version = self._version(advertising)
         plan = batch.run(self.db,self.task,self.source,self.basis,preview_rows=snippets)
-        require(self._version() == version, 'plan_changed')
+        require(self._version(advertising) == version, 'plan_changed')
         self.pending = dict(version=version, ticket=secrets.token_urlsafe(32), expiry=time.monotonic()+LIFETIME,
                             batch=batch, plan=plan, rows=snippets)
 
@@ -213,7 +214,7 @@ class Session:
         if action == 'cancel':
             return None
         def check_ticket():
-            require(pending['version'] == self._version() and time.monotonic() < pending['expiry'],
+            require(pending['version'] == self._version('sheet' in pending['plan']) and time.monotonic() < pending['expiry'],
                     'plan_changed')
 
         options = {}
