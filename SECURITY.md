@@ -18,7 +18,7 @@
 - **[表单与撤回](docs/intake.md)**　开启表单输入即允许确认限制，可能隐藏已通过记录。只处理已清理、获准使用的非个人数据。一次仅保留一个预览，5 分钟到期。限制按任务、来源和编号生效，覆盖同一库内该编号所有表单版本。原文、备份、下载、宿主缓存和已打开的页面仍可能保留内容。实际删除义务需另行处理。
 - **[工单](docs/support.md)**　只提供获准的完整非个人摘要。角色、许可及版本由操作者核实。不同类型和来源不共享限制。替换后旧审批失效，撤回不会擦除原文、备份或代理缓存。不要用旧版本读取工单库。未开放真实收件箱或发送能力。 工单库还需核对 `intake --help` 列出 `--kind {form,support}` 且 `sources` 返回 `local_intake.schema` 为 `rune.intake.v1`，同一版本号可能包含不同开发快照。发现关联冲突时先隔离该库，勿将撤回视为已完成。
 - 仅本机操作者可以删除任务，删除会解除拒绝和撤回限制，须另行确认。现有快照和导出独立保管与删除。工作台成功回执显示本机保存路径，审计不记录路径。来源汇总可包含计划名，禁止在其中填写个人信息。
-- **版本**　已发布的 `0.1.x` 不识别表单限制。用 `0.2.0-dev.20261223` 开发版导入表单后，切勿用旧版读取该库或其备份。两版均停用联网订阅读取，CLI 和工作进程返回 `offline_build`。用 `python3 -I -S -B run.py --version` 确认版本。
+- **版本**　已发布的 `0.1.x` 不识别表单限制。用 `0.2.0-dev.20261224` 开发版导入表单后，切勿用旧版读取该库或其备份。两版均停用联网订阅读取，CLI 和工作进程返回 `offline_build`。用 `python3 -I -S -B run.py --version` 确认版本。
 
 若发现越权、意外外连或越界写入，立即停止进程。请使用 [GitHub 私密漏洞报告](https://github.com/Eric-s-dev/RUNE/security/advisories/new)，附上版本、环境、预期和实际行为、最小合成复现。请勿发送原始数据、会话链接或密钥。若入口不可用，只在公开议题中请求私下联系渠道，不披露漏洞细节。
 
@@ -40,7 +40,7 @@
 - **[Forms and withdrawals](docs/intake.en.md)**　Enabling intake grants the ability to confirm holds, including on approved records. Only use permitted, minimized non-personal inputs. One preview lasts up to five minutes. Holds cover all form revisions with the same task, source and reference in this store. Originals, snapshots, downloads, host caches and open pages can retain content. Handle any deletion obligations separately.
 - **[Tickets](docs/support.en.md)**　Use complete, permitted non-personal extracts. Operators verify roles, permission and revision. Holds are separate across kinds and sources. Replacement retires approval. Withdrawal leaves earlier evidence, backups and agent caches intact. Never read a ticket store with older versions. No live inbox or messaging is enabled. For a ticket store, also verify `intake --help` lists `--kind {form,support}` and `sources` reports `local_intake.schema` as `rune.intake.v1`. Development snapshots may share a version number. On link conflicts, isolate the store and treat the withdrawal as incomplete.
 - Only a local operator can remove a task. Losing refusal and withdrawal holds requires separate confirmation. Secure and delete snapshots and exports separately. Successful desk copies display their local path, which stays out of the audit log. Keep campaign names free of personal data in summaries.
-- **Versions**　Released `0.1.x` versions cannot enforce form holds. After form intake with the `0.2.0-dev.20261223` development version, never use an earlier version to open that store or its backups. Both versions disable online feed retrieval. CLI and worker return `offline_build`. Verify with `python3 -I -S -B run.py --version`.
+- **Versions**　Released `0.1.x` versions cannot enforce form holds. After form intake with the `0.2.0-dev.20261224` development version, never use an earlier version to open that store or its backups. Both versions disable online feed retrieval. CLI and worker return `offline_build`. Verify with `python3 -I -S -B run.py --version`.
 
 Stop the process on unexpected access, traffic or writes. Use [GitHub private vulnerability reporting](https://github.com/Eric-s-dev/RUNE/security/advisories/new) and include the version, environment, expected and actual behavior, and a minimal synthetic reproduction. Keep original data, session URLs and secrets out. If unavailable, open a public issue asking only for a private contact method and omit all vulnerability details.
 
@@ -62,6 +62,6 @@ Stop the process on unexpected access, traffic or writes. Use [GitHub private vu
 - **[양식과 철회](docs/intake.ko.md)**　양식 입력을 켜면 승인한 항목도 차단할 수 있습니다. 허가된 최소한의 비개인 정보만 사용하세요. 미리보기는 하나만 허용하며 최대 5분간 유효합니다. 같은 저장소에서 작업, 출처, 번호가 같은 모든 양식 버전에 차단이 적용됩니다. 원문, 백업, 다운로드, 호스트 캐시, 열려 있는 화면에는 자료가 남을 수 있습니다. 삭제 의무는 별도로 처리하세요.
 - **[티켓](docs/support.ko.md)**　허가된 비개인 전체 요약만 입력하세요. 역할, 허가와 버전은 운영자가 확인합니다. 유형과 출처마다 차단은 별개입니다. 교체하면 이전 승인은 무효가 됩니다. 철회해도 원문, 백업과 에이전트 캐시는 남습니다. 이전 버전으로 티켓 DB를 열지 마세요. 실제 수신함과 메시지 전송은 지원하지 않습니다. 티켓 DB는 `intake --help`에 `--kind {form,support}`가 있고 `sources`의 `local_intake.schema`가 `rune.intake.v1`인지도 확인하세요. 여러 개발 스냅샷의 버전 번호가 같을 수 있습니다. 연결 충돌이 발생하면 DB를 격리하고 철회가 미완료된 것으로 처리하세요.
 - 로컬 운영자만 작업을 삭제할 수 있습니다. 거절 및 철회 차단 해제는 별도로 확인합니다. 백업 및 내보낸 파일은 따로 보관하고 삭제하세요. 사본 저장 경로는 작업대에 표시되며 감사 기록에는 남지 않습니다. 집계에 나오는 캠페인명에 개인정보를 넣지 마세요.
-- **버전**　출시된 `0.1.x` 버전은 양식 차단을 처리하지 못합니다. `0.2.0-dev.20261223` 개발 버전에서 양식을 가져온 저장소나 백업을 구버전으로 열지 마세요. 두 버전 모두 온라인 피드 가져오기가 꺼져 있습니다. CLI와 하위 프로세스는 `offline_build`를 반환합니다. `python3 -I -S -B run.py --version`으로 버전을 확인하세요.
+- **버전**　출시된 `0.1.x` 버전은 양식 차단을 처리하지 못합니다. `0.2.0-dev.20261224` 개발 버전에서 양식을 가져온 저장소나 백업을 구버전으로 열지 마세요. 두 버전 모두 온라인 피드 가져오기가 꺼져 있습니다. CLI와 하위 프로세스는 `offline_build`를 반환합니다. `python3 -I -S -B run.py --version`으로 버전을 확인하세요.
 
 예상하지 못한 접근, 외부 통신이나 범위 밖의 쓰기가 발생하면 즉시 중지하세요. [GitHub 비공개 취약점 신고](https://github.com/Eric-s-dev/RUNE/security/advisories/new)에 버전, 환경, 기대 동작, 실제 동작과 최소한의 가상 재현 절차를 적어 주세요. 원본, 세션 URL과 인증 정보는 제외하세요. 신고 기능을 사용할 수 없으면 공개 이슈에서는 세부 내용을 밝히지 않고 비공개 연락 방법만 요청하세요.

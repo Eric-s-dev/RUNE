@@ -5,7 +5,7 @@ from core import Problem
 
 
 PRODUCT = "RUNE — Reach Users, No Exceptions"
-VERSION = "0.2.0-dev.20261223"
+VERSION = "0.2.0-dev.20261224"
 SPDX = "GPL-3.0-only"
 ROOT = Path(__file__).resolve().parent.parent
 
