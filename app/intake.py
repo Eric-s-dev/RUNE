@@ -214,7 +214,8 @@ def log(db, task, *, source=None, kind='form'):
         require(kind in ('form','support'), 'invalid_intake_kind')
         params.append('support:'+source if kind=='support' else source)
     return [dict(id=row[0], at=row[1], source=row[2], **core.decode(row[3]))
-            for row in db.execute(sql+' ORDER BY id DESC LIMIT 100', params)]
+            for row in db.execute(sql+' ORDER BY id DESC LIMIT 100', params)
+            if core.decode(row[3]).get('kind')!='calls_guard']
 
 
 def _check_namespace(db, task, platform, initialized):
@@ -445,6 +446,8 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                 outcomes.sort(key=lambda r:r['row'])
         core.reject_rows(errors)
         if batch.sheet:
+            people = calls.Customers(db,task,source,batch)
+            people.preview(outcomes,snippets,counts)
             counts['sheet'] = batch.sheet
             counts['redacted'] = len(batch.sheet['redacted_rows'])
         plan = core.digest(['rune-intake-v2', db.store_id, task,created,cfg,source,basis,revision,
@@ -481,4 +484,5 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         _apply(db, task, source, basis, prepared, affected, pending, summary)
         if batch.sheet:
             calls.save_times(db,task,source,batch)
+            people.save(outcomes,confirm_updates)
         return dict(summary, task=task, source=source)

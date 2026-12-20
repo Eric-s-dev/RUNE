@@ -135,6 +135,30 @@ no more discounts
     def test_large_ads(self):
         self.assertEqual(len(leads.Batch(b'id,text\n'+b'a,hi\n'*5000).rows),5000)
 
+    def test_links(self):
+        import lifecycle, ledger
+        ledger.bind(self.db,"sales","cli")
+        head = 'id,小红书号,手机号,微信号,备注\n'
+        batch = self.sheet(head+'a,redone,13810000001,,\nb,redone,,wxABC,\nc,,13810000001,,')
+        self.assertEqual(self.apply(batch)['rows'][0]['customer_count'],3)
+        other = self.sheet(head+'d,other,,WXabc,')
+        args = self.db,'sales','elsewhere','synthetic'
+        plan = other.run(*args)
+        other.run(*args,expected=plan['plan_id'],confirm_batch=True)
+        self.assertEqual(core.get(self.db,'sales',1)['customer_count'],4)
+        self.apply(self.sheet(head+'a,redone,13810000001,,请勿联系'))
+        self.assertEqual(core.get(self.db,'sales',4)['refusal_lead'],1)
+        p = lifecycle.purge(self.db,'sales','id',ident=1)
+        lifecycle.purge(self.db,'sales','id',ident=1,expected=p['plan_id'],confirm=True)
+        self.assertFalse(self.db.execute('SELECT 1 FROM ad_people WHERE lead=1').fetchone())
+        self.assertIn('refusal_lead',core.get(self.db,'sales',4))
+        self.assertIn('refusal_lead',core.get(self.db,'sales',3))
+        self.apply(self.sheet(head+'x,无,400-123-4567,-,\ny,无,4001234567,-,\nz,0,138****0001,0,\nw,0,138****0001,0,'))
+        for i in [5,6,7,8]:
+            item = core.get(self.db,'sales',i)
+            self.assertNotIn('related',item)
+            self.assertEqual(bool(item.get('possible_customer')),i<7)
+
     def test_page_transactions(self):
         import queue_review as review
         self.apply(leads.Batch(b'id,text\na,hello\nb,hello\nc,hello'))

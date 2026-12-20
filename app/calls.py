@@ -239,3 +239,258 @@ def flags(db,items):
                 item['updated_after_review'] = True
             if item['assessment'] and item['assessment']['at']<at:
                 item['assessment']['before_update'] = True
+
+
+def identity(secret,role,raw):
+    value = core.norm(raw).lstrip("'").strip()
+    if (value in ('','无','暂无','空','未知','none','null','n/a','na','unknown','없음','미상')
+            or re.search(r'[*•●…×]|x{3,}',value) or not any(c.isalnum() for c in value)):
+        return
+    if role==1:
+        value = re.sub(r'[ +().-]','',value)
+        value = re.sub(r'^(?:00)?86(?=1\d{10}$)','',value)
+        value = re.sub(r'^(?:00)?82(?=10\d{7,8}$)','0',value)
+        if not re.fullmatch(r'\d{7,15}',value):
+            return
+        if not re.fullmatch(r'1[3-9]\d{9}|010\d{7,8}',value):
+            role = 3
+    if value.isdigit() and len(set(value))==1:
+        return
+    return role,adkey.digest(secret,'customer',role,value)
+
+
+def stop_token(token):
+    return core.digest(['refusal',token])
+
+
+def schema(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS ad_people(task TEXT,lead INTEGER REFERENCES leads(id)
+        ON DELETE CASCADE,role INTEGER,token TEXT,PRIMARY KEY(lead,token))""")
+    db.execute('CREATE INDEX IF NOT EXISTS ad_match ON ad_people(task,token)')
+    db.execute("""CREATE TABLE IF NOT EXISTS ad_stops(task TEXT,ref TEXT,lead INTEGER REFERENCES leads(id)
+        ON DELETE SET NULL,token TEXT,reason TEXT,PRIMARY KEY(task,ref,token))""")
+    db.execute('CREATE INDEX IF NOT EXISTS ad_stop_lead ON ad_stops(lead)')
+
+
+def restricted(db,ident):
+    return ledger.exists(db,'ad_stops') and db.execute(
+        "SELECT 1 FROM ad_stops WHERE lead=? AND reason='staff'",(ident,)).fetchone()
+
+
+def release(db,task,changes):
+    if ledger.exists(db,'ad_changes'):
+        db.executemany('UPDATE ad_changes SET reviewed=0 WHERE lead=?',[(i,) for i,_,_ in changes])
+    if not ledger.exists(db,'ad_stops'):
+        return
+    reset = False
+    for ident,previous,current in changes:
+        if previous=='rejected' and restricted(db,ident):
+            core.require(db.via!='mcp','local_operator_required')
+            db.execute("DELETE FROM ad_stops WHERE lead=? AND reason='staff'",(ident,))
+            reset = True
+    if reset:
+        guard(db,task)
+
+
+class Customers:
+    """Connect stored leads and temporary negative row numbers in one snapshot."""
+    def __init__(self,db,task,source=None,batch=None,subset=None):
+        self.db,self.task,self.source,self.batch = db,task,source,batch
+        self.parent,self.info,self.keys,self.owners = {},{}, {},defaultdict(list)
+        self.links,self.shared,self.denied = defaultdict(set),defaultdict(set),{}
+        self.weak = defaultdict(set)
+        self.nodes = {}
+        self.stopped = {}
+        scope,params = ledger.visible(db,task)
+        if ledger.exists(db,'ad_people'):
+            for ref,lead,token,reason in db.execute('SELECT ref,lead,token,reason FROM ad_stops WHERE task=?',(task,)):
+                self.stopped[token] = self.denied[ref] = lead or 0
+            # Follow indexed token edges for small list pages. Imports and
+            # copies need the whole task, including links via other accounts.
+            selected = ''
+            args = [task]+params
+            if subset is not None:
+                seen = set()
+                todo = set(subset)
+                while todo:
+                    ids = list(todo)[:400]
+                    seen.update(ids)
+                    todo.difference_update(ids)
+                    slots = ','.join('?' for _ in ids)
+                    peers = db.execute(f"""SELECT DISTINCT b.lead FROM ad_people a JOIN ad_people b
+                        ON b.task=a.task AND b.token=a.token WHERE a.task=? AND a.lead IN ({slots})""",[task]+ids)
+                    todo.update(r[0] for r in peers if r[0] not in seen)
+                    if len(seen)+len(todo)>400:
+                        seen.clear()
+                        break
+                if seen:
+                    selected = ' AND l.id IN ('+','.join('?' for _ in seen)+')'
+                    args.extend(seen)
+            follow = ledger.exists(db,'followups')
+            join = ' LEFT JOIN followups f ON f.lead=l.id ' if follow else ''
+            field = 'f.status' if follow else 'NULL'
+            rows = db.execute(f"""SELECT l.id,k.ref,l.status,{field},p.role,p.token
+                FROM intake_keys k JOIN leads l ON k.lead=l.id
+                LEFT JOIN ad_people p ON p.lead=l.id {join}
+                WHERE k.task=? AND l.status!='withheld'"""+scope+selected,args)
+            for ident,key,status,outcome,role,token in rows:
+                if ident not in self.info:
+                    info = self.info[ident] = dict(id=ident,status=status)
+                    if status=='approved':
+                        info['follow'] = outcome or 'waiting'
+                    self.add(ident,key)
+                if token:
+                    self.link(ident,role,token)
+        if batch:
+            for n,(state,row) in zip(batch.numbers,batch.rows):
+                key = core.digest([task,source,row['source_id']])
+                self.add(-n,key)
+                if state!='unknown':
+                    for role,token in batch.people[n]:
+                        self.link(-n,role,token)
+                if state in ('declined','withdrawn') or n in batch.stops:
+                    self.denied[key] = -n
+        self.groups,self.blocks = defaultdict(list),{}
+        for node,key in self.keys.items():
+            group = self.root(node)
+            self.groups[group].append(node)
+            if key in self.denied:
+                self.blocks[group] = self.denied[key]
+            for token in self.links[node]:
+                if self.stopped and stop_token(token) in self.stopped:
+                    self.blocks[group] = self.stopped[stop_token(token)]
+
+    def root(self,node):
+        while node!=self.parent[node]:
+            self.parent[node] = self.parent[self.parent[node]]
+            node = self.parent[node]
+        return node
+
+    def add(self,node,key):
+        self.keys[node] = key
+        self.parent[node] = self.root(self.owners[key][0]) if self.owners[key] else node
+        self.owners[key].append(node)
+
+    def link(self,node,role,token):
+        if role==3:
+            self.weak[node].add(token)
+            self.shared[token].add(node)
+        else:
+            self.links[node].add(token)
+            if token in self.nodes:
+                self.parent[self.root(node)] = self.root(self.nodes[token])
+            self.nodes[token] = node
+
+    def describe(self,node,item):
+        if node not in self.parent:
+            return
+        group = self.root(node)
+        if group in self.blocks:
+            trigger = self.blocks[group]
+            if trigger<0:
+                item['refusal_row'] = -trigger+self.batch.sheet['header_row']
+            else:
+                item['refusal_lead'] = trigger
+        members = self.groups[group]
+        others = [x for x in members if x>0 and self.keys[x]!=self.keys[node]]
+        if others:
+            item['related'] = [self.info[x] for x in sorted(others)[:30]]
+        if node<0:
+            positions = [x for x in members if x<0 and self.keys[x]!=self.keys[node] and
+                         not any(y>0 for y in self.owners[self.keys[x]])]
+            if positions:
+                item['related_rows'] = sorted(self.batch.sheet['header_row']-x for x in positions)[:30]
+        if len(members)>1:
+            count = len({self.keys[x] for x in members})
+            if count>1:
+                item['customer_count'] = count
+        if any(any(self.root(x)!=group for x in self.shared[token]) for token in self.weak[node]):
+            item['possible_customer'] = True
+
+    def preview(self,outcomes,snippets,counts):
+        previews = {r['row']:r for r in snippets}
+        for row in outcomes:
+            n = row['row']
+            if n in self.batch.stops:
+                row['staff_refusal'] = self.batch.stops[n]
+                counts.setdefault('staff_refusal_rows',[]).append(row['sheet_row'])
+            self.describe(-n,row)
+            if n in previews:
+                previews[n].update(row)
+
+    def save(self,outcomes,apply):
+        db,task = self.db,self.task
+        schema(db)
+        records = {r['row']:r for r in outcomes}
+        owners = defaultdict(list)
+        for ident,key in db.execute('SELECT lead,ref FROM intake_keys WHERE task=?',(task,)):
+            owners[key].append(ident)
+        for n,(state,_) in zip(self.batch.numbers,self.batch.rows):
+            key = self.keys[-n]
+            row = records[n]
+            ids = owners[key]
+            hard = state in ('withdrawn','declined')
+            soft = n in self.batch.stops and state=='allowed' and ids and row.get('reason')!='withheld'
+            if hard or soft:
+                lead = None if hard else ids[0]
+                tokens = set(self.links[-n])
+                for ident in ids:
+                    tokens.update(self.links[ident])
+                if hard:
+                    db.execute('DELETE FROM ad_stops WHERE task=? AND ref=?',(task,key))
+                db.executemany('INSERT OR REPLACE INTO ad_stops VALUES(?,?,?,?,?)',
+                    [(task,key,lead,token,'hold' if hard else 'staff')
+                     for token in ['']+[stop_token(t) for t in tokens]])
+                if soft:
+                    for ident in ids:
+                        previous = db.execute('SELECT status FROM leads WHERE id=?',(ident,)).fetchone()[0]
+                        if previous=='withheld':
+                            continue
+                        db.execute("UPDATE leads SET status='rejected' WHERE id=?",(ident,))
+                        db.execute("INSERT INTO history VALUES(?,?,'rejected',?,'staff_refusal')",
+                                   (ident,previous,core.stamp()))
+                        ledger.log(db,task,'staff_refusal',lead=ident,previous=previous,current='rejected')
+            if state!='allowed' or len(ids)!=1 or row['outcome'] in ('filtered','duplicate_in_batch'):
+                continue
+            if row.get('contact_changed') and not apply:
+                continue
+            ident = ids[0]
+            if row.get('contact_changed'):
+                db.execute('DELETE FROM ad_people WHERE lead=?',(ident,))
+            db.executemany('INSERT OR IGNORE INTO ad_people VALUES(?,?,?,?)',
+                           [(task,ident,role,t) for role,t in self.batch.people[n]])
+        if self.stopped or self.denied:
+            guard(db,task)
+
+
+def related(db,task,items):
+    if items and ledger.exists(db,'ad_people'):
+        graph = Customers(db,task,subset=[r['id'] for r in items])
+        for row in items:
+            graph.describe(row['id'],row)
+
+
+def guard(db,task):
+    # Older readers skip unsealed rows from mixed sources. Keep the original
+    # seal private under a different name until a human releases the stop.
+    graph = Customers(db,task)
+    guarded = set()
+    for ident,origin,raw in db.execute("SELECT id,origin,evidence FROM leads WHERE task=? AND origin GLOB 'intake:*'",(task,)):
+        blocked = ident in graph.parent and graph.root(ident) in graph.blocks
+        if not blocked and '"_blocked_seal"' not in raw:
+            continue
+        record = core.decode(raw)
+        if blocked:
+            guarded.add(origin[7:])
+            if '_seal' not in record:
+                continue
+            record['_blocked_seal'] = record.pop('_seal')
+        else:
+            record['_seal'] = record.pop('_blocked_seal')
+        db.execute('UPDATE leads SET evidence=? WHERE id=?',(core.dumps(record),ident))
+    for source in guarded:
+        marker = core.dumps(dict(kind='calls_guard',added=0,duplicates=0,hidden=0))
+        if not db.execute('SELECT 1 FROM intake_log WHERE task=? AND source=? AND summary=?',
+                          (task,source,marker)).fetchone():
+            db.execute('INSERT INTO intake_log(task,at,source,summary) VALUES(?,?,?,?)',
+                       (task,core.stamp(),source,marker))

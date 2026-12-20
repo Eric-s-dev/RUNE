@@ -366,6 +366,8 @@ class Server:
         if name == "assess":
             return assessment.save(db,task,a['items'])
         if name == "review":
+            import calls
+            require(not calls.restricted(db,a['id']),'local_operator_required')
             return review(db, task, [a['id']], a['status'], a.get('note',''), a['expected'])
         raise Problem('unknown_tool')
 

@@ -1102,6 +1102,7 @@ def get(db, task, id):
     require(not item['history'] or item['history'][-1]['current'] != 'withheld', 'not_found')
     import calls
     calls.flags(db,[item])
+    calls.related(db,task,[item])
     return item
 
 
@@ -1122,6 +1123,8 @@ def review_changes(db, task, changes, note=''):
     require(db.in_transaction,'transaction_required')
     config(db,task)
     scope,params = ledger.visible(db,task)
+    import calls
+    calls.release(db,task,changes)
     for ident,previous,current in changes:
         require(db.execute("UPDATE leads SET status=? WHERE task=? AND id=? AND status=?"+scope,
                            [current,task,ident,previous]+params).rowcount, "missing_or_stale")
@@ -1270,6 +1273,7 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
             by_id[ident]['assessment'] = entry
     import calls
     calls.flags(db,page)
+    calls.related(db,task,page)
     result = dict(task=task, total=total, offset=offset, items=page)
     scope,params = ledger.visible(db,task)
     result['unmatched'] = db.execute("SELECT count(*) FROM leads WHERE task=? AND status='unmatched'"

@@ -145,7 +145,11 @@ def purge(db,task,mode,*,ident=None,expected=None,confirm=False):
         members = ledger.exists(db,'approval_members')
         outcomes = ledger.exists(db,'followups')
         history = hashlib.sha256()
+        tables = [t for t in ('ad_people','ad_changes','ad_stops') if ledger.exists(db,t)]
         for row in rows:
+            for table in tables:
+                for entry in db.execute(f'SELECT * FROM {table} WHERE lead=? ORDER BY rowid',(row['id'],)):
+                    history.update(core.dumps([table,*entry]).encode()+b'\n')
             if members:
                 for entry in db.execute('SELECT * FROM approval_members WHERE lead=? ORDER BY version',(row['id'],)):
                     history.update(core.dumps(['batch',*entry]).encode()+b'\n')
@@ -192,7 +196,9 @@ def delete_task(db,task,*,expected=None,confirm=False,confirm_holds=False):
                       reviews=count('history',linked),assessments=count('assessments',linked),
                       followups=count('followups',linked),imports=count('intake_log'),
                       batches=count('approval_batches'),runs=count('browser_runs'),events=count('audit_events'))
-        restricted = bool(counts['holds'] or counts['erased'])
+        if count('ad_stops'):
+            counts['contact_stops'] = count('ad_stops')
+        restricted = bool(counts['holds'] or counts['erased'] or counts.get('contact_stops'))
         plan = core.digest(['delete_task',db.store_id,task,db.operator,counts,rescore._revision(db,task)])
         if expected is None:
             warning = ('Deleting refusals, withdrawals or erasure holds allows re-import without those restrictions. '
@@ -215,7 +221,7 @@ def delete_task(db,task,*,expected=None,confirm=False,confirm_holds=False):
                 db.execute(f'DELETE FROM {table} WHERE '+linked,(task,))
         if ledger.exists(db,'browser_events'):
             db.execute('DELETE FROM browser_events WHERE run IN (SELECT run FROM browser_runs WHERE task=?)',(task,))
-        for table in ('ad_changes','ad_minutes','support_cases','intake_keys','intake_holds','intake_log','approval_batches',
+        for table in ('ad_stops','ad_people','ad_changes','ad_minutes','support_cases','intake_keys','intake_holds','intake_log','approval_batches',
                       'retention','erased_leads','selections','browser_runs','audit_events','leads'):
             if ledger.exists(db,table):
                 db.execute(f'DELETE FROM {table} WHERE task=?',(task,))

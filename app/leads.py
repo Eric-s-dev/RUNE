@@ -58,8 +58,8 @@ def alias(name):
     return key(re.sub(r'\([^()]*\)','',unicodedata.normalize('NFKC',name)))
 
 
-IDENTITIES = ('小红书号 用户小红书号 用户小红书id 小红书id 用户id 抖音号 抖音id openid userid uid',
-              '手机号 手机号码 联系电话 电话号码 电话 手机 客户手机号 客户电话 联系手机 phone mobile telephone 휴대폰 전화번호',
+IDENTITIES = ('小红书号 用户小红书号 用户小红书id 小红书id 用户id 平台用户编号 用户编号 抖音号 抖音id openid userid uid',
+              '手机号 手机号码 联系电话 电话号码 电话 手机 客户手机号 客户电话 联系手机 phone mobile telephone 휴대폰 전화번호 휴대폰번호 手机号1 座机 固话 landline',
               '微信号 微信 微信id wechat wechatid weixin 위챗')
 IDENTITY = {key(n):i for i,group in enumerate(IDENTITIES) for n in group.split()}
 RESERVED = re.compile(r'小红书id|创意id|计划id|标注客服|链接|url|客服姓名|广告主id|^客服$')
@@ -276,6 +276,9 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
         original.append(names)
     contacts = _contact_columns(named,resolved.get('permission'))
     personal = {n for n in named if private(n) and n!=resolved.get("permission")}
+    roles = {n:IDENTITY[alias(n)] for n in identity}
+    staff_columns = [i for i,n in enumerate(names) if alias(n) in KEYS['remark']|KEYS['tag']
+                     or n in (resolved.get('remark'),resolved.get('tag'))]
     for line,cells in enumerate(core.csv_records(stream,fmt),1):
         if not any(c.strip() for c in cells):
             continue
@@ -286,7 +289,20 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
         for field in ('text','context','campaign','creative','remark','tag'):
             if field in row and not row[field].strip():
                 row[field] = ''
+        for i in staff_columns:
+            note = cells[i]
+            hard = PERMISSIONS.get(core.norm(note)) if (alias(names[i]) in KEYS['tag'] or
+                    names[i]==resolved.get('tag')) else None
+            if hard in intake.HOLD:
+                if PERMISSIONS.get(core.norm(row.get('permission','')))!='withdrawn':
+                    row['permission'] = hard
+            elif note and '_stop' not in row:
+                hit = calls.refusal(note)
+                if hit:
+                    row['_stop'] = hit
         if secret:
+            row['_people'] = [token for n,v in zip(names,cells) if n in roles
+                              for token in [calls.identity(secret,roles[n],v)] if token]
             contact = sorted((contacts[n],v) for n,v in zip(names,cells) if n in contacts)
             other = sorted((n,v) for n,v in zip(names,cells) if n not in contacts)
             row['_seal'] = dict(contact=adkey.digest(secret,'contact',contact),
@@ -443,7 +459,7 @@ class Batch(intake.Batch):
         self.sheet = sheet
         self.fmt = sheet['format']
         self.content_id = core.digest(['leads-v1',hashlib.sha256(data).hexdigest(),fmt,mapping,offset])
-        self.times = {}
+        self.people,self.stops,self.times = {},{},{}
         self.numbers,complete,self.skipped = [],[],[]
         for i,(n,row) in enumerate(zip(sheet.pop('row_numbers'),rows),1):
             reason = row.get('_error')
@@ -451,9 +467,12 @@ class Batch(intake.Batch):
                 reason = 'missing_identity'
             if reason in ('missing_identity','missing_creation_time'):
                 permission = PERMISSIONS.get(core.norm(row.get('permission','allowed')))
-                if permission in ('allowed','unknown'):
+                if permission in ('allowed','unknown') and '_stop' not in row:
                     self.skipped.append(dict(row=n,sheet_row=n+sheet['header_row'],reason=reason))
                     continue
+            self.people[n] = row.pop('_people',[])
+            if '_stop' in row:
+                self.stops[n] = row.pop('_stop')
             if '_minute' in row:
                 self.times[n] = row.pop('_minute')
             self.numbers.append(n)
@@ -588,7 +607,7 @@ def adopt(db,task,source,expected=None):
         cfg = core.config(db,task)
         require(core.check_intake_links(db,task)[0],'ad_source')
         logs = db.execute('SELECT summary FROM intake_log WHERE task=? AND source=?',(task,source)).fetchall()
-        require(logs and all(core.decode(r[0]).get('kind')=='leads' for r in logs),'ad_source')
+        require(logs and all(core.decode(r[0]).get('kind') in ('leads','calls_guard') for r in logs),'ad_source')
         scope,params = ledger.visible(db,task)
         updates = []
         for ident,raw in db.execute("""SELECT id,evidence FROM leads WHERE task=? AND origin=?
