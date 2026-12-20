@@ -761,6 +761,8 @@ no more discounts
         self.assertNotIn('1380000',core.dumps(p))
         self.assertNotIn('PrivateName',core.dumps(p))
         self.assertEqual(plan(rows[:-1])['missing'],[8])
+        self.assertEqual(plan(rows[:1])['missing'],list(range(2,9)))
+        self.assertEqual(plan(rows[:1],source='other')['issues']['wrong_source'],[1])
         self.assertEqual(plan(rows+[rows[1]])['issues']['duplicate'],[2,9])
         self.assertIn('wrong_source',plan(source='other')['issues'])
         rows[1][0] = 'wrong'

@@ -52,6 +52,9 @@ def sign(db,task,source,rows,bindings):
     adkey.bind(db,adkey.checksum(secret))
     scope = _scope(secret,core.SessionTask(db,task),source)
     batch = secrets.token_hex(12)
+    # Keep the original row count independently, even when every row was deleted.
+    manifest = f'RUNE v1.{scope}.{batch}.{len(bindings)}'
+    rows[0][-1] = manifest+'.'+adkey.digest(secret,'manifest',manifest)
     for n,(ident,revision,prior) in enumerate(bindings,2):
         row = rows[n-1]
         row.extend([prior['note'],prior.get('next_contact','')])
@@ -80,12 +83,19 @@ class Batch:
         raw,_,_ = sheets.read(data)
         reader = csv.reader(io.StringIO(raw,newline=''))
         header = next(reader)
-        require(len(header)>12 and header[-1]=='RUNE v1','return_sheet')
+        require(len(header)>12 and re.fullmatch(
+            r'RUNE v1\.[a-f0-9]{32}\.[a-f0-9]{24}\.[0-9]{1,4}\.[a-f0-9]{64}',header[-1]),'return_sheet')
         secret = adkey.get(db,create=False)
         require(secret,'missing_ad_key')
         scope = _scope(secret,self.task,source)
         positions = set()
-        batches = set()
+        _,owner,copy_id,size,proof = header[-1].split('.')
+        if owner!=scope:
+            self.issues['wrong_source'].append(1)
+            self.content = adkey.digest(secret,'scope',header[-1])
+            return
+        require(hmac.compare_digest(proof,adkey.digest(secret,'manifest',header[-1].rsplit('.',1)[0])),
+                'return_sheet')
         private = [i for i,name in enumerate(header[:-12]) if leads.private(name)]
         # Index private values only while parsing. A pasted handle may belong to
         # a different row. Search bounded notes by length, never echo a match.
@@ -109,12 +119,10 @@ class Batch:
             if not hmac.compare_digest(mac,_seal(secret,token.rsplit('.',1)[0],header,cells[:-1])):
                 self.issues['changed_id'].append(n)
                 continue
-            batches.add((batch,int(total)))
+            require(batch==copy_id and size==total,'mixed_copies')
             positions.add(int(pos))
             records.append((n,int(ident),int(rev),int(version),base,cells))
-        require(len(batches)<=1,'mixed_copies')
-        if batches:
-            self.missing = sorted(set(range(2,next(iter(batches))[1]+2))-positions)
+        self.missing = sorted(set(range(2,int(size)+2))-positions)
         counts = Counter(r[1] for r in records)
         for n,ident,rev,version,base,cells in records:
             if counts[ident]>1:
@@ -214,7 +222,7 @@ class Batch:
                     updates.append(dict(id=i,expected=prior['version'],**after))
             report = dict(changes=len(preview),rows=preview,issues=issues,missing=self.missing,conflicts=conflicts)
             version = calls.note_version(db,task,0)
-            plan = core.digest([self.content,task,source,version,report,history])
+            plan = core.digest([db.store_id,self.content,task,source,version,report,history])
             if expected is None:
                 return dict(report,plan_id=plan)
             require(expected==plan,'plan_changed')

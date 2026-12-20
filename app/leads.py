@@ -229,7 +229,7 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
     require(names and len(names)<=128,'invalid_sheet_header')
     # Never treat exported decisions as fresh evidence, even in older copies.
     import labels
-    if 'RUNE v1' in names or (sum(n.startswith('RUNE ') for n in names)>=3 and
+    if any(n.startswith('RUNE v1.') for n in names) or (sum(n.startswith('RUNE ') for n in names)>=3 and
                               any('RUNE '+v in names for v in labels.TEXT['follow'])):
         raise Problem('return_sheet')
     unnamed = [i for i,n in enumerate(names) if not n.strip()]
