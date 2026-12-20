@@ -136,7 +136,8 @@ no more discounts
             with self.subTest(phrase=phrase):
                 self.assertTrue(calls.refusal(phrase))
         for phrase in ('之前退订过短信，这次主动加微信要方案','客户不想联系上家了，找我们做',
-                       'do not email, call his mobile','别打电话，加微信','晚上别打'):
+                       'do not email, call his mobile','别打电话，加微信','晚上别打','他再打就能接通',
+                       '不要发送合同原件','别打电话，改成短信','no calls, send a text instead'):
             self.assertFalse(calls.refusal(phrase))
 
     def test_possible_refusal(self):
