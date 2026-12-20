@@ -3,9 +3,12 @@
 <a name="zh"></a>
 # RUNE 版本记录
 
-## 0.2.0-dev.20261220 · 未发布
+## 0.2.0-dev.20261221 · 未发布
 
-- 已通过的线索可以记跟进结果。按原始编号跨列表查找，按通过顺序分批导出，丢失的文件可重新下载。
+- 按原始编号跨列表查找，审核栏跟随当前页的状态。通过后能记跟进结果，批量改状态会保留每条备注。可按通过顺序只导出新通过的线索，丢失的批次可重新下载。
+- 运行 `leads sales` 打开广告线索表工作台。超过 500 行会说明实际行数和拆分方式。
+- 旧任务可以用 `rescore` 预览行业词表和分数变化，再自行确认。审核决定、初判、跟进和原始证据都会保留。
+- `list_items` 标明留言和上下文是否完整，短留言可以直接初判。页面过大时按返回的游标继续读取。
 
 - 改进中英韩询价、外包需求和同行推销的排序与解释。可用 `assess` 记录未经核实的 AI 初判，支持筛选和综合排序。审核与导出仍独立。
 - 新增[广告线索表](docs/intake.md#leads)的 CLI 与工作台预览。显式选择 `--lead-sheet`，识别编码与表头、忽略身份列、替换常见联系方式、核对时区和许可，按原始编号撤回。严格流程增加微信和 QQ 提醒，初判理由拒绝这些账号。未用真实平台导出验证。
@@ -56,9 +59,12 @@
 <a name="en"></a>
 # RUNE changelog
 
-## 0.2.0-dev.20261220 · Unreleased
+## 0.2.0-dev.20261221 · Unreleased
 
-- Record outcomes for approved leads, look up an original ID across queues and download recoverable batches in approval order.
+- Find original IDs across queues. Review controls reflect the displayed states. Record outcomes after approval and keep individual notes during bulk edits. Export new approvals in order and download a batch again if needed.
+- Open the ad lead sheet desk with `leads sales`. Imports over 500 rows show the actual count and how to split the input.
+- Use `rescore` to preview profile and score changes before confirming. Decisions, assessments, outcomes and original evidence are preserved.
+- `list_items` marks complete messages and context so agents can assess short inquiries directly. Continue a shortened page with the returned cursor.
 
 - Improves multilingual ranking and explanations for quotes, outsourcing and sales pitches. Use `assess` for unverified AI suggestions, filters and priority order. Review and export remain independent.
 - Adds [lead sheets](docs/intake.en.md#leads) to the CLI and desk. Opt in with `--lead-sheet` for encoding and header detection, identity column removal, contact redaction, time and permission checks and exact-ID withdrawals. Strict imports warn about WeChat and QQ. Assessment reasons reject those handles. No real platform export verified.
@@ -109,9 +115,12 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 <a name="ko"></a>
 # RUNE 변경 기록
 
-## 0.2.0-dev.20261220 · 미배포
+## 0.2.0-dev.20261221 · 미배포
 
-- 승인한 리드에 후속 결과를 기록하고 원래 번호로 모든 목록을 검색할 수 있습니다. 승인 순으로 내보낸 묶음을 다시 받을 수 있습니다.
+- 원래 번호로 모든 목록을 검색하고 화면의 상태에 맞춰 검토합니다. 승인 후 후속 결과를 기록하고 일괄 변경할 때 개별 메모를 유지합니다. 신규 승인 건만 승인 순서로 내보내고 같은 묶음을 다시 받을 수 있습니다.
+- `leads sales`로 광고 리드 표 작업대를 엽니다. 500행을 넘으면 실제 행 수와 나누는 방법을 안내합니다.
+- 기존 작업은 `rescore`로 업종 단어와 점수 변화를 미리 보고 적용합니다. 검토 결정, 예비 판단, 후속 결과와 원래 증거는 유지됩니다.
+- `list_items`에서 본문과 맥락이 완전한지 표시해 짧은 문의를 바로 판단할 수 있습니다. 페이지가 짧아지면 반환된 커서로 이어서 읽습니다.
 
 - 중·영·한 견적, 외주 문의와 영업 문구의 정렬과 설명을 개선했습니다. `assess`로 미검증 AI 예비 판단을 기록하고 필터와 우선순위 정렬에 활용합니다. 검토와 내보내기는 별도로 유지합니다.
 - CLI와 작업대에 [광고 리드 표](docs/intake.ko.md#leads)를 추가했습니다. `--lead-sheet`로 인코딩과 열 이름을 감지하고 신원 열 제외, 연락처 대체, 시차와 허가 확인, 원래 번호로 철회를 처리합니다. 기존 가져오기에서는 위챗과 QQ를 경고하며 예비 판단 사유에는 허용하지 않습니다. 실제 플랫폼 파일은 검증하지 않았습니다.
