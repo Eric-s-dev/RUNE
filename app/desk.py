@@ -9,6 +9,7 @@ from socketserver import TCPServer
 import re
 import secrets
 import selectors
+import socket
 import portable
 import sqlite3
 import time
@@ -55,6 +56,26 @@ class GuidedSample:
         return result
 
 
+def finish_rejection(client, wait):
+    # A close with unread input can reset the peer on Windows. Send FIN after
+    # the response and discard pending bytes without parsing another request.
+    deadline = time.monotonic() + .05
+    left = intake_desk.MAX_BODY
+    try:
+        client.shutdown(socket.SHUT_WR)
+        while left:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            client.settimeout(min(wait,remaining))
+            data = client.recv(min(left,65536))
+            if not data:
+                break
+            left -= len(data)
+    except OSError:
+        pass  # No more data, disconnected, or the drain deadline expired.
+
+
 class Page(BaseHTTPRequestHandler):
     def setup(self):
         super().setup()
@@ -88,6 +109,11 @@ class Page(BaseHTTPRequestHandler):
         self.send_header('Content-Length',str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
+        if status >= 400 and self.command == 'POST':
+            # serve_forever has already buffered bounded requests. Never wait
+            # for more input on the shared selector thread.
+            self.wfile.flush()
+            finish_rejection(self.connection, 0 if self.server.buffered is not None else .05)
 
     def same_site(self, *, writing):
         sites = self.headers.get_all('Sec-Fetch-Site', [])

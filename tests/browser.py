@@ -144,6 +144,8 @@ class Selections(State):
                     return reply.result()
         self.assertEqual(request(False, {}), 403)
         self.assertEqual(request(True, {}, False), 403)
+        # Send more than the handler's buffered reader can prefetch.
+        self.assertEqual(request(True, {'payload':'x'*60000}, False), 403)
         self.assertEqual(request(True, {'csrf': 'no'}), 403)
         for extra in ({'allowed': 'no'}, {'token': 'no'}, {'payload': '[]'},
                       {'payload': '{"a":1,"a":2}'}, {'ids': '1'}):
@@ -152,6 +154,18 @@ class Selections(State):
             self.assertEqual(request(True, {'ui': language}), 200)
         self.assertEqual(self.count(), 1)
         self.assertEqual(len(selection.log(self.db, TASK)), 3)
+
+    def test_error_close_bounds(self):
+        import socket
+        from unittest.mock import Mock
+        client = Mock()
+        client.gettimeout.return_value = 4
+        client.recv.side_effect = lambda n: b'x'*n
+        desk.finish_rejection(client, 0)
+        client.shutdown.assert_called_once_with(socket.SHUT_WR)
+        self.assertGreater(client.recv.call_count,0)
+        self.assertLessEqual(sum(call.args[0] for call in client.recv.call_args_list),desk.intake_desk.MAX_BODY)
+        client.settimeout.assert_called_with(0)
 
     def test_manual_atomic_log_insertion(self):
         self.db.execute("""CREATE TRIGGER no_log BEFORE INSERT ON selections
