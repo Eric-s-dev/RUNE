@@ -193,6 +193,11 @@ def parser():
     adopt = command('adopt-ads','Preview moving older unmatched leads from an ad-only source to owned ad scoring')
     adopt.add_argument('--source',required=True)
     adopt.add_argument('--apply',metavar='PLAN_ID')
+    results = command('return-calls','Preview outcomes edited in a RUNE call sheet')
+    results.add_argument('file')
+    results.add_argument('--source',required=True)
+    results.add_argument('--apply',metavar='PLAN_ID')
+    results.add_argument('--accept-rows',nargs='+',type=int,default=[],help='Explicitly choose sheet values for these conflict rows')
     output = command('writeback','Join an original lead sheet with reviews and create a private XLSX copy')
     output.add_argument('file')
     output.add_argument('--source',required=True)
@@ -389,6 +394,10 @@ def execute(db, args):
         import calls
         core.require(core.in_range('id',args.id),'invalid_id')
         return calls.decide(db,t,args.id,args.expected,args.decision)
+    if op=='return-calls':
+        import outcomes
+        batch = outcomes.Batch(db,t,args.source,read_bytes(args.file,outcomes.sheets.LIMIT))
+        return batch.run(db,t,args.source,expected=args.apply,accept=args.accept_rows)
     if op=='writeback':
         import writeback
         return writeback.run(db,t,args.source,read_bytes(args.file,writeback.sheets.LIMIT),args.output,all_rows=args.all,
@@ -538,7 +547,7 @@ def task_connection(args):
         readonly = not getattr(args,'new',False)
     if args.action == 'import':
         readonly = args.dry_run
-    if args.action in ('delete-task','purge','retention','rescore','adopt-ads'):
+    if args.action in ('delete-task','purge','retention','rescore','adopt-ads','return-calls'):
         readonly = args.apply is None
     if args.action in ('intake','intake-log'):
         readonly = args.action == 'intake-log' or args.apply is None

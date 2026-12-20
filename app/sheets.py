@@ -197,7 +197,7 @@ def _column(n):
     return result
 
 
-def write(rows):
+def write(rows, *, dropdown=None):
     """Values only, including the original headers. No external references or formulas."""
     stream = io.BytesIO()
     with zipfile.ZipFile(stream,'w',compression=zipfile.ZIP_DEFLATED) as z:
@@ -211,7 +211,11 @@ def write(rows):
                             f'Target="{target}"/></Relationships>')
         z.writestr('xl/workbook.xml',f'<workbook xmlns="{MAIN}" xmlns:r="{REL}"><sheets>'
                    '<sheet name="RUNE" sheetId="1" r:id="rId1"/></sheets></workbook>')
-        xml = [f'<worksheet xmlns="{MAIN}"><sheetData>']
+        xml = [f'<worksheet xmlns="{MAIN}">']
+        if dropdown:
+            last = len(rows[0])
+            xml.append(f'<cols><col min="{last}" max="{last}" hidden="1" width="0" customWidth="1"/></cols>')
+        xml.append('<sheetData>')
         for i,row in enumerate(rows,1):
             xml.append(f'<row r="{i}">')
             for j,cell in enumerate(row,1):
@@ -221,6 +225,14 @@ def write(rows):
                 text = escape(value).replace('\r','&#13;')
                 xml.append(f'<c r="{_column(j)}{i}" t="inlineStr"><is><t xml:space="preserve">{text}</t></is></c>')
             xml.append('</row>')
-        xml.append('</sheetData></worksheet>')
+        xml.append('</sheetData>')
+        if dropdown:
+            index,options = dropdown
+            col = _column(index)
+            choices = escape(','.join(options))
+            xml.append(f'<dataValidations count="1"><dataValidation type="list" '
+                       f'sqref="{col}2:{col}{len(rows)}"><formula1>"{choices}"</formula1>'
+                       '</dataValidation></dataValidations>')
+        xml.append('</worksheet>')
         z.writestr('xl/worksheets/sheet1.xml',''.join(xml))
     return stream.getvalue()

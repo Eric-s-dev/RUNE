@@ -20,6 +20,8 @@ TEXT = {
     'contact_change': ('联系方式有变化','Contact details changed','연락처 변경'),
     'legacy_ids': ('旧库同编号记录','Older versions of this ID','같은 번호의 기존 기록'),
     'remaining_rows': ('展开第 {a}–{b} 项','Show entries {a}–{b}','{a}–{b}번째 항목 펼치기'),
+    'return_sheet': ('请用「导回跟进」选择新版电话表，核对来源。','Use Import outcomes with a current call sheet and check the source.','최신 전화 목록과 출처를 확인하고 결과 가져오기를 사용하세요.'),
+    'call_note': ('跟进备注','Follow-up note','후속 메모'),
     'customer_link': ('同一客户','Same customer','동일 고객'),
     'staff_refusal': ('留言、备注或标签明确拒绝联系','Explicit refusal in the message, notes or tags','문의·메모·태그에 명시된 연락 거부'),
     'customer_refusal': ('同一客户已拒绝联系','Customer declined contact','동일 고객 연락 거부'),

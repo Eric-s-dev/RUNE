@@ -681,6 +681,61 @@ no more discounts
             with self.assertRaisesRegex(core.Problem,code):
                 leads.Batch(b'\xd0\xcf\x11\xe0',suffix=suffix)
 
+    def test_return_sheet(self):
+        import csv, io, tempfile, sheets, writeback, follow, calls
+        import outcomes
+        db = self.db
+        original = sheets.write([['id','phone','name']]+[[str(i),'1380000000'+str(i),'PrivateName']
+                                                         for i in (1,2,3,4,5,6,7)])
+        self.apply(leads.Batch(original,db=db))
+        core.review(db,'sales',list(range(1,7)),'approved')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'out.xlsx'
+            writeback.run(db,'sales','ads',original,path,all_rows=True)
+            raw = path.read_bytes()
+        self.assertIn(b'dataValidation',sheets._archive(raw)['xl/worksheets/sheet1.xml'])
+        with self.assertRaisesRegex(core.Problem,'return_sheet'):
+            leads.Batch(raw,db=db)
+        rows = list(csv.reader(io.StringIO(sheets.read(raw)[0])))
+        def plan(data=rows,source='ads',**options):
+            return outcomes.Batch(db,'sales',source,sheets.write(data)).run(db,'sales',source,**options)
+        self.assertEqual(plan()['changes'],0)
+        for i,value in enumerate(('签了','已打电话','加微信了','空号','没接通','不确定','成交'),1):
+            rows[i][5] = value
+        rows[1][-3:-1] = ['报价','2026-12-31']
+        rows[2][-3] = '不要再联系'
+        rows[3][-3] = '投诉骚扰'
+        rows[5][-3] = '13800000005'
+        p = plan()
+        self.assertEqual(p['changes'],4)
+        self.assertEqual(p['issues']['invalid_note'],[6])
+        self.assertEqual(p['issues']['unknown_status'],[7])
+        self.assertEqual(p['issues']['not_approved'],[8])
+        self.assertNotIn('1380000',core.dumps(p))
+        self.assertNotIn('PrivateName',core.dumps(p))
+        self.assertEqual(plan(rows[:-1])['missing'],[8])
+        self.assertEqual(plan(rows+[rows[1]])['issues']['duplicate'],[2,9])
+        self.assertIn('wrong_source',plan(source='other')['issues'])
+        rows[1][0] = 'wrong'
+        self.assertIn('changed_id',plan()['issues'])
+        rows[1][0] = '1'
+        follow.save(db,'sales',[dict(id=1,status='contacted',expected=0)])
+        with self.assertRaisesRegex(core.Problem,'plan_changed'):
+            plan(expected=p['plan_id'])
+        p = plan()
+        self.assertEqual(p['conflicts'],[2])
+        plan(expected=p['plan_id'],accept=[2])
+        self.assertEqual(core.get(db,'sales',1)['follow']['status'],'won')
+        self.assertEqual(core.get(db,'sales',1)['follow']['next_contact'],'2026-12-31')
+        self.assertEqual(core.get(db,'sales',2)['status'],'rejected')
+        self.assertTrue(core.get(db,'sales',3)['possible_refusal'])
+        calls.decide(db,'sales',3,calls.note_version(db,'sales',3),'allow')
+        self.assertFalse(core.get(db,'sales',3).get('possible_refusal'))
+        self.assertEqual(plan()['changes'],0)
+        db.via='mcp'
+        with self.assertRaisesRegex(core.Problem,'local_operator_required'):
+            plan()
+
     def test_writeback(self):
         import assessment
         import follow

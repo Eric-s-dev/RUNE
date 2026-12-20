@@ -36,6 +36,8 @@ def validating(name, expected):
 TIME_FORMAT = 'ISO 8601 with seconds and UTC offset, e.g. 2026-01-01T00:00:00Z'
 URL_FORMAT = 'HTTPS without query, fragment or @ account. Use source_id instead or preview eligible queries with --strip-query.'
 HINTS = {
+    'return_sheet': 'Use return-calls with the original source and a new RUNE call sheet.',
+    'invalid_date': 'Use a local date in YYYY-MM-DD format.',
     'invalid_csv': 'Check CSV/TSV quotes, delimiters and column counts. Line identifies the start of the record.',
     'reverse_permission': 'Yes means refusal in these columns. Exclude opted-out rows first, then remove the columns and export again. No or blank does not grant permission.',
     'unnamed_column': 'Name the indicated nonempty column or remove it before previewing again.',

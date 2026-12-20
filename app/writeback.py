@@ -72,10 +72,11 @@ def _remember(db,task,ident,batch,n):
 
 
 def _join(db,task,source,batch,original,all_rows,waiting_only,t,include_possible):
-    import calls
+    import calls, outcomes
     calls.resolve(db,task,source,batch)
     header = original[0]
-    result = [_headers(header,t)]
+    result = [_headers(header,t)+['RUNE '+t['call_note'],'RUNE '+t['next_contact'],'RUNE v1']]
+    bindings = []
     reported = {}
     for skip in batch.skipped:
         reported.setdefault(skip['reason'],[]).append(skip['sheet_row'])
@@ -92,7 +93,6 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t,include_possible
             contacted[graph.root(ident)] = info
     checked = []
     advice_rows = ledger.exists(db,'assessments')
-    follows = ledger.exists(db,'followups')
     held = {r[0] for r in db.execute('SELECT ref FROM intake_holds WHERE task=?',(task,))} if known else set()
     counts = Counter(row['source_id'] for _,row in batch.rows)
     scope,params = ledger.visible(db,task)
@@ -153,11 +153,16 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t,include_possible
                             continue
                         check = ' · '.join(filter(None,[t['possible_refusal'],check]))
                     follow = None
+                    previous = dict(version=-1,note='')
+                    revision = 0
                     if status=='approved':
-                        history = db.execute('SELECT current FROM history WHERE lead=? ORDER BY rowid DESC LIMIT 1',(ident,)).fetchone()
+                        history = db.execute('SELECT current,rowid FROM history WHERE lead=? ORDER BY rowid DESC LIMIT 1',(ident,)).fetchone()
                         require(history and history[0]=='approved','review_evidence_missing')
-                        entry = db.execute('SELECT status FROM followups WHERE lead=?',(ident,)).fetchone() if follows else None
-                        follow = entry[0] if entry else 'waiting'
+                        revision = history[1]
+                        item = dict(id=ident,status=status)
+                        core._follow(db,[item])
+                        previous = item['follow']
+                        follow = previous['status']
                     if waiting_only and follow!='waiting':
                         reported.setdefault('not_waiting',[]).append(number)
                         continue
@@ -176,6 +181,7 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t,include_possible
                     entry = db.execute('SELECT category,reason FROM assessments WHERE lead=?',(ident,)).fetchone() if advice_rows else None
                     advice = dict(entry) if entry else {}
                     output_rows.setdefault(group,[]).append(len(result)+1)
+                    bindings.append((ident,revision,previous))
                     annotations.append((group,prior,n))
                     basis = ['own_ad'] if evidence.get('own_ad') else ['keywords']
                     if evidence.get('no_message'):
@@ -203,6 +209,8 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t,include_possible
         if not label and any(len(graph.shared[v])>2 for v in graph.weak[-n]):
             label = t['possible_customer']
         result[index].append(label)
+    if bindings:
+        outcomes.sign(db,task,source,result,bindings)
     missing = []
     if known:
         approved = db.execute('''SELECT l.evidence,l.id FROM leads l JOIN intake_keys k
@@ -248,5 +256,5 @@ def run(db,task,source,data,output,*,all_rows=False,waiting_only=False,include_p
         report,rows = _join(db,task,source,batch,original,all_rows,waiting_only,t,include_possible)
         ledger.log(db,task,'writeback',amount=report['written'],receipt=core.digest([batch.content_id,report]))
         if report['written']:
-            _publish(path,sheets.write(rows))
+            _publish(path,sheets.write(rows,dropdown=(len(rows[0])-9,[t[k] for k in core.FOLLOW])))
     return report
