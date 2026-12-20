@@ -34,6 +34,27 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_contact_permission_column(self):
+        import leads
+        args = self.db,'sales','web','synthetic'
+        for header in ['是否同意联系','允许联系','Contact consent','Opt-in','수신 동의']:
+            data = f'线索ID,留言,{header}\na,GEO,是\nb,NEVER,否\nc,NEVER,'
+            batch = leads.Batch(data.encode('utf-8-sig'))
+            plan = batch.run(*args)
+            self.assertEqual(plan['sheet']['permission'],'per_row')
+            self.assertEqual(plan['filtered'],dict(declined=1,unknown=1))
+            self.assertEqual(plan['would_add'],1)
+            self.assertNotIn('NEVER',str(vars(batch)))
+            with self.assertRaisesRegex(core.Problem,'row_permission'):
+                batch.run(*args,expected=plan['plan_id'],confirm_batch=True,confirm_holds=True)
+        batch.run(*args,expected=plan['plan_id'],confirm_holds=True)
+        self.assertNotIn('NEVER',''.join(self.db.iterdump()))
+        for value in ['Y','true','已同意','已授权','N','FALSE','未同意','未授权','不允许','不同意']:
+            row = leads.Batch(f'id,text,permission\n1,GEO,{value}'.encode('utf-8-sig'))
+            self.assertEqual(row.rows[0][0],'allowed' if value in ('Y','true','已同意','已授权') else 'declined')
+        with self.assertRaisesRegex(core.Problem,'invalid_permission'):
+            leads.Batch(b'id,message,permission\na,GEO,maybe')
+
     def test_sheet_ambiguous_bytes_and_permissions(self):
         import leads
         ambiguous = 'id,message\n1,é'.encode()

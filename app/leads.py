@@ -56,7 +56,11 @@ ALIASES = {
     'region':'region area city province country 地区 区域 国家 省份 城市 지역 국가 도시',
     'language':'language lang locale 语言 语种 언어',
     'published':'published created_at create_time submitted_at timestamp date time 创建时间 提交时间 发布时间 时间 留资时间 생성시간 생성일시 제출시간 등록일시 작성일시',
-    'permission':'permission consent consent_status processing_permission authorization 授权状态 处理许可状态 是否授权 개인정보수집동의 许可 处理许可 授权 是否同意 同意 处理授权 동의 동의여부 처리동의 개인정보처리동의',
+    'permission':('permission consent consent_status processing_permission authorization contact_consent '
+                  'consent_to_contact contact_permission opt_in agreed agree marketing_consent '
+                  '授权状态 处理许可状态 是否授权 许可 处理许可 授权 是否同意 同意 处理授权 是否同意联系 同意联系 '
+                  '是否允许联系 允许联系 联系许可 联系授权 是否授权联系 是否同意接收营销信息 '
+                  '개인정보수집동의 동의 동의여부 처리동의 개인정보처리동의 수신동의 수신동의여부 마케팅수신동의'),
 }
 KEYS = {field:{key(s) for s in words.split()} for field,words in ALIASES.items()}
 
@@ -100,6 +104,10 @@ def columns(names, mapping=None):
     if len(set(result.values()))!=len(result):
         fail('invalid_sheet_mapping',[])
     for field,name in result.items():
+        # A contact-consent header may contain “contact”. Only the
+        # permission parser can consume it, never an evidence field.
+        if field=='permission' and key(name) in KEYS['permission']:
+            continue
         if PRIVATE.search(key(name)):
             fail('private_column',[field])
     permissions = [n for n in names if key(n) in KEYS['permission']]
@@ -144,9 +152,9 @@ def reference(value):
 
 STATEMENT = 'I verified permission for local review of every row in this batch.'
 STATES = {
-    'allowed':('allowed','yes','同意','允许','是','동의','허용','예'),
+    'allowed':('allowed','yes','y','true','同意','已同意','允许','已授权','是','동의','허용','예'),
     'unknown':('','unknown','未知','不明','미확인'),
-    'declined':('declined','no','拒绝','否','不同意','거절','미동의','아니오'),
+    'declined':('declined','no','n','false','拒绝','否','不同意','未同意','未授权','不允许','거절','미동의','아니오'),
     'withdrawn':('withdrawn','撤回','已撤回','철회'),
 }
 PERMISSIONS = {word:state for state,words in STATES.items() for word in words}
