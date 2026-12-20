@@ -7,11 +7,12 @@ import select
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path.insert(0,str(ROOT/'app'))
 import core
 import exports
@@ -458,7 +459,7 @@ class Tickets(unittest.TestCase):
 class ReadConsistency(unittest.TestCase):
     """Force a second connection to commit between two reads, without sleeps."""
     def setUp(self):
-        folder=tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        folder=testenv.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(folder.cleanup)
         self.addCleanup(os.umask, os.umask(0o077))
         self.writer=core.database(storage.database_path(Path(folder.name)))
@@ -542,7 +543,7 @@ class ReadConsistency(unittest.TestCase):
 
 class Cli(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        tmp = testenv.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.state = self.root/'state'
@@ -578,7 +579,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(scope['kinds']['support']['scored_roles'],['customer'])
         self.assertEqual(scope['kinds']['support']['headers'],list(support.FIELDS))
         self.assertEqual(scope['kinds']['form']['reference'],'submission_ref')
-        p=subprocess.run([*CLI,'intake','--help'],text=True,input='',cwd=ROOT,capture_output=True,timeout=10)
+        p=subprocess.run([*CLI,'intake','--help'],text=True,encoding='utf-8',input='',cwd=ROOT,capture_output=True,timeout=10)
         self.assertEqual(p.returncode,0)
         for option in ('--kind {form,support}',scope['hold_confirmation'],
                        scope['kinds']['support']['update_confirmation']):
@@ -631,7 +632,7 @@ class Cli(unittest.TestCase):
         self.sample('case-withdrawals','--apply',stop['plan_id'],'--confirm-holds')
         self.assertEqual(self.invoke('export','sales')['total'],0)
         backup = self.root/'backup'
-        backup.mkdir(mode=0o700)
+        testenv.mkdir(backup)
         self.invoke('snapshot',str(backup))
         self.command[-1] = str(backup)
         self.assertEqual(self.invoke('list','sales')['total'],2)
@@ -694,10 +695,10 @@ class Native(unittest.TestCase):
             mixed=[dict(CHANGE,ticket_ref='g1'),dict(STOP,ticket_ref='g2')]
             upload.preview(dict(allowed='yes',fmt='json',mapping='',pasted=core.dumps(mixed),upload=b''))
             add('mixed',upload)
-        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as folder:
+        with testenv.TemporaryDirectory(dir=ROOT,prefix='.review.') as folder:
             p=subprocess.run(['/usr/bin/osascript','-l','JavaScript',str(ROOT/'tests/desk.js')],
                     cwd=folder,env=dict(HOME=folder,TMPDIR=folder,LANG='en_US.UTF-8',PATH='/usr/bin:/bin'),
-                    text=True,input=json.dumps(pages),capture_output=True,timeout=60)
+                    text=True,encoding='utf-8',input=json.dumps(pages),capture_output=True,timeout=60)
             self.assertEqual(p.returncode,0,p.stderr[:180])
             result=json.loads(p.stdout)
             self.assertEqual(result['checks'],72)
@@ -710,7 +711,7 @@ class Native(unittest.TestCase):
         self.loopback(persistent=True)
 
     def loopback(self,*,persistent):
-        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
+        with testenv.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
             env = dict(HOME=temp,TMPDIR=temp,PATH='/usr/bin:/bin',LANG='en_US.UTF-8')
             cli=[*CLI,'--state',str(Path(temp)/'state')]
             def run(*args):
@@ -729,12 +730,12 @@ class Native(unittest.TestCase):
             server=subprocess.Popen(cli+args,cwd=temp,env=env,stdin=subprocess.DEVNULL,
                                     stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
             try:
-                self.assertTrue(select.select([server.stderr],[],[],8)[0])
+                self.assertTrue(testenv.pipe_ready(server.stderr,8))
                 address=server.stderr.readline().decode().strip()
                 self.assertRegex(address, r'^http://127\.0\.0\.1:\d+/[\w-]{32}/intake$')
                 p=subprocess.run(['/usr/bin/osascript','-l','JavaScript',
                                   str(ROOT/'tests/loopback.js'),mode],input=address,
-                                 text=True,cwd=temp,env=env,capture_output=True,timeout=45)
+                                 text=True,encoding='utf-8',cwd=temp,env=env,capture_output=True,timeout=45)
                 self.assertEqual(p.returncode,0,p.stderr[-320:])
                 self.assertEqual(p.stdout.strip(),'imported' if persistent else 'revised-then-withheld')
             finally:

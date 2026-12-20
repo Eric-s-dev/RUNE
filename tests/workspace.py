@@ -7,12 +7,13 @@ import json
 import select
 import sqlite3
 import subprocess
-import tempfile
 from pathlib import Path
 import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path.insert(0,str(ROOT/'app'))
 import core
 import exports
@@ -177,12 +178,16 @@ class Workspace(unittest.TestCase):
             db.close()
             call('assess','task_changed_reconnect',task='one',items=[a])
         with self.session('one','--allow-assess') as call:
+            if testenv.WINDOWS:
+                with self.assertRaises(PermissionError):
+                    self.path.rename(self.folder/'old')
+                return
             old=self.path.rename(self.folder/'old')
             self.path.write_bytes(old.read_bytes())
             call('assess','database_changed_reconnect',items=[a])
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
+        tmp = testenv.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)/'new'
         self.path = self.folder/'local.sqlite'
@@ -208,7 +213,7 @@ class Workspace(unittest.TestCase):
                     msg['id']=1
                 p.stdin.write((json.dumps(msg)+'\n').encode())
                 if not notify:
-                    self.assertTrue(select.select([p.stdout],[],[],8)[0])
+                    self.assertTrue(testenv.pipe_ready(p.stdout,8))
                     line = p.stdout.readline()
                     if not line:
                         self.fail(p.stderr.read())
@@ -365,10 +370,14 @@ db.execute('PRAGMA cache_spill=1')
 db.executemany("INSERT INTO history VALUES(1,'a','b','c',?)",[('x'*3000,)]*400)
 os.kill(os.getpid(),9)
 """,str(self.path)],timeout=8)
-            self.assertEqual(crash.returncode,-9)
+            self.assertEqual(crash.returncode,9 if testenv.WINDOWS else -9)
             self.assertTrue(Path(str(self.path)+'-journal').exists())
             self.assertEqual(call('task_info',task='two')['total'],0)
             self.assertFalse(Path(str(self.path)+'-journal').exists())
+            if testenv.WINDOWS:
+                with self.assertRaises(PermissionError):
+                    self.path.rename(self.folder/'old')
+                return
             old=self.path.rename(self.folder/'old')
             self.path.write_bytes(old.read_bytes())
             call('list_tasks','database_changed_reconnect')
@@ -451,7 +460,7 @@ class Queue(unittest.TestCase):
         a=dict(id=1,category='customer',reason='private-synthetic-advice',expected=0)
         assessment.save(db,'new',[a])
         target=self.folder/'backup'
-        target.mkdir(mode=0o700)
+        testenv.mkdir(target)
         storage.snapshot(self.folder,target)
         backup=storage.open_existing(target,readonly=True)
         self.addCleanup(backup.close)
@@ -506,7 +515,7 @@ class Queue(unittest.TestCase):
         self.assertNotIn(a['reason'],str(events))
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
+        tmp = testenv.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
         self.db = core.database(storage.database_path(self.folder))
@@ -542,7 +551,7 @@ class Queue(unittest.TestCase):
         args=self.db,'new',[row('other')],'json','test'
         core.ingest(*args)
         target=self.folder/'copy'
-        target.mkdir(mode=0o700)
+        testenv.mkdir(target)
         self.assertEqual(storage.snapshot(self.folder,target)['items'],1)
         db=storage.open_existing(target,readonly=True)
         self.addCleanup(db.close)
@@ -591,7 +600,7 @@ class Queue(unittest.TestCase):
 
 class Plugin(unittest.TestCase):
     def test_skill_covers_assessment_and_human_authority(self):
-        skill=(self.install/'skills/local-review/SKILL.md').read_text()
+        skill=(self.install/'skills/local-review/SKILL.md').read_text('utf-8')
         for term in ('assessment=none','next_after_id','status=unmatched','order=arrival',
                      'assess','--allow-assess','unverified','review','export_approved',
                      'complete=true','leads sales','rescore_command','Never run',
@@ -629,17 +638,19 @@ class Plugin(unittest.TestCase):
     BASE = {'list_tasks','task_info','list_items','item','sources'}
 
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
+        temp = testenv.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
         # verify.py puts HOME below the checkout. Use a separate installation
         # so the fixture state stays outside the running plugin even in CI.
         self.install = self.package('操作 目录')
         self.command = [sys.executable,'-ISB',str(self.install/'run.py')]
-        self.folder = self.home/'.local/share/rune'
+        self.folder = testenv.user_state(self.home)
         self.file = self.folder/'plugin-grants.json'
-        self.env = dict(HOME=temp.name,LANG='en_US.UTF-8',PATH=temp.name)
-        (self.home/'python3').symlink_to(sys.executable)
+        self.env = testenv.child_env(self.home)
+        if not testenv.WINDOWS:
+            self.env['PATH'] = temp.name
+            (self.home/'python3').symlink_to(sys.executable)
 
     def cli(self,*args,fail=False):
         p = subprocess.run(self.command+list(args),cwd=self.home,env=self.env,capture_output=True,timeout=8)
@@ -657,7 +668,7 @@ class Plugin(unittest.TestCase):
                     msg['id']=1
                 p.stdin.write((json.dumps(msg)+'\n').encode())
                 if 'id' in msg:
-                    self.assertTrue(select.select([p.stdout],[],[],8)[0])
+                    self.assertTrue(testenv.pipe_ready(p.stdout,8))
                     raw = p.stdout.readline()
                     self.assertNotIn(b'synthetic-basis',raw)
                     self.assertNotIn(str(self.home).encode(),raw)
@@ -718,23 +729,29 @@ class Plugin(unittest.TestCase):
             self.assertEqual(tools,self.BASE|{'preview_profile','create_task'})
             self.assertEqual(call('list_tasks')['tasks'],[])
             call('review','set --allow-review')
-            self.assertFalse(self.folder.parent.parent.exists())
+            self.assertFalse(self.folder.exists())
             call('create_task',task='one',business='geo')
-        self.assertEqual(self.folder.stat().st_mode & 0o777,0o700)
+        self.assertEqual(testenv.mode(self.folder),0o700)
         self.assertEqual(self.cli('--user-state','tasks'),['one'])
-        self.env['XDG_DATA_HOME']=str(self.home/'other')
+        key = 'LOCALAPPDATA' if testenv.WINDOWS else 'XDG_DATA_HOME'
+        self.env[key]=str(self.home/'other')
         dest = self.home/'other/rune'
-        dest.mkdir(mode=0o700,parents=True)
+        testenv.mkdir(dest)
         self.cli('--state',str(self.folder),'snapshot',str(dest))
         self.assertEqual(self.cli('--user-state','tasks'),['one'])
         self.cli('--state',str(self.folder),'snapshot',str(dest),fail=True)
-        self.env['PLUGIN_DATA']=self.env['XDG_DATA_HOME']
+        self.env['PLUGIN_DATA']=self.env[key]
         self.assertIn(b'unsafe_user_state',self.cli('plugin',fail=True))
         del self.env['PLUGIN_DATA']
-        self.env['XDG_DATA_HOME']=str(self.install)
+        self.env[key]=str(self.install)
         self.assertIn(b'unsafe_user_state',self.cli('plugin',fail=True))
 
     def test_home(self):
+        if testenv.WINDOWS:
+            for base in ('', 'relative', str(self.home/'absent')):
+                self.env['LOCALAPPDATA']=base
+                self.assertIn(b'LOCALAPPDATA',self.cli('plugin',fail=True))
+            return
         for home in ('','relative',None,str(self.home)):
             if home is None:
                 del self.env['HOME']
@@ -753,7 +770,7 @@ class Plugin(unittest.TestCase):
         self.assertFalse(self.folder.exists())
         self.cli('grant','set','--operator','tester','--allow-review','--allow-export',
                  '--allow-export-context','--import-basis','synthetic-basis','--selection-basis','fixture')
-        self.assertEqual(self.file.stat().st_mode & 0o777,0o600)
+        self.assertEqual(testenv.mode(self.file),0o600)
         self.assertEqual(self.cli('grant','show')['operator'],'tester')
         with self.session(self.command+['--user-state','mcp']) as (tools,_):
             self.assertEqual(tools,self.BASE)
@@ -786,10 +803,10 @@ class Plugin(unittest.TestCase):
                 self.assertEqual(tools,self.BASE)
                 call('create_task','revoke')
         self.file.write_text(json.dumps(data))
-        self.file.chmod(0o644)
+        testenv.share(self.file)
         with self.session(warning=True) as (tools,_):
             self.assertEqual(tools,self.BASE)
-        self.file.chmod(0o600)
+        testenv.share(self.file,False)
         target = self.file.rename(self.folder/'copy')
         self.file.symlink_to(target)
         with self.session(warning=True) as (tools,_):
@@ -808,24 +825,24 @@ class Plugin(unittest.TestCase):
         return root
 
     def launch(self,root,path):
-        server = json.loads((root/path).read_text())['mcpServers']['rune']
+        server = json.loads((root/path).read_text('utf-8'))['mcpServers']['rune']
         var = '${CLAUDE_PLUGIN_ROOT}' if path.startswith('.claude') else '${PLUGIN_ROOT}'
         self.assertEqual(server['command'],'python3')
         self.assertEqual(server['args'],['-I','-S','-B',var+'/plugin.py','plugin'])
-        return [server['command']]+[a.replace(var,str(root)) for a in server['args']]
+        return [sys.executable if testenv.WINDOWS else server['command']]+[a.replace(var,str(root)) for a in server['args']]
 
     def test_manifests(self):
         import notice
         root=self.package('安装 版本')
         for path in ('plugin.json','.claude-plugin/plugin.json'):
-            manifest=json.loads((root/path).read_text())
+            manifest=json.loads((root/path).read_text('utf-8'))
             self.assertEqual(manifest['version'],notice.VERSION)
             self.assertEqual(manifest['license'],notice.SPDX)
             self.assertEqual(manifest['name'],'rune')
             self.assertNotIn('hooks',manifest)
             self.assertEqual(manifest['author'],dict(name='Eric-s-dev'))
         for path in ('.claude-plugin/marketplace.json','.agents/plugins/marketplace.json'):
-            market=json.loads((root/path).read_text())
+            market=json.loads((root/path).read_text('utf-8'))
             self.assertEqual(market['name'],'rune-local')
             entry,=market['plugins']
             self.assertEqual(entry['name'],'rune')
@@ -862,7 +879,7 @@ class Plugin(unittest.TestCase):
     def test_bootstrap(self):
         import ast
         path=ROOT/'plugin.py'
-        ast.parse(path.read_text(),feature_version=(3,6))
+        ast.parse(path.read_text('utf-8'),feature_version=(3,6))
         for patch,expected in [('sys.version_info=(3,8)',b'Python 3.9'),
                                ("sys.modules['sqlite3']=None",b'SQLite')]:
             result=subprocess.run([sys.executable,'-ISB','-c',

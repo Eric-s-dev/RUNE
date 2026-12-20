@@ -4,12 +4,14 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path.insert(0, str(ROOT/'app'))
 import core
 import leads
 import rescore
 
-PROFILES = core.decode((ROOT/'profiles.json').read_text())
+PROFILES = core.decode((ROOT/'profiles.json').read_text('utf-8'))
 
 
 class Ads(unittest.TestCase):
@@ -110,13 +112,13 @@ no more discounts
         self.assertEqual(self.sheet(data.replace('redX','redZ')).run(*self.args)['would_add'],0)
 
     def test_note_decision(self):
-        import tempfile,writeback,ledger,lifecycle
+        import writeback,ledger,lifecycle
         ledger.bind(self.db,'sales','cli')
         raw = 'id,phone,备注\na,13810000001,请不要再联系了\nb,13810000001,ok'
         self.apply(self.sheet(raw))
         core.review(self.db,'sales',[2],'approved')
         core.review(self.db,'sales',[1],'approved',expected='rejected')
-        with tempfile.TemporaryDirectory() as d:
+        with testenv.TemporaryDirectory() as d:
             def copy(s):
                 return writeback.run(self.db,'sales','ads',s.encode('utf-8-sig'),Path(d)/'copy.xlsx')
             self.assertEqual(copy(raw)['written'],2)
@@ -147,13 +149,13 @@ no more discounts
             self.assertFalse(calls.refusal(phrase))
 
     def test_possible_refusal(self):
-        import calls,writeback,tempfile,sheets
+        import calls,writeback,sheets
         raw = 'id,备注\na,客户对回访有投诉倾向'
         p = self.apply(self.sheet(raw))
         self.assertTrue(p['rows'][0]['possible_refusal'])
         self.assertEqual(core.search(self.db,'sales',possible_refusal='yes')['total'],1)
         core.review(self.db,'sales',[1],'approved')
-        with tempfile.TemporaryDirectory() as d:
+        with testenv.TemporaryDirectory() as d:
             path = Path(d)/'calls.xlsx'
             report = writeback.run(self.db,'sales','ads',raw.encode('utf-8-sig'),path)
             self.assertEqual(report['written'],0)
@@ -181,7 +183,7 @@ no more discounts
                          ['rejected','pending','pending'])
 
     def test_account_values(self):
-        import follow, tempfile, writeback, sheets
+        import follow, writeback, sheets
         header = ['id','手机号','微信号','小红书号','备注']
         rows = [header]
         for value in ('wechat','weixinhao',' ＷＥＩＸＩＮ ','微信：wechat','同手机','手机号就是微信','微信同号','请先打电话','昵称🙂','青山','见备注','wx: abc123 或 def456'):
@@ -199,7 +201,7 @@ no more discounts
         self.assertEqual(p['rows'][-1]['customer_count'],2)
         core.review(self.db,'sales',list(range(1,len(rows))),'approved')
         follow.save(self.db,'sales',[dict(id=i,status='contacted',expected=0) for i in (1,count+1)])
-        with tempfile.TemporaryDirectory() as d:
+        with testenv.TemporaryDirectory() as d:
             def copy(name,waiting=False):
                 return writeback.run(*self.args[:3],sheets.write(rows),Path(d)/name,waiting_only=waiting)
             report = copy('waiting.xlsx',True)
@@ -315,13 +317,13 @@ no more discounts
             self.sheet(raw+',hi').run(*self.args)
 
     def test_customer_guard(self):
-        import writeback, tempfile, mcp
+        import writeback, mcp
         head = 'id,手机号,备注,线索标签\n'
         data = head+'a,+86 138-1000-0001,,\nb,13810000001,,'
         self.apply(self.sheet(data))
         core.review(self.db,'sales',[1,2],'approved')
         changed = data.replace('0001,,','0001,请不要再打电话,',1)
-        with tempfile.TemporaryDirectory() as d:
+        with testenv.TemporaryDirectory() as d:
             def copy(s):
                 return writeback.run(self.db,'sales','ads',s.encode('utf-8-sig'),Path(d)/'copy.xlsx')
             self.assertEqual(copy(changed)['written'],0)
@@ -389,11 +391,11 @@ no more discounts
         self.assertEqual(core.get(self.db,'sales',2)['status'],'approved')
 
     def test_linked_copy_and_minute(self):
-        import follow,sheets,tempfile,writeback
+        import follow,sheets,writeback
         data = '手机号,创建时间,备注\n13810100001,2026-01-01 11:23:45,询价\n13810100001,2026-01-02 11:24:33,询价'
         self.apply(self.sheet(data))
         core.review(self.db,'sales',[1,2],'approved')
-        with tempfile.TemporaryDirectory() as d:
+        with testenv.TemporaryDirectory() as d:
             def copy(raw,waiting=False):
                 path = Path(d)/'calls.xlsx'
                 report = writeback.run(self.db,'sales','ads',raw.encode('utf-8-sig'),path,waiting_only=waiting)
@@ -557,12 +559,11 @@ no more discounts
 
     def test_key_snapshot(self):
         import storage
-        import tempfile
         from contextlib import closing
-        with tempfile.TemporaryDirectory() as tmp:
+        with testenv.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             backup = folder/'backup'
-            backup.mkdir(mode=0o700)
+            testenv.mkdir(backup)
             data = '创建时间,手机号\n2026-12-12 11:12,13800000000'.encode('utf-8-sig')
             with closing(core.database(storage.database_path(folder))) as db:
                 core.create(db,'sales',core.task_config(PROFILES,'geo'))
@@ -574,7 +575,7 @@ no more discounts
                 (folder/'ad.key').unlink()
                 with self.assertRaisesRegex(core.Problem,'missing_ad_key'):
                     leads.Batch(data,db=db)
-            self.assertEqual((backup/'ad.key').stat().st_mode & 0o777,0o600)
+            self.assertEqual(testenv.mode((backup/'ad.key')),0o600)
             with closing(storage.open_existing(backup,readonly=True)) as db:
                 self.assertEqual(leads.Batch(data,db=db).run(db,*self.args[1:])['duplicates'],1)
 
@@ -621,7 +622,6 @@ no more discounts
 
     def test_partial_sheet(self):
         import sheets
-        import tempfile
         import writeback
         rows = [['title'],[],['创建时间','手机号','许可']]
         data = [['2026-01-01 09:00',f'1380000{i:04}','是'] for i in range(120)]
@@ -637,7 +637,7 @@ no more discounts
         result = batch.run(*self.args,expected=plan['plan_id'])
         self.assertEqual(result['skipped_rows'],plan['skipped_rows'])
         self.assertEqual(result['added'],118)
-        with tempfile.TemporaryDirectory() as tmp:
+        with testenv.TemporaryDirectory() as tmp:
             dest = Path(tmp)/'calls.xlsx'
             report = writeback.run(self.db,'sales','ads',raw,dest,all_rows=True)
             self.assertEqual(report['rows'],dict(missing_identity=[64],missing_creation_time=[103]))
@@ -682,14 +682,14 @@ no more discounts
                 leads.Batch(b'\xd0\xcf\x11\xe0',suffix=suffix)
 
     def call_fixture(self):
-        import csv, io, sheets, writeback, tempfile, outcomes
+        import csv, io, sheets, writeback, outcomes
         db = self.db
         data = sheets.write([['id','phone','备注','text']]+[
             [str(n),'1380000900'+str(n),'','报价\r\n请发 '] for n in range(1,5)])
         self.apply(leads.Batch(data,db=db))
         core.review(db,'sales',[1,2,3,4],'approved')
         def output():
-            with tempfile.TemporaryDirectory() as temp:
+            with testenv.TemporaryDirectory() as temp:
                 path = Path(temp)/'calls.xlsx'
                 writeback.run(db,'sales','ads',data,path)
                 return list(csv.reader(io.StringIO(sheets.read(path.read_bytes())[0])))
@@ -885,13 +885,13 @@ no more discounts
                 self.assertEqual(outcomes.classify(value),expected,value)
 
     def test_return_safety(self):
-        import csv, io, tempfile, sheets, writeback, outcomes, calls, follow
+        import csv, io, sheets, writeback, outcomes, calls, follow
         db = self.db
         raw = sheets.write([['id','phone','wechat','备注'],['a','13800009991','springbirds',''],
                             ['b','13800009992','otherbirds','']])
         self.apply(leads.Batch(raw,db=db))
         core.review(db,'sales',[1,2],'approved')
-        with tempfile.TemporaryDirectory() as tmp:
+        with testenv.TemporaryDirectory() as tmp:
             def copy(data,name,**options):
                 path = Path(tmp)/name
                 report = writeback.run(db,'sales','ads',data,path,**options)
@@ -932,14 +932,14 @@ no more discounts
             self.assertNotIn('13800009991',str(p))
 
     def test_return_sheet(self):
-        import csv, io, tempfile, sheets, writeback, follow, calls
+        import csv, io, sheets, writeback, follow, calls
         import outcomes
         db = self.db
         original = sheets.write([['id','phone','name']]+[[str(i),'1380000000'+str(i),'PrivateName']
                                                          for i in (1,2,3,4,5,6,7)])
         self.apply(leads.Batch(original,db=db))
         core.review(db,'sales',list(range(1,7)),'approved')
-        with tempfile.TemporaryDirectory() as tmp:
+        with testenv.TemporaryDirectory() as tmp:
             path = Path(tmp)/'out.xlsx'
             writeback.run(db,'sales','ads',original,path,all_rows=True)
             raw = path.read_bytes()
@@ -992,7 +992,6 @@ no more discounts
         import assessment
         import follow
         import sheets
-        import tempfile
         import writeback
         rows = [['id','phone','Name','text','consent'],['001','01000000000','=cmd','多少钱','Y'],
                 ['002','+10000000002','+x','','Y'],['003','10000000003','-x','Hi','Y'],
@@ -1005,13 +1004,13 @@ no more discounts
         self.apply(leads.Batch(b'id,consent\n004,withdrawn',db=self.db))
         def copy(path,raw=rows,source='ads',**kw):
             return writeback.run(self.db,'sales',source,sheets.write(raw),path,**kw)
-        with tempfile.TemporaryDirectory() as tmp:
+        with testenv.TemporaryDirectory() as tmp:
             path = Path(tmp)/'copy.xlsx'
             report = copy(path)
             self.assertEqual(report['written'],1)
             self.assertEqual(report['rows']['withheld'],[5,6])
             self.assertEqual(report['rows']['rejected'],[4])
-            self.assertEqual(path.stat().st_mode & 0o777,0o600)
+            self.assertEqual(testenv.mode(path),0o600)
             contents = sheets.read(path.read_bytes())[0]
             self.assertIn('001,01000000000,=cmd',contents)
             self.assertIn('成交',contents)
@@ -1035,12 +1034,11 @@ no more discounts
 
     def test_copy_language(self):
         import sheets
-        import tempfile
         import writeback
         data = sheets.write([['id','RUNE 审核状态','RUNE 审核状态 (2)'],['x','first','second']])
         self.apply(leads.Batch(data,db=self.db))
         core.review(self.db,'sales',[1],'approved')
-        with tempfile.TemporaryDirectory() as tmp:
+        with testenv.TemporaryDirectory() as tmp:
             for lang,words in [('zh',['RUNE 审核状态 (3)','通过','待联系','没有留言']),
                                ('ko',['승인','연락 전','메시지 없음']),('en',['Approved','To contact','No message'])]:
                 path = Path(tmp)/(lang+'.xlsx')
@@ -1055,13 +1053,12 @@ no more discounts
     def test_waiting_copy(self):
         import follow
         import sheets
-        import tempfile
         import writeback
         data = b'id,text\na,x\nb,y\nc,z'
         self.apply(leads.Batch(data,db=self.db))
         core.review(self.db,'sales',[1,2],'approved')
         follow.save(self.db,'sales',[dict(id=1,expected=0,status='contacted')])
-        with tempfile.TemporaryDirectory() as tmp:
+        with testenv.TemporaryDirectory() as tmp:
             path = Path(tmp)/'waiting.xlsx'
             report = writeback.run(self.db,'sales','ads',data,path,waiting_only=True)
             self.assertEqual(report['written'],1)
@@ -1070,7 +1067,6 @@ no more discounts
 
     def test_contact_roles(self):
         import sheets
-        import tempfile
         import writeback
         header = ['id','电话','手机号','电话跟进状态']
         rows = [header,['a','13800000000','13800000001','未拨'],['b','13800000002','','未拨']]
@@ -1078,13 +1074,12 @@ no more discounts
         core.review(self.db,'sales',[1,2],'approved')
         rows[1][1],rows[1][2] = rows[1][2],rows[1][1]
         rows[2][3] = '已拨'
-        with tempfile.TemporaryDirectory() as tmp:
+        with testenv.TemporaryDirectory() as tmp:
             report = writeback.run(self.db,'sales','ads',sheets.write(rows),Path(tmp)/'roles.xlsx')
             self.assertEqual(report['rows'],dict(contact_changed=[2],changed=[3]))
 
     def test_daily_copy(self):
         import sheets
-        import tempfile
         import writeback
         header = ['id','小红书号','电话','微信号','线索标签','备注']
         rows = [header]+[[k,'RED','13800000000','WX','tag','note'] for k in 'abcdef']
@@ -1095,7 +1090,7 @@ no more discounts
             today[n][column] = 'new'+str(n)
         today[1][5] = 'updated'
         self.apply(leads.Batch(sheets.write(today),db=self.db))
-        with tempfile.TemporaryDirectory() as tmp:
+        with testenv.TemporaryDirectory() as tmp:
             out = Path(tmp)/'today.xlsx'
             report = writeback.run(self.db,'sales','ads',sheets.write(today),out)
             self.assertEqual(report['written'],4)
@@ -1109,11 +1104,10 @@ no more discounts
             self.assertIn('new2',raw)
 
     def test_missing_approvals(self):
-        import tempfile
         import writeback
         self.apply(leads.Batch(b'id,text\na,x\nb,y\nc,z',db=self.db))
         core.review(self.db,'sales',[1,2],'approved')
-        with tempfile.TemporaryDirectory() as tmp:
+        with testenv.TemporaryDirectory() as tmp:
             path = Path(tmp)/'calls.xlsx'
             report = writeback.run(self.db,'sales','ads',b'id,text\nc,z',path)
             self.assertFalse(path.exists())
@@ -1121,13 +1115,12 @@ no more discounts
             self.assertIn('更长时间范围',report['notice'])
 
     def test_legacy_copy(self):
-        import tempfile
         import writeback
         import sheets
         raw = b'id,text\na,hello'
         self.apply(leads.Batch(raw,owned=False))
         core.review(self.db,'sales',[1],'approved',expected='unmatched')
-        with tempfile.TemporaryDirectory() as tmp:
+        with testenv.TemporaryDirectory() as tmp:
             path = Path(tmp)/'calls.xlsx'
             report = writeback.run(self.db,'sales','ads',raw,path)
             self.assertEqual(report['written'],1)
@@ -1152,8 +1145,8 @@ no more discounts
             leads.adopt(self.db,'sales','other')
 
     def test_uncertain_calls(self):
-        import subprocess, tempfile, json, sheets
-        with tempfile.TemporaryDirectory() as tmp:
+        import subprocess, json, sheets
+        with testenv.TemporaryDirectory() as tmp:
             base = Path(tmp)
             def cli(*args,data=b'',fail=False):
                 cmd = [sys.executable,'-ISB',str(ROOT/'run.py'),'--state',str(base/'store'),*args]
@@ -1203,10 +1196,9 @@ no more discounts
         import json
         import sqlite3
         import subprocess
-        import tempfile
         import sheets
         from contextlib import closing
-        with tempfile.TemporaryDirectory() as tmp:
+        with testenv.TemporaryDirectory() as tmp:
             base = Path(tmp)
             state = base/'store'
             cmd = [sys.executable,'-I','-S','-B',str(ROOT/'run.py'),'--state',str(state)]
@@ -1246,8 +1238,8 @@ no more discounts
                     self.assertNotIn('delete_task',[t['name'] for t in responses[1]['result']['tools']])
                     output = state/f'summary{day}.csv'
                     call('summary','sales','--format','csv','--output',str(output))
-                    self.assertIn('Plan',output.read_text())
-                    self.assertEqual(output.stat().st_mode & 0o777,0o600)
+                    self.assertIn('Plan',output.read_text('utf-8'))
+                    self.assertEqual(testenv.mode(output),0o600)
                     call('review','sales','approved',str(day))
                     out = base/f'calls{day}.xlsx'
                     report = call('writeback','sales','-','--source','ads','--output',str(out),data=raw)
@@ -1296,7 +1288,7 @@ no more discounts
                 call('intake-log','sales')
                 call('export','sales')
                 backup = base/'backup'
-                backup.mkdir(mode=0o700)
+                testenv.mkdir(backup)
                 call('snapshot',str(backup))
                 self.assertTrue((state/'local.sqlite-wal').exists())
                 for folder in [state,backup]:

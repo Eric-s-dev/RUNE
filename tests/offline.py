@@ -6,18 +6,19 @@ import re
 import select
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 CMD = [sys.executable, '-I', '-S', '-B', str(ROOT/'run.py')]
 
 
 class Doctor(unittest.TestCase):
     def test_real_subprocess_both_protocols_and_clean_state(self):
-        with tempfile.TemporaryDirectory(dir=ROOT, prefix='.review.') as d:
+        with testenv.TemporaryDirectory(dir=ROOT, prefix='.review.') as d:
             target = Path(d)/'not-a-database'
             target.write_text('unchanged')
             p = subprocess.run(CMD+['--state', str(target), 'doctor'], capture_output=True,
@@ -32,7 +33,7 @@ class Doctor(unittest.TestCase):
             self.assertTrue(all(s['review_denied'] and s['task_info_matches_cli']
                                 and s['region_query_matches_cli'] for s in r['sessions']))
             self.assertIn('workbuddy', r['previews_only'])
-            self.assertEqual(target.read_text(), 'unchanged')
+            self.assertEqual(target.read_text('utf-8'), 'unchanged')
             self.assertEqual(list(Path(d).iterdir()), [target])
             for sensitive in (str(ROOT), d, 'example.invalid', 'Could we', 'local.sqlite'):
                 self.assertNotIn(sensitive.encode(), p.stdout)
@@ -52,7 +53,8 @@ class Doctor(unittest.TestCase):
                 self.assertEqual(command[:5], CMD)
                 self.assertEqual(command[-3:], ['create', 'smoke', 'geo'])
                 self.assertFalse(launch.call_args.kwargs.get('shell', False))
-                self.assertEqual(set(launch.call_args.kwargs['env']), {'HOME','TMPDIR','PATH','LANG'})
+                self.assertEqual(set(launch.call_args.kwargs['env']), {'HOME','TMPDIR','PATH','LANG'} |
+                                 ({'SYSTEMROOT','USERPROFILE','TEMP','TMP','LOCALAPPDATA'} if testenv.WINDOWS else set()))
                 self.assertFalse(Path(launch.call_args.kwargs['cwd']).exists())
 
     def test_modified_preview_is_never_executed(self):
@@ -112,14 +114,13 @@ class HostCheck(unittest.TestCase):
         import core
         import hostcheck
         self.core, self.check = core, hostcheck
-        home = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        home = testenv.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(home.cleanup)
         self.folder = Path(home.name)
 
     def cli(self, *args, raw=b'', ok=True):
         child = subprocess.run(CMD+['--state',str(self.folder/'unused'),'host-check',*args],
-                               env=dict(HOME=str(self.folder),TMPDIR=str(self.folder),
-                                        PATH='/usr/bin:/bin',LANG='en_US.UTF-8'),
+                               env=testenv.child_env(self.folder),
                                input=raw,capture_output=True,cwd=self.folder,timeout=30)
         self.assertEqual(child.returncode,0 if ok else 2,child.stderr)
         expected = b'RUNE: untested configuration preview\n' if ok and args == ('--preview','codex') else b''
@@ -181,7 +182,7 @@ class HostCheck(unittest.TestCase):
         for name in hosts.HOSTS:
             original = hosts.preview(name,'smoke',self.folder)
             fragment = hosts.fixture_preview(name)
-            self.assertIn('tests/host_session.py',fragment)
+            self.assertIn(self.core.dumps(str(ROOT/'tests/host_session.py')),fragment)
             self.assertNotIn(str(self.folder),fragment)
             self.assertNotIn('--state',fragment)
             self.assertNotIn('run.py',fragment)
@@ -232,7 +233,7 @@ class HostCheck(unittest.TestCase):
     def test_timeout_and_file_changes_stop_the_probe(self):
         from types import SimpleNamespace
         from unittest.mock import patch
-        with patch.object(self.check.select,'select',return_value=([],[],[])):
+        with patch.object(self.check.portable,'pipe_ready',return_value=False):
             with self.assertRaisesRegex(self.core.Problem,'host_check_timeout'):
                 self.check.Client(SimpleNamespace(stdout=None),'2025-11-25').read_line()
         with patch.object(self.check.Client, 'session', side_effect=OSError('private-log')), \
@@ -254,11 +255,12 @@ class IsolatedFixture(unittest.TestCase):
 
     def setUp(self):
         from unittest.mock import patch
-        tmp = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        tmp = testenv.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
         self.entry = self.base/'client'
-        runtime = Path('/Applications/Xcode.app/Contents/Developer/Library/Frameworks/'
+        from pathlib import PurePosixPath
+        runtime = PurePosixPath('/Applications/Xcode.app/Contents/Developer/Library/Frameworks/'
                        'Python3.framework/Versions/test/bin/python3')
         for replacement in (patch.object(self.probe,'PY',runtime),
                             patch.object(self.probe,'host_binary',return_value=(self.entry,[]))):
@@ -312,7 +314,7 @@ class IsolatedFixture(unittest.TestCase):
     def test_only_a_complete_offline_report_can_pass(self):
         from unittest.mock import patch
         probe = self.probe
-        raw = subprocess.check_output(CMD+['host-check'],timeout=75,text=True)
+        raw = subprocess.check_output(CMD+['host-check'],timeout=75,text=True,encoding='utf-8')
         self.assertEqual(probe.verify_fixture_report(raw),(5,15))
         for change in [dict(external_hosts_tested=0),dict(live_connections=1),dict(ok=1),
                        dict(sessions=json.loads(raw)['sessions'][:-1]),dict(extra='redacted')]:
@@ -352,12 +354,12 @@ class Acceptance(unittest.TestCase):
             self.assertGreater(server.server_port,0)
 
     def exercise(self,business,expected,*options):
-        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
+        with testenv.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
             state = Path(temp)/'unused'
             p = subprocess.Popen(CMD+['--state',str(state),'demo',business,*options],stderr=subprocess.PIPE,
                                  stdout=subprocess.DEVNULL,stdin=subprocess.DEVNULL)
             try:
-                if not select.select([p.stderr],[],[],5)[0]:
+                if not testenv.pipe_ready(p.stderr,5):
                     raise TimeoutError("desk_startup")
                 url = urlsplit(p.stderr.readline().decode().strip())
                 self.assertEqual(url.hostname,'127.0.0.1')
@@ -415,9 +417,9 @@ class Acceptance(unittest.TestCase):
         # A direct client can inspect the receipt, but cannot prove an external host ran.
         cli = [*CMD[:-1],str(ROOT/'tests/host_session.py')]
         def run(messages):
-            with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as d:
-                p = subprocess.run(cli,cwd=d,env={'HOME':d,'TMPDIR':d,'PATH':'/usr/bin:/bin'},
-                                   text=True,input=''.join(json.dumps(m)+'\n' for m in messages),
+            with testenv.TemporaryDirectory(dir=ROOT,prefix='.review.') as d:
+                p = subprocess.run(cli,cwd=d,env=testenv.child_env(d),
+                                   text=True,encoding='utf-8',input=''.join(json.dumps(m)+'\n' for m in messages),
                                    capture_output=True,timeout=15)
                 self.assertEqual(p.returncode,0,p.stderr)
                 self.assertEqual(list(Path(d).iterdir()),[])
@@ -458,7 +460,7 @@ class Acceptance(unittest.TestCase):
             self.assertTrue(out[-1]['result']['isError'])
             self.assertFalse(audit['checks_complete'])
             self.assertEqual((audit['successful_calls'],audit['errors']),(3,2))
-        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as d:
+        with testenv.TemporaryDirectory(dir=ROOT,prefix='.review.') as d:
             p=subprocess.run(cli+['--state','untrusted'],cwd=d,capture_output=True,timeout=10)
             self.assertEqual((p.returncode,list(Path(d).iterdir())),(2,[]))
             self.assertNotIn(b'untrusted',p.stderr)
@@ -476,7 +478,7 @@ class Acceptance(unittest.TestCase):
                 probe.host_binary(name, Path('codex'))
         from unittest.mock import patch
         from types import SimpleNamespace
-        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as d:
+        with testenv.TemporaryDirectory(dir=ROOT,prefix='.review.') as d:
             f = Path(d)/'profiles.json'
             f.write_text('{"geo":{"include":["private-customization"]}}')
             with self.assertRaisesRegex(ValueError,'invalid_fixture'):
@@ -533,7 +535,7 @@ class Acceptance(unittest.TestCase):
         p=subprocess.Popen(cmd,stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,cwd=ROOT/'tests')
         try:
-            self.assertTrue(select.select([p.stderr],[],[],6)[0])
+            self.assertTrue(testenv.pipe_ready(p.stderr,6))
             url=urlsplit(p.stderr.readline().decode().strip())
             self.assertEqual(url.hostname,'127.0.0.1')
             c=http.client.HTTPConnection('127.0.0.1',url.port,timeout=3)
@@ -560,7 +562,7 @@ class Acceptance(unittest.TestCase):
                 self.exercise(business,8,'--channel','all')
 
     def test_offline_storage_and_errors(self):
-        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
+        with testenv.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
             def cli(*args, code=0):
                 p = subprocess.run(CMD+['--state',temp,*args],timeout=5,capture_output=True)
                 self.assertEqual(p.returncode,code,p.stderr)
@@ -578,12 +580,12 @@ class Acceptance(unittest.TestCase):
 
 class Snapshot(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        temp = testenv.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(temp.cleanup)
         self.base = Path(temp.name)
-        self.source = self.base/'原始 DB #1?'
+        self.source = self.base/('原始 DB #1%' if testenv.WINDOWS else '原始 DB #1?')
         self.copy = self.base/'备份 DB'
-        self.copy.mkdir(mode=0o700)
+        testenv.mkdir(self.copy)
 
     def cli(self, state, *args, error=None):
         p = subprocess.run(CMD+['--state',str(state),*map(str,args)],timeout=10,capture_output=True)
@@ -606,7 +608,7 @@ class Snapshot(unittest.TestCase):
         self.assertEqual([f.name for f in self.copy.iterdir()],['local.sqlite'])
         saved = self.copy/'local.sqlite'
         self.assertFalse(saved.samefile(self.source/'local.sqlite'))
-        self.assertFalse(saved.stat().st_mode & 0o077)
+        self.assertFalse(testenv.mode(saved) & 0o077)
         self.assertEqual(self.cli(self.copy,'tasks'),['one','two'])
         self.assertEqual(self.cli(self.copy,'show','one',4),before)
         self.cli(self.copy,'review','one','pending',4,'--expected','approved')
@@ -619,9 +621,9 @@ class Snapshot(unittest.TestCase):
         self.assertFalse(self.source.exists())
         self.cli(self.source,'create','one','geo')
         self.cli(self.source,'snapshot',self.source,error='snapshot_not_empty')
-        self.copy.chmod(0o755)
+        testenv.share(self.copy)
         self.cli(self.source,'snapshot',self.copy,error='private_state_required')
-        self.copy.chmod(0o700)
+        testenv.share(self.copy,False)
         alias = self.base/'alias'
         alias.symlink_to(self.copy,target_is_directory=True)
         self.cli(self.source,'snapshot',alias,error='private_state_required')
@@ -629,7 +631,7 @@ class Snapshot(unittest.TestCase):
         reserved = self.copy/'keep'
         reserved.write_text('untouched')
         self.cli(self.source,'snapshot',self.copy,error='snapshot_not_empty')
-        self.assertEqual(reserved.read_text(),'untouched')
+        self.assertEqual(reserved.read_text('utf-8'),'untouched')
         self.assertEqual(list(self.copy.iterdir()),[reserved])
 
     def test_only_creation_can_bootstrap_a_task_store(self):
@@ -641,12 +643,12 @@ class Snapshot(unittest.TestCase):
             with self.subTest(action=args):
                 self.cli(self.source,*args,error='missing_database')
                 self.assertFalse(self.source.exists())
-        self.source.mkdir(mode=0o700)
+        testenv.mkdir(self.source)
         self.cli(self.source,'info','unknown',error='missing_database')
         self.assertEqual(list(self.source.iterdir()),[])
 
     def test_invalid_source_and_links(self):
-        self.source.mkdir(mode=0o700)
+        testenv.mkdir(self.source)
         db = self.source/'local.sqlite'
         db.write_bytes(b'invalid')
         db.chmod(0o600)

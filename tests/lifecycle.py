@@ -4,10 +4,11 @@ from pathlib import Path
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path.insert(0, str(ROOT/'app'))
 import core
 import intake
@@ -26,7 +27,7 @@ CLI = [sys.executable, '-I', '-B', '-S', str(ROOT/'run.py')]
 class Lifecycle(unittest.TestCase):
     def test_delete_files(self):
         import ledger
-        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+        with testenv.TemporaryDirectory(dir=ROOT) as tmp:
             path = Path(tmp)/'local.sqlite'
             db = core.database(path)
             self.addCleanup(db.close)
@@ -161,7 +162,7 @@ class Lifecycle(unittest.TestCase):
         self.form(FORM)
         with ExitStack() as stack:
             def copy():
-                folder = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=ROOT)))
+                folder = Path(stack.enter_context(testenv.TemporaryDirectory(dir=ROOT)))
                 path = storage.database_path(folder)
                 db = stack.enter_context(closing(core.database(path)))
                 self.db.backup(db)
@@ -370,9 +371,9 @@ class Lifecycle(unittest.TestCase):
 
 
     def test_cli_preview_uses_store_read_only_and_plan_requires_explicit_operator(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with testenv.TemporaryDirectory() as folder:
             def cmd(*args,error=None,data=''):
-                p = subprocess.run([*CLI,'--state',folder,*args],text=True,input=data,capture_output=True)
+                p = subprocess.run([*CLI,'--state',folder,*args],text=True,encoding='utf-8',input=data,capture_output=True)
                 if error:
                     self.assertEqual(p.returncode,2)
                     self.assertEqual(json.loads(p.stderr)['error'],error)
@@ -539,9 +540,9 @@ class Lifecycle(unittest.TestCase):
 
 
     def test_minimized_cli_workflow(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with testenv.TemporaryDirectory() as folder:
             def command(*args,data='',error=None):
-                p = subprocess.run([*CLI,'--state',folder,*args],text=True,input=data,capture_output=True)
+                p = subprocess.run([*CLI,'--state',folder,*args],text=True,encoding='utf-8',input=data,capture_output=True)
                 if error:
                     self.assertEqual((p.returncode,json.loads(p.stderr)['error']),(2,error))
                     return
@@ -577,8 +578,8 @@ class Lifecycle(unittest.TestCase):
         def launch(folder,entries,extra=()):
             return subprocess.run([*CLI,'--state',folder,'mcp','trial','--ephemeral','geo',
                                   '--selection-basis','synthetic',*extra],capture_output=True,
-                                  input=''.join(core.dumps(r)+'\n' for r in entries),text=True)
-        with tempfile.TemporaryDirectory() as directory:
+                                  input=''.join(core.dumps(r)+'\n' for r in entries),text=True,encoding='utf-8')
+        with testenv.TemporaryDirectory() as directory:
             missing = Path(directory)/'must-not-exist'
             p = launch(missing,requests)
             self.assertEqual(p.returncode,0,p.stderr)

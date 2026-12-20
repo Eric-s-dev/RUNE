@@ -121,9 +121,14 @@ class Native(unittest.TestCase):
         self.assertNotIn(b'\r',result.stdout)
         self.assertEqual(core.decode(result.stdout)['id'],1)
         if portable.WINDOWS:
+            import shutil
+            install = self.root/'plugin'
+            shutil.copytree(ROOT/'app',install/'app')
+            for name in ('plugin.py','run.py','profiles.json'):
+                shutil.copyfile(ROOT/name,install/name)
             for key in ('USERPROFILE','HOME','SYSTEMROOT','LOCALAPPDATA'):
                 env.pop(key,None)
-                result = subprocess.run([sys.executable,'-ISB',str(ROOT/'plugin.py'),'plugin'],
+                result = subprocess.run([sys.executable,'-ISB',str(install/'plugin.py'),'plugin'],
                                         env=env,input=msg,capture_output=True)
                 if key == 'LOCALAPPDATA':
                     self.assertIn(b'local_app_data_required',result.stderr)

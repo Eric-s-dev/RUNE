@@ -9,13 +9,14 @@ import re
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import threading
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path.insert(0, str(ROOT / 'app'))
 import browser_client as client
 import browser_demo
@@ -52,7 +53,7 @@ def meta():
 class State(unittest.TestCase):
     def setUp(self):
         self.addCleanup(os.umask, os.umask(0o077))
-        self.space = tempfile.TemporaryDirectory(prefix='.review.', dir=ROOT)
+        self.space = testenv.TemporaryDirectory(prefix='.review.', dir=ROOT)
         self.addCleanup(self.space.cleanup)
         self.root = Path(self.space.name)
         self.store = self.root/'private'
@@ -440,7 +441,7 @@ class Handoff(State):
         self.grant()
         fields = self.start_read()
         dest = self.root/'copy'
-        dest.mkdir(mode=0o700)
+        testenv.mkdir(dest)
         storage.snapshot(self.store, dest)
         with closing(core.database(storage.database_path(dest))) as copy:
             self.assertEqual(flow.operate(copy, TASK, self.run_id, 'status')['reason'], 'snapshot')
@@ -641,13 +642,13 @@ class BoundProtocol(State):
 
 class Processes(unittest.TestCase):
     def setUp(self):
-        self.space = tempfile.TemporaryDirectory(dir=ROOT, prefix='.review.')
+        self.space = testenv.TemporaryDirectory(dir=ROOT, prefix='.review.')
         self.addCleanup(self.space.cleanup)
         self.cmd = CLI + ['--state', str(Path(self.space.name)/'local')]
         self.cli('create', TASK, 'geo')
 
     def cli(self, *args, data='', error=None):
-        p = subprocess.run(self.cmd+list(args), text=True, capture_output=True, timeout=10,
+        p = subprocess.run(self.cmd+list(args), text=True,encoding='utf-8', capture_output=True, timeout=10,
                            input=data if isinstance(data, str) else core.dumps(data), cwd=ROOT)
         self.assertEqual(p.returncode, 2 if error else 0, (p.stdout[:100], p.stderr[:100]))
         self.assertEqual(p.stdout if error else p.stderr, '')
@@ -713,7 +714,7 @@ class Processes(unittest.TestCase):
             with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.PIPE, cwd=ROOT) as server:
                 try:
-                    self.assertTrue(select.select([server.stderr], [], [], 4)[0])
+                    self.assertTrue(testenv.pipe_ready(server.stderr,4))
                     address = urlsplit(server.stderr.readline().decode().strip())
                     self.assertEqual(address.hostname, '127.0.0.1')
                     def request(target, data=None):
@@ -754,7 +755,7 @@ class Processes(unittest.TestCase):
         run = self.grant()
         cmd = self.cmd+['mcp', TASK, '--browser-run', run]
         self.cli('mcp', TASK, '--browser-run', run, '--allow-review', error='exclusive_browser_session')
-        with subprocess.Popen(cmd, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        with subprocess.Popen(cmd, text=True,encoding='utf-8', stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, cwd=ROOT) as worker:
             import select
             sequence = []
@@ -765,7 +766,7 @@ class Processes(unittest.TestCase):
                                params=dict(name=name, arguments=arguments, _meta=meta()))
                 worker.stdin.write(core.dumps(request)+'\n')
                 worker.stdin.flush()
-                self.assertTrue(select.select([worker.stdout], [], [], 4)[0])
+                self.assertTrue(testenv.pipe_ready(worker.stdout,4))
                 reply = core.decode(worker.stdout.readline())
                 self.assertEqual(reply['id'], len(sequence))
                 self.assertFalse(reply['result']['isError'])
@@ -800,30 +801,30 @@ class LocalSurfaces(unittest.TestCase):
 
     def test_static_preview_and_extension_permissions(self):
         folder = ROOT/'browser'
-        manifest = core.decode((folder/'manifest.json').read_text())
+        manifest = core.decode((folder/'manifest.json').read_text('utf-8'))
         self.assertEqual(manifest['manifest_version'], 3)
         self.assertEqual(manifest['permissions'], ['contextMenus'])
         self.assertEqual(manifest['incognito'], 'not_allowed')
         for key in ('host_permissions', 'content_scripts', 'externally_connectable',
                     'optional_permissions', 'web_accessible_resources'):
             self.assertNotIn(key, manifest)
-        page = (folder/'selection.html').read_text()
+        page = (folder/'selection.html').read_text('utf-8')
         for source in (page, manifest['content_security_policy']['extension_pages']):
             self.assertIn("default-src 'none'", source)
             self.assertIn("connect-src 'none'", source)
         self.assertNotRegex(page, r'(?:src|href)="(?:https?:|//)')
         for path in folder.glob('*.js'):
-            js = path.read_text()
+            js = path.read_text('utf-8')
             self.assertNotRegex(js, r'fetch\(|XMLHttpRequest|WebSocket|sendBeacon|chrome\.(storage|scripting|cookies)'
                                     r'|navigator\.clipboard|localStorage|sessionStorage|innerHTML|eval\(')
-        raw = (folder/'bounds.js').read_text().split('const denied = [')[1].split(']')[0]
+        raw = (folder/'bounds.js').read_text('utf-8').split('const denied = [')[1].split(']')[0]
         self.assertEqual(tuple(re.findall(r'[a-z0-9.-]+', raw)), flow.BLOCKED)
 
     def jxa(self, *args, data=None):
-        with tempfile.TemporaryDirectory(prefix='.review.', dir=ROOT) as space:
+        with testenv.TemporaryDirectory(prefix='.review.', dir=ROOT) as space:
             env = dict(HOME=space, TMPDIR=space, PATH='/usr/bin:/bin', LANG='en_US.UTF-8')
             process = subprocess.run(['/usr/bin/osascript', '-l', 'JavaScript', *args], cwd=space, env=env,
-                                     input=data, capture_output=True, timeout=14, text=True)
+                                     input=data, capture_output=True, timeout=14, text=True,encoding='utf-8')
             self.assertEqual(process.returncode, 0, process.stderr[:300])
             return core.decode(process.stdout)
 

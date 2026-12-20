@@ -15,12 +15,13 @@ import re
 from urllib.parse import parse_qs
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path.insert(0,str(ROOT/'app'))
 import core
 import desk
@@ -69,7 +70,7 @@ class Projection(unittest.TestCase):
         self.add(1)
         with self.assertRaisesRegex(core.Problem,'guided_sample_only'):
             desk.GuidedSample(self.db,'demo',sample)
-        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
+        with testenv.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
             db=core.database(str(Path(temp)/'synthetic.sqlite'))
             try:
                 core.create(db,'demo',core.task_config(PROFILES,'geo'))
@@ -283,7 +284,7 @@ class Workflow(unittest.TestCase):
             raw = (json.dumps(dict(jsonrpc='2.0',method=method,id=ident,params=params))+'\n').encode()
             process.stdin.write(raw)
             process.stdin.flush()
-            self.assertTrue(select.select([process.stdout],[],[],8)[0])
+            self.assertTrue(testenv.pipe_ready(process.stdout,8))
             line = process.stdout.readline()
             self.assertLessEqual(len(line),65536)
             self.assertNotIn(b'private',line.lower())
@@ -383,7 +384,7 @@ class Workflow(unittest.TestCase):
             self.assertEqual(json.loads(web('export?follow=won'))['total'],1)
             if sys.platform=='darwin':
                 p = subprocess.run(['/usr/bin/osascript','-l','JavaScript',str(ROOT/'tests/desk.js')],
-                                   cwd=self.base,env=self.env,text=True,input=json.dumps(pages),
+                                   cwd=self.base,env=self.env,text=True,encoding='utf-8',input=json.dumps(pages),
                                    capture_output=True,timeout=45,check=True)
                 self.assertEqual(json.loads(p.stdout),dict(checks=36,issues=[]))
 
@@ -424,17 +425,17 @@ class Workflow(unittest.TestCase):
                 pages.append(dict(kind='assessment',language=lang,html=page))
             if sys.platform=='darwin':
                 process=subprocess.run(['/usr/bin/osascript','-l','JavaScript',str(ROOT/'tests/desk.js')],
-                                       cwd=self.base,env=self.env,text=True,input=json.dumps(pages),
+                                       cwd=self.base,env=self.env,text=True,encoding='utf-8',input=json.dumps(pages),
                                        capture_output=True,timeout=45,check=True)
                 self.assertEqual(json.loads(process.stdout),dict(checks=9,issues=[]))
 
     def setUp(self):
-        temp=tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        temp=testenv.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(temp.cleanup)
         self.base=Path(temp.name)
-        self.state=self.base/'state 合成 #?'
+        self.state=self.base/('state 合成 #%' if testenv.WINDOWS else 'state 合成 #?')
         self.command=[sys.executable,'-I','-S','-B',str(ROOT/'run.py'),'--state',str(self.state)]
-        self.env=dict(HOME=str(self.base),TMPDIR=str(self.base),PATH='/usr/bin:/bin',LANG='en_US.UTF-8')
+        self.env=testenv.child_env(self.base)
         self.run_cli('create','sales','geo')
 
     def run_cli(self,*args,data=b'',error=None,raw=False):
@@ -478,7 +479,7 @@ class Workflow(unittest.TestCase):
         process=subprocess.Popen(command,env=self.env,cwd=self.base,
                                  stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
         try:
-            self.assertTrue(select.select([process.stderr],[],[],8)[0])
+            self.assertTrue(testenv.pipe_ready(process.stderr,8))
             url=urlsplit(process.stderr.readline().decode().strip())
             self.assertEqual((url.scheme,url.hostname),('http','127.0.0.1'))
 
@@ -654,7 +655,7 @@ class Workflow(unittest.TestCase):
                 add('download',web(result.next))
         program=ROOT/'tests'/'desk.js'
         process=subprocess.run(['/usr/bin/osascript','-l','JavaScript',str(program)],
-                               cwd=self.base,env=self.env,text=True,input=json.dumps(pages),
+                               cwd=self.base,env=self.env,text=True,encoding='utf-8',input=json.dumps(pages),
                                capture_output=True,timeout=45)
         self.assertEqual(process.returncode,0,process.stderr[:200])
         result=json.loads(process.stdout)
@@ -668,7 +669,7 @@ class Workflow(unittest.TestCase):
             with self.subTest(mode=mode), self.desk(
                     demo='geo',include_address=True,guided=(mode=='guided')) as (web,address):
                 result=subprocess.run(['/usr/bin/osascript','-l','JavaScript',str(ROOT/'tests/loopback.js'),mode],
-                                      input=address,text=True,env=self.env,cwd=self.base,timeout=35,
+                                      input=address,text=True,encoding='utf-8',env=self.env,cwd=self.base,timeout=35,
                                       capture_output=True)
                 self.assertEqual(result.returncode,0,result.stderr[-160:])
                 self.assertEqual(result.stdout.strip(),expected)
@@ -839,13 +840,13 @@ class Workflow(unittest.TestCase):
         self.assertEqual(receipt['sha256'],hashlib.sha256(dest.read_bytes()).hexdigest())
         self.assertEqual(receipt['bytes'],dest.stat().st_size)
         self.assertEqual(receipt['total'],1)
-        self.assertEqual(dest.stat().st_mode&0o777,0o600)
+        self.assertEqual(testenv.mode(dest),0o600)
         self.run_cli('export','sales','--output',str(dest),error='export_exists')
         self.assertEqual(self.run_cli('export','sales',raw=True),dest.read_bytes())
         self.run_cli('export','sales','--output',str(self.base/'bad.csv'),error='export_extension')
         folder=self.base/'untrusted'
-        folder.mkdir(mode=0o700)
-        folder.chmod(0o755)
+        testenv.mkdir(folder)
+        testenv.share(folder)
         self.run_cli('export','sales','--output',str(folder/'insecure.json'),error='private_state_required')
         self.assertEqual(list(folder.iterdir()),[])
         alias=self.base/'aliased'

@@ -4,11 +4,12 @@ import json
 from pathlib import Path
 import sys
 import threading
-import tempfile
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path.insert(0,str(ROOT/'browser'))
 sys.path.insert(0,str(ROOT/'app'))
 
@@ -102,7 +103,7 @@ class TitleScope(unittest.TestCase):
     def setUp(self):
         import eu_title
         self.host = eu_title
-        tmp = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        tmp = testenv.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
         clock = patch.object(self.host,'clock',return_value=1893501000)
@@ -215,13 +216,13 @@ class TitleScope(unittest.TestCase):
                 file.write_text(content,'ascii')
                 with self.assertRaisesRegex(Problem,reason):
                     self.permit()
-            file.chmod(0o644)
+            testenv.share(file)
             with self.assertRaisesRegex(Problem,'unsafe_guard'):
                 self.permit()
             other = self.folder/'sub'
-            other.mkdir(mode=0o700)
+            testenv.mkdir(other)
             (other/'eu-title.jsonl').symlink_to(file)
-            with self.assertRaises(OSError):
+            with self.assertRaises(Problem if testenv.WINDOWS else OSError):
                 self.host.run(self.req,confirmed=self.host.core.digest(self.req),actor='demo-a',guard_dir=other)
             self.assertEqual(file.read_text('ascii'),'bad')
 

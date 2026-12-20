@@ -8,7 +8,6 @@ import socket
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler
@@ -16,6 +15,8 @@ from unittest.mock import patch
 from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path.insert(0, str(ROOT / "app"))
 import core
 import desk
@@ -24,9 +25,9 @@ import mcp
 import ports
 import storage
 
-PROFILES = core.decode((ROOT/'profiles.json').read_text())
-SAMPLE = core.decode((ROOT/'examples/selection.json').read_text())
-ROWS = core.parse((ROOT/'examples/items.csv').read_text(),'csv')
+PROFILES = core.decode((ROOT/'profiles.json').read_text('utf-8'))
+SAMPLE = core.decode((ROOT/'examples/selection.json').read_text('utf-8'))
+ROWS = core.parse((ROOT/'examples/items.csv').read_text('utf-8'),'csv')
 RSS = b'<rss version="2.0"><channel><item><title>GEO quote</title><guid>1</guid><pubDate>Tue, 01 Sep 2026 12:00:01 GMT</pubDate></item></channel></rss>'
 ATOM = b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>AI search</title><summary>Looking for help</summary><id>a</id><link href="https://example.invalid/1"/><published>2026-08-11T00:00:00Z</published></entry></feed>'
 
@@ -915,7 +916,7 @@ class Protocol(Db):
 
 class Cli(unittest.TestCase):
     def setUp(self):
-        work = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        work = testenv.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(work.cleanup)
         self.state = work.name
         self.cmd('create','one','geo','--discard-unmatched')
@@ -939,7 +940,7 @@ db.execute('BEGIN IMMEDIATE')
 db.executemany("INSERT INTO history VALUES(1,'a','b','c',?)", [('x'*3000,)]*400)
 os.kill(os.getpid(),9)
 """,str(path)],timeout=10)
-            self.assertEqual(p.returncode,-9)
+            self.assertEqual(p.returncode,9 if testenv.WINDOWS else -9)
             self.assertTrue((folder/'local.sqlite-journal').is_file())
         with closing(storage.open_existing(folder,readonly=True)) as db:
             session = mcp.Server(db,'one')
@@ -963,6 +964,10 @@ os.kill(os.getpid(),9)
                     self.assertEqual(session.invoke('task_info',{})['total'],0)
                     self.assertTrue(writer.in_transaction)
                 other = mcp.Server(writer,'one',writable=True)
+                if testenv.WINDOWS:
+                    with self.assertRaises(PermissionError):
+                        path.rename(folder/'old')
+                    return
                 path.rename(folder/'old')
                 path.write_bytes((folder/'old').read_bytes())
                 for server,name in [(session,'task_info'),(other,'review')]:
@@ -972,7 +977,14 @@ os.kill(os.getpid(),9)
     def test_resolved_export_parent(self):
         folder = Path(self.state)
         (folder/'alias').symlink_to(folder,target_is_directory=True)
-        (folder/'child').mkdir(mode=0o700)
+        testenv.mkdir(folder/'child')
+        if testenv.WINDOWS:
+            with self.assertRaisesRegex(core.Problem, 'private_state_required'):
+                storage.save_export(folder/'alias'/'child'/'one.json','json',b'{}')
+            testenv.share(folder/'child')
+            self.assertIn(b'private_state_required',self.cmd('export','one','--output',
+                          str(folder/'child'/'two.json'),code=2).stderr)
+            return
         storage.save_export(folder/'alias'/'child'/'one.json','json',b'{}')
         self.assertEqual((folder/'child'/'one.json').read_bytes(),b'{}')
         (folder/'child').chmod(0o755)
@@ -982,8 +994,9 @@ os.kill(os.getpid(),9)
 
     def test_literal_file_paths(self):
         root = Path(self.state)
-        for folder in ('file:store', 'store', 'file:canary?x#y'):
-            (root/folder).mkdir(mode=0o700)
+        src,dest = ('file%3Astore', 'file%3Acanary%3Fx#y') if testenv.WINDOWS else ('file:store','file:canary?x#y')
+        for folder in (src, 'store', dest):
+            testenv.mkdir(root/folder)
         marker = root/'canary'
         with closing(sqlite3.connect(marker.as_uri()+'?mode=rwc',uri=True)) as db:
             db.execute('CREATE TABLE marker(x)')
@@ -995,13 +1008,12 @@ os.kill(os.getpid(),9)
             self.assertEqual(p.returncode,code,p.stderr)
             return json.loads(p.stdout or p.stderr)
 
-        cli('file:store','create','other','geo')
+        cli(src,'create','other','geo')
         self.assertEqual(list((root/'store').iterdir()),[])
-        self.assertEqual(cli('file:store','tasks'),['other'])
-        dest = 'file:canary?x#y'
-        cli('file:store','snapshot',dest)
+        self.assertEqual(cli(src,'tasks'),['other'])
+        cli(src,'snapshot',dest)
         self.assertEqual(cli(dest,'tasks'),['other'])
-        self.assertEqual(cli('file:store','snapshot',dest,code=2)['error'],'snapshot_not_empty')
+        self.assertEqual(cli(src,'snapshot',dest,code=2)['error'],'snapshot_not_empty')
         self.assertEqual(marker.read_bytes(),before)
 
     def test_orphan_is_not_evidence(self):
@@ -1019,7 +1031,7 @@ os.kill(os.getpid(),9)
 
     def test_readonly_store_refuses_review(self):
         root = Path(self.state)
-        for path, mode in [(root/'local.sqlite',0o400),(root,0o500)]:
+        for path, mode in [(root/'local.sqlite',0o400)]+([] if testenv.WINDOWS else [(root,0o500)]):
             old = path.stat().st_mode
             try:
                 path.chmod(mode)
@@ -1071,8 +1083,11 @@ os.kill(os.getpid(),9)
                 self.assertEqual(first['result']['protocolVersion'],'2025-11-25')
                 self.assertEqual({t['name'] for t in second['result']['tools']},
                                  {'sources','task_info','list_items','item'})
-                with self.assertRaises(ProcessLookupError):
-                    os.killpg(p.pid,0)
+                if testenv.WINDOWS:
+                    self.assertEqual(p.poll(),0)
+                else:
+                    with self.assertRaises(ProcessLookupError):
+                        os.killpg(p.pid,0)
                 self.assertEqual(path.read_bytes(),before)
 
     def test_import(self):
@@ -1182,7 +1197,7 @@ os.kill(os.getpid(),9)
 
     def test_interrupted_snapshot(self):
         src = Path(self.state)
-        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as empty:
+        with testenv.TemporaryDirectory(dir=ROOT,prefix='.review.') as empty:
             destination = Path(empty)
             with patch('storage.time.monotonic',side_effect=[0,11]):
                 with self.assertRaisesRegex(core.Problem,'snapshot_timeout'):
@@ -1208,7 +1223,7 @@ os.kill(os.getpid(),9)
                 db.execute("INSERT INTO history(lead,current) VALUES(42,'approved')")
         finally:
             db.close()
-        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as empty:
+        with testenv.TemporaryDirectory(dir=ROOT,prefix='.review.') as empty:
             with self.assertRaisesRegex(core.Problem,'snapshot_check_failed'):
                 storage.snapshot(src,Path(empty))
             self.assertEqual(list(Path(empty).iterdir()),[])
@@ -1276,7 +1291,7 @@ os.kill(os.getpid(),9)
                 with self.assertRaisesRegex(core.Problem, '^unsafe_preview_path$'):
                     hosts.preview(name, 'one', Path(self.state)/path)
             output=hosts.preview(name,'one',Path(self.state))
-            self.assertIn(str(ROOT/'run.py'),output)
+            self.assertIn(core.dumps(str(ROOT/'run.py')),output)
             self.assertNotIn('--allow-review',output)
             self.assertNotIn('--selection-basis',output)
             if name=='codex':
@@ -1316,8 +1331,7 @@ os.kill(os.getpid(),9)
                 proc = subprocess.run(
                     [sys.executable, "-I", "-S", "-B", str(ROOT/"run.py"),
                      "--state", str(target), "preview", "sales", host],
-                    env=dict(PATH="/usr/bin:/bin", LANG="en_US.UTF-8", HOME=str(home),
-                             TMPDIR=str(home)), cwd=working, capture_output=True,
+                    env=testenv.child_env(home), cwd=working, capture_output=True,
                     input=b"", text=False, check=True, timeout=10)
                 self.assertEqual(proc.stderr, b"")
                 data = json.loads(proc.stdout)

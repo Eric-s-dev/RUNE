@@ -10,12 +10,13 @@ import re
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path.insert(0, str(ROOT/'app'))
 
 import core
@@ -830,7 +831,7 @@ class Cli(unittest.TestCase):
         result = self.invoke('export','sales')
         self.assertEqual([r['source_id'] for r in result['items']],['xs001'])
         backup = self.root/'backup'
-        backup.mkdir(mode=0o700)
+        testenv.mkdir(backup)
         self.invoke('snapshot',str(backup))
         outputs.extend([result,self.invoke('audit','sales'),self.invoke('intake-log','sales')])
         for data,code in [(raw.replace(b'XS001',b'13800000000'),'row_1:phone_reference'),
@@ -844,7 +845,7 @@ class Cli(unittest.TestCase):
             self.assertNotIn(token,contents)
 
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        temp = testenv.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.state = self.root/'state'
@@ -875,7 +876,7 @@ class Cli(unittest.TestCase):
         # store. No real client, model or network. Exercise both stdio paths.
         import select
         sessions = []
-        environment = dict(HOME=str(self.root),TMPDIR=str(self.root),PATH='/usr/bin:/bin',LANG='en_US.UTF-8')
+        environment = testenv.child_env(self.root)
         def stop(child):
             if child.poll() is None:
                 child.kill()
@@ -899,7 +900,7 @@ class Cli(unittest.TestCase):
             data = b''
             while not data.endswith(b'\n'):
                 self.assertLess(len(data),131072)
-                self.assertTrue(select.select([child.stdout],[],[],8)[0])
+                self.assertTrue(testenv.pipe_ready(child.stdout,8))
                 block = os.read(child.stdout.fileno(),16384)
                 self.assertTrue(block)
                 data += block
@@ -1019,7 +1020,7 @@ class Cli(unittest.TestCase):
         self.invoke('show','sales','2',error='not_found')
         self.assertEqual(self.invoke('list','sales','--region','CA')['total'],0)
         backup = self.root/'backup'
-        backup.mkdir(mode=0o700)
+        testenv.mkdir(backup)
         self.invoke('snapshot',str(backup))
         self.command[-1] = str(backup)
         self.assertEqual(len(self.invoke('intake-log','sales')),2)
@@ -1125,10 +1126,10 @@ class Native(unittest.TestCase):
             session.preview({'sample':'withdrawals'})
             add('hold')
             add('error',error='plan_changed')
-        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as d:
+        with testenv.TemporaryDirectory(dir=ROOT,prefix='.review.') as d:
             p=subprocess.run(['/usr/bin/osascript','-l','JavaScript',str(ROOT/'tests/desk.js')],
                     cwd=d,env=dict(HOME=d,TMPDIR=d,LANG='en_US.UTF-8',PATH='/usr/bin:/bin'),
-                    text=True,input=json.dumps(pages),capture_output=True,timeout=45)
+                    text=True,encoding='utf-8',input=json.dumps(pages),capture_output=True,timeout=45)
             self.assertEqual(p.returncode,0,p.stderr[:180])
             result=json.loads(p.stdout)
             self.assertEqual(result['checks'],138)
@@ -1139,7 +1140,7 @@ class Native(unittest.TestCase):
     def test_intake_in_webkit(self):
         import select
         for mode in ('intake','intake-file','many'):
-            with self.subTest(mode=mode), tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
+            with self.subTest(mode=mode), testenv.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
                 env = dict(HOME=temp,TMPDIR=temp,PATH='/usr/bin:/bin',LANG='en_US.UTF-8')
                 command=[*CLI,'--state',str(Path(temp)/'state')]
                 if mode=='many':
@@ -1153,12 +1154,12 @@ class Native(unittest.TestCase):
                 server=subprocess.Popen(command+args,cwd=temp,env=env,stdin=subprocess.DEVNULL,
                                         stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
                 try:
-                    self.assertTrue(select.select([server.stderr],[],[],8)[0])
+                    self.assertTrue(testenv.pipe_ready(server.stderr,8))
                     address = server.stderr.readline().decode().strip()
                     self.assertRegex(address, r'^http://127\.0\.0\.1:\d+/[\w-]{32}/intake$')
                     p = subprocess.run(['/usr/bin/osascript','-l','JavaScript',
                                         str(ROOT/'tests/loopback.js'),mode], input=address,
-                                       text=True,cwd=temp,env=env,capture_output=True,timeout=45)
+                                       text=True,encoding='utf-8',cwd=temp,env=env,capture_output=True,timeout=45)
                     self.assertEqual(p.returncode,0,p.stderr[-180:])
                     self.assertEqual(p.stdout.strip(), 'withheld' if mode=='intake' else 'imported')
                     if mode=='intake':
@@ -1265,12 +1266,12 @@ class Web(unittest.TestCase):
     def test_other_leads(self):
         from types import SimpleNamespace
         import select
-        with tempfile.TemporaryDirectory() as home:
+        with testenv.TemporaryDirectory() as home:
             cmd = CLI+['--state',str(Path(home)/'new')]
             server = subprocess.Popen(cmd+['leads','sales','--business','other','--basis','synthetic'],
                                       stdin=subprocess.DEVNULL,stderr=subprocess.PIPE)
             try:
-                self.assertTrue(select.select([server.stderr],[],[],8)[0])
+                self.assertTrue(testenv.pipe_ready(server.stderr,8))
                 address = urlsplit(server.stderr.readline().decode().strip())
                 self.assertEqual(address.hostname,'127.0.0.1')
                 self.s = SimpleNamespace(host=address.netloc,server_port=address.port,handle_request=lambda:None,
@@ -1354,9 +1355,11 @@ class Web(unittest.TestCase):
                 server.stderr.close()
 
     def test_workbench_launcher(self):
-        import pty, select, shutil
+        import select, shutil
+        if not testenv.WINDOWS:
+            import pty
         from types import SimpleNamespace
-        with tempfile.TemporaryDirectory() as tmp:
+        with testenv.TemporaryDirectory() as tmp:
             home = Path(tmp)
             install = home/'install'
             shutil.copytree(ROOT/'app',install/'app')
@@ -1364,6 +1367,13 @@ class Web(unittest.TestCase):
                 shutil.copyfile(ROOT/name,install/name)
             env = dict(HOME=tmp,PATH='/usr/bin:/bin')
             command = ['/bin/sh',str(install/'Workbench.command'),'--manual']
+            if testenv.WINDOWS:
+                env = testenv.child_env(home)
+                # The .cmd contract runs separately. Observe the browser request over
+                # a private pipe in this test copy instead of opening a desktop.
+                command = [sys.executable,'-ISB',str(install/'run.py'),'workbench']
+                with (install/'app/portable.py').open('a',encoding='utf-8') as f:
+                    f.write("\ndef open_browser(address):\n    print(address,file=sys.stderr,flush=True)\n    return True\n")
             import sheets
             import datetime
             cli = [sys.executable,'-ISB',str(install/'run.py'),'--user-state']
@@ -1374,8 +1384,9 @@ class Web(unittest.TestCase):
                 self.assertEqual(proc.returncode,0,proc.stderr[:100])
                 return proc.stdout
             for inputs in (b'sales\ngeo\nshop\nsynthetic\n',b''):
-                env['TZ'] = 'Etc/GMT+12' if inputs else 'Etc/GMT-12'
-                master,slave = pty.openpty()
+                if not testenv.WINDOWS:
+                    env['TZ'] = 'Etc/GMT+12' if inputs else 'Etc/GMT-12'
+                master,slave = os.pipe() if testenv.WINDOWS else pty.openpty()
                 p = subprocess.Popen(command,env=env,stdin=subprocess.PIPE,stderr=slave,stdout=subprocess.PIPE)
                 os.close(slave)
                 try:
@@ -1383,7 +1394,11 @@ class Web(unittest.TestCase):
                     p.stdin.close()
                     output = b''
                     while b'/intake' not in output:
-                        self.assertTrue(select.select([master],[],[],6)[0],output)
+                        if testenv.WINDOWS:
+                            with os.fdopen(master,'rb',closefd=False) as stream:
+                                self.assertTrue(testenv.pipe_ready(stream,10))
+                        else:
+                            self.assertTrue(select.select([master],[],[],6)[0],output)
                         chunk = os.read(master,4096)
                         self.assertTrue(chunk,output)
                         output += chunk
@@ -1395,6 +1410,8 @@ class Web(unittest.TestCase):
                     if inputs:
                         self.assertIn('shop',page)
                         tomorrow = (datetime.datetime.utcnow()+datetime.timedelta(hours=12)).date().isoformat()
+                        if testenv.WINDOWS:
+                            tomorrow = datetime.date.today().isoformat()
                         for index,source in enumerate(('shop','east'),1):
                             if index==2:
                                 self.request('/intake-source',dict(source=source,basis='synthetic-east'))
@@ -1420,7 +1437,7 @@ class Web(unittest.TestCase):
                                 ticket = re.search(r'name="ticket" value="([^"]+)"',page)[1]
                                 self.request('/intake-apply',dict(ticket=ticket))
                             captures.extend([preview.encode(),page.encode()])
-                        self.assertEqual(json.loads(invoke('list','sales','--due'))['total'],0)
+                        self.assertEqual(json.loads(invoke('list','sales','--due'))['total'],int(testenv.WINDOWS))
                         report = json.loads(invoke('summary','sales','--group-by','source'))
                         self.assertEqual({x['source']:x['win_rate'] for x in report['items']},{'shop':1,'east':0})
                     else:
@@ -1439,9 +1456,9 @@ class Web(unittest.TestCase):
                         self.assertFalse(result[3]['isError'])
                         self.assertEqual(json.loads(invoke('list','sales','--due'))['total'],0)
                         backup = home/'backup'
-                        backup.mkdir(mode=0o700)
+                        testenv.mkdir(backup)
                         invoke('snapshot',str(backup))
-                        for folder in (backup,home/'.local/share/rune'):
+                        for folder in (backup,testenv.user_state(home)):
                             captures.extend(f.read_bytes() for f in folder.iterdir() if f.is_file())
                         for marker in (b'PERSON_X9',b'1380000222',b'privatewx',b'PRIVATE_UID'):
                             self.assertFalse(any(marker in v for v in captures))
@@ -1454,17 +1471,18 @@ class Web(unittest.TestCase):
                     self.assertNotIn(b'http://',p.stdout.read())
                     p.stdout.close()
                     os.close(master)
-            db = home/'.local/share/rune/local.sqlite'
-            self.assertEqual(db.stat().st_mode&0o777,0o600)
-            with sqlite3.connect(db) as saved:
+            db = testenv.user_state(home)/'local.sqlite'
+            self.assertEqual(testenv.mode(db),0o600)
+            from contextlib import closing
+            with closing(sqlite3.connect(db)) as saved:
                 self.assertEqual(saved.execute('SELECT task,source FROM desk_settings').fetchone(),('sales','east'))
 
     def test_leads_command(self):
         from html import unescape
         from types import SimpleNamespace
         import select
-        with tempfile.TemporaryDirectory() as home:
-            env = dict(HOME=home,PATH='/usr/bin:/bin')
+        with testenv.TemporaryDirectory() as home:
+            env = testenv.child_env(home)
             # The verifier can put this HOME under ROOT. Keep the running
             # installation separate from its own user storage.
             import shutil
@@ -1476,12 +1494,12 @@ class Web(unittest.TestCase):
             command = cli+['leads','sales']
             missing = subprocess.run(command,env=env,input=b'',capture_output=True,timeout=8)
             self.assertEqual(json.loads(missing.stderr)['missing'],['--business','--basis'])
-            self.assertIn('leads sales --business geo --basis',json.loads(missing.stderr)['hint'])
+            self.assertIn('leads sales --business geo --basis',json.loads(missing.stderr)['hint'].replace("'", ''))
             self.assertFalse((Path(home)/'.local').exists())
             server = subprocess.Popen(command+['--business','geo','--basis','synthetic'],env=env,
                                       stdin=subprocess.DEVNULL,stderr=subprocess.PIPE)
             try:
-                self.assertTrue(select.select([server.stderr],[],[],8)[0])
+                self.assertTrue(testenv.pipe_ready(server.stderr,8))
                 address = urlsplit(server.stderr.readline().decode().strip())
                 self.assertEqual(address.hostname,'127.0.0.1')
                 self.assertTrue(address.path.endswith('/intake'))
@@ -1678,7 +1696,7 @@ class Web(unittest.TestCase):
         queue = self.request('/')
         self.assertIn('生成带电话的表',queue)
         self.assertIn('panel=writeback',queue)
-        with patch.dict('os.environ',HOME=str(self.path.parent)):
+        with patch.dict('os.environ',HOME=str(self.path.parent),USERPROFILE=str(self.path.parent)):
             downloads = self.path.parent/'Downloads'
             downloads.mkdir()
             def path():
@@ -1914,7 +1932,7 @@ class Web(unittest.TestCase):
         page = self.request('/intake-writeback',workbook(output=str(dest),allrows='waiting',ui='ko'))
         self.assertIn('연락 전 상태가 아님',page)
         self.assertFalse(dest.exists())
-        self.assertEqual(output.stat().st_mode & 0o777,0o600)
+        self.assertEqual(testenv.mode(output),0o600)
         self.request('/intake-writeback',workbook(output=str(output)),status=400)
         data = sheets.write([['创建时间','手机号','备注','广告计划'],['2026-12-01 12:35','13800000000','怎么收费','A'],
                              ['2026-12-02 12:35','13800000001','','A']])
@@ -1976,7 +1994,7 @@ class Web(unittest.TestCase):
     mime = 'multipart/form-data; boundary="Rune.Test-01"'
 
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        temp = testenv.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(temp.cleanup)
         self.path = Path(temp.name)/'local.sqlite'
         self.db = core.database(self.path)

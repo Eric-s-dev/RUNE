@@ -6,12 +6,13 @@ from pathlib import Path
 import socket
 import subprocess
 import sys
-import tempfile
 from threading import Thread
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path[:0] = [str(ROOT/'browser'),str(ROOT/'app')]
 import desk
 import ted_search as ted
@@ -65,7 +66,7 @@ class Search(unittest.TestCase):
         clock = patch.object(ted,'clock',return_value=1893501000)
         self.clock = clock.start()
         self.addCleanup(clock.stop)
-        tmp = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        tmp = testenv.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
@@ -176,7 +177,7 @@ class Search(unittest.TestCase):
         row=ted.project(sample('79100000','79341000'),scope,synthetic=True)
         self.assertIn('79341000',row['text'])
         self.assertNotIn('79340000',row['text'])
-        profiles=core.decode((ROOT/'examples/tenders.json').read_text())
+        profiles=core.decode((ROOT/'examples/tenders.json').read_text('utf-8'))
         db=core.database(':memory:')
         self.addCleanup(db.close)
         core.create(db,'demo',core.task_config(profiles,'tenders'))
@@ -188,7 +189,7 @@ class Search(unittest.TestCase):
         with patch.object(ted,'fetch',return_value=bad),self.assertRaises(core.Problem) as error:
             ted.execute(scope,confirmed=ted.execute(scope)['scope_digest'],actor='demo',guard_dir=self.root)
         self.assertEqual(error.exception.diagnostic,dict(count=2,valid=True,same_division=True))
-        journal=(self.root/'eu-title.jsonl').read_text()
+        journal=(self.root/'eu-title.jsonl').read_text('utf-8')
         self.assertIn('validation_failed',journal)
         self.assertNotIn('79350000',journal)
         with self.assertRaisesRegex(core.Problem,'cooldown'):
@@ -236,12 +237,24 @@ class Search(unittest.TestCase):
         with patch.dict('os.environ',{},clear=True), \
                 patch('socket.getaddrinfo',return_value=[(socket.AF_INET,1,0,'',('192.168.1.2',443))]), \
                 patch('socket.socket',side_effect=AssertionError):
-            with self.assertRaisesRegex(core.Problem,'non_public_address'):
-                ted.fetch(SCOPE)
+            if testenv.WINDOWS:
+                from contextlib import nullcontext
+                with patch.object(ted.read_https,'deadline',return_value=nullcontext()), self.assertRaisesRegex(core.Problem,'non_public_address'):
+                    ted.fetch(SCOPE)
+            else:
+                with self.assertRaisesRegex(core.Problem,'non_public_address'):
+                    ted.fetch(SCOPE)
 
     def test_endpoint_tls_timeout_and_expired_grant_are_not_overridable(self):
         from unittest.mock import MagicMock
         import ssl
+        if testenv.WINDOWS:
+            from contextlib import nullcontext
+            with patch.dict('os.environ',{},clear=True), self.assertRaisesRegex(core.Problem,'live_read_requires_posix_timeout'):
+                ted.fetch(SCOPE)
+            timer = patch.object(ted.read_https,'deadline',return_value=nullcontext())
+            timer.start()
+            self.addCleanup(timer.stop)
         context=MagicMock()
         tls=context.wrap_socket.return_value.__enter__.return_value
         addr='93.184.216.34'
@@ -270,8 +283,9 @@ class Search(unittest.TestCase):
                 with self.assertRaisesRegex(core.Problem,'network_policy_required'):
                     ted.fetch(SCOPE)
             self.assertEqual(send.call_count,1)
-        import signal
-        self.assertFalse(any(signal.getitimer(signal.ITIMER_REAL)))
+        if not testenv.WINDOWS:
+            import signal
+            self.assertFalse(any(signal.getitimer(signal.ITIMER_REAL)))
 
     def test_complete_demo_from_cli_to_review_export_and_audit(self):
         candidate=subprocess.check_output(CLI+['--demo','--emit-selection'],timeout=8,cwd=self.root)
@@ -295,8 +309,8 @@ class Search(unittest.TestCase):
 
     def test_demo_cannot_be_live_and_no_state_is_created(self):
         def run(*args,stdin=''):
-            return subprocess.run(CLI+list(args),input=stdin,text=True,capture_output=True,
-                                  cwd=self.root,env={'HOME':str(self.root),'PATH':'/usr/bin:/bin'},timeout=10)
+            return subprocess.run(CLI+list(args),input=stdin,text=True,encoding='utf-8',capture_output=True,
+                                  cwd=self.root,env=testenv.child_env(self.root),timeout=10)
         demo=run('--demo')
         self.assertEqual(demo.returncode,0,demo.stderr)
         self.assertEqual(json.loads(demo.stdout)['network'],False)

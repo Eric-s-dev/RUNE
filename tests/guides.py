@@ -16,12 +16,13 @@ import shutil
 import struct
 import subprocess
 import sys
-import tempfile
 import unittest
 import zlib
 from urllib.parse import urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path.insert(0, str(ROOT))
 import run
 
@@ -53,7 +54,7 @@ def anchors(body):
 
 class Documentation(unittest.TestCase):
     def test_documented_ranking_examples(self):
-        profiles=json.loads((ROOT/'profiles.json').read_text())
+        profiles=json.loads((ROOT/'profiles.json').read_text('utf-8'))
         cfg=run.core.task_config(profiles,'geo')
         for lang,example in zip(LANGS,['上家说欢迎咨询，想换一家GEO服务商',
                                        'Looking for a GEO agency after an ad said “book a call”',
@@ -75,7 +76,7 @@ class Documentation(unittest.TestCase):
             batch=json.loads(re.search(r'`(\{"items":\[\{"id":1,.*?\}\]\})`',text)[1])
             db=run.core.database(':memory:')
             self.addCleanup(db.close)
-            run.core.create(db,'sales',run.core.task_config(json.loads((ROOT/'profiles.json').read_text()),'geo'))
+            run.core.create(db,'sales',run.core.task_config(json.loads((ROOT/'profiles.json').read_text('utf-8')),'geo'))
             run.core.ingest(db,'sales',[dict(platform='demo',source_id='one',text='GEO quote')],'json','test')
             s=run.mcp.Server(db,'sales',allow_assess=True)
             self.assertEqual(s.tools,server)
@@ -262,7 +263,7 @@ class Documentation(unittest.TestCase):
             self.assertFalse(report['ok'])
             self.assertEqual([row['suite'] for row in report['suites']],list(verify.QUICK))
             self.assertEqual(invoke.call_count,len(verify.QUICK))
-        with tempfile.TemporaryDirectory(dir=ROOT) as d, patch.object(verify, 'ROOT', Path(d)):
+        with testenv.TemporaryDirectory(dir=ROOT) as d, patch.object(verify, 'ROOT', Path(d)):
             tests = Path(d)/'tests'
             tests.mkdir()
             (tests/'guides.py').symlink_to(ROOT/'tests'/'guides.py')
@@ -321,11 +322,11 @@ class Documentation(unittest.TestCase):
     def test_readme_installation_and_numbers(self):
         steps = recipes('README')
         agents = recipes('docs/agents')
-        manifest = json.loads((ROOT/'plugin.json').read_text())
+        manifest = json.loads((ROOT/'plugin.json').read_text('utf-8'))
         repo = manifest['repository'].split('github.com/')[1]
         plugin = manifest['name']
         for client, path, action in [('claude','.claude-plugin','install'), ('codex','.agents/plugins','add')]:
-            market = json.loads((ROOT/path/'marketplace.json').read_text())
+            market = json.loads((ROOT/path/'marketplace.json').read_text('utf-8'))
             entry, = market['plugins']
             self.assertEqual(entry['name'], plugin)
             key = plugin+'@'+market['name']
@@ -418,7 +419,7 @@ class Documentation(unittest.TestCase):
             self.assertEqual(recipes('README')['clone'], f'git clone --branch main --single-branch {repo}.git\ncd RUNE')
             self.assertIn(repo + '/archive/refs/heads/main.zip', readme)
             self.assertIn('python3 -I -S -B run.py --version', readme)
-        version_check = subprocess.run([*CLI, '--version'], check=True, text=True,
+        version_check = subprocess.run([*CLI, '--version'], check=True, text=True,encoding='utf-8',
                                        capture_output=True, timeout=15)
         self.assertEqual(version_check.stderr, '')
         self.assertEqual(version_check.stdout.strip(), f'RUNE {version} · GPL-3.0-only')
@@ -492,7 +493,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(readme['demo'],'python3 -I -S -B run.py demo')
         self.assertEqual(readme['logistics'],readme['demo']+' logistics')
         self.assertEqual(readme['guided'],readme['demo']+' --guided')
-        self.assertIn('mcp', subprocess.check_output(CLI+['--help'],text=True))
+        self.assertIn('mcp', subprocess.check_output(CLI+['--help'],text=True,encoding='utf-8'))
         sources = json.loads(subprocess.check_output(CLI+['sources']))
         self.assertEqual((sources['network'], sources['connected']), (False, []))
         self.assertEqual(sources['local_lifecycle']['schema'],'rune.lifecycle.v1')
@@ -540,7 +541,7 @@ class Walkthrough(unittest.TestCase):
         self.doc = recipes('docs/guide')
 
     def private_folder(self):
-        temp = tempfile.TemporaryDirectory(dir=ROOT, prefix='.review.')
+        temp = testenv.TemporaryDirectory(dir=ROOT, prefix='.review.')
         self.addCleanup(temp.cleanup)
         return Path(temp.name)
 
@@ -629,7 +630,7 @@ class Walkthrough(unittest.TestCase):
         p = subprocess.Popen(command,cwd=cwd,env=env,stdin=subprocess.DEVNULL,
                              stderr=subprocess.PIPE,stdout=subprocess.DEVNULL)
         try:
-            self.assertTrue(select.select([p.stderr],[],[],8)[0])
+            self.assertTrue(testenv.pipe_ready(p.stderr,8))
             url = urlsplit(p.stderr.readline().decode().strip())
             self.assertEqual(url.hostname,'127.0.0.1')
 
@@ -794,7 +795,7 @@ class Walkthrough(unittest.TestCase):
         prefix = "python3 -I -S -B run.py "
 
         def local(args, raw=None, error=None):
-            response = subprocess.run(CLI + args, cwd=self.state, input=raw, text=True,
+            response = subprocess.run(CLI + args, cwd=self.state, input=raw, text=True,encoding='utf-8',
                                       capture_output=True, timeout=10)
             self.assertEqual(response.returncode, 2 if error else 0, response.stderr)
             self.assertFalse(response.stdout if error else response.stderr)
@@ -877,13 +878,34 @@ class Walkthrough(unittest.TestCase):
         for name in ('run.py','profiles.json','LICENSE','NOTICE'):
             shutil.copyfile(ROOT/name,cwd/name)
         home = self.state/'empty home'
-        home.mkdir(mode=0o700)
-        (self.state/'python3').symlink_to(sys.executable)
-        env = dict(HOME=str(home), PATH=str(self.state)+':/usr/bin:/bin', LANG='en_US.UTF-8')
+        testenv.mkdir(home)
+        env = testenv.child_env(home)
+        if not testenv.WINDOWS:
+            (self.state/'python3').symlink_to(sys.executable)
+            env['PATH'] = str(self.state)+':/usr/bin:/bin'
 
         def local(command):
+            if testenv.WINDOWS:
+                # The surrounding checks pin each command. Run the same argv
+                # with native private directories instead of POSIX mktemp.
+                lines = []
+                folders = {'OUT':home/'export','BACKUP':home/'backup'}
+                for line in command.splitlines():
+                    if '=$(mktemp' in line:
+                        testenv.mkdir(folders[line.partition('=')[0]])
+                        continue
+                    for var, folder in folders.items():
+                        line = line.replace('${'+var+':?}',str(folder))
+                    head,*args = shlex.split(line)
+                    if head=='echo':
+                        lines.append(args[0])
+                        continue
+                    self.assertEqual(head,'python3')
+                    lines.extend(subprocess.check_output([sys.executable,*args], cwd=cwd,
+                                 env=env,timeout=15,stdin=subprocess.DEVNULL,encoding='utf-8').splitlines())
+                return lines
             result = subprocess.run(['/bin/sh','-ec',command],cwd=cwd,env=env,timeout=15,
-                                    stdin=subprocess.DEVNULL,capture_output=True,text=True)
+                                    stdin=subprocess.DEVNULL,capture_output=True,text=True,encoding='utf-8')
             self.assertEqual((result.returncode,result.stderr),(0,''))
             return result.stdout.splitlines()
 
@@ -924,7 +946,7 @@ class Walkthrough(unittest.TestCase):
                             cmd+'snapshot "${BACKUP:?}"','echo "${BACKUP:?}"')
         self.assertEqual(counts,dict(tasks=2,items=4,reviews=1))
         self.assertTrue((dest/'local.sqlite').is_file())
-        self.assertTrue((home/'.local/share/rune/local.sqlite').is_file())
+        self.assertTrue((testenv.user_state(home)/'local.sqlite').is_file())
         self.assertFalse((cwd/'.state').exists())
         self.assertTrue(local('python3 --version')[0].startswith('Python 3.'))
 
@@ -1129,7 +1151,7 @@ class Walkthrough(unittest.TestCase):
         from intake import Batch
         db = run.core.database(':memory:')
         self.addCleanup(db.close)
-        run.core.create(db,'sales',run.core.task_config(json.loads((ROOT/'profiles.json').read_text()),'geo'))
+        run.core.create(db,'sales',run.core.task_config(json.loads((ROOT/'profiles.json').read_text('utf-8')),'geo'))
         plan = Batch(samples[0][0],'tsv').run(db,'sales','web','synthetic')
         self.assertEqual(plan['rows'][0]['score'],100)
 

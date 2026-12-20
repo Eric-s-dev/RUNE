@@ -9,11 +9,12 @@ from urllib.parse import parse_qs, urlsplit
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path.insert(0, str(ROOT / 'app'))
 import adapters
 from adapters import wire
@@ -38,7 +39,7 @@ class Procurement(unittest.TestCase):
             self.addCleanup(guard.stop)
         self.db = core.database(':memory:')
         self.addCleanup(self.db.close)
-        profiles = core.decode((ROOT/'profiles.json').read_text())
+        profiles = core.decode((ROOT/'profiles.json').read_text('utf-8'))
         for business in ['geo', 'logistics']:
             core.create(self.db, business, core.task_config(profiles, business,discard_unmatched=True))
 
@@ -132,7 +133,7 @@ class Procurement(unittest.TestCase):
         self.assertEqual(core.details(self.db, 'logistics')['total'], 0)
 
     def test_real_cli_uses_only_synthetic_stdin(self):
-        with tempfile.TemporaryDirectory(prefix='.review.', dir=ROOT) as tmp:
+        with testenv.TemporaryDirectory(prefix='.review.', dir=ROOT) as tmp:
             def call(args, raw=b'', expected=0):
                 p = subprocess.run(CLI+['--state',tmp]+args, input=raw, capture_output=True, timeout=6)
                 self.assertEqual(p.returncode,expected,p.stderr)
@@ -375,7 +376,7 @@ class ChannelPaths(unittest.TestCase):
     def test_each_path_has_a_source_and_a_stop_rule(self):
         self.assertEqual(set(ports.CHANNELS), set(adapters.NAMES))
         inventory = ports.sources()['unavailable']
-        roadmap = (ROOT/'docs/roadmap.md').read_text()
+        roadmap = (ROOT/'docs/roadmap.md').read_text('utf-8')
         for a in adapters.CONTRACTS:
             with self.subTest(contract=a.capability):
                 detail = ports.sources(a.platform, a.capability)
@@ -410,7 +411,7 @@ class ChannelPaths(unittest.TestCase):
     def test_manual_barriers_before_storage(self):
         db = core.database(':memory:')
         self.addCleanup(db.close)
-        core.create(db,'sample',core.task_config(core.decode((ROOT/'profiles.json').read_text()),'geo'))
+        core.create(db,'sample',core.task_config(core.decode((ROOT/'profiles.json').read_text('utf-8')),'geo'))
         signals = {'challenge':'安全验证', 'rate_limited':'Too many requests',
                    'access_denied':'403 Forbidden', 'login_required':'로그인이 필요합니다'}
         for name, example in signals.items():
@@ -423,7 +424,7 @@ class ChannelPaths(unittest.TestCase):
         self.assertEqual(selection.log(db,'sample'), [])
 
     def test_trace_cannot_be_combined_with_external_input(self):
-        with tempfile.TemporaryDirectory(prefix='.review.', dir=ROOT) as tmp:
+        with testenv.TemporaryDirectory(prefix='.review.', dir=ROOT) as tmp:
             cmd = CLI + ['--state',str(Path(tmp)/'unused'),'contract']
             for args in [['douyin','--trace','--synthetic-json','-'],
                          ['wechat','--trace','--example'], ['--trace']]:

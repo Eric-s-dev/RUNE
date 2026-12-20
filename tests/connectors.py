@@ -8,13 +8,14 @@ import secrets
 import socket
 import subprocess
 import sys
-import tempfile
 from threading import Thread
 import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path[:0]=[str(ROOT/'browser'),str(ROOT/'app')]
 import connect
 import core
@@ -62,7 +63,7 @@ class Handler(BaseHTTPRequestHandler):
 class Live(unittest.TestCase):
     def setUp(self):
         self.secret=secrets.token_urlsafe(36)
-        temp=tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        temp=testenv.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(temp.cleanup)
         self.root=Path(temp.name)
         self.server=desk.Local(('127.0.0.1',0),Handler)
@@ -119,7 +120,7 @@ class Live(unittest.TestCase):
         db=core.database(storage.database_path(self.root/'.state'))
         self.addCleanup(db.close)
         ledger.bind(db,'demo','cli')
-        core.create(db,'sample',core.task_config(json.loads((ROOT/'profiles.json').read_text()),'logistics'))
+        core.create(db,'sample',core.task_config(json.loads((ROOT/'profiles.json').read_text('utf-8')),'logistics'))
         return db
 
     def test_offline_and_interactive_gates(self):
@@ -137,7 +138,10 @@ class Live(unittest.TestCase):
         self.assertFalse(connect.GUARD.exists())
         p=subprocess.run([sys.executable,'-I','-S','-B',str(ROOT/'browser/connect.py'),
                           'instagram','media','--run'],capture_output=True,input=b'',timeout=5)
-        self.assertEqual(json.loads(p.stderr),dict(error='tty_required'))
+        if testenv.WINDOWS:
+            self.assertIn('macOS',json.loads(p.stderr)['hint'])
+        else:
+            self.assertEqual(json.loads(p.stderr),dict(error='tty_required'))
 
     def test_ownership_cursor_and_get_only(self):
         paging=dict(next='https://example.invalid/'+self.secret,cursors=dict(after='next+/='))
@@ -231,7 +235,7 @@ class Live(unittest.TestCase):
         self.assertFalse((self.root/'.state').exists())
         self.assertEqual(len(list(connect.GUARD.iterdir())),2)
         for path in connect.GUARD.iterdir():
-            self.assertNotIn('fixture0000',path.read_text())
+            self.assertNotIn('fixture0000',path.read_text('utf-8'))
 
     def test_echo_and_unexpected_content_fail_closed(self):
         choice=core.digest(['media','101','201','301'])
@@ -341,7 +345,7 @@ class Live(unittest.TestCase):
                             'unsupported_parameter','timeout','network_error','http_unavailable'):
                 with self.subTest(name=name,failure=failure):
                     folder=self.root/(name+failure)
-                    folder.mkdir(mode=0o700)
+                    testenv.mkdir(folder)
                     for n in range(3):
                         attempt(name,failure,folder)
                         now[0]+=59 if n<2 else 86399
@@ -357,7 +361,7 @@ class Live(unittest.TestCase):
                        'redirect','permission_denied','access_denied','validation_failed'):
             name='eu-title' if status=='validation_failed' else 'instagram'
             folder=self.root/status
-            folder.mkdir(mode=0o700)
+            testenv.mkdir(folder)
             attempt(name,status,folder)
             now[0]+=86399
             with self.assertRaisesRegex(core.Problem,'cooldown'):
@@ -373,7 +377,7 @@ class Live(unittest.TestCase):
         self.assertEqual(second['error'],'cooldown')
         credentials.getpass.getpass.assert_called_once()
         self.assertEqual(first['next_allowed_at'],second['next_allowed_at'])
-        end=json.loads((connect.GUARD/'instagram.jsonl').read_text().splitlines()[-1])
+        end=json.loads((connect.GUARD/'instagram.jsonl').read_text('utf-8').splitlines()[-1])
         self.assertEqual(datetime.fromisoformat(first['next_allowed_at']).timestamp(),end['at']+60)
         self.assertEqual(len(self.server.calls),1)
 

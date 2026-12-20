@@ -4,12 +4,13 @@ from pathlib import Path
 import json
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path.insert(0, str(ROOT / "app"))
 import adapters
 import core
@@ -200,7 +201,7 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual((len(refs),len(sources)),(3,3))
 
     def test_cli_never_opens_existing_state_and_mcp_has_no_rehearsal_write(self):
-        with tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as folder:
+        with testenv.TemporaryDirectory(dir=ROOT,prefix='.review.') as folder:
             root=Path(folder)
             marker=root/'private-state'
             marker.write_bytes(b'untouched')
@@ -208,7 +209,7 @@ class Rehearsal(unittest.TestCase):
             for extra in [[],['wechat','--capability','official_account_inbox','--business','geo'],
                           ['instagram'],['tiktok','--capability','authorized_videos']]:
                 child=subprocess.run(args+extra,capture_output=True,timeout=20,check=True,cwd=root,
-                                     input=b'untrusted-marker',env={'HOME':folder,'TMPDIR':folder,'PATH':'/usr/bin:/bin'})
+                                     input=b'untrusted-marker',env=testenv.child_env(folder))
                 self.assertFalse(child.stderr)
                 self.assertNotIn(b'untrusted-marker',child.stdout)
                 self.assertNotIn(str(ROOT).encode(),child.stdout)
@@ -652,14 +653,14 @@ class Contracts(unittest.TestCase):
 
 class ProcessBoundary(unittest.TestCase):
     def setUp(self):
-        work = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
+        work = testenv.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(work.cleanup)
         self.work = Path(work.name)
         self.state = self.work / "unused"
 
     def cli(self, *args, stdin=None, error=None):
         proc = subprocess.run(CLI+["--state", str(self.state), *args], input=stdin, cwd=self.work,
-                              capture_output=True, text=True, timeout=10)
+                              capture_output=True, text=True,encoding='utf-8', timeout=10)
         self.assertEqual(proc.returncode, 2 if error else 0, proc.stderr)
         self.assertEqual(proc.stdout if error else proc.stderr, "")
         self.assertFalse(self.state.exists())
@@ -682,7 +683,7 @@ class ProcessBoundary(unittest.TestCase):
 
     def test_all_adapters_are_free_without_credentials_or_host_configuration(self):
         # Start every command with an empty home and no inherited keys or subscription.
-        env = dict(PATH="/usr/bin:/bin", HOME=str(self.work), TMPDIR=str(self.work), LANG="en_US.UTF-8")
+        env = testenv.child_env(self.work)
         expected = dict(license="GPL-3.0-only", project_fee=0, platform_paywall=False,
                         project_registration_required=False, offline_api_key_required=False,
                         offline_model_required=False, hosting_required=False,
@@ -713,7 +714,7 @@ class ProcessBoundary(unittest.TestCase):
             dict(method="tools/call", params=dict(name="sources", _meta=meta, arguments=dict(pages=[]))),
             dict(method="tools/call", params=dict(name="task_info", _meta=meta))]
         stream = "".join(json.dumps(dict(req, jsonrpc="2.0", id=i))+"\n" for i, req in enumerate(requests))
-        proc = subprocess.run(cmd+["mcp", "sample"], input=stream, text=True,
+        proc = subprocess.run(cmd+["mcp", "sample"], input=stream, text=True,encoding='utf-8',
                               capture_output=True, timeout=10, check=True)
         self.assertEqual(proc.stderr, "")
         result = [json.loads(line) for line in proc.stdout.splitlines()]

@@ -4,6 +4,8 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.append(str(ROOT/'tests'))
+import testenv
 sys.path.insert(0,str(ROOT/'app'))
 import core
 import ledger
@@ -266,8 +268,7 @@ class Follow(unittest.TestCase):
 
 class Commands(unittest.TestCase):
     def setUp(self):
-        import tempfile
-        tmp = tempfile.TemporaryDirectory(dir=ROOT)
+        tmp = testenv.TemporaryDirectory(dir=ROOT)
         self.addCleanup(tmp.cleanup)
         self.cli = [sys.executable,'-ISB',str(ROOT/'run.py'),'--state',tmp.name]
         self.call('create','t','geo')
@@ -276,7 +277,7 @@ class Commands(unittest.TestCase):
 
     def call(self,*args,data='',error=False):
         import subprocess
-        p = subprocess.run(self.cli+list(args),input=data,text=True,capture_output=True)
+        p = subprocess.run(self.cli+list(args),input=data,text=True,encoding='utf-8',capture_output=True)
         self.assertEqual(p.returncode,2 if error else 0,p.stderr)
         return core.decode(p.stderr if error else p.stdout)
 
@@ -375,7 +376,7 @@ class Commands(unittest.TestCase):
     def test_cli_days(self):
         import shlex
         path = Path(self.cli[-1])/'custom.json'
-        path.write_text(core.dumps(dict(geo=dict(topics=['alt'],intent=['quote'],exclude=[]))))
+        path.write_text(core.dumps(dict(geo=dict(topics=['alt'],intent=['quote'],exclude=[]))),encoding='utf-8')
         args = ('rescore','t','--profiles',str(path))
         plan = self.call(*args)
         self.call(*args,'--apply',plan['plan_id'])
@@ -407,7 +408,7 @@ class Commands(unittest.TestCase):
         import subprocess
         def race(*args):
             processes = [subprocess.Popen(self.cli+list(args),stdout=subprocess.PIPE,
-                                          stderr=subprocess.PIPE,text=True) for _ in range(2)]
+                                          stderr=subprocess.PIPE,text=True,encoding='utf-8') for _ in range(2)]
             return [p.communicate(timeout=15) for p in processes]
         for version in range(4):
             if version:
