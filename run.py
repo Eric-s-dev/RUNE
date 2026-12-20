@@ -192,7 +192,7 @@ def parser():
         ls.add_argument('--'+k,default='')
     for k, n in [('after-id',0),('limit',20),('offset',0),('minimum',0)]:
         ls.add_argument('--'+k, type=int, default=n)
-    ls.add_argument('--source-id',default='',help='Whole original ID, ignoring case and queue status')
+    ls.add_argument('--source-id',help='Whole original ID, ignoring case and queue status')
     ls.add_argument('--follow',choices=core.FOLLOW,default='')
     ls.add_argument('--assessment',choices=core.ASSESSMENT_FILTERS,default='')
     ls.add_argument('--order',choices=list(core.SORTS),default='score')
@@ -383,7 +383,14 @@ def execute(db, args):
             if (args.limit is not None or 'batch' in report) and args.format=='csv':
                 print(core.dumps(exports.receipt(report,args.format,data)),file=sys.stderr)
             return
-        storage.save_export(args.output, args.format, data)
+        try:
+            storage.save_export(args.output, args.format, data)
+        except (OSError,core.Problem) as exc:
+            if 'batch' not in report:
+                raise
+            code = str(exc) if isinstance(exc,core.Problem) else 'invalid_input_or_storage'
+            raise core.Problem(code,batch=report['batch'],remaining=report['remaining'],
+                               retry='export TASK --batch '+str(report['batch'])) from None
         return exports.receipt(report, args.format, data)
     if op == 'show':
         return core.get(db,t,args.id)

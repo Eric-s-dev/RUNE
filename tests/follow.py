@@ -116,6 +116,10 @@ class Follow(unittest.TestCase):
         html,page = views.render(db,'t',dict(query='XS001',status='pending'),'x','',True)
         self.assertEqual(page['total'],3)
         self.assertIn('xs001',html)
+        _,page = views.render(db,'t',dict(query='XS001',limit='2'),'x','',True)
+        self.assertEqual({i['source_id'] for i in page['items']},{'XS001','xs001'})
+        with self.assertRaises(core.Problem):
+            s.invoke('list_items',dict(source_id=''))
 
     def test_mcp(self):
         import mcp
@@ -189,6 +193,12 @@ class Commands(unittest.TestCase):
         self.assertEqual(self.call('export','t','--batch',str(first['batch'])),first)
         self.assertEqual(self.call('export','t')['total'],4)
         self.call('export','t','--new','--after-id','3',error=True)
+        self.call('review','t','approved','2')
+        target = Path(self.cli[-1])/'existing.csv'
+        target.write_bytes(b'keep')
+        err = self.call('export','t','--new','--format','csv','--output',str(target),error=True)
+        self.assertEqual(target.read_bytes(),b'keep')
+        self.assertEqual(self.call('export','t','--batch',str(err['batch']))['total'],1)
 
     def test_racing_processes(self):
         import subprocess

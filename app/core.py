@@ -987,7 +987,7 @@ def review(db, task, ids, status, note='', expected='pending'):
 
 
 def matching(db, task, *, status='', region='', platform='', query='', alias='', bio='',
-             since='', until='', minimum=0, work_url='', author_ref='', after_id=0, follow='', source_id='', desk_search=False):
+             since='', until='', minimum=0, work_url='', author_ref='', after_id=0, follow='', source_id=None, desk_search=False):
     """A single definition of task scope and filters for the desk, MCP and exports."""
     config(db, task)
     require(in_range('minimum', minimum), "invalid_range")
@@ -1015,8 +1015,8 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
         if target:
             db.create_function('exact_'+field,1,lambda raw,key=field,v=target: decode(raw).get(key)==v)
             conditions.append('exact_'+field+'(evidence)')
-    if source_id or (desk_search and query):
-        needle = clean(source_id or query,240).strip(" \t'").casefold()
+    if source_id is not None or (desk_search and query):
+        needle = clean(query if desk_search else source_id,240).strip(" \t'").casefold()
         require(needle,'invalid_filter')
         if desk_search:
             # Only exact references may cross the current tab. Body matches
@@ -1026,8 +1026,9 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
             def lookup(raw,state):
                 row = json.loads(raw)
                 local = state==status if status else state!='unmatched'
-                return (row.get('source_id','').casefold()==needle or
-                        (local and text_needle in norm(row['text'])))
+                if row.get('source_id','').casefold()==needle:
+                    return 2
+                return int(local and text_needle in norm(row['text']))
             db.create_function('desk_lookup',2,lookup)
             conditions.append('desk_lookup(evidence,status)')
             query = ''
@@ -1066,7 +1067,7 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
 @consistent_read
 def search(db, task, status='', region='', platform='', query='', alias='', bio='',
            since='', until='', order='score', limit=20, offset=0, minimum=0,
-           work_url='', author_ref='', after_id=0, assessment='', follow='', source_id='', desk_search=False):
+           work_url='', author_ref='', after_id=0, assessment='', follow='', source_id=None, desk_search=False):
     require(assessment in ASSESSMENT_FILTERS,'invalid_filter')
     require(in_range('limit', limit) and in_range('offset', offset), "invalid_range")
     require(order in SORTS, "invalid_filter")
@@ -1088,6 +1089,8 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
         sort = ("""CASE (SELECT category FROM assessments WHERE lead=id)
                    WHEN 'customer' THEN 0 WHEN 'seller' THEN 2 WHEN 'irrelevant' THEN 3
                    ELSE 1 END, """ + sort)
+    if desk_search and query and order=='priority':
+        sort = "desk_lookup(evidence,status) DESC, " + sort
     total = db.execute("SELECT count(*)" + where, bind).fetchone()[0]
     rows = db.execute("SELECT id,status,score,evidence,reasons,observed" + where +
                       " ORDER BY " + sort + " LIMIT ? OFFSET ?", bind + [limit, offset])
