@@ -544,11 +544,15 @@ def summary_panel(t,db,task,q,ui):
         if group=='campaign':
             title += ' · '+(t['missing_campaign'] if row['missing_campaign'] else h(row['campaign']))
         counts = ' · '.join(f'{t[k]} {row[k]}' for k in performance.COUNTS if k!='own_ad')
-        body += (f'<section class="points"><h3>{title}</h3><p>{counts}</p>'
-                 f'<b>{t["rates"]} · {row["approval_rate"]:.1%} / {row["win_rate"]:.1%}</b>'
-                 f'<small>{t["own_ad"]} · {row["own_ad"]}</small>')
-        if row['small_sample']:
-            body += f'<p>{t["small_sample"]}</p>'
+        body += f'<section class="points"><h3>{title}</h3><p>{counts}</p>'
+        for key,numerator,base in [('approval','approved','reviewed'),('win','won','leads')]:
+            rate = row[key+'_rate']
+            value = t['not_reviewed'] if rate is None else f'{rate:.1%} ({row[numerator]}/{row[base]})'
+            body += f'<div><b>{t[key+"_rate"]} · {value}</b>'
+            if row[key+'_small_sample']:
+                body += f'<small>{t["small_sample"]}</small>'
+            body += '</div>'
+        body += f'<small>{t["own_ad"]} · {row["own_ad"]}</small>'
         body += '</section>'
     for pos,label in ((skip-20,'previous'),(skip+20,'next')):
         if 0<=pos<result['groups']:

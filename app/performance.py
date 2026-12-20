@@ -9,7 +9,8 @@ import ledger
 
 THRESHOLD = 30
 COUNTS = ('leads','own_ad','pending','unmatched','approved','rejected',*core.FOLLOW)
-COLUMNS = ('source','campaign','missing_campaign',*COUNTS,'approval_rate','win_rate','small_sample')
+COLUMNS = ('source','campaign','missing_campaign',*COUNTS,'reviewed','approval_rate','win_rate',
+           'approval_small_sample','win_small_sample','small_sample')
 
 
 @core.consistent_read
@@ -49,12 +50,16 @@ def summary(db, task, *, group_by='campaign', since='', until='', limit=None, of
     for source,name in sorted(groups)[offset:None if limit is None else offset+limit]:
         row = groups[source,name]
         n = row['leads']
+        reviewed = row['approved'] + row['rejected']
         missing = group_by=='campaign' and not name
         items.append(dict(row,source=source,campaign='未记录' if missing else name,missing_campaign=missing,
-                          approval_rate=row['approved']/n,win_rate=row['won']/n,small_sample=n<THRESHOLD))
+                          reviewed=reviewed,approval_rate=row['approved']/reviewed if reviewed else None,
+                          win_rate=row['won']/n,approval_small_sample=reviewed<THRESHOLD,
+                          win_small_sample=n<THRESHOLD,small_sample=reviewed<THRESHOLD or n<THRESHOLD))
     return dict(task=task,group_by=group_by,since=since,until=until,total=total,groups=len(groups),
                 offset=offset,items=items,small_sample_below=THRESHOLD,
-                warning='Below 30 leads, too few to compare.' if any(r['small_sample'] for r in items) else '')
+                denominators=dict(approval_rate='approved + rejected',win_rate='leads'),
+                warning='Fewer than 30 reviewed for approval or 30 leads for wins. Compare only unflagged rates.' if any(r['small_sample'] for r in items) else '')
 
 
 def csv_bytes(report):
@@ -62,5 +67,10 @@ def csv_bytes(report):
     writer = csv.writer(text,quoting=csv.QUOTE_ALL)
     writer.writerow((*COLUMNS,'warning'))
     for row in report['items']:
-        writer.writerow([exports._cell(row[k]) for k in COLUMNS]+[report['warning'] if row['small_sample'] else ''])
+        warnings = []
+        if row['approval_small_sample']:
+            warnings.append('Not reviewed' if not row['reviewed'] else 'Approval: fewer than 30 reviewed')
+        if row['win_small_sample']:
+            warnings.append('Wins: fewer than 30 leads')
+        writer.writerow([exports._cell(row[k]) for k in COLUMNS]+[' / '.join(warnings)])
     return text.getvalue().encode()

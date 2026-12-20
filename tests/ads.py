@@ -49,6 +49,23 @@ class Ads(unittest.TestCase):
             review.restore(*args,undo)
         self.assertEqual(core.get(*args,2)['status'],'approved')
 
+    def test_review_denominators(self):
+        import performance
+        args = self.db,'sales'
+        self.apply(leads.Batch(('id,text\n'+''.join(f'u{i},GEO\n' for i in range(31))).encode()))
+        def item():
+            return performance.summary(*args)['items'][0]
+        self.assertIsNone(item()['approval_rate'])
+        self.assertTrue(item()['approval_small_sample'])
+        self.assertFalse(item()['win_small_sample'])
+        self.assertEqual(item()['win_rate'],0)
+        core.review(*args,[1],'rejected')
+        self.assertEqual(item()['approval_rate'],0)
+        core.review(*args,list(range(2,31)),'approved')
+        self.assertEqual(item()['approval_rate'],29/30)
+        self.assertFalse(item()['approval_small_sample'])
+        self.assertFalse(item()['small_sample'])
+
     def test_sources(self):
         import follow
         import mcp
@@ -62,7 +79,7 @@ class Ads(unittest.TestCase):
         self.assertEqual(report['items'][0]['campaign'],'未记录')
         row = report['items'][1]
         self.assertEqual((row['source'],row['pending'],row['approved'],row['won']),('ads',1,1,1))
-        self.assertEqual((row['approval_rate'],row['win_rate'],row['small_sample']),(.5,.5,True))
+        self.assertEqual((row['approval_rate'],row['win_rate'],row['small_sample']),(1,.5,True))
         self.assertIn('ABC',performance.csv_bytes(report).decode())
         self.assertEqual(performance.summary(*args,group_by='source')['items'][0]['approved'],2)
         self.assertEqual(performance.summary(*args,until='2000-01-01T00:00:00Z')['total'],0)
