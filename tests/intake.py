@@ -1477,6 +1477,9 @@ class Web(unittest.TestCase):
                             captures.extend(f.read_bytes() for f in folder.iterdir() if f.is_file())
                         for marker in (b'PERSON_X9',b'1380000222',b'privatewx',b'PRIVATE_UID'):
                             self.assertFalse(any(marker in v for v in captures))
+                    # A live lock must not prevent a backup from reading even
+                    # the first block of the empty file on Windows.
+                    self.assertEqual((testenv.user_state(home)/'.desk.lock').read_bytes(),b'')
                     again = subprocess.run(command,input=b'',env=env,capture_output=True,timeout=6)
                     self.assertIn(b'already open',again.stderr)
                     self.assertNotIn(address.path.encode(),again.stderr+again.stdout)

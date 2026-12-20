@@ -160,7 +160,9 @@ def lock_file(path, journal=False):
 def lock(file, journal=False):
     if WINDOWS:
         import msvcrt
-        file.seek(0)
+        # Windows byte locks block reads. Keep the desk mutex well beyond
+        # EOF, at the same offset for every process, without growing the file.
+        file.seek(0 if journal else 1 << 30)
         try:
             msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
         except PermissionError:
