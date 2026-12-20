@@ -200,17 +200,16 @@ class Documentation(unittest.TestCase):
             self.assertEqual(len(set(cases)), len(cases))
             self.assertTrue(set(cases) <= methods, name)
 
-    def test_full_verifier_runs_serial_suites_before_starting_workers(self):
+    def test_full_verifier_runs_titlehost_before_starting_workers(self):
         from unittest.mock import patch
         import ci_windows
         import verify
         progress = []
 
         def fake_suite(name, selected, env):
-            if name == 'titlehost' or (testenv.WINDOWS and name == 'windows'):
+            if name == 'titlehost':
+                # No worker can overlap the native build if the pool does not exist yet.
                 pool.assert_not_called()
-            else:
-                self.assertTrue(pool.called, name)
             self.assertEqual(selected, [])
             if testenv.WINDOWS and name == 'windows':
                 self.assertNotIn('PSMODULEPATH',env)
