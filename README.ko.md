@@ -161,7 +161,7 @@ echo "${BACKUP:?}"
 ```
 빈 상태에서 연습하면 백업에 작업 2개, 기록 4건, 검토 1건이 들어갑니다. 권한은 제외됩니다. 업데이트하거나 제거해도 `local.sqlite`와 `plugin-grants.json`이 남아 재설치하면 권한도 복원됩니다. 전부 지우려면 앱을 닫고 위치를 확인한 뒤 본인의 `rune` 자료 폴더만 삭제하세요. 입력 파일, 백업과 내보낸 파일은 따로 지우세요. [업데이트와 이전](docs/agents.ko.md#plugins)
 ## 자주 묻는 질문
-- **Windows 10/11 검증 대기 중** [Python 공식 사이트](https://www.python.org/downloads/windows/)의 SQLite 지원 Python 3.9+가 필요합니다. 기본 경로는 `%LOCALAPPDATA%\rune`입니다. 기본 제목 읽기, WebKit, 키체인은 macOS 전용입니다. Windows에서는 TED 실시간 검색과 계정 연결을 사용할 수 없습니다.
+- **Windows 10/11 검증 대기 중** [Python 공식 사이트](https://www.python.org/downloads/windows/)의 SQLite 지원 Python 3.9+가 필요합니다. 기본 경로는 `%LOCALAPPDATA%\rune`입니다. 기본 제목 읽기, WebKit, 키체인은 macOS 전용입니다. Windows에서는 TED 실시간 검색과 계정 연결을 사용할 수 없습니다. 전체 폴더를 먼저 푸세요. 폴더 리디렉션이 감지되면 중단합니다. Microsoft Store Python은 미검증입니다.
 - **Python 오류** `python3 --version`을 확인하세요. SQLite 지원 Python 3.9 이상을 앱의 `PATH`에 추가하고 다시 시작하세요.
 - **도구가 없음** 등록과 활성화 상태, 신뢰 요청을 확인하고 다시 시작하세요. Antigravity 연결은 아직 확인되지 않았습니다.
 - **목록이 비어 있음** 작업, 자료 폴더, 필터와 확인 필요 목록을 보세요. 데모 자료는 종료하면 사라집니다.

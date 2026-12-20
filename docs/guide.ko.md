@@ -6,6 +6,8 @@
 
 Windows에서 CLI, 작업대, 플러그인의 기본 위치는 `%LOCALAPPDATA%\rune`입니다. 로컬 NTFS 디스크에서 동기화 폴더, 공유 폴더, 링크를 피하세요. 본인, SYSTEM, Administrators만 접근할 수 있어야 합니다. FAT/exFAT는 필요한 접근 제어를 지원하지 않습니다. 내보내기와 백업은 기존 개인 폴더를 선택하고 백업 대상은 비워 두세요. 아래 권한 비트, 점으로 시작하는 폴더와 셸 문법은 macOS/Linux 기준입니다. [PowerShell 설치와 권한](agents.ko.md#windows)을 참고하세요.
 
+읽기 전용 입력 표는 매핑 드라이브, UNC 공유 또는 exFAT에서 선택할 수 있습니다. 전화 목록은 영구 ACL이 있는 로컬 드라이브에 저장하세요. OneDrive가 표를 업로드할 수 있으므로 공유 범위를 확인하세요. 개인 DB는 감지된 OneDrive 폴더와 클라우드 자리 표시자를 거부합니다. 모든 동기화 도구를 감지할 수는 없습니다. 경로 변경이 감지되면 중단합니다. python.org의 Python을 사용하세요. 공유 드라이브, 이동식 드라이브, OneDrive 및 Microsoft Store Python은 미검증입니다.
+
 Windows 검증 대기 중입니다. 기본 제목 읽기, WebKit 데모, 키체인은 macOS 전용입니다. Windows에서는 POSIX 전체 시간 제한을 적용할 수 없어 계정 연결과 TED 실시간 검색이 비활성화됩니다. `python3 -I -S -B browser/ted_search.py --demo`로 오프라인 연습을 하세요.
 
 [광고 리드 표](intake.ko.md#leads) · `intake --lead-sheet` · 가상 자료만 사용했고 실제 플랫폼 파일은 검증하지 않았습니다. 사용자만 허가를 확인하며 MCP는 파일 경로를 열지 않습니다. 허가와 무관한 열로 확인한 경우에만 `--not-permission`을 사용하세요.
@@ -737,7 +739,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 python3 -I -S -B verify.py
 ```
 
-빠른 검사는 실패한 묶음에서 멈춥니다. `--full`은 17개 묶음의 547개 검사를 모두 실행합니다. 실패한 묶음만 다시 실행할 수 있습니다. `--json`으로 `ok`와 `skipped`를 확인하세요.
+빠른 검사는 실패한 묶음에서 멈춥니다. `--full`은 17개 묶음의 557개 검사를 모두 실행합니다. 실패한 묶음만 다시 실행할 수 있습니다. `--json`으로 `ok`와 `skipped`를 확인하세요.
 
 <!-- example: verify -->
 ```sh

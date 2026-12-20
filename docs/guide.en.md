@@ -6,6 +6,8 @@
 
 On Windows the CLI, desk and plugin default to `%LOCALAPPDATA%\rune`. Use local NTFS storage outside synced or shared folders and avoid links. Access is limited to you, SYSTEM and Administrators. FAT/exFAT cannot enforce the required permissions. Choose existing private folders for exports and snapshots. The snapshot destination must be empty. Unix modes, dot directories and shell syntax below apply to macOS/Linux. See [PowerShell installation and grants](agents.en.md#windows).
 
+Read-only sheet inputs may use mapped drives, UNC shares or exFAT. Call sheets require a local drive with persistent ACLs. OneDrive may upload sheets, so check who can access them. Private storage rejects recognized OneDrive roots and cloud placeholders. Other sync tools may go undetected. Detected folder redirects stop the operation. Use Python from python.org. Shares, removable drives, OneDrive and Microsoft Store Python remain untested.
+
 Windows pending verification. Native title reading, the WebKit demo and Keychain require macOS. Windows disables account connections and live TED searches because the POSIX total timeout is unavailable. Practice offline with `python3 -I -S -B browser/ted_search.py --demo`.
 
 [Lead sheets](intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths. Use `--not-permission` only for confirmed unrelated columns.
@@ -737,7 +739,7 @@ See the [offline MCP check](guide.en.md#mcp) and [host configuration matrix](age
 python3 -I -S -B verify.py
 ```
 
-Quick mode stops at the first failing suite. With `--full`, all 17 suites run (547 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
+Quick mode stops at the first failing suite. With `--full`, all 17 suites run (557 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
 
 <!-- example: verify -->
 ```sh

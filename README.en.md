@@ -161,7 +161,7 @@ echo "${BACKUP:?}"
 ```
 Starting empty, the backup contains 2 tasks, 4 records and 1 review. It excludes grants. Updates and uninstall keep `local.sqlite` and `plugin-grants.json`. Reinstalling restores grants. To erase everything, close the apps, verify the location and delete only your `rune` data folder. Remove inputs, backups and exports separately. [Updates and migration](docs/agents.en.md#plugins)
 ## Troubleshooting
-- **Windows 10/11 pending verification** Use Python 3.9+ with SQLite from [python.org](https://www.python.org/downloads/windows/). Data defaults to `%LOCALAPPDATA%\rune`. Native title reading, WebKit and Keychain require macOS. Live TED and account reads are disabled on Windows.
+- **Windows 10/11 pending verification** Use Python 3.9+ with SQLite from [python.org](https://www.python.org/downloads/windows/). Data defaults to `%LOCALAPPDATA%\rune`. Native title reading, WebKit and Keychain require macOS. Live TED and account reads are disabled on Windows. Extract the entire folder first. Detected folder redirects stop startup. Microsoft Store Python is untested.
 - **Missing or old Python** Check `python3 --version`. Put Python 3.9 or later with SQLite on the app’s `PATH` and restart.
 - **Missing tools** Check registration, enabled status and trust prompts. Restart the app. Antigravity connectivity remains unverified.
 - **Empty list** Check task, storage location, filters and unmatched items. Demo records disappear on exit.

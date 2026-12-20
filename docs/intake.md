@@ -14,6 +14,8 @@
 
 Windows 普通命令、工作台和插件默认共用 `%LOCALAPPDATA%\rune`。在本地 NTFS 磁盘上使用，避开同步目录、链接和共享目录。目录及文件的访问权限仅限本人、SYSTEM 和 Administrators。FAT/exFAT 不提供所需访问控制。导出和快照请选择已有的私有目录，快照目录须为空。下文的权限位、点目录和 shell 语法适用于 macOS/Linux。PowerShell 用户见[安装与授权](agents.md#windows)。
 
+只读输入表格可选映射盘、UNC 共享或 exFAT。写出电话表仍需本地持久 ACL。OneDrive 同步目录中的表格可能上传到云端，请先核对共享范围。私有库会拒绝已识别的 OneDrive 目录及云占位符，无法识别所有同步工具。检测到目录重定向时会停止，请改用 python.org 的 Python。上述共享盘、移动盘、OneDrive 和商店版 Python 均未实测。
+
 ## 广告线索表
 
 ### 打开工作台，选择账号

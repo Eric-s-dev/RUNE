@@ -14,6 +14,8 @@
 
 Windows에서 CLI, 작업대, 플러그인의 기본 위치는 `%LOCALAPPDATA%\rune`입니다. 로컬 NTFS 디스크에서 동기화 폴더, 공유 폴더, 링크를 피하세요. 본인, SYSTEM, Administrators만 접근할 수 있어야 합니다. FAT/exFAT는 필요한 접근 제어를 지원하지 않습니다. 내보내기와 백업은 기존 개인 폴더를 선택하고 백업 대상은 비워 두세요. 아래 권한 비트, 점으로 시작하는 폴더와 셸 문법은 macOS/Linux 기준입니다. [PowerShell 설치와 권한](agents.ko.md#windows)을 참고하세요.
 
+읽기 전용 입력 표는 매핑 드라이브, UNC 공유 또는 exFAT에서 선택할 수 있습니다. 전화 목록은 영구 ACL이 있는 로컬 드라이브에 저장하세요. OneDrive가 표를 업로드할 수 있으므로 공유 범위를 확인하세요. 개인 DB는 감지된 OneDrive 폴더와 클라우드 자리 표시자를 거부합니다. 모든 동기화 도구를 감지할 수는 없습니다. 경로 변경이 감지되면 중단합니다. python.org의 Python을 사용하세요. 공유 드라이브, 이동식 드라이브, OneDrive 및 Microsoft Store Python은 미검증입니다.
+
 ## 광고 리드 표
 
 ### 작업대 열기와 계정 선택

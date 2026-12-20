@@ -33,7 +33,7 @@ python3 -I -S -B tests/windows.py
 | [check.py](../tests/check.py) | 80 | OK |
 | [offline.py](../tests/offline.py) | 27 | OK |
 | [contracts.py](../tests/contracts.py) | 35 | OK |
-| [browser.py](../tests/browser.py) | 39 | OK |
+| [browser.py](../tests/browser.py) | 40 | OK |
 | [sources.py](../tests/sources.py) | 20 | OK |
 | [exports.py](../tests/exports.py) | 29 | OK |
 | [intake.py](../tests/intake.py) | 84 | OK |
@@ -43,8 +43,8 @@ python3 -I -S -B tests/windows.py
 | [ted.py](../tests/ted.py) | 11 | OK |
 | [connectors.py](../tests/connectors.py) | 15 | OK |
 | [guides.py](../tests/guides.py) | 34 | OK |
-| [windows.py](../tests/windows.py) | 11 | OK |
-| **Total** | **547** | **OK** |
+| [windows.py](../tests/windows.py) | 20 | OK |
+| **Total** | **557** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录

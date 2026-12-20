@@ -37,7 +37,7 @@ XLSX를 리드 작업대에 끌어 놓으세요. 기본적으로 자사 광고�
 
 세 매니페스트 모두 `python3`를 실행합니다. 먼저 [python.org](https://www.python.org/downloads/windows/)에서 런타임을 설치하세요. 새 설치 관리자는 이 별칭을 제공하며 호스트가 설치된 인터프리터를 찾을 수 있어야 합니다. 구형 전체 설치 프로그램은 `python.exe`만 제공할 수 있습니다. 스토어 바로가기나 `py`만으로는 부족합니다. 실행기는 자동 설치가 가능한 런처를 피하고 PATH와 기본 사용자 및 시스템 설치 폴더에서 런타임 DLL이 있는 인터프리터를 검사합니다. 사용자 지정 경로라면 신뢰하는 전체 경로를 `$python`에 지정하세요. PATH 변경 없이 `& $python -I -S -B .\run.py --user-state preview generic`으로 절대 경로와 별도 권한을 쓰는 일반 MCP 설정을 확인하세요. 사용자 지정 stdio를 지원하는 호스트에서 플러그인 권한을 유지하려면 인터프리터 전체 경로를 명령으로 지정하고 `-I`, `-S`, `-B`, 신뢰하는 설치 폴더의 `plugin.py` 전체 경로, `plugin` 순으로 전달하세요.
 
-호스트가 기존 절대 경로인 `LOCALAPPDATA`를 전달하지 않으면 플러그인은 설치 폴더를 쓰지 않고 멈춥니다. `HOME`과 `USERPROFILE`은 필요 없습니다. `SYSTEMROOT`가 없으면 실행 중인 Python이 Windows에 하위 프로세스 경로를 조회합니다. 호스트의 시작 여부는 검증이 필요합니다. 아래 설치 및 경로 확인 명령은 한 호스트만 고르세요. 이후 POSIX 절차는 macOS/Linux 기준입니다. Antigravity는 신뢰하는 깨끗한 압축 해제 폴더에서 실행하세요.
+호스트가 기존 절대 경로인 `LOCALAPPDATA`를 전달하지 않으면 플러그인은 설치 폴더를 쓰지 않고 멈춥니다. `HOME`과 `USERPROFILE`은 필요 없습니다. 호스트는 `SYSTEMROOT`를 전달해야 합니다. Windows에서 이 값이 없으면 Python 3.9가 플러그인 실행 전에 종료됐습니다. 작업대와 같은 python.org Python을 사용하세요. Microsoft Store 버전은 앱 데이터 경로를 바꿔 다른 DB가 열릴 수 있습니다. 경로 변경이 감지되면 중단합니다. Store 버전은 미검증입니다. 아래 설치 및 경로 확인 명령은 한 호스트만 고르세요. 이후 POSIX 절차는 macOS/Linux 기준입니다. Antigravity는 신뢰하는 깨끗한 압축 해제 폴더에서 실행하세요.
 
 **Claude Code**
 

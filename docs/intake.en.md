@@ -14,6 +14,8 @@ For multiple customer turns or ordered revisions use the [ticket workflow](suppo
 
 On Windows the CLI, desk and plugin default to `%LOCALAPPDATA%\rune`. Use local NTFS storage outside synced or shared folders and avoid links. Access is limited to you, SYSTEM and Administrators. FAT/exFAT cannot enforce the required permissions. Choose existing private folders for exports and snapshots. The snapshot destination must be empty. Unix modes, dot directories and shell syntax below apply to macOS/Linux. See [PowerShell installation and grants](agents.en.md#windows).
 
+Read-only sheet inputs may use mapped drives, UNC shares or exFAT. Call sheets require a local drive with persistent ACLs. OneDrive may upload sheets, so check who can access them. Private storage rejects recognized OneDrive roots and cloud placeholders. Other sync tools may go undetected. Detected folder redirects stop the operation. Use Python from python.org. Shares, removable drives, OneDrive and Microsoft Store Python remain untested.
+
 ## Lead sheets
 
 ### Open the desk and choose an account

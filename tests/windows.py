@@ -339,6 +339,9 @@ class Native(unittest.TestCase):
                  ('set --allow-review --allow-export --operator desk-a','show','revoke')]
         for guide in (ROOT/'docs').glob('agents*.md'):
             body = guide.read_text('utf-8')
+            self.assertIn('SYSTEMROOT',body)
+            self.assertIn('3.9',body.split('SYSTEMROOT')[1].split('\n')[0])
+            self.assertIn('python.org',body.split('SYSTEMROOT')[1].split('\n')[0])
             for step in steps:
                 self.assertIn(step,body)
         if not portable.WINDOWS:

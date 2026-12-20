@@ -161,7 +161,7 @@ echo "${BACKUP:?}"
 ```
 空库从头练习后，备份有 2 个任务、4 条记录、1 次审核，不含授权。升级和卸载保留 `local.sqlite` 和 `plugin-grants.json`，重装会恢复权限。彻底删除时先退出应用，核对位置，仅删除自己的 `rune` 数据目录，另清理输入、备份和导出。[升级与迁移](docs/agents.md#plugins)
 ## 常见问题
-- **Windows 10/11 待验证**　用 [Python 官网](https://www.python.org/downloads/windows/) 的 Python 3.9+ 和 SQLite，数据默认在 `%LOCALAPPDATA%\rune`。原生标题读取、WebKit 和钥匙串仅限 macOS。Windows 不开放 TED 联网和账号连接。
+- **Windows 10/11 待验证**　用 [Python 官网](https://www.python.org/downloads/windows/) 的 Python 3.9+ 和 SQLite，数据默认在 `%LOCALAPPDATA%\rune`。原生标题读取、WebKit 和钥匙串仅限 macOS。Windows 不开放 TED 联网和账号连接。 先完整解压。检测到目录重定向时会停止，微软商店版未测。
 - **找不到 Python 或版本过低**　用 `python3 --version` 检查，在应用的 `PATH` 中放入带 SQLite 的 Python 3.9 以上版本，重启。
 - **没有工具**　检查安装列表、启用状态和信任提示，重启应用。Antigravity 连接仍待验证。
 - **列表为空**　检查任务、数据目录、筛选和待确认列表。演示退出后不会保留。
