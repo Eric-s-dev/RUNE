@@ -3,13 +3,13 @@
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
 Drop in a lead sheet from your ad account. Review inquiries by intent, make a call sheet, schedule follow-ups and see wins by account.
 ## Daily routine
-1. On a Mac, double-click `Workbench.command` for real work and enter an industry, account label and permission reference the first time.
+1. On a Mac, double-click `Workbench.command` (Windows pending verification, use `Workbench.cmd`) for real work and enter an industry, account label and permission reference the first time.
 2. Pick the account, drop in today’s sheets and confirm changes and permission for each file.
 3. Read messages and refusal warnings, approve leads and select the original again to make a copy with phone numbers.
 4. Verify permission before calling, fill in outcomes, notes and dates in the copy and choose Import outcomes to confirm changes.
 5. Check Due today or earlier and Source summary each morning, delete finished copies and press `Ctrl+C` to quit.
 
-RUNE never signs into ad accounts, calls, sends messages or determines permission to contact someone. Try `Demo.command` for practice.
+RUNE never signs into ad accounts, calls, sends messages or determines permission to contact someone. Try `Demo.command` / `Demo.cmd` for practice.
 **Development build 0.2.0-dev.20261226** · Public `v0.1.0` predates these features. [Download and demo](#demo) · [First launch, outcomes and conflicts](docs/intake.en.md#leads)
 You can also run this from the extracted folder
 <!-- example: dailyDesk -->
@@ -18,7 +18,7 @@ python3 -I -S -B run.py leads sales
 ```
 ![Synthetic example with 5 leads and a due count](docs/media/desk-en.png)
 ## Install in your agent
-Use macOS or Linux with `python3` 3.9 or later and SQLite available to your app. Pick one app and run its commands in a terminal.
+Use macOS or Linux with `python3` 3.9 or later and SQLite available to your app. Pick one app and run its commands in a terminal. [Windows PowerShell installation and grants](docs/agents.en.md#windows)
 
 **Claude Code**
 <!-- example: installClaude -->
@@ -64,7 +64,7 @@ By default you can read the whole store and create empty tasks. For review and e
 ```sh
 root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"] or "")') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
 ```
-Data stays in `~/.local/share/rune` by default. To uninstall, run only the matching line.
+On macOS/Linux, data stays in `~/.local/share/rune` by default. To uninstall, run only the matching line.
 - Claude Code · `claude plugin uninstall rune@rune-local` → `claude plugin marketplace remove rune-local`
 - Codex · `codex plugin remove rune@rune-local` → `codex plugin marketplace remove rune-local`
 - Antigravity · `agy plugin uninstall rune`
@@ -152,7 +152,7 @@ python3 -I -S -B run.py --user-state list fair
 ```
 Now only `q2` appears in the main list, scoring 100. File edits leave existing tasks unchanged. Back up, preview term edits with [`rescore`](docs/guide.en.md#industry) and confirm to apply.
 ## Storage, backups and deletion
-The plugin and `--user-state` use `$XDG_DATA_HOME/rune` when absolute, otherwise `~/.local/share/rune`. Codex filtered this variable in testing. Use the default across apps. Other commands default to `.state` beside the source. The database is unencrypted. Close all sessions before backup.
+On macOS/Linux, the plugin and `--user-state` use `$XDG_DATA_HOME/rune` when absolute, otherwise `~/.local/share/rune`. Codex filtered this variable in testing. Use the default across apps. Other commands default to `.state` beside the source. The database is unencrypted. Close all sessions before backup.
 <!-- example: saveTrial -->
 ```sh
 BACKUP=$(mktemp -d "$HOME/rune-backup.XXXXXXXX")
@@ -161,7 +161,7 @@ echo "${BACKUP:?}"
 ```
 Starting empty, the backup contains 2 tasks, 4 records and 1 review. It excludes grants. Updates and uninstall keep `local.sqlite` and `plugin-grants.json`. Reinstalling restores grants. To erase everything, close the apps, verify the location and delete only your `rune` data folder. Remove inputs, backups and exports separately. [Updates and migration](docs/agents.en.md#plugins)
 ## Troubleshooting
-- **Windows** Not supported. RUNE relies on macOS and Linux file permissions. WSL is untested.
+- **Windows 10/11 pending verification** Use Python 3.9+ with SQLite from [python.org](https://www.python.org/downloads/windows/). Data defaults to `%LOCALAPPDATA%\rune`. Native title reading, WebKit and Keychain require macOS. Live TED and account reads are disabled on Windows.
 - **Missing or old Python** Check `python3 --version`. Put Python 3.9 or later with SQLite on the app’s `PATH` and restart.
 - **Missing tools** Check registration, enabled status and trust prompts. Restart the app. Antigravity connectivity remains unverified.
 - **Empty list** Check task, storage location, filters and unmatched items. Demo records disappear on exit.

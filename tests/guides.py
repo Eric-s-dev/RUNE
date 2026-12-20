@@ -31,7 +31,7 @@ BASES = ('README', 'docs/guide', 'docs/agents', 'docs/channels', 'docs/browser',
          'docs/browser-access', 'docs/costs', 'docs/host-tests', 'docs/open-data',
          'docs/milestones', 'docs/coverage', 'docs/intake', 'docs/support', 'docs/lifecycle',
          'docs/title-bridge','docs/ted-search','docs/connect-instagram','docs/connect-youtube')
-BLOCK = re.compile(r'^<!-- example: (\w+) -->\n```(sh|json|csv)\n(.*?)\n```$', re.M | re.S)
+BLOCK = re.compile(r'^<!-- example: (\w+) -->\n```(sh|json|csv|powershell)\n(.*?)\n```$', re.M | re.S)
 CLI = [sys.executable, '-I', '-S', '-B', str(ROOT / 'run.py')]
 FILES = {'examples/' + f for f in ('items.csv', 'audit.json', 'selection.json',
                                    'demo.json', 'synthetic.xml', 'synthetic.atom')}

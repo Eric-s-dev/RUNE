@@ -10,6 +10,10 @@ For multiple customer turns or ordered revisions use the [ticket workflow](suppo
 
 <a name="leads"></a>
 
+**Windows 10/11 pending verification.** Install Python 3.9 or newer with SQLite from [python.org](https://www.python.org/downloads/windows/). Extract a trusted ZIP, double-click `Demo.cmd` to practice, then open `Workbench.cmd` for real work. The default browser may expose the temporary URL in process arguments or history. Use a personal computer and keep the link private. Return to the existing window on a second launch. Press `Ctrl+C` to exit. Close the sheet in Excel if it is locked.
+
+On Windows the CLI, desk and plugin default to `%LOCALAPPDATA%\rune`. Use local NTFS storage outside synced or shared folders and avoid links. Access is limited to you, SYSTEM and Administrators. FAT/exFAT cannot enforce the required permissions. Choose existing private folders for exports and snapshots. The snapshot destination must be empty. Unix modes, dot directories and shell syntax below apply to macOS/Linux. See [PowerShell installation and grants](agents.en.md#windows).
+
 ## Lead sheets
 
 ### Open the desk and choose an account

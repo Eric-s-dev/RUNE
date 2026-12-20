@@ -10,6 +10,10 @@
 
 <a name="leads"></a>
 
+**Windows 10/11 검증 대기 중.** [Python 공식 사이트](https://www.python.org/downloads/windows/)에서 SQLite가 포함된 Python 3.9 이상을 설치하세요. 신뢰할 수 있는 ZIP을 풀고 `Demo.cmd`를 더블 클릭해 연습한 다음 `Workbench.cmd`로 실제 작업대를 여세요. 기본 브라우저가 임시 인증 주소를 프로세스 인수나 방문 기록에 남길 수 있습니다. 개인 컴퓨터에서만 사용하고 주소를 공유하지 마세요. 이미 열려 있으면 원래 창으로 돌아가세요. `Ctrl+C`로 종료합니다. 파일이 잠겨 있으면 Excel에서 먼저 닫으세요.
+
+Windows에서 CLI, 작업대, 플러그인의 기본 위치는 `%LOCALAPPDATA%\rune`입니다. 로컬 NTFS 디스크에서 동기화 폴더, 공유 폴더, 링크를 피하세요. 본인, SYSTEM, Administrators만 접근할 수 있어야 합니다. FAT/exFAT는 필요한 접근 제어를 지원하지 않습니다. 내보내기와 백업은 기존 개인 폴더를 선택하고 백업 대상은 비워 두세요. 아래 권한 비트, 점으로 시작하는 폴더와 셸 문법은 macOS/Linux 기준입니다. [PowerShell 설치와 권한](agents.ko.md#windows)을 참고하세요.
+
 ## 광고 리드 표
 
 ### 작업대 열기와 계정 선택

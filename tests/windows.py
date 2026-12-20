@@ -188,6 +188,12 @@ class Native(unittest.TestCase):
             text = (ROOT/name).read_text('ascii')
             self.assertIn('DisableDelayedExpansion',text)
             self.assertNotIn('py.exe',text)
+        steps = ["& $python -I -S -B (Join-Path $root 'run.py') grant "+op for op in
+                 ('set --allow-review --allow-export --operator desk-a','show','revoke')]
+        for guide in (ROOT/'docs').glob('agents*.md'):
+            body = guide.read_text('utf-8')
+            for step in steps:
+                self.assertIn(step,body)
         if not portable.WINDOWS:
             return
         for name in ('Workbench.cmd','Demo.cmd','profiles.json','run.py'):
@@ -198,6 +204,15 @@ class Native(unittest.TestCase):
         data.mkdir()
         env = portable.child_env(data)
         env['PATH'] = str(Path(sys.executable).parent)+';'+env['PATH']
+        # Execute fixed, doc-matched commands only in the disposable installation.
+        powershell = Path(env['SYSTEMROOT'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
+        for step,key in zip(steps,('replaced','allow_review','revoked')):
+            script = '$python=$env:EXE\n$root=$env:INSTALL\n'+step+'\nexit $LASTEXITCODE'
+            result = subprocess.run([str(powershell),'-NoProfile','-NonInteractive','-Command',script],
+                                    env=dict(env,EXE=sys.executable,INSTALL=str(install)),cwd=install,
+                                    capture_output=True,timeout=20,check=True)
+            self.assertTrue(core.decode(result.stdout)[key])
+        self.assertFalse((data/'rune'/permissions.FILE).exists())
         # Stub only the system browser. Never put a capability in test output.
         with (install/'app/portable.py').open('a',encoding='utf-8') as f:
             f.write("\ndef open_browser(address):\n    print('started', flush=True)\n    sys.stdin.readline()\n    raise KeyboardInterrupt\n")

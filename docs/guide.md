@@ -2,6 +2,12 @@
 
 # 操作手册
 
+**Windows 10/11 待验证。** 从 [Python 官网](https://www.python.org/downloads/windows/) 安装含 SQLite 的 Python 3.9 或更新版本。解压可信 ZIP，先双击 `Demo.cmd` 练习，再用 `Workbench.cmd` 打开工作台。默认浏览器可能把含临时凭据的地址放进进程参数或历史记录。仅在个人电脑使用，别分享链接。按 `Ctrl+C` 退出，重复启动时回到原窗口。Excel 提示占用时先关闭表格。
+
+Windows 普通命令、工作台和插件默认共用 `%LOCALAPPDATA%\rune`。在本地 NTFS 磁盘上使用，避开同步目录、链接和共享目录。目录及文件的访问权限仅限本人、SYSTEM 和 Administrators。FAT/exFAT 不提供所需访问控制。导出和快照请选择已有的私有目录，快照目录须为空。下文的权限位、点目录和 shell 语法适用于 macOS/Linux。PowerShell 用户见[安装与授权](agents.md#windows)。
+
+Windows 待验证。原生标题读取、WebKit 演示和钥匙串需要 macOS。Windows 禁用账号联网和 TED 实时检索，无法沿用 POSIX 总时限。可用 `python3 -I -S -B browser/ted_search.py --demo` 离线练习。
+
 [广告线索表](intake.md#leads) · `intake --lead-sheet` · 仅用合成数据，未用真实平台导出验证。仅由用户确认许可，MCP 不读取文件路径。 仅在确认疑似许可列无关时才用 `--not-permission`。
 
 **按页审核。** 先选待审，再按 Tab 选择本页通过或排除。核对数量、本地编号及原编号后确认。已在目标状态的行不变。顺序、总量或本页记录变化会中止，刷新再试。详情可通过或排除后看下一条。列表保留筛选和页位置，末页空了退一页。会话内可撤销最后一次审核，恢复各行原状态并保留历史。跟进等改动会阻止撤销。恢复通过算一次新通过。
@@ -680,7 +686,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" export sales --format csv --ou
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-export
 ```
 
-`desk` 默认只读。用 `Ctrl+C` 退出后，`local.sqlite` 仍在 `REVIEW_DIR` 中。未指定 `--state` 的普通任务使用 `.state/local.sqlite`。库文件未加密，限可信单用户使用。
+macOS/Linux 上，`desk` 默认只读。用 `Ctrl+C` 退出后，`local.sqlite` 仍在 `REVIEW_DIR` 中。未指定 `--state` 的普通任务使用 `.state/local.sqlite`。库文件未加密，限可信单用户使用。
 
 [完整操作手册](guide.md)包含自定义行业、CSV 与 JSON、选文、RSS 与 Atom 文件、分页、批量审核、冲突恢复和[用 `snapshot` 备份整库](guide.md#storage)。
 

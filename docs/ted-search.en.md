@@ -2,6 +2,8 @@
 
 # Check one public procurement category
 
+Windows pending verification. Native title reading, the WebKit demo and Keychain require macOS. Windows disables account connections and live TED searches because the POSIX total timeout is unavailable. Practice offline with `python3 -I -S -B browser/ted_search.py --demo`.
+
 **Status**　The [separate command](../browser/ted_search.py) builds a request, validates a response and can emit a single structured candidate. One live response failed local classification validation. Nothing was imported. Use = for the [CPV tree](https://ted.europa.eu/en/simap/cpv). TED gives 30000000 and 30* as equivalents. No node-only syntax was confirmed. Evidence retains the actual eight-digit match. The main program, desk and MCP cannot trigger it. The previous refusal of the [browser title check](title-bridge.en.md) still stands. Do not use this command to look up a restricted page.
 
 ## Offline demonstration

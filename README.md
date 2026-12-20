@@ -3,13 +3,13 @@
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
 把广告后台下载的线索表拖进 RUNE，就能按意向审核、生成电话表、记下次联系日期，再看每个账号有多少成交。
 ## 每天怎么用
-1. 在 Mac 上双击 `Workbench.command` 打开真实工作台，首次选行业、填账号代号和许可依据。
+1. 在 Mac 上双击 `Workbench.command`（Windows 待验证，入口为 `Workbench.cmd`） 打开真实工作台，首次选行业、填账号代号和许可依据。
 2. 选广告账号，拖入当天的表，逐份核对变化和许可后确认。
 3. 看留言、核对拒绝提醒，审核通过后再选原表生成带电话的副本。
 4. 核实联系许可后打电话，在副本里填跟进、备注和下次联系日期，再点「导回跟进」确认变化。
 5. 第二天看「今天该联系」和来源汇总，用完删除电话副本，按 `Ctrl+C` 退出。
 
-RUNE 不登录广告账号、不代打电话、不发消息，也不判断客户是否允许联系。只想试用请双击 `Demo.command`。
+RUNE 不登录广告账号、不代打电话、不发消息，也不判断客户是否允许联系。只想试用请双击 `Demo.command` / `Demo.cmd`。
 **开发版 0.2.0-dev.20261226** · 公开版 `v0.1.0` 不含这些功能。[下载与演示](#demo) · [首次打开、导回和冲突处理](docs/intake.md#leads)
 也可以在解压目录里运行
 <!-- example: dailyDesk -->
@@ -18,7 +18,7 @@ python3 -I -S -B run.py leads sales
 ```
 ![合成示例，5 条线索和今天该联系的数量](docs/media/desk-zh.png)
 ## 装进你的 agent
-用 macOS 或 Linux，确保应用能找到带 SQLite 的 `python3` 3.9 以上版本。选一款，在终端运行对应命令。
+用 macOS 或 Linux，确保应用能找到带 SQLite 的 `python3` 3.9 以上版本。选一款，在终端运行对应命令。 [Windows PowerShell 安装与授权](docs/agents.md#windows)
 
 **Claude Code**
 <!-- example: installClaude -->
@@ -64,7 +64,7 @@ agy plugin list --json
 ```sh
 root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"] or "")') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
 ```
-数据默认在 `~/.local/share/rune`。卸载时选对应一行，保留数据。
+macOS/Linux 上，数据默认在 `~/.local/share/rune`。卸载时选对应一行，保留数据。
 - Claude Code · `claude plugin uninstall rune@rune-local` → `claude plugin marketplace remove rune-local`
 - Codex · `codex plugin remove rune@rune-local` → `codex plugin marketplace remove rune-local`
 - Antigravity · `agy plugin uninstall rune`
@@ -152,7 +152,7 @@ python3 -I -S -B run.py --user-state list fair
 ```
 现在普通列表只有 `q2`，得 100 分。文件修改不会自动更新已有任务。先备份，再用 [`rescore`](docs/guide.md#industry) 预览词表增删，确认后才生效。
 ## 数据、备份和删除
-插件和 `--user-state` 优先用绝对路径 `$XDG_DATA_HOME/rune`，否则用 `~/.local/share/rune`。实测 Codex 会过滤这个变量，建议各端都用默认位置。普通命令默认用源码旁的 `.state`。数据库未加密，先退出所有会话再备份。
+macOS/Linux 上，插件和 `--user-state` 优先用绝对路径 `$XDG_DATA_HOME/rune`，否则用 `~/.local/share/rune`。实测 Codex 会过滤这个变量，建议各端都用默认位置。普通命令默认用源码旁的 `.state`。数据库未加密，先退出所有会话再备份。
 <!-- example: saveTrial -->
 ```sh
 BACKUP=$(mktemp -d "$HOME/rune-backup.XXXXXXXX")
@@ -161,7 +161,7 @@ echo "${BACKUP:?}"
 ```
 空库从头练习后，备份有 2 个任务、4 条记录、1 次审核，不含授权。升级和卸载保留 `local.sqlite` 和 `plugin-grants.json`，重装会恢复权限。彻底删除时先退出应用，核对位置，仅删除自己的 `rune` 数据目录，另清理输入、备份和导出。[升级与迁移](docs/agents.md#plugins)
 ## 常见问题
-- **Windows**　暂不支持。RUNE 依赖 macOS 和 Linux 的文件权限机制。WSL 未测。
+- **Windows 10/11 待验证**　用 [Python 官网](https://www.python.org/downloads/windows/) 的 Python 3.9+ 和 SQLite，数据默认在 `%LOCALAPPDATA%\rune`。原生标题读取、WebKit 和钥匙串仅限 macOS。Windows 不开放 TED 联网和账号连接。
 - **找不到 Python 或版本过低**　用 `python3 --version` 检查，在应用的 `PATH` 中放入带 SQLite 的 Python 3.9 以上版本，重启。
 - **没有工具**　检查安装列表、启用状态和信任提示，重启应用。Antigravity 连接仍待验证。
 - **列表为空**　检查任务、数据目录、筛选和待确认列表。演示退出后不会保留。

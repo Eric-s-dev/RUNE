@@ -31,6 +31,68 @@ The [REA project](https://github.com/morluto/rea) describes its [skill](https://
 
 ## Start with a plugin
 
+<a name="windows"></a>
+
+### Windows PowerShell (pending verification)
+
+All three manifests call `python3`. Install a runtime from [python.org](https://www.python.org/downloads/windows/) first. The new install manager provides this alias. The host must resolve it to an installed interpreter. Older full installers often supply only `python.exe`. A Store placeholder or `py` alone is insufficient. The launchers probe installed interpreters with runtime DLLs on PATH and in default user and system locations, avoiding launchers that might auto-install. For a custom install, set `$python` to its trusted absolute path. No PATH changes are needed. Use `& $python -I -S -B .\run.py --user-state preview generic` for a plain MCP configuration with absolute paths and separate permissions. To retain plugin grants in hosts with custom stdio support, use the absolute interpreter path as the command, followed by `-I`, `-S`, `-B`, the absolute path to the trusted installation’s `plugin.py`, and `plugin`.
+
+The host must supply an existing absolute `LOCALAPPDATA`. Missing it stops the plugin. It never falls back to the installation directory. Neither `HOME` nor `USERPROFILE` is required. If `SYSTEMROOT` is absent, started Python processes query Windows for child process paths. Host startup still needs testing. Choose one matching install and lookup pair below. Later POSIX steps apply to macOS/Linux. Run Antigravity commands from a clean, trusted extracted package.
+
+**Claude Code**
+
+<!-- example: winClaude -->
+```powershell
+claude plugin marketplace add Eric-s-dev/RUNE
+claude plugin install rune@rune-local
+$root = $null
+$p = @((claude plugin list --json | ConvertFrom-Json) | Where-Object { $_.enabled -and $_.id -eq 'rune@rune-local' })
+if ($p.Count -ne 1) { throw 'Check Claude plugin registration' }
+$root = if ($p[0].readFromFolder) { $p[0].readFromFolder } else { $p[0].installPath }
+```
+
+**Codex**
+
+<!-- example: winCodex -->
+```powershell
+codex plugin marketplace add Eric-s-dev/RUNE
+codex plugin add rune@rune-local
+$root = $null
+$root = (codex mcp get rune --json | ConvertFrom-Json).transport.cwd
+```
+
+**Antigravity**
+
+<!-- example: winAgy -->
+```powershell
+agy plugin validate . --strict --json
+if ($LASTEXITCODE -ne 0) { throw 'Check package' }
+agy plugin install .
+$root = $null
+$p = @((agy plugin list --json | ConvertFrom-Json) | Where-Object { $_.enabled -and $_.name -eq 'rune' })
+if ($p.Count -ne 1) { throw 'Check Antigravity registration' }
+$root = $p[0].path
+```
+
+Verify `$root` first and stay in the same window. Enter the absolute installed `python.exe` path without quotes. Run grants personally. Each `grant set` replaces all permissions. To also allow import, append `--import-basis` and your permission reference to the same command. Close existing sessions and reconnect after changes.
+
+<!-- example: winGrant -->
+```powershell
+$python = Read-Host 'Full path to python.exe'
+if (!$root -or ![IO.Path]::IsPathRooted($root) -or !(Test-Path -LiteralPath (Join-Path $root 'run.py') -PathType Leaf)) { throw 'Check plugin path' }
+& $python -I -S -B (Join-Path $root 'run.py') grant set --allow-review --allow-export --operator desk-a
+& $python -I -S -B (Join-Path $root 'run.py') grant show
+```
+
+Run only to revoke all grants, then reconnect.
+
+<!-- example: winRevoke -->
+```powershell
+& $python -I -S -B (Join-Path $root 'run.py') grant revoke
+```
+
+### macOS / Linux
+
 Choose one app. The default source is `main`. To try the development branch now, use the refs below. Requires POSIX, a writable `HOME` and `python3` ≥ 3.9 with SQLite on the host’s `PATH`. Check interpreter discovery in restricted environments. The package has no hooks, network services or background jobs. Your host or terminal downloads the package.
 
 | Host | Install | Inspect registration | Upgrade | Remove |
@@ -115,7 +177,7 @@ In the same terminal, inspect grants with `python3 -I -S -B "${root:?}/run.py" g
 
 ### Storage, backup and migration
 
-`--user-state` selects `$XDG_DATA_HOME/rune`, falling back to `~/.local/share/rune` when unset or relative. Match the environment across hosts and terminals. Codex filtered `XDG_DATA_HOME` in testing. To share the default, run `unset XDG_DATA_HOME` before launching each host and running commands. Ordinary `--state` still defaults to `.state` beside the source.
+On macOS/Linux, `--user-state` selects `$XDG_DATA_HOME/rune`, falling back to `~/.local/share/rune` when unset or relative. Match the environment across hosts and terminals. Codex filtered `XDG_DATA_HOME` in testing. To share the default, run `unset XDG_DATA_HOME` before launching each host and running commands. Ordinary `--state` still defaults to `.state` beside the source.
 
 Stop all sessions first. Run the one-time migration from the old repository root. Stop if the destination exists. No merging. A snapshot preserves the original and freezes browser grants in the database copy. To back up from the installed root use `python3 -I -S -B run.py --user-state snapshot "${BACKUP:?}"` with an existing empty private directory. Snapshots omit the grant file.
 

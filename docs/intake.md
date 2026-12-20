@@ -10,6 +10,10 @@
 
 <a name="leads"></a>
 
+**Windows 10/11 待验证。** 从 [Python 官网](https://www.python.org/downloads/windows/) 安装含 SQLite 的 Python 3.9 或更新版本。解压可信 ZIP，先双击 `Demo.cmd` 练习，再用 `Workbench.cmd` 打开工作台。默认浏览器可能把含临时凭据的地址放进进程参数或历史记录。仅在个人电脑使用，别分享链接。按 `Ctrl+C` 退出，重复启动时回到原窗口。Excel 提示占用时先关闭表格。
+
+Windows 普通命令、工作台和插件默认共用 `%LOCALAPPDATA%\rune`。在本地 NTFS 磁盘上使用，避开同步目录、链接和共享目录。目录及文件的访问权限仅限本人、SYSTEM 和 Administrators。FAT/exFAT 不提供所需访问控制。导出和快照请选择已有的私有目录，快照目录须为空。下文的权限位、点目录和 shell 语法适用于 macOS/Linux。PowerShell 用户见[安装与授权](agents.md#windows)。
+
 ## 广告线索表
 
 ### 打开工作台，选择账号

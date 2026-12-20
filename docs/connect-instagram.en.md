@@ -2,6 +2,8 @@
 
 # Instagram comments on your own media
 
+Windows pending verification. Native title reading, the WebKit demo and Keychain require macOS. Windows disables account connections and live TED searches because the POSIX total timeout is unavailable. Practice offline with `python3 -I -S -B browser/ted_search.py --demo`.
+
 Implemented, awaiting live verification. Review interactions only. Scores measure text against task rules. Neither comments nor approval grant marketing consent. Continue only with permission to process nonpersonal content. The desk and MCP cannot connect or access credentials.
 
 ## Login and app

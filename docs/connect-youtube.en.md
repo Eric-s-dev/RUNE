@@ -2,6 +2,8 @@
 
 # YouTube public video connection check
 
+Windows pending verification. Native title reading, the WebKit demo and Keychain require macOS. Windows disables account connections and live TED searches because the POSIX total timeout is unavailable. Practice offline with `python3 -I -S -B browser/ted_search.py --demo`.
+
 Implemented, awaiting live verification. Local project owner check only. One videos.list request verifies public status for one specified video. No comments, authors, lists, scoring, merging or export. Skip this setup if your only goal is prospecting.
 
 ## Terms of use and privacy policy

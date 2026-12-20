@@ -2,6 +2,8 @@
 
 # Verify one known procurement title
 
+Windows pending verification. Native title reading, the WebKit demo and Keychain require macOS. Windows disables account connections and live TED searches because the POSIX total timeout is unavailable. Practice offline with `python3 -I -S -B browser/ted_search.py --demo`.
+
 An operator selects an English title cleared for reuse without personal information and its permanent Publications Office link. The separate [reader](../browser/eu_title.py) only checks that this page still displays that exact title. It cannot discover new prospects or grant permission to contact anyone. The default CLI, MCP and desk never invoke it.
 
 **Observed on 2026-12-18 KST**　System WebKit 21624.2.5.11.8 on macOS 26.5.2 attempted one anonymous read of a closed historical notice. The first version returned `access_denied` and stopped with zero imports. That result cannot distinguish an HTTP refusal, a navigation failure or a response check. The revised diagnostics have only been tested on loopback. No real notice, address or digest is included here.

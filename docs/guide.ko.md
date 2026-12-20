@@ -2,6 +2,12 @@
 
 # 사용 설명서
 
+**Windows 10/11 검증 대기 중.** [Python 공식 사이트](https://www.python.org/downloads/windows/)에서 SQLite가 포함된 Python 3.9 이상을 설치하세요. 신뢰할 수 있는 ZIP을 풀고 `Demo.cmd`를 더블 클릭해 연습한 다음 `Workbench.cmd`로 실제 작업대를 여세요. 기본 브라우저가 임시 인증 주소를 프로세스 인수나 방문 기록에 남길 수 있습니다. 개인 컴퓨터에서만 사용하고 주소를 공유하지 마세요. 이미 열려 있으면 원래 창으로 돌아가세요. `Ctrl+C`로 종료합니다. 파일이 잠겨 있으면 Excel에서 먼저 닫으세요.
+
+Windows에서 CLI, 작업대, 플러그인의 기본 위치는 `%LOCALAPPDATA%\rune`입니다. 로컬 NTFS 디스크에서 동기화 폴더, 공유 폴더, 링크를 피하세요. 본인, SYSTEM, Administrators만 접근할 수 있어야 합니다. FAT/exFAT는 필요한 접근 제어를 지원하지 않습니다. 내보내기와 백업은 기존 개인 폴더를 선택하고 백업 대상은 비워 두세요. 아래 권한 비트, 점으로 시작하는 폴더와 셸 문법은 macOS/Linux 기준입니다. [PowerShell 설치와 권한](agents.ko.md#windows)을 참고하세요.
+
+Windows 검증 대기 중입니다. 기본 제목 읽기, WebKit 데모, 키체인은 macOS 전용입니다. Windows에서는 POSIX 전체 시간 제한을 적용할 수 없어 계정 연결과 TED 실시간 검색이 비활성화됩니다. `python3 -I -S -B browser/ted_search.py --demo`로 오프라인 연습을 하세요.
+
 [광고 리드 표](intake.ko.md#leads) · `intake --lead-sheet` · 가상 자료만 사용했고 실제 플랫폼 파일은 검증하지 않았습니다. 사용자만 허가를 확인하며 MCP는 파일 경로를 열지 않습니다. 허가와 무관한 열로 확인한 경우에만 `--not-permission`을 사용하세요.
 
 **페이지별 검토.** 대기 목록에서 Tab으로 페이지 승인 또는 반려를 선택하고 건수와 로컬 번호, 원본 번호를 확인하세요. 목표 상태와 같은 행은 유지합니다. 순서나 총건수, 표시된 기록이 바뀌면 새로 고치고 다시 시도하세요. 상세 화면에서 승인 또는 반려하면 다음 건으로 넘어갑니다. 필터와 페이지를 유지하며 마지막 페이지가 비면 한 페이지 돌아갑니다. 세션의 마지막 검토를 취소하면 원래 상태로 돌아가고 이력은 남습니다. 중간에 수정하면 취소할 수 없습니다. 승인으로 복구하면 새 승인으로 계산합니다.
@@ -680,7 +686,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" export sales --format csv --ou
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-export
 ```
 
-`desk`는 기본적으로 읽기 전용입니다. `Ctrl+C`로 종료해도 `REVIEW_DIR`에 `local.sqlite`가 남습니다. 일반 작업에서 `--state`를 생략하면 `.state/local.sqlite`를 사용합니다. 데이터베이스가 암호화되지 않으므로 신뢰할 수 있는 단일 사용자 환경에서만 사용하세요.
+macOS/Linux 기준으로 `desk`는 기본적으로 읽기 전용입니다. `Ctrl+C`로 종료해도 `REVIEW_DIR`에 `local.sqlite`가 남습니다. 일반 작업에서 `--state`를 생략하면 `.state/local.sqlite`를 사용합니다. 데이터베이스가 암호화되지 않으므로 신뢰할 수 있는 단일 사용자 환경에서만 사용하세요.
 
 [사용 설명서](guide.ko.md)에서 업종별 설정, CSV와 JSON, 선택한 텍스트, 로컬 RSS와 Atom 파일, 페이지 이동, 일괄 검토, 충돌 처리, [`snapshot`으로 전체 백업하기](guide.ko.md#storage)를 다룹니다.
 

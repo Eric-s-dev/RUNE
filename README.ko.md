@@ -3,13 +3,13 @@
 # <img src="docs/media/rune.svg" width="40" height="40" alt=""> RUNE — Reach Users, No Exceptions
 광고 계정에서 내려받은 표를 넣으면 문의 의도순으로 검토하고, 전화 목록과 다음 연락일을 관리하며 계정별 계약 건수를 볼 수 있습니다.
 ## 매일 사용하는 방법
-1. Mac에서 `Workbench.command`를 더블 클릭해 실제 작업대를 열고 처음에 업종, 계정명과 처리 근거를 입력하세요.
+1. Mac에서 `Workbench.command`(Windows 검증 대기 중, `Workbench.cmd`)를 더블 클릭해 실제 작업대를 열고 처음에 업종, 계정명과 처리 근거를 입력하세요.
 2. 광고 계정을 고르고 오늘 받은 표를 넣은 뒤 파일별 변경 사항과 허가 범위를 확인하세요.
 3. 문의 내용과 거부 경고를 검토하고 승인한 뒤 원본을 다시 골라 전화번호가 담긴 사본을 만드세요.
 4. 연락 허가를 확인한 뒤 통화하고 사본에 결과, 메모, 다음 연락일을 적어 결과 가져오기에서 변경을 확정하세요.
 5. 다음 날 오늘까지 연락과 출처별 집계를 확인하고 사용이 끝난 사본을 삭제한 뒤 `Ctrl+C`로 종료하세요.
 
-RUNE은 광고 계정에 로그인하거나 전화를 걸거나 메시지를 보내지 않으며 연락 허가 여부도 판단하지 않습니다. 연습은 `Demo.command`로 하세요.
+RUNE은 광고 계정에 로그인하거나 전화를 걸거나 메시지를 보내지 않으며 연락 허가 여부도 판단하지 않습니다. 연습은 `Demo.command` / `Demo.cmd`로 하세요.
 **개발판 0.2.0-dev.20261226** · 공개판 `v0.1.0`에는 이 기능이 없습니다. [다운로드 및 연습](#demo) · [첫 실행, 결과 가져오기와 충돌 처리](docs/intake.ko.md#leads)
 압축을 푼 폴더에서 아래 명령으로도 열 수 있습니다
 <!-- example: dailyDesk -->
@@ -18,7 +18,7 @@ python3 -I -S -B run.py leads sales
 ```
 ![가상 리드 5건과 오늘까지 연락 건수](docs/media/desk-ko.png)
 ## 에이전트에 설치하기
-macOS 또는 Linux에서 앱이 SQLite를 지원하는 `python3` 3.9 이상을 찾을 수 있어야 합니다. 사용하는 앱의 명령만 터미널에서 실행하세요.
+macOS 또는 Linux에서 앱이 SQLite를 지원하는 `python3` 3.9 이상을 찾을 수 있어야 합니다. 사용하는 앱의 명령만 터미널에서 실행하세요. [Windows PowerShell 설치 및 권한](docs/agents.ko.md#windows)
 
 **Claude Code**
 <!-- example: installClaude -->
@@ -64,7 +64,7 @@ agy plugin list --json
 ```sh
 root=$(codex mcp get rune --json | python3 -I -S -B -c 'import json,sys; print(json.load(sys.stdin)["transport"]["cwd"] or "")') && python3 -I -S -B "${root:?}/run.py" grant set --allow-review --allow-export --operator desk-a
 ```
-기본 자료 폴더는 `~/.local/share/rune`입니다. 삭제할 때 해당 앱의 한 줄만 실행하세요. 자료는 남습니다.
+macOS/Linux 기준으로 기본 자료 폴더는 `~/.local/share/rune`입니다. 삭제할 때 해당 앱의 한 줄만 실행하세요. 자료는 남습니다.
 - Claude Code · `claude plugin uninstall rune@rune-local` → `claude plugin marketplace remove rune-local`
 - Codex · `codex plugin remove rune@rune-local` → `codex plugin marketplace remove rune-local`
 - Antigravity · `agy plugin uninstall rune`
@@ -152,7 +152,7 @@ python3 -I -S -B run.py --user-state list fair
 ```
 이제 일반 목록에는 100점인 `q2`만 보입니다. 파일 수정은 기존 작업에 자동 반영되지 않습니다. 백업 후 [`rescore`](docs/guide.ko.md#industry)로 변경을 미리 보고 확인한 뒤 적용하세요.
 ## 저장과 백업, 삭제
-플러그인과 `--user-state`는 절대 경로인 `$XDG_DATA_HOME/rune`을 우선 사용하고 그 외에는 `~/.local/share/rune`에 저장합니다. 시험에서 Codex는 이 변수를 전달하지 않아 앱마다 기본 위치를 권장합니다. 일반 명령의 기본 위치는 소스 옆 `.state`입니다. DB는 암호화되지 않습니다. 모든 세션을 종료한 뒤 백업하세요.
+macOS/Linux 기준으로 플러그인과 `--user-state`는 절대 경로인 `$XDG_DATA_HOME/rune`을 우선 사용하고 그 외에는 `~/.local/share/rune`에 저장합니다. 시험에서 Codex는 이 변수를 전달하지 않아 앱마다 기본 위치를 권장합니다. 일반 명령의 기본 위치는 소스 옆 `.state`입니다. DB는 암호화되지 않습니다. 모든 세션을 종료한 뒤 백업하세요.
 <!-- example: saveTrial -->
 ```sh
 BACKUP=$(mktemp -d "$HOME/rune-backup.XXXXXXXX")
@@ -161,7 +161,7 @@ echo "${BACKUP:?}"
 ```
 빈 상태에서 연습하면 백업에 작업 2개, 기록 4건, 검토 1건이 들어갑니다. 권한은 제외됩니다. 업데이트하거나 제거해도 `local.sqlite`와 `plugin-grants.json`이 남아 재설치하면 권한도 복원됩니다. 전부 지우려면 앱을 닫고 위치를 확인한 뒤 본인의 `rune` 자료 폴더만 삭제하세요. 입력 파일, 백업과 내보낸 파일은 따로 지우세요. [업데이트와 이전](docs/agents.ko.md#plugins)
 ## 자주 묻는 질문
-- **Windows** 지원하지 않습니다. RUNE은 macOS와 Linux의 파일 권한 방식이 필요합니다. WSL은 시험하지 않았습니다.
+- **Windows 10/11 검증 대기 중** [Python 공식 사이트](https://www.python.org/downloads/windows/)의 SQLite 지원 Python 3.9+가 필요합니다. 기본 경로는 `%LOCALAPPDATA%\rune`입니다. 기본 제목 읽기, WebKit, 키체인은 macOS 전용입니다. Windows에서는 TED 실시간 검색과 계정 연결을 사용할 수 없습니다.
 - **Python 오류** `python3 --version`을 확인하세요. SQLite 지원 Python 3.9 이상을 앱의 `PATH`에 추가하고 다시 시작하세요.
 - **도구가 없음** 등록과 활성화 상태, 신뢰 요청을 확인하고 다시 시작하세요. Antigravity 연결은 아직 확인되지 않았습니다.
 - **목록이 비어 있음** 작업, 자료 폴더, 필터와 확인 필요 목록을 보세요. 데모 자료는 종료하면 사라집니다.

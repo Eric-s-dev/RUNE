@@ -2,6 +2,12 @@
 
 # Operator guide
 
+**Windows 10/11 pending verification.** Install Python 3.9 or newer with SQLite from [python.org](https://www.python.org/downloads/windows/). Extract a trusted ZIP, double-click `Demo.cmd` to practice, then open `Workbench.cmd` for real work. The default browser may expose the temporary URL in process arguments or history. Use a personal computer and keep the link private. Return to the existing window on a second launch. Press `Ctrl+C` to exit. Close the sheet in Excel if it is locked.
+
+On Windows the CLI, desk and plugin default to `%LOCALAPPDATA%\rune`. Use local NTFS storage outside synced or shared folders and avoid links. Access is limited to you, SYSTEM and Administrators. FAT/exFAT cannot enforce the required permissions. Choose existing private folders for exports and snapshots. The snapshot destination must be empty. Unix modes, dot directories and shell syntax below apply to macOS/Linux. See [PowerShell installation and grants](agents.en.md#windows).
+
+Windows pending verification. Native title reading, the WebKit demo and Keychain require macOS. Windows disables account connections and live TED searches because the POSIX total timeout is unavailable. Practice offline with `python3 -I -S -B browser/ted_search.py --demo`.
+
 [Lead sheets](intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths. Use `--not-permission` only for confirmed unrelated columns.
 
 **Review a page.** Filter to Pending, then Tab to approve or reject the page. Verify the count and local and source IDs before confirming. Rows already in the target state stay unchanged. If the order, total or page records change, refresh and retry. Approve or reject from details to advance. Filters and position persist, moving back one page if the last empties. Undo restores the last review in this session and keeps history. Intervening edits block undo. Restoring approval counts as a new approval.
@@ -680,7 +686,7 @@ This command enables export across pages while keeping SQLite read-only. Open **
 python3 -I -S -B run.py --state "${REVIEW_DIR:?}" desk sales --allow-export
 ```
 
-`desk` defaults to read-only. After `Ctrl+C`, `local.sqlite` stays in `REVIEW_DIR`. For persistent tasks without `--state` the default is `.state/local.sqlite`. The database is unencrypted and intended for a single trusted user.
+On macOS/Linux, `desk` defaults to read-only. After `Ctrl+C`, `local.sqlite` stays in `REVIEW_DIR`. For persistent tasks without `--state` the default is `.state/local.sqlite`. The database is unencrypted and intended for a single trusted user.
 
 The [operator guide](guide.en.md) covers custom profiles, CSV and JSON, selections, local RSS and Atom, pagination, batch review, conflict recovery and [full backups with `snapshot`](guide.en.md#storage).
 

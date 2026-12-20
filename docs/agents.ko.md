@@ -31,6 +31,68 @@ XLSX를 리드 작업대에 끌어 놓으세요. 기본적으로 자사 광고�
 
 ## 플러그인으로 시작하기
 
+<a name="windows"></a>
+
+### Windows PowerShell (검증 대기 중)
+
+세 매니페스트 모두 `python3`를 실행합니다. 먼저 [python.org](https://www.python.org/downloads/windows/)에서 런타임을 설치하세요. 새 설치 관리자는 이 별칭을 제공하며 호스트가 설치된 인터프리터를 찾을 수 있어야 합니다. 구형 전체 설치 프로그램은 `python.exe`만 제공할 수 있습니다. 스토어 바로가기나 `py`만으로는 부족합니다. 실행기는 자동 설치가 가능한 런처를 피하고 PATH와 기본 사용자 및 시스템 설치 폴더에서 런타임 DLL이 있는 인터프리터를 검사합니다. 사용자 지정 경로라면 신뢰하는 전체 경로를 `$python`에 지정하세요. PATH 변경 없이 `& $python -I -S -B .\run.py --user-state preview generic`으로 절대 경로와 별도 권한을 쓰는 일반 MCP 설정을 확인하세요. 사용자 지정 stdio를 지원하는 호스트에서 플러그인 권한을 유지하려면 인터프리터 전체 경로를 명령으로 지정하고 `-I`, `-S`, `-B`, 신뢰하는 설치 폴더의 `plugin.py` 전체 경로, `plugin` 순으로 전달하세요.
+
+호스트가 기존 절대 경로인 `LOCALAPPDATA`를 전달하지 않으면 플러그인은 설치 폴더를 쓰지 않고 멈춥니다. `HOME`과 `USERPROFILE`은 필요 없습니다. `SYSTEMROOT`가 없으면 실행 중인 Python이 Windows에 하위 프로세스 경로를 조회합니다. 호스트의 시작 여부는 검증이 필요합니다. 아래 설치 및 경로 확인 명령은 한 호스트만 고르세요. 이후 POSIX 절차는 macOS/Linux 기준입니다. Antigravity는 신뢰하는 깨끗한 압축 해제 폴더에서 실행하세요.
+
+**Claude Code**
+
+<!-- example: winClaude -->
+```powershell
+claude plugin marketplace add Eric-s-dev/RUNE
+claude plugin install rune@rune-local
+$root = $null
+$p = @((claude plugin list --json | ConvertFrom-Json) | Where-Object { $_.enabled -and $_.id -eq 'rune@rune-local' })
+if ($p.Count -ne 1) { throw 'Check Claude plugin registration' }
+$root = if ($p[0].readFromFolder) { $p[0].readFromFolder } else { $p[0].installPath }
+```
+
+**Codex**
+
+<!-- example: winCodex -->
+```powershell
+codex plugin marketplace add Eric-s-dev/RUNE
+codex plugin add rune@rune-local
+$root = $null
+$root = (codex mcp get rune --json | ConvertFrom-Json).transport.cwd
+```
+
+**Antigravity**
+
+<!-- example: winAgy -->
+```powershell
+agy plugin validate . --strict --json
+if ($LASTEXITCODE -ne 0) { throw 'Check package' }
+agy plugin install .
+$root = $null
+$p = @((agy plugin list --json | ConvertFrom-Json) | Where-Object { $_.enabled -and $_.name -eq 'rune' })
+if ($p.Count -ne 1) { throw 'Check Antigravity registration' }
+$root = $p[0].path
+```
+
+먼저 `$root`를 확인하고 같은 창에서 실행하세요. 설치된 `python.exe` 절대 경로를 따옴표 없이 입력하세요. 권한은 직접 설정하며 `grant set`은 전체 권한을 교체합니다. 가져오기도 허용하려면 같은 명령에 `--import-basis`와 처리 근거 번호를 추가하세요. 변경 후 기존 연결을 닫고 다시 연결하세요.
+
+<!-- example: winGrant -->
+```powershell
+$python = Read-Host 'Full path to python.exe'
+if (!$root -or ![IO.Path]::IsPathRooted($root) -or !(Test-Path -LiteralPath (Join-Path $root 'run.py') -PathType Leaf)) { throw 'Check plugin path' }
+& $python -I -S -B (Join-Path $root 'run.py') grant set --allow-review --allow-export --operator desk-a
+& $python -I -S -B (Join-Path $root 'run.py') grant show
+```
+
+전체 철회할 때만 실행한 다음 다시 연결하세요.
+
+<!-- example: winRevoke -->
+```powershell
+& $python -I -S -B (Join-Path $root 'run.py') grant revoke
+```
+
+### macOS / Linux
+
 기본 소스는 `main`입니다. 사용할 호스트 하나를 고르세요. 지금 개발판을 쓰려면 아래 브랜치 표기를 따르세요. POSIX, 쓰기 가능한 `HOME`과 호스트 `PATH`에 SQLite 지원 `python3` ≥ 3.9가 필요합니다. 제한된 환경에서는 인터프리터 검색부터 확인하세요. 패키지에 훅, 네트워크 서비스, 백그라운드 작업이 없습니다. 다운로드는 호스트나 터미널에서 합니다.
 
 | 호스트 | 설치 | 등록 확인 | 업그레이드 | 제거 |
@@ -115,7 +177,7 @@ root=$(agy plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for 
 
 ### 저장, 백업 및 이전
 
-`--user-state`는 `$XDG_DATA_HOME/rune`을 사용합니다. 미설정 또는 상대 경로이면 `~/.local/share/rune`을 사용합니다. 호스트와 터미널 환경을 맞추세요. 테스트에서 Codex가 `XDG_DATA_HOME`을 걸러 냈습니다. 기본 폴더를 공유하려면 각 호스트와 명령 실행 전 `unset XDG_DATA_HOME`을 실행하세요. 기존 `--state` 기본값은 소스 옆 `.state`입니다.
+macOS/Linux 기준으로 `--user-state`는 `$XDG_DATA_HOME/rune`을 사용합니다. 미설정 또는 상대 경로이면 `~/.local/share/rune`을 사용합니다. 호스트와 터미널 환경을 맞추세요. 테스트에서 Codex가 `XDG_DATA_HOME`을 걸러 냈습니다. 기본 폴더를 공유하려면 각 호스트와 명령 실행 전 `unset XDG_DATA_HOME`을 실행하세요. 기존 `--state` 기본값은 소스 옆 `.state`입니다.
 
 먼저 모든 세션을 종료하세요. 이전 저장소 루트에서 한 번만 이전하세요. 대상이 있으면 중단하세요. 병합되지 않습니다. 스냅샷은 원본을 보존하고 복사본에서 브라우저 권한을 동결합니다. 설치 루트의 백업은 기존 비공개 빈 폴더에 `python3 -I -S -B run.py --user-state snapshot "${BACKUP:?}"`으로 만드세요. 권한 파일은 포함되지 않습니다.
 

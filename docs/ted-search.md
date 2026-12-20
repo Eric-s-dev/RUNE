@@ -2,6 +2,8 @@
 
 # 检查一个公开采购分类
 
+Windows 待验证。原生标题读取、WebKit 演示和钥匙串需要 macOS。Windows 禁用账号联网和 TED 实时检索，无法沿用 POSIX 总时限。可用 `python3 -I -S -B browser/ted_search.py --demo` 离线练习。
+
 **状态**　[独立命令](../browser/ted_search.py)可生成请求、验证响应并输出一条结构化候选。一次线上响应在本地分类校验处停止，未导入。 按[分类树](https://ted.europa.eu/en/simap/cpv)保留等号查询。官方示例 30000000 等同 30*，未查到只匹配本节点的专用语法。证据保留实际命中的八位码。主程序、工作台和 MCP 均不能发起此请求。[浏览器标题核对](title-bridge.md)的单次拒绝记录仍有效。不得用此命令补查受限页面。
 
 ## 离线演示

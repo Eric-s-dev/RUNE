@@ -31,6 +31,68 @@
 
 ## 从插件开始
 
+<a name="windows"></a>
+
+### Windows PowerShell（待验证）
+
+三个清单都调用 `python3`。先在 [python.org](https://www.python.org/downloads/windows/) 安装运行时。新安装管理器提供这个别名，宿主也必须找得到且已安装解释器。旧完整安装包常只有 `python.exe`，商店占位符和只有 `py` 的环境不够。启动器直接探测 PATH 中带运行库的解释器和默认用户、系统安装目录，不调用可能自动安装的启动器。自选目录未找到时，把可信解释器完整路径赋给 `$python`。无需改 PATH。可用 `& $python -I -S -B .\run.py --user-state preview generic` 生成使用绝对路径的普通 MCP 配置，权限与插件独立。若宿主支持自定义 stdio，要沿用插件权限，可将解释器绝对路径作为命令，依次传入 `-I`、`-S`、`-B`、可信安装目录内 `plugin.py` 的绝对路径和 `plugin`。
+
+宿主须传入已有的绝对 `LOCALAPPDATA`，缺少时停止，不能退到插件目录。无需 `HOME`、`USERPROFILE`。缺少 `SYSTEMROOT` 时，已启动的 Python 从系统查询子进程所需路径，宿主自身能否启动 Python 仍须实测。以下安装、查目录命令各选一组，按需运行，后文的 POSIX 步骤仅供 macOS/Linux。Antigravity 在可信干净的解压目录中操作。
+
+**Claude Code**
+
+<!-- example: winClaude -->
+```powershell
+claude plugin marketplace add Eric-s-dev/RUNE
+claude plugin install rune@rune-local
+$root = $null
+$p = @((claude plugin list --json | ConvertFrom-Json) | Where-Object { $_.enabled -and $_.id -eq 'rune@rune-local' })
+if ($p.Count -ne 1) { throw 'Check Claude plugin registration' }
+$root = if ($p[0].readFromFolder) { $p[0].readFromFolder } else { $p[0].installPath }
+```
+
+**Codex**
+
+<!-- example: winCodex -->
+```powershell
+codex plugin marketplace add Eric-s-dev/RUNE
+codex plugin add rune@rune-local
+$root = $null
+$root = (codex mcp get rune --json | ConvertFrom-Json).transport.cwd
+```
+
+**Antigravity**
+
+<!-- example: winAgy -->
+```powershell
+agy plugin validate . --strict --json
+if ($LASTEXITCODE -ne 0) { throw 'Check package' }
+agy plugin install .
+$root = $null
+$p = @((agy plugin list --json | ConvertFrom-Json) | Where-Object { $_.enabled -and $_.name -eq 'rune' })
+if ($p.Count -ne 1) { throw 'Check Antigravity registration' }
+$root = $p[0].path
+```
+
+先核对 `$root`，在同一个窗口运行。按提示输入已安装的 `python.exe` 绝对路径，不加引号。授权由本人操作，`grant set` 整份替换。要保留审核、导出并增加导入，在同一条命令追加 `--import-basis` 和自己的许可编号。改完关闭旧连接并重连。
+
+<!-- example: winGrant -->
+```powershell
+$python = Read-Host 'Full path to python.exe'
+if (!$root -or ![IO.Path]::IsPathRooted($root) -or !(Test-Path -LiteralPath (Join-Path $root 'run.py') -PathType Leaf)) { throw 'Check plugin path' }
+& $python -I -S -B (Join-Path $root 'run.py') grant set --allow-review --allow-export --operator desk-a
+& $python -I -S -B (Join-Path $root 'run.py') grant show
+```
+
+仅在撤销时运行，之后重连。
+
+<!-- example: winRevoke -->
+```powershell
+& $python -I -S -B (Join-Path $root 'run.py') grant revoke
+```
+
+### macOS / Linux
+
 下表使用 `main`，只选一个宿主。现在试开发版时用表后的分支写法。需要 POSIX、可写的 `HOME` 和宿主 `PATH` 中带 SQLite 的 `python3` ≥ 3.9。路径被精简时先检查宿主能否找到解释器。包内没有钩子、联网服务或后台任务。安装下载由宿主或终端完成。
 
 | 宿主 | 安装 | 查看注册 | 升级 | 卸载 |
@@ -115,7 +177,7 @@ root=$(agy plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for 
 
 ### 数据、备份和迁移
 
-`--user-state` 选用 `$XDG_DATA_HOME/rune`。变量未设或非绝对路径时使用 `~/.local/share/rune`。不同宿主和终端须使用相同环境。实测 Codex 过滤了 `XDG_DATA_HOME`，共用默认目录时先在启动各宿主和运行命令的终端执行 `unset XDG_DATA_HOME`。原有 `--state` 默认仍为源码旁的 `.state`。
+macOS/Linux 上，`--user-state` 选用 `$XDG_DATA_HOME/rune`。变量未设或非绝对路径时使用 `~/.local/share/rune`。不同宿主和终端须使用相同环境。实测 Codex 过滤了 `XDG_DATA_HOME`，共用默认目录时先在启动各宿主和运行命令的终端执行 `unset XDG_DATA_HOME`。原有 `--state` 默认仍为源码旁的 `.state`。
 
 先停掉所有会话。从旧仓库根目录迁移一次。目标已存在时停止，不能合并。快照保留原库，复制数据库并冻结浏览器授权。在安装目录备份时改用 `python3 -I -S -B run.py --user-state snapshot "${BACKUP:?}"`，目标必须是已有的私有空目录。快照不含授权文件。
 
