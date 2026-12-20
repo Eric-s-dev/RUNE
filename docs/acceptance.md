@@ -24,21 +24,21 @@ python3 -I -S -B tests/guides.py
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
-| [workspace.py](../tests/workspace.py) | 31 | OK |
+| [workspace.py](../tests/workspace.py) | 32 | OK |
 | [check.py](../tests/check.py) | 71 | OK |
 | [offline.py](../tests/offline.py) | 27 | OK |
 | [contracts.py](../tests/contracts.py) | 35 | OK |
 | [browser.py](../tests/browser.py) | 39 | OK |
 | [sources.py](../tests/sources.py) | 20 | OK |
 | [exports.py](../tests/exports.py) | 26 | OK |
-| [intake.py](../tests/intake.py) | 32 | OK |
+| [intake.py](../tests/intake.py) | 44 | OK |
 | [support.py](../tests/support.py) | 33 | OK |
 | [lifecycle.py](../tests/lifecycle.py) | 18 | OK |
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [ted.py](../tests/ted.py) | 11 | OK |
 | [connectors.py](../tests/connectors.py) | 15 | OK |
 | [guides.py](../tests/guides.py) | 34 | OK |
-| **Total** | **400** | **OK** |
+| **Total** | **413** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
