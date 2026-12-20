@@ -202,6 +202,7 @@ class Documentation(unittest.TestCase):
 
     def test_full_verifier_runs_serial_suites_before_starting_workers(self):
         from unittest.mock import patch
+        import ci_windows
         import verify
         progress = []
 
@@ -219,7 +220,7 @@ class Documentation(unittest.TestCase):
             else:
                 self.assertEqual(env['HOME'], env['TMPDIR'])
                 home = env['HOME']
-            return dict(suite=name, ok=name != 'titlehost', tests=1, skipped=0, home=home)
+            return dict(suite=name, ok=name not in ('titlehost', 'windows'), tests=1, skipped=0, home=home)
 
         with patch.object(verify, 'ThreadPoolExecutor', wraps=verify.ThreadPoolExecutor) as pool, \
                 patch.object(verify, 'run_suite', fake_suite):
@@ -228,6 +229,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(len({row['home'] for row in progress}), len(verify.QUICK))
         self.assertEqual([row['suite'] for row in progress], list(verify.QUICK))
         self.assertEqual(report['suites'], progress)
+        self.assertEqual(ci_windows.failures(report), ['titlehost', 'windows'])
 
     def test_full_verifier_worker_limit(self):
         from unittest.mock import patch
@@ -269,6 +271,7 @@ class Documentation(unittest.TestCase):
             invoke.reset_mock()
             report = verify.verify(full=True)
             self.assertFalse(report['ok'])
+            self.assertTrue(all(row['reason'] == 'launch_or_timeout' for row in report['suites']))
             self.assertEqual([row['suite'] for row in report['suites']],list(verify.QUICK))
             self.assertEqual(invoke.call_count,len(verify.QUICK))
         with testenv.TemporaryDirectory(dir=ROOT) as d, patch.object(verify, 'ROOT', Path(d)):
