@@ -11,12 +11,16 @@ import selection
 import support
 from core import require
 
-MAX_BODY = intake.LIMIT + 16384
+MAX_BODY = intake.LIMIT + 98304
 LIFETIME = 300
 FIELDS = {'csrf', 'ui', 'allowed', 'fmt', 'mapping', 'upload', 'pasted'}
 SHEET_FIELDS = FIELDS-{'allowed'} | {'offset'}
+MAP_FIELDS = {'mapid':'source_id','maptext':'text','mapcontext':'context','mapregion':'region',
+              'maplang':'language','maptime':'published','mappermit':'permission'}
+DECISIONS = {f'decision{i}' for i in range(128)}
+EXTRAS = set(MAP_FIELDS) | DECISIONS
 BOUNDARY = re.compile(r'multipart/form-data;[ \t]*boundary=(?:"([a-zA-Z0-9._+-]{1,70})"|([a-zA-Z0-9._+-]{1,70}))', re.I)
-PART = re.compile(rb'Content-Disposition: form-data; name="([a-z]{2,12})"'
+PART = re.compile(rb'Content-Disposition: form-data; name="([a-z0-9]{2,12})"'
                   rb'(?:; filename="([^"\x00-\x1f\x7f]{0,1024})")?', re.I)
 FILE_MIME = re.compile(rb'Content-Type: [a-z0-9_.+-]+/[a-z0-9_.+-]+(?:; charset=utf-8)?', re.I)
 
@@ -27,8 +31,8 @@ def form(raw, content_type):
     require(boundary and 0 < len(raw) <= MAX_BODY, 'invalid_upload')
     sep = b'--' + (boundary[1] or boundary[2]).encode('ascii')
     require(raw.startswith(sep+b'\r\n'), 'invalid_upload')
-    parts = raw[len(sep):].split(b'\r\n'+sep, len(FIELDS)+1)
-    require(len(parts) == len(FIELDS)+1 and parts[-1] in (b'--',b'--\r\n'), 'invalid_upload')
+    parts = raw[len(sep):].split(b'\r\n'+sep, len(FIELDS)+len(EXTRAS)+1)
+    require(len(parts) >= len(FIELDS)+1 and parts[-1] in (b'--',b'--\r\n'), 'invalid_upload')
     fields = {}
     for part in parts[:-1]:
         require(part.startswith(b'\r\n'), 'invalid_upload')
@@ -38,7 +42,7 @@ def form(raw, content_type):
         disp = PART.fullmatch(headers[0])
         require(disp, 'invalid_upload')
         key = disp[1].decode('ascii')
-        require(key in FIELDS | SHEET_FIELDS and key not in fields, 'invalid_upload')
+        require(key in FIELDS | SHEET_FIELDS | EXTRAS and key not in fields, 'invalid_upload')
         if key == 'upload':
             require(disp[2] is not None and (disp[2] or not payload)
                     and (len(headers)==1 or (len(headers)==2 and FILE_MIME.fullmatch(headers[1]))),
@@ -47,8 +51,34 @@ def form(raw, content_type):
             require(disp[2] is None and len(headers)==1, 'invalid_upload')
         require(len(payload) <= (intake.LIMIT if key in ('upload','pasted') else 4096), 'size_limit')
         fields[key] = [payload if key == 'upload' else payload.decode('utf-8')]
-    require(set(fields)==(SHEET_FIELDS if fields.get('fmt')==['leads'] else FIELDS), 'invalid_upload')
+    if fields.get('fmt')==['leads']:
+        require(set(fields)-EXTRAS==SHEET_FIELDS,'invalid_upload')
+    else:
+        require(set(fields)==FIELDS,'invalid_upload')
     return fields
+
+
+def sheet_choices(fields,mapping):
+    # The re-upload is fresh input. Match names against that file again in
+    # leads.columns, including private fields and the full permission gate.
+    selected = dict(mapping or {})
+    excluded = []
+    def use(field,name):
+        require(field not in selected or selected[field]==name,'invalid_mapping')
+        selected[field] = name
+    for key in EXTRAS.intersection(fields):
+        value = fields[key]
+        if key in MAP_FIELDS:
+            if value:
+                use(MAP_FIELDS[key],value)
+            continue
+        action,_,header = value.partition(':')
+        require(header and action in ('use','ignore'),'invalid_mapping')
+        if action=='use':
+            use('permission',header)
+        else:
+            excluded.append(header)
+    return selected or mapping,excluded
 
 
 class Session:
@@ -102,7 +132,8 @@ class Session:
             batch = provider.Batch(provider.sample(fields['sample']), 'csv')
         else:
             sheet = fields.get('fmt')=='leads' and self.kind=='form'
-            require(set(fields) == (SHEET_FIELDS if sheet else FIELDS)-{'ui','csrf'}, 'invalid_upload')
+            base = set(fields)-EXTRAS if sheet else set(fields)
+            require(base == (SHEET_FIELDS if sheet else FIELDS)-{'ui','csrf'}, 'invalid_upload')
             require(sheet or fields['allowed']=='yes', 'permission_required')
             require(bool(fields['upload']) != bool(fields['pasted']), 'choose_one_input')
             mapping = None
@@ -112,7 +143,8 @@ class Session:
             payload = fields['upload'] or fields['pasted']
             if sheet:
                 data = payload if isinstance(payload,bytes) else payload.encode('utf-8-sig')
-                batch = leads.Batch(data,mapping=mapping,offset=fields['offset'] or None)
+                mapping,excluded = sheet_choices(fields,mapping)
+                batch = leads.Batch(data,mapping=mapping,offset=fields['offset'] or None,not_permission=excluded)
             else:
                 if isinstance(payload,bytes):
                     try:

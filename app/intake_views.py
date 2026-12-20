@@ -3,6 +3,8 @@ import re
 
 import core
 import intake
+import leads
+from intake_desk import MAP_FIELDS
 import support_labels
 from labels import LANGUAGES, labels
 from views import MARK, h, hidden, href, page
@@ -18,6 +20,15 @@ TEXT = {
     'lead_permission': ('许可','Permission','허가'),
     'not_permission': ('已确认非许可列','Confirmed unrelated to permission','허가 열이 아님을 확인'),
     'advanced_mapping': ('高级选项 · 自定义列名（JSON）','Advanced · Custom columns (JSON)','고급 설정 · 열 이름 지정 (JSON)'),
+    'no_headers': ('没有认出表头，可能是文件编码问题。请先另存为 CSV UTF-8。','No headers recognized. The encoding may be wrong. Save as CSV UTF-8 first.','열 이름을 인식하지 못했습니다. 인코딩 문제일 수 있으니 먼저 CSV UTF-8로 다시 저장하세요.'),
+    'choose_columns': ('请确认以下列','Check these columns','다음 열을 확인하세요'),
+    'pick_column': ('请选择一列','Choose a column','열 선택'),
+    'pick_again': ('缺少对应列或有多个候选。请从表头中选择，再重新选择文件或粘贴表格并预览。',
+                   'A column is missing or ambiguous. Choose from the headers, then reselect the file or paste the table and preview again.',
+                   '맞는 열이 없거나 후보가 여러 개입니다. 머리글을 선택하고 파일을 다시 고르거나 표를 붙여 넣어 미리보세요.'),
+    'pick_permission': ('请选择这一列的用途','Choose the purpose of this column','열의 용도를 선택하세요'),
+    'use_permission': ('按这一列逐行判断许可','Use for row permissions','이 열로 행별 허가 판단'),
+    'ignore_permission': ('我确认这不是许可列','I confirm this is not a permission column','허가 열이 아님을 확인합니다'),
     'leads': ('广告线索表','Lead sheet','광고 리드 표'),
     'lead_help': ('仅上传可在本机处理的 CSV 或 TSV。自动忽略联系方式列。先预览再确认许可。',
                   'Choose CSV or TSV you may process locally. Contact columns are dropped. Check permission after preview.',
@@ -167,12 +178,12 @@ def _history(t, session):
             + (f'<ul>{data}</ul>' if data else f'<p>{t["no_changes"]}</p>') + '</section>')
 
 
-def _sheet_form(t,csrf):
-    example = h('{"source_id":"Lead ID","text":"Message"}')
-    return f"""<details class="sheet"><summary>{t['leads']} · CSV / TSV</summary>
+def _sheet_form(t,csrf,controls=''):
+    example = '' if controls else h('{"source_id":"Lead ID","text":"Message"}')
+    return f"""<details class="sheet"{" open" if controls else ""}><summary>{t['leads']} · CSV / TSV</summary>
     <p>{t['lead_help']}</p>
     <form class="file-form" action="./intake-preview" method="post" enctype="multipart/form-data"
-          autocomplete="off">{csrf}{hidden('fmt','leads')}
+          autocomplete="off">{csrf}{hidden('fmt','leads')}{controls}
     <label>{t['local_file']}<input name="upload" type="file" accept=".csv,.tsv"></label>
     <small>UTF-8 · GB18030 · UTF-16 BOM · 1 MiB · ≤ 500</small>
     <label>{t['paste']}<textarea name="pasted" rows="2" spellcheck="false"></textarea></label>
@@ -342,7 +353,32 @@ def _summary(t, result, queue, back):
     <div class="confirm-row"><a class="btn" href="{back}">{t['again']}</a>{queue}</div></section>"""
 
 
-def _error(t, error, back):
+def _pick_headers(t,details,csrf,back):
+    possible = details['permission_candidates']
+    fields = details['fields']
+    available = [name for name in details['headers']
+                 if name not in possible and not leads.PRIVATE.search(leads.key(name))]
+    choices = ''.join(f'<option value="{h(n)}">{h(n)}</option>' for n in available)
+    controls = ''
+    for name,field in MAP_FIELDS.items():
+        if field in fields and field!='permission':
+            controls += (f'<label>{t["lead_"+field]}<select name="{name}" required>'
+                         f'<option value="">{t["pick_column"]}</option>{choices}</select></label>')
+    if 'permission' in fields:
+        for i,header in enumerate(possible):
+            title = h(header)
+            controls += (f'<label>{t["lead_permission"]} · {title}<select name="decision{i}" required>'
+                         f'<option value="">{t["pick_permission"]}</option>'
+                         f'<option value="use:{title}">{t["use_permission"]}</option>'
+                         f'<option value="ignore:{title}">{t["ignore_permission"]}</option></select></label>')
+    heading = t['no_headers'] if details['no_matches'] else t['choose_columns']
+    labels = ' · '.join(t['lead_'+field] for field in fields)
+    return (f'<section class="panel" role="alert"><h2>{heading}</h2><b>{labels}</b>'
+            f'<p>{t["pick_again"]}</p>{_sheet_form(t,csrf,controls)}'
+            f'<a class="btn" href="{back}">← {t["again"]}</a></section>')
+
+
+def _error(t, error, back, csrf):
     code = str(error)
     rows = error.details.get('rows',()) if isinstance(error,core.Problem) else ()
     issues = ''.join(f'<p>#{r["row"]} · {h(r["field"])} · {h(r["reason"])} · {h(r["expected"])}</p>'
@@ -352,6 +388,8 @@ def _error(t, error, back):
            'invalid_encoding':'bad_encoding','choose_one_input':'one_input'}.get(code, 'check_input')
     details = error.details if isinstance(error,core.Problem) else {}
     reason = code.split(':')[-1]
+    if code in ('choose_headers','permission_column') and details.get('headers'):
+        return _pick_headers(t,details,csrf,back)
     if details.get('headers'):
         key = 'private_column' if reason=='private_column' else 'bad_headers'
         issues += '<p>'+h(', '.join(details['headers']))+'</p><p>'+h(', '.join(details['fields']))+'</p>'
@@ -397,7 +435,7 @@ def _render(session, ui, token, result, error, cancelled):
     steps = ''.join(f'<li aria-current="{"step" if idx==step else "false"}"><b>0{idx}</b>'
                     f'<span>{t["step"+str(idx)]}</span></li>' for idx in (1,2,3))
     if error:
-        content = _error(t,error,back)
+        content = _error(t,error,back,csrf)
     elif result:
         content = _summary(t,result,queue,back)
     elif session.pending:

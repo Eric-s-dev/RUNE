@@ -975,6 +975,35 @@ class Native(unittest.TestCase):
 
 
 class Web(unittest.TestCase):
+    def test_sheet_picker(self):
+        data = '序号,需求,手机号,昵称,授权日期\nA,GEO,13800000000,FAKE_NICK,N'.encode('utf-8-sig')
+        def upload(status=200,raw=data,**choices):
+            form = self.form(fmt='leads',upload=raw,ui='zh',**choices)
+            form = form.replace(b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n')
+            return self.request('/intake-preview',form,status=status)
+        page = upload(400)
+        self.assertIn('CSV UTF-8',page)
+        self.assertIn('重新选择文件',page)
+        for term in ['choose_headers','source_id','手机号','昵称','13800000000','FAKE_NICK']:
+            self.assertNotIn(term,page)
+        for control in ['mapid','maptext','decision0']:
+            self.assertIn('<select name="'+control+'"',page)
+        choices = dict(mapid='序号',maptext='需求')
+        page = upload(**choices,decision0='use:授权日期')
+        self.assertIn('许可 ← 授权日期',page)
+        self.assertNotIn('name="confirm_batch"',page)
+        self.assertEqual(self.session.pending['plan']['filtered'],{'declined':1})
+        page = upload(**choices,decision0='ignore:授权日期')
+        self.assertIn('已确认非许可列',page)
+        self.assertIn('name="confirm_batch"',page)
+        self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],confirm_batch='yes'))
+        self.assertEqual(intake.log(self.db,'sales')[0]['not_permission'],['授权日期'])
+        self.assertNotIn('FAKE_NICK',''.join(self.db.iterdump()))
+        upload(400,mapid='手机号',maptext='需求',decision0='ignore:授权日期')
+        upload(400,**choices,decision0='ignore:别的列')
+        upload(400,**choices,decision0='ignore:授权日期',unexpected='x')
+        self.assertIsNone(self.session.pending)
+
     def test_lead_upload(self):
         raw = (ROOT/'examples/leads.csv').read_text(encoding='utf-8').encode('utf-16')
         def form(data):

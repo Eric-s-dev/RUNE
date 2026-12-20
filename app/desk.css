@@ -346,3 +346,4 @@ aside[data-panel=license] pre{line-height:1.65}
 .intake .recognition,.intake [role=alert]{overflow-wrap:anywhere}
 .intake .recognition p{margin:5px 0;font-size:14px}
 .intake .recognition{margin-bottom:18px}
+.sheet select{display:block;width:100%;max-width:100%;margin-top:6px}
