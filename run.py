@@ -489,7 +489,13 @@ def lead_desk(args):
         prompts['basis'] = 'Permission reference / 许可依据 / 허가 근거 (no personal data)'
     missing = ['--'+key for key in prompts]
     if missing and not sys.stdin.isatty():
-        raise core.Problem('missing_options',missing=missing)
+        import shlex
+        command = ['python3','-I','-S','-B',str(ROOT/'run.py'),'--state',str(folder),'leads',task]
+        if not existing:
+            command.extend(['--business',args.business or 'geo'])
+        command.extend(['--basis','YOUR_PERMISSION_REFERENCE','--source',args.source])
+        raise core.Problem('missing_options',missing=missing,
+                           hint='Replace example industry and permission reference: '+shlex.join(command))
     for key,prompt in prompts.items():
         if key=='business':
             args.business = ask_industry()

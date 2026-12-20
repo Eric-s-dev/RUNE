@@ -1238,6 +1238,7 @@ class Web(unittest.TestCase):
             command = cli+['leads','sales']
             missing = subprocess.run(command,env=env,input=b'',capture_output=True,timeout=8)
             self.assertEqual(json.loads(missing.stderr)['missing'],['--business','--basis'])
+            self.assertIn('leads sales --business geo --basis',json.loads(missing.stderr)['hint'])
             self.assertFalse((Path(home)/'.local').exists())
             server = subprocess.Popen(command+['--business','geo','--basis','synthetic'],env=env,
                                       stdin=subprocess.DEVNULL,stderr=subprocess.PIPE)
