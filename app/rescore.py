@@ -6,7 +6,7 @@ import shlex
 import core
 import ledger
 
-from industry import configure, edit, profile, KEYS
+from industry import configure, edit, profile, KEYS, FROZEN
 
 
 def info(db,task):
@@ -67,14 +67,14 @@ def run(db,task,profiles,expected=None,*,from_task=None,edits=None):
         if old == new:
             core.require(expected is None,'stale_plan')
             return dict(task=task,up_to_date=True,applied=False)
-        cfg = {k:v for k,v in cfg.items() if k not in KEYS}
+        cfg = {k:v for k,v in cfg.items() if k not in FROZEN}
         cfg.update(new)
         cfg.pop('common_overrides',None)
         if 'common_overrides' in replacement:
             cfg['common_overrides'] = replacement['common_overrides']
         core.check_intake_links(db,task)
         changes = {}
-        for key in KEYS:
+        for key in FROZEN:
             a,b = set(old.get(key,())),set(new.get(key,()))
             if a != b or (key in old)!=(key in new):
                 changes[key] = dict(added=sorted(b-a),removed=sorted(a-b))

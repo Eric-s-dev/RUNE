@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, unquote
 
 import ledger
+import signals
 
 
 class Problem(ValueError):
@@ -475,13 +476,14 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
             credits[key] = len(words)
             p[key] = words + extra
     required = {"topics", "intent", "exclude"}
-    require(isinstance(p, dict) and required <= p.keys() <= required | {"intent_ignore", "inquiry", "offer", "qualified", "promotion", "buyer", "promotion_prefix"},
+    require(isinstance(p, dict) and required <= p.keys() <= required | {"patterns", "intent_ignore", "inquiry", "offer", "qualified", "promotion", "buyer", "promotion_prefix"},
             "invalid_profile")
     cfg = dict(p, regions=list(regions), triggers=list(triggers), block=list(block),
                alias_block=list(alias_block))
     for key, words in cfg.items():
         require(isinstance(words, list) and len(words) <= 100 + credits.get(key,0), "invalid_terms")
         cfg[key] = sorted(set(norm(clean(w, 64)) for w in words))
+    require(set(cfg.get('patterns',())) <= {'speaker-v1','discovery-v1','transport-v1'},'invalid_profile')
     require(cfg['topics'] and (cfg['intent'] or allow_empty_intent), "empty_profile")
     require(type(include_unknown_region) is bool)
     if include_unknown_region:
@@ -615,6 +617,14 @@ def score(r, cfg, *, retained=False, known_context=()):
     for phrase in _provider_phrases(body, why['topics'], cfg.get('promotion_prefix')):
         if phrase not in promotion:
             promotion.append(phrase)
+    if 'speaker-v1' in cfg.get('patterns',()) and (promotion or owned):
+        request = signals.request(body)
+        if request:
+            promotion = []
+            if request!='reported speech' and not buyer and not why['intent'] and not ignored:
+                buyer = [request]
+        elif owned and promotion and not signals.soliciting(body,promotion,cfg):
+            promotion = []
     if buyer and (promotion or not why["intent"]):
         why['buyer'] = buyer
         points['buyer'] = 0 if why['intent'] else 50

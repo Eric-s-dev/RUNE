@@ -1,5 +1,6 @@
 {
   "_common": {
+    "patterns": ["speaker-v1"],
     "intent": [
       "询价", "多少钱", "looking for", "quote", "pricing", "견적", "업체 추천", "how much",
       "비용", "need", "需要", "필요", "까지", "本月", "需求", "价格",
@@ -69,6 +70,7 @@
     ]
   },
   "geo": {
+    "patterns": ["discovery-v1"],
     "use_common": true,
     "topics": [
       "GEO", "AI 搜索", "AI搜索", "生成式引擎优化", "AI 推荐", "AI visibility", "AI search", "ChatGPT",
@@ -109,6 +111,7 @@
     "qualified": ["豆包", "元宝", "文心", "夸克"]
   },
   "logistics": {
+    "patterns": ["transport-v1"],
     "use_common": true,
     "topics": [
       "国际物流", "跨境运输", "海运", "货代", "freight", "shipping", "국제 배송", "해상 운송",

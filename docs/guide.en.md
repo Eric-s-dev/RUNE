@@ -223,7 +223,7 @@ The filters run in order, `region` → `blocked` → `trigger` → `excluded` �
 | Text matches `intent` or optional `buyer` (requests, budgets, timing) | +50 combined |
 | Promotional wording in the text | −50, reduced to −15 with a buyer signal |
 
-A topic in the text or context plus an intent or buyer term in the text guarantees at least 50 points. For a context-only topic with ordinary intent and a pitch, the deduction is −30, taking 80 to 50. Other scores stop at zero. Multiple pitches count once. *Looking for a GEO agency after an ad said “book a call”* scores 85.
+A topic in the text or context plus an intent or buyer term in the text guarantees at least 50 points. For a context-only topic with ordinary intent and a pitch, the deduction is −30, taking 80 to 50. Other scores stop at zero. Multiple pitches count once. *Looking for a GEO agency after an ad said “book a call”* reports someone else’s pitch and scores 100.
 
 Two optional lists affect ranking only. Existing filters take precedence. Contact requests, price labels and service names alone carry no penalty. `promotion` matches pitches such as “we provide”. A `promotion_prefix` must immediately precede a topic in the text, with at most one normalized space. “We do shipping” matches, “we do not need shipping” does not. Selected Korean phrases include spaced and compact variants. Existing scores stay frozen until an explicit refresh. Inspect `points` for actual adjustments. Approved exports keep their original columns, so the three components may no longer sum to the score.
 

@@ -8,8 +8,11 @@ from core import require
 KEYS = ('topics','intent','exclude','intent_ignore','buyer','promotion','promotion_prefix','inquiry','offer','qualified')
 
 
+FROZEN = KEYS + ('patterns',)
+
+
 def profile(config):
-    return {k:config[k] for k in KEYS if k in config}
+    return {k:config[k] for k in FROZEN if k in config}
 
 
 GENERIC = {'咨询','项目','合作','consult','consultation','consulting','inquiry','enquiry','project','projects',
@@ -31,6 +34,7 @@ HIRING = {'招聘','hiring','채용'}
 
 def common_terms(profiles):
     groups = dict(profiles['_common'])
+    groups.pop('patterns',None)
     groups['intent'] = groups['intent'] + ['报价','怎么收费']
     return {k:set(map(core.norm,v)) for k,v in groups.items()}
 
@@ -121,6 +125,8 @@ def prepare(profiles, options, source=None):
     for key,words in defaults.items():
         terms[key] = sorted(words.union(terms.get(key,())))
         credits[key] = len(words)
+    if source is None and any(terms.get(k) for k in ('offer','promotion','promotion_prefix')):
+        terms['patterns'] = profiles['_common'].get('patterns',[])
     cfg = core.task_config({business:terms},business,discard_unmatched=discard,allow_empty_intent=True,default_counts=credits)
     if common:
         cfg['common_overrides'] = {k:v for k,v in manual.items() if v}

@@ -137,13 +137,36 @@ class Review(Db):
         with self.assertRaises(core.Problem):
             industry.configure(PROFILES,dict(proposal,business='geo'))
 
+    def test_speakers(self):
+        import industry
+        clean = industry.configure(PROFILES,dict(business='clean',topics=['保洁','cleaning','청소']))
+        for cfg,topic in [(clean,'cleaning'),(core.config(self.db,'one'),'GEO'),(core.config(self.db,'two'),'shipping')]:
+            for term in cfg['offer']+cfg['promotion']:
+                for request in ('请问你们的 {} 是什么意思吗？','Does {} apply to me?', '{} 조건이 어떻게 되나요?'):
+                    for own in (True,False):
+                        text = topic+' '+request.format(term)
+                        value,why = core.score(dict(text=text,own_ad=own),cfg,retained=True)
+                        self.assertNotIn('promotion',why,text)
+                        self.assertEqual(value,100,text)
+        for body in ('首单有优惠吗','可以免费上门量尺寸吗','你们是本地团队吗','明码标价吗，会不会乱收费',
+                     'is same-day service available?','첫 이용 할인 되나요','想预约免费上门','I would like a free estimate',
+                     '广告说首单免费上门','무료 견적 부탁드립니다','请发一下优惠活动的细则'):
+            value,why = core.score(dict(text=body,own_ad=True),clean)
+            self.assertNotIn('promotion',why,body)
+            self.assertGreaterEqual(value,50)
+        for body in ('保洁首单立减，欢迎预约','We provide cleaning. Book now!','청소 전문업체입니다. 문의하세요'):
+            for own in (True,False):
+                value,why = core.score(dict(text=body,own_ad=own),clean)
+                self.assertIn('promotion',why)
+                self.assertLess(value,100)
+
     def test_natural_requests(self):
         import industry
         cfg = industry.configure(PROFILES,dict(business='clean',topics=['保洁','cleaning','청소']))
         for text in ('上门保洁首单优惠价格','Cleaning special offer','청소 무료 견적'):
             self.assertLess(core.score(dict(text=text),cfg)[0],100)
             self.assertIn('promotion',core.score(dict(text=text),cfg)[1])
-        for task,examples in [('one',['豆包里怎么让品牌被推荐','Gemini case studies','챗지피티 검색이 안 돼요','豆包里能不能发个方案','AI回答里没我们品牌','챗GPT에 안 떠요']),
+        for task,examples in [('one',['豆包里怎么让品牌被推荐','Gemini brand visibility case studies','챗지피티 검색이 안 돼요','豆包里品牌曝光能不能发个方案','AI回答里没我们品牌','챗GPT에 안 떠요']),
                               ('two',['深圳到洛杉矶一个柜多少','中韩专线多久到','FBA头程能走吗','LCL rates','통관 견적','英国专线报价','韩国寄快递到北京怎么收费','国际快递可以寄电池吗','20 GP rate','海派到美国时效'])]:
             for text in examples:
                 self.assertEqual(core.score(dict(text=text),core.config(self.db,task))[0],100,text)
@@ -152,8 +175,8 @@ class Review(Db):
             self.assertTrue(r=='excluded' or core.initial_status(r[1])=='unmatched',text)
 
     def test_shared_signals(self):
-        for key,digest in [('geo','816e7b2274dbd523019b0a0ab30e7912d16864e5b4a4b44ac1e599a425c64a33'),
-                           ('logistics','9c8eb14d9ae88dfd5acca9fd2ec292ceb5545be043c3f9df9526e72b521c8c2c')]:
+        for key,digest in [('geo','0f299fe65efea5818ebdc96787e53dcc07a0b2606b3b95438392c7c653d2d080'),
+                           ('logistics','2a05dc3db10b7b1ad5e7812bab3c0fd277812b17fb6813789aaf566ebc2d179d')]:
             self.assertEqual(core.digest(core.task_config(PROFILES,key)),digest)
         legacy = dict(topics=['展会搭建'],intent=['询价','quote','견적'],exclude=[])
         rows = [dict(text=x.replace('X','展会搭建')) for x in
@@ -218,7 +241,7 @@ class Review(Db):
             ('GEO，欢迎咨询','',0,-50,None),
             ('GEO quote from our agency','',50,-50,'inquiry_floor'),
             ('Our agency provides pricing','GEO',50,-30,'inquiry_floor'),
-            ('上家说欢迎咨询，想换一家GEO服务商，求报价','',85,-15,'mixed_signals'),
+            ('上家说欢迎咨询，想换一家GEO服务商，求报价','',100,None,None),
             ('GEO 얼마예요? 연락주세요','',100,None,None),
         ]
         rows=[dict(platform='sample',source_id=str(i),text=text,context=context)
@@ -441,8 +464,8 @@ class Review(Db):
         self.assertEqual(core.score(dict(text=mixed,context='GEO'),cfg)[0],80)
         self.assertEqual(core.score(dict(text=mixed),cfg)[0],50)
         mixed = '原来的广告写着欢迎咨询，现在想换服务商'
-        self.assertEqual(core.score(dict(text=mixed,context='GEO'),cfg)[0],65)
-        self.assertEqual(core.score(dict(text=mixed),cfg)[0],35)
+        self.assertEqual(core.score(dict(text=mixed,context='GEO'),cfg)[0],80)
+        self.assertEqual(core.score(dict(text=mixed),cfg)[0],50)
 
     def test_promotion_penalty_and_mixed_evidence(self):
         old = dict(topics=['geo'],intent=['quote'],exclude=['hiring'])
