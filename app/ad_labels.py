@@ -18,7 +18,7 @@ TEXT = {
     'legacy_ids': ('旧库同编号记录','Older versions of this ID','같은 번호의 기존 기록'),
     'remaining_rows': ('展开第 {a}–{b} 项','Show entries {a}–{b}','{a}–{b}번째 항목 펼치기'),
     'customer_link': ('同一客户','Same customer','동일 고객'),
-    'staff_refusal': ('客服备注或标签拒绝联系','Refusal in staff notes or tags','메모 또는 태그에서 연락 거부'),
+    'staff_refusal': ('留言、备注或标签明确拒绝联系','Explicit refusal in the message, notes or tags','문의·메모·태그에 명시된 연락 거부'),
     'customer_refusal': ('同一客户已拒绝联系','Customer declined contact','동일 고객 연락 거부'),
     'customer_contacted': ('同一客户已跟进','Customer already followed up','이미 연락한 고객'),
     'same_row': ('同一客户，另见第 {n} 行','Same customer, see row {n}','동일 고객, {n}행 참고'),
