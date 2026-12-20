@@ -156,6 +156,15 @@ class Review(Db):
                             self.assertGreaterEqual(value,int(row[field]))
                             self.assertNotIn('promotion',why)
                         self.assertEqual(value,sum(why['points'].values()))
+        for text in ('需要扩大客户量吗，我们是专业团队','老板想不想看看我们的服务',
+                     'Are you interested in trying my product?','Would you like more clients? I run an agency',
+                     '필요하신가요? 저희 업체에서 진행합니다'):
+            score,why = core.score(dict(text=text,own_ad=True),cfg)
+            self.assertIn('promotion',why,text)
+            self.assertLess(score,100)
+        for text in ('你们需要我先交定金吗','Does your team need anything from me?',
+                     '귀사에 견적을 요청하려면 뭐가 필요하신가요'):
+            self.assertEqual(core.score(dict(text=text,own_ad=True),cfg)[0],100,text)
         for text in ('老板需要贷款吗','你们有需求吗','Are you looking for a cleaner?',
                      'Would you like help?','보험 필요하신가요'):
             score,why = core.score(dict(text=text,own_ad=True),cfg)
