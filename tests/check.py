@@ -137,9 +137,23 @@ class Review(Db):
         with self.assertRaises(core.Problem):
             industry.configure(PROFILES,dict(proposal,business='geo'))
 
+    def test_natural_requests(self):
+        import industry
+        cfg = industry.configure(PROFILES,dict(business='clean',topics=['保洁','cleaning','청소']))
+        for text in ('上门保洁首单优惠价格','Cleaning special offer','청소 무료 견적'):
+            self.assertLess(core.score(dict(text=text),cfg)[0],100)
+            self.assertIn('promotion',core.score(dict(text=text),cfg)[1])
+        for task,examples in [('one',['豆包里怎么让品牌被推荐','Gemini case studies','챗지피티 검색이 안 돼요']),
+                              ('two',['深圳到洛杉矶一个柜多少','中韩专线多久到','FBA头程能走吗','LCL rates','통관 견적'])]:
+            for text in examples:
+                self.assertEqual(core.score(dict(text=text),core.config(self.db,task))[0],100,text)
+        for text in ('柜','衣柜多少钱','电话专线','快递','快递柜多少钱','旅游专线怎么走','国际快递招聘'):
+            r = core.score(dict(text=text),core.config(self.db,'two'))
+            self.assertTrue(r=='excluded' or core.initial_status(r[1])=='unmatched',text)
+
     def test_shared_signals(self):
-        for key,digest in [('geo','228568c6cc07ccedc277c52e6a92b8f43d0bb02dff4d49f10d94bcc6a4c94e5c'),
-                           ('logistics','7251b673ea790410f78fdb7e5850ab521e84f38e21c33d4fa425a602cd3853f1')]:
+        for key,digest in [('geo','f8f56427b0b7220dc6209c3ea058967cecc109953c5aba366fd5f20506770927'),
+                           ('logistics','c6a6e7ef71655f78ced357452633bf01ebdcb5ffcbbbab758a71069e682120c1')]:
             self.assertEqual(core.digest(core.task_config(PROFILES,key)),digest)
         legacy = dict(topics=['展会搭建'],intent=['询价','quote','견적'],exclude=[])
         rows = [dict(text=x.replace('X','展会搭建')) for x in

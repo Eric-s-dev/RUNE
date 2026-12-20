@@ -5,7 +5,7 @@ import assessment
 import core
 from core import require
 
-KEYS = ('topics','intent','exclude','intent_ignore','buyer','promotion','promotion_prefix')
+KEYS = ('topics','intent','exclude','intent_ignore','buyer','promotion','promotion_prefix','inquiry','offer','qualified')
 
 
 def profile(config):

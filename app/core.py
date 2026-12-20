@@ -470,7 +470,7 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
             require(isinstance(words,list) and isinstance(extra,list),'invalid_terms')
             p[key] = words + extra
     required = {"topics", "intent", "exclude"}
-    require(isinstance(p, dict) and required <= p.keys() <= required | {"intent_ignore", "promotion", "buyer", "promotion_prefix"},
+    require(isinstance(p, dict) and required <= p.keys() <= required | {"intent_ignore", "inquiry", "offer", "qualified", "promotion", "buyer", "promotion_prefix"},
             "invalid_profile")
     cfg = dict(p, regions=list(regions), triggers=list(triggers), block=list(block),
                alias_block=list(alias_block))
@@ -534,6 +534,17 @@ def _provider_phrases(body, topics, prefixes):
                 break
 
 
+def _qualified_topic(word, text):
+    # Ambiguous nouns need a route, shipping cue or AI discovery request.
+    if word in ('柜','专线','快递','高柜','海派'):
+        if re.search('衣柜|橱柜|鞋柜|书柜|柜子|柜门|储物柜|快递柜|快递员|取快递|快递到了|客服|电话|热线|宽带|旅游|公交|机场专线',text):
+            return False
+        return bool(re.search(r'[一-鿿]{2,8}(?:到|发往|寄到|发到|至|→)[一-鿿]{2,8}|'
+                              r'运费|发货|出货|包税|包清|公斤|每方|每吨|寄往|寄到国外|快递到[一-鿿]{2}|'
+                              r'(?:美国|美西|美东|欧洲|英国|德国|法国|日本|韩国|澳洲|加拿大|俄罗斯|东南亚|越南|泰国|马来西亚|新加坡|中东|中美|中欧|中韩|中日|中俄)专线',text))
+    return bool(re.search('品牌|公司|推荐|引用|提及|提到|搜不到|搜不出|搜索|收录|排名|上榜|不出现|显示|优化|推广|曝光|问答|答案|回答|大模型|能见度|可见度|ai|geo',text))
+
+
 def score(r, cfg, *, retained=False, known_context=()):
     body, alias = norm(r['text'] or r.get('staff_note','')), norm(r.get('alias', ''))
     context = norm(r.get('context', ''))
@@ -542,7 +553,10 @@ def score(r, cfg, *, retained=False, known_context=()):
         def present(term):
             return any(not limits or start + len(term) > limits[start]
                        for start in _term_starts(term, text))
-        return [w for w in cfg[key] if present(w)]
+        terms = [w for w in cfg[key] if present(w)]
+        if key == 'topics':
+            terms.extend(w for w in cfg.get('qualified',()) if present(w) and _qualified_topic(w,text))
+        return terms
 
     owned = r.get('own_ad')
     region = norm(r.get('region',''))
@@ -560,8 +574,10 @@ def score(r, cfg, *, retained=False, known_context=()):
     why = {"topics": hits("topics", body), "context": hits("topics", context),
            "intent": hits("intent", body, limits), "triggers": hits("triggers", body),
            "exclude": hits("exclude", body)}
+    if cfg.get('inquiry'):
+        why['intent'] += [w for w in hits('inquiry',body,limits) if w not in why['intent']]
     if known_context:
-        why['context'] = sorted(set(why['context']) | set(known_context).intersection(cfg['topics']))
+        why['context'] = sorted(set(why['context']) | set(known_context).intersection(cfg['topics'] + cfg.get('qualified',[])))
     if ignored:
         why['intent_ignore'] = ignored
     if owned:
@@ -587,6 +603,8 @@ def score(r, cfg, *, retained=False, known_context=()):
     # after applying the floor so each stored total is exactly reproducible.
     buyer = hits('buyer', body, limits) if cfg.get('buyer') else []
     promotion = hits('promotion', body) if cfg.get('promotion') else []
+    if cfg.get('offer'):
+        promotion += [w for w in hits('offer',body) if w not in promotion]
     for phrase in _provider_phrases(body, why['topics'], cfg.get('promotion_prefix')):
         if phrase not in promotion:
             promotion.append(phrase)

@@ -326,7 +326,7 @@ def rules_panel(t, cfg):
     if cfg.get('include_unknown_region'):
         regions += ' · ' + h(t['unknown_included'])
     body += kv(t['region'],regions)
-    for key in ('topics','intent','intent_ignore','buyer','promotion','promotion_prefix','triggers','exclude','block','alias_block'):
+    for key in ('topics','intent','intent_ignore','buyer','promotion','promotion_prefix','inquiry','offer','qualified','triggers','exclude','block','alias_block'):
         if key in cfg:
             body += kv(t[key], tags(cfg[key]) or t['unset'])
     return f'<h2>{t["rules"]}</h2><dl>{body}</dl>'
