@@ -115,6 +115,16 @@ def digest(x):
     return hashlib.sha256(dumps(x).encode()).hexdigest()
 
 
+CHAT = re.compile(
+    r'(?:(?:加我?|我的?)?(?:微信|微[信訊]号|위챗|wechat|weixin|(?<![a-z])(?:wx|vx))'
+    r'\s*(?:号|id|아이디)?\s*[:=@-]?\s*[a-z0-9_][a-z0-9_-]{4,}|'
+    r'(?<![a-z])qq\s*(?:号|号码|id)?\s*[:=@-]?\s*[0-9]{5,})',re.I)
+
+
+def chat_contact(text):
+    return bool(CHAT.search(norm(text)))
+
+
 SEOUL = re.compile(r'(?<![a-z0-9_-])02-[0-9]{3}-[0-9]{4}(?![a-z0-9_])')
 PHONE = re.compile(r'\d(?:[ .()-]{0,3}\d){9}')
 PRODUCT = re.compile(r'(?:(?<![a-z0-9])ht?s(?:[ -]?code)?|海关编码|税则号|商品编码|품목\s*코드|세번부호)'
@@ -700,7 +710,8 @@ def _assess(cfg, items, origin, basis, *, skip=False, ignore=False, strip=False,
                         changed.add(i)
             warn_only = origin in ('csv','json')
             r = record(obj,warn_only=warn_only)
-            if warn_only and audit is not None and any(possible_number(r.get(k,'')) for k in ('text','context')):
+            if warn_only and audit is not None and any(possible_number(value) or chat_contact(value)
+                    for value in (r.get('text',''),r.get('context',''))):
                 audit.setdefault('possible_contact_rows',[]).append(i)
             if r['platform'].startswith(INTAKE_PREFIX):
                 require(origin == 'intake:'+r['platform'][len(INTAKE_PREFIX):], 'reserved_intake_source')

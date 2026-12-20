@@ -52,6 +52,18 @@ class Numbers(unittest.TestCase):
             self.assertNotIn(PHONES[0],str(report))
             self.assertNotIn('4500123456',str(report))
 
+    def test_chat_warnings(self):
+        args = self.db,'cargo','web','test'
+        for chat in ['加我微信 example_wx123','加微信 abc12345','WeChat ID: fake_001','QQ号 000000','ＱＱ：００００００']:
+            text = 'freight quote '+chat
+            form = dict(submission_ref='one',permission='allowed',service_request=text)
+            case = dict(ticket_ref='one',role='customer',permission='allowed',revision='1',turn='1',message=text)
+            for plan in [intake.process(*args,core.dumps(form),'json'),
+                         support.Batch(core.dumps([case]),'json').run(*args),
+                         core.checked_import(self.db,'cargo',[row(text)],'json','test')]:
+                self.assertEqual(plan['possible_contact_rows'],[1])
+                self.assertNotIn(chat,str(plan))
+
     def test_strict_channels(self):
         def check(s):
             text = 'freight quote '+s
@@ -441,7 +453,7 @@ class Queue(unittest.TestCase):
         for bad in [None,dict(b,id=True),dict(b,id=3),dict(b,category='approved'),
                     dict(b,expected=False),dict(b,note='no'),dict(b,expected=2)]+[
                     dict(b,reason=s) for s in ('','a'*241,'a@b.com','<script>','<b>hi</b>',
-                    '010-1234-5678','\u200b＝x','@cmd','a\nb','\tb','https://example.invalid')]:
+                    '加微信 abc12345','QQ: 000000','010-1234-5678','\u200b＝x','@cmd','a\nb','\tb','https://example.invalid')]:
             with self.assertRaises(core.Problem) as error:
                 assessment.save(db,'new',[a,bad])
             self.assertEqual(error.exception.details['row'],2)

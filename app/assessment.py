@@ -20,7 +20,7 @@ def _validate(entry):
             'invalid_version')
     text = selection.excerpt(entry['reason'], REASON)
     core.safe_prefix(text)
-    require(text.isprintable() and not re.search(r'[<>@]|https?://|www\.',core.norm(text)),
+    require(not core.chat_contact(text) and text.isprintable() and not re.search(r'[<>@]|https?://|www\.',core.norm(text)),
             'sensitive_or_markup')
 
 

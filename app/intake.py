@@ -355,6 +355,8 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                 except Problem as err:
                     errors.append(_issue(n,err,batch.mapping))
                     continue
+                if not batch.sheet and any(core.chat_contact(record.get(k,'')) for k in ('text','context')):
+                    counts.setdefault('possible_contact_rows',[]).append(n)
                 assessed = core._assess(cfg, [record], 'intake:'+source, basis)[0]
                 _, score, fingerprint = assessed
                 if isinstance(score, str):

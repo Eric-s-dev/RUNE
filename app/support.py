@@ -216,6 +216,9 @@ class Batch:
                     if snapshot is None:
                         continue
                     revision,turns,record,identity = snapshot
+                    for line,fields in group['customer']:
+                        if core.chat_contact(fields['message']):
+                            counts.setdefault('possible_contact_rows',[]).append(line)
                     counts['repeated_turns'] += len(group['customer'])-len(turns)
                     outcome.update(revision=revision,customer_turns=turns)
                     current = _current(db,task,key,registry)

@@ -65,6 +65,8 @@ def receive(db, task, row, basis):
         db.execute('INSERT INTO selections(task,received,input_hash,basis_hash,outcome) VALUES(?,?,?,?,?)',
                    (task, core.stamp(), core.digest(row), core.digest(basis), outcome))
         ledger.log(db,task,'selection',current=outcome,amount=result['added'])
+    if any(core.chat_contact(row.get(k,'')) for k in ('text','context')):
+        result['possible_contact_rows'] = [1]
     return result
 
 
