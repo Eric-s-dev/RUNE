@@ -190,5 +190,23 @@ class Commands(unittest.TestCase):
         self.assertEqual(self.call('export','t')['total'],4)
         self.call('export','t','--new','--after-id','3',error=True)
 
+    def test_racing_processes(self):
+        import subprocess
+        def race(*args):
+            processes = [subprocess.Popen(self.cli+list(args),stdout=subprocess.PIPE,
+                                          stderr=subprocess.PIPE,text=True) for _ in range(2)]
+            return [p.communicate(timeout=15) for p in processes]
+        for version in range(4):
+            if version:
+                self.call('review','t','pending','3','4','--expected','approved')
+                self.call('review','t','approved','4','3')
+            reports = [core.decode(out) for out,err in race('export','t','--new','--limit','1')]
+            self.assertEqual({r['items'][0]['id'] for r in reports},{3,4})
+            self.assertEqual({r['remaining'] for r in reports},{0,1})
+            self.assertEqual(self.call('export','t','--new')['total'],0)
+            pair = race('follow','t','interested','3','--expected',str(version))
+            self.assertEqual([core.decode(err)['error'] for out,err in pair if err],['stale_follow'])
+            self.assertEqual(self.call('show','t','3')['follow']['version'],version+1)
+
 if __name__ == '__main__':
     unittest.main()
