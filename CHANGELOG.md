@@ -3,7 +3,10 @@
 <a name="zh"></a>
 # RUNE 版本记录
 
-## 0.2.0-dev.20261221 · 未发布
+## 0.2.0-dev.20261222 · 未发布
+
+- 插件和工作台可用虚构留言试算行业词，再确认建空任务。可复制词表，或通过 `rescore --from-task` 预览后更新。
+- 混合状态的批量审核需要选择两项。行业提示识别中英韩常用名，缺少选项时给出命令，CSV 引号错误标出起始行。
 
 - 按原始编号跨列表查找，审核栏跟随当前页的状态。通过后能记跟进结果，批量改状态会保留每条备注。可按通过顺序只导出新通过的线索，丢失的批次可重新下载。
 - 运行 `leads sales` 打开广告线索表工作台。超过 500 行会说明实际行数和拆分方式。
@@ -59,7 +62,10 @@
 <a name="en"></a>
 # RUNE changelog
 
-## 0.2.0-dev.20261221 · Unreleased
+## 0.2.0-dev.20261222 · Unreleased
+
+- Try industry terms with synthetic messages in the plugin or desk, then confirm an empty task. Copy terms or preview an update with `rescore --from-task`.
+- Mixed review pages require both choices. Industry prompts accept common names in three languages. Missing options show a command and CSV quoting errors show the starting line.
 
 - Find original IDs across queues. Review controls reflect the displayed states. Record outcomes after approval and keep individual notes during bulk edits. Export new approvals in order and download a batch again if needed.
 - Open the ad lead sheet desk with `leads sales`. Imports over 500 rows show the actual count and how to split the input.
@@ -115,7 +121,10 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 <a name="ko"></a>
 # RUNE 변경 기록
 
-## 0.2.0-dev.20261221 · 미배포
+## 0.2.0-dev.20261222 · 미배포
+
+- 플러그인과 작업대에서 가상 문의로 업종 키워드를 시험한 뒤 빈 작업을 만드세요. 키워드를 복사하거나 `rescore --from-task`로 변경 내역을 미리 볼 수 있습니다.
+- 상태가 섞인 검토 화면에서 두 항목 모두 선택해야 합니다. 세 언어의 업종명을 인식하고 옵션이 빠지면 명령을, CSV 따옴표 오류에는 시작 줄을 표시합니다.
 
 - 원래 번호로 모든 목록을 검색하고 화면의 상태에 맞춰 검토합니다. 승인 후 후속 결과를 기록하고 일괄 변경할 때 개별 메모를 유지합니다. 신규 승인 건만 승인 순서로 내보내고 같은 묶음을 다시 받을 수 있습니다.
 - `leads sales`로 광고 리드 표 작업대를 엽니다. 500행을 넘으면 실제 행 수와 나누는 방법을 안내합니다.
