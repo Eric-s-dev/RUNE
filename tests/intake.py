@@ -1218,7 +1218,15 @@ class Web(unittest.TestCase):
         import select
         with tempfile.TemporaryDirectory() as home:
             env = dict(HOME=home,PATH='/usr/bin:/bin')
-            command = CLI+['leads','sales']
+            # The verifier can put this HOME under ROOT. Keep the running
+            # installation separate from its own user storage.
+            import shutil
+            install = Path(home)/'install'
+            shutil.copytree(ROOT/'app',install/'app')
+            for filename in ('run.py','profiles.json'):
+                shutil.copyfile(ROOT/filename,install/filename)
+            cli = CLI[:-1]+[str(install/'run.py')]
+            command = cli+['leads','sales']
             missing = subprocess.run(command,env=env,input=b'',capture_output=True,timeout=8)
             self.assertEqual(json.loads(missing.stderr)['missing'],['--business','--basis'])
             self.assertFalse((Path(home)/'.local').exists())
@@ -1247,7 +1255,7 @@ class Web(unittest.TestCase):
                 self.request('/new',{})
                 result = json.loads(self.request('/batch',dict(batch=1,format='json')))
                 self.assertEqual(result['items'][0]['follow'],'won')
-                info = subprocess.check_output(CLI+['--user-state','info','sales'],env=env,timeout=8)
+                info = subprocess.check_output(cli+['--user-state','info','sales'],env=env,timeout=8)
                 self.assertEqual(json.loads(info)['total'],2)
                 missing = subprocess.run(command,env=env,input=b'',capture_output=True,timeout=8)
                 self.assertEqual(json.loads(missing.stderr)['missing'],['--basis'])

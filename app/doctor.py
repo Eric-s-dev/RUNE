@@ -150,6 +150,8 @@ def check(host=None):
                          and expected['counts']['pending'] == 5
                          and page['total'] == 1 and page['items'][0]['score'] == 80
                          and page['items'][0]['id'] == 4, 'doctor_fixture')
+            # Agent pages add completeness and the short context to CLI rows.
+            page['items'][0].update(complete=True,context=core.decode(rows)[3]['context'])
             db = state/'local.sqlite'
             original = hashlib.sha256(db.read_bytes()).digest()
             sessions = [_session(folder, version, expected, page)
