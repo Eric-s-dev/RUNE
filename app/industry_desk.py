@@ -7,6 +7,18 @@ from labels import LANGUAGES, labels
 from views import h, hidden, languages, page, tags
 
 TEXT = {
+    'plan_changed': ('词表已修改，刚才没有创建任务。请核对下方新结果，再确认。','Settings changed. No task was created. Review the updated trial before confirming.','키워드가 바뀌어 작업을 만들지 않았습니다. 새 결과를 확인하고 다시 승인하세요.'),
+    'bad_code': ('请用 a-z 开头，只含小写字母、数字、下划线和连字符，最多 40 字。','Start with a-z. Use lowercase letters, digits, _ or - up to 40 characters.','a-z로 시작하고 소문자, 숫자, _, -만 40자 이내로 쓰세요.'),
+    'reserved_business': ('geo 和 logistics 是内置代号，请换一个。','Choose a code other than the reserved geo and logistics.','기본 코드인 geo와 logistics 외의 코드를 선택하세요.'),
+    'topics_required': ('请至少输入一个业务词。','Enter at least one topic.','업종 키워드를 하나 이상 입력하세요.'),
+    'bad_term': ('每个词限 64 字，请检查空白和控制字符。','Use 1–64 printable characters per term.','표현마다 인쇄 가능한 문자 1~64자를 입력하세요.'),
+    'bad_samples': ('请填 1 到 500 句，每句限 4000 个可打印字符。','Enter 1–500 messages, each up to 4000 printable characters.','문의 1~500개를 입력하세요. 각 4000자 이내로 인쇄 가능한 문자만 사용하세요.'),
+    'invalid_terms': ('每组含通用词最多 100 个。','Each group allows 100 terms including defaults.','기본 표현 포함 그룹별 최대 100개입니다.'),
+    'sensitive_or_markup': ('请删除联系方式、链接或标记。','Remove contact details, links or markup.','연락처, 링크와 태그를 삭제하세요.'),
+    'unsafe_cell': ('不能以 = + - @ 开头。','Remove a leading = + - or @.','맨 앞의 = + - @ 기호를 지우세요.'),
+    'topic_excluded': ('排除词「{exclude}」会过滤业务词「{topic}」。','“{exclude}” would exclude the topic “{topic}”.','제외 표현 “{exclude}” 때문에 업종 키워드 “{topic}”가 제외됩니다.'),
+    'task_exists': ('任务已存在，请换一个任务名重启。','Task exists. Restart with a new task name.','이미 있는 작업입니다. 새 작업명으로 다시 시작하세요.'),
+    'storage_error': ('请检查本地数据库及写权限。','Check local storage and write permissions.','로컬 저장소와 쓰기 권한을 확인하세요.'),
     'title': ('其他行业','Other industry','기타 업종'),
     'intro': ('各组词用逗号、顿号、分号或换行分隔。只填虚构留言，每行一句。不要填联系方式。试算不会保存。',
               'Separate terms with commas, semicolons or new lines. Use one synthetic message per line. No contact details. Trials are never saved.',
@@ -40,6 +52,17 @@ def parse(profiles,data):
     return cfg,report
 
 
+def message(t,error):
+    details = error.details
+    key = str(error)
+    field = details.get('field','')
+    if key in ('invalid_name','invalid_input','expected_1_to_500','split_sheet'):
+        key = {'business':'bad_code','samples':'bad_samples'}.get(field,'bad_term')
+    label = t['code'] if field=='business' else t.get(field,'')
+    prefix = f'{label} ({field}) · ' if field else ''
+    return h(prefix+t.get(key,t['invalid']).format(**details))
+
+
 def render(task,ui,token,data=None,report=None,error=None):
     t = labels(ui)
     index = tuple(LANGUAGES).index(ui)
@@ -48,9 +71,9 @@ def render(task,ui,token,data=None,report=None,error=None):
     output = ''
     confirm = ''
     if error:
-        output = f'<p role="alert">{t["invalid"]} · {h(error)}</p>'
+        output = f'<p role="alert">{message(t,error)}</p>'
     if report:
-        output = f'<p>{t["topics"]} · {tags(report["topics"])}</p>'
+        output += f'<p>{t["topics"]} · {tags(report["topics"])}</p>'
         output += f'<p>{t["exclude"]} · {tags(report["exclude"]) or "—"}</p>'
         for key,words in report['removed_common'].items():
             output += f'<p>{t["removed"]} · {t[key]} · {tags(words)}</p>'

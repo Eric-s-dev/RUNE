@@ -1260,7 +1260,16 @@ class Web(unittest.TestCase):
                              samples='展会搭建预算\nwe provide booth construction\n부스 시공',use_common='yes')
                 self.request('/profile-preview',dict(draft,csrf='bad'),status=403)
                 self.request('/review',dict(ids='1',status='approved',expected='pending'),status=403)
-                self.request('/profile-preview',dict(draft,topics='a@b.invalid'),status=400)
+                for field,bad,hint in [('topics','a@b.invalid','contact'),('business','中文','a-z'),
+                                       ('samples','</textarea><script>','contact'),('exclude','展会','展会搭建')]:
+                    resp = self.request('/profile-preview',dict(draft,**{field:bad}),status=400)
+                    alert = resp.split('role="alert">')[1].split('</p>')[0]
+                    self.assertIn(field,alert)
+                    self.assertIn(hint,alert)
+                    self.assertNotIn('<script>',resp)
+                    self.assertIn('value="expo"' if field!='business' else 'value="中文"',resp)
+                    self.assertIn('we provide booth construction' if field!='samples' else '&lt;script&gt;',resp)
+                    self.assertNotIn('name="plan_id"',resp)
                 split = self.request('/profile-preview',dict(draft,topics='园林绿化、草坪养护；绿植租摆;苗木销售',
                                                             samples='绿植租摆费用'))
                 for term in ['园林绿化','草坪养护','绿植租摆','苗木销售']:
@@ -1270,7 +1279,14 @@ class Web(unittest.TestCase):
                 self.assertIn('100',preview)
                 self.assertIn('we provide',preview)
                 plan = re.search(r'name="plan_id" value="([^"]+)"',preview)[1]
-                self.request('/profile-create',dict(draft,topics='changed',plan_id=plan),status=400)
+                draft['topics'] += '；展台设计'
+                refreshed = self.request('/profile-create',dict(draft,plan_id=plan))
+                self.assertIn('No task was created',refreshed)
+                self.assertIn(draft['topics'],refreshed)
+                self.assertIn('we provide booth construction',refreshed)
+                fresh = re.search(r'name="plan_id" value="([^"]+)"',refreshed)[1]
+                self.assertNotEqual(plan,fresh)
+                plan = fresh
                 self.assertFalse((Path(home)/'new').exists())
                 page = self.request('/profile-create',dict(draft,plan_id=plan))
                 self.assertIn('class="sheet" open',page)

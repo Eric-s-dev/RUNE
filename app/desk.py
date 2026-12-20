@@ -186,10 +186,15 @@ class Page(BaseHTTPRequestHandler):
                     cfg,report = industry_desk.parse(profiles,data)
                     if self.path.endswith('/profile-preview'):
                         return self.reply(200,industry_desk.render(s.task,ui,s.token,data,report))
-                    core.require(expected==report['plan_id'],'plan_changed')
+                    if expected!=report['plan_id']:
+                        return self.reply(200,industry_desk.render(s.task,ui,s.token,data,report,
+                                                                   error=core.Problem('plan_changed')))
                     s.intake = create(cfg)
                 except core.Problem as exc:
-                    return self.reply(400,industry_desk.render(s.task,ui,s.token,error=str(exc)))
+                    return self.reply(400,industry_desk.render(s.task,ui,s.token,data,error=exc))
+                except (OSError,sqlite3.Error):
+                    return self.reply(503,industry_desk.render(s.task,ui,s.token,data,
+                                                               error=core.Problem('storage_error')))
                 s.setup_profile = None
                 s.task,s.db = s.intake.task,s.intake.db
                 return self.reply(200,intake_views.render(s.intake,ui,s.token))

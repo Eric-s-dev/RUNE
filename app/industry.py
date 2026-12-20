@@ -61,7 +61,8 @@ def configure(profiles, options, source=None):
 
 def prepare(profiles, options, source=None):
     """Return the effective configuration and trial-only explanations separately."""
-    business = core.tag(options.get('business'))
+    with core.validating('business','lowercase industry code'):
+        business = core.tag(options.get('business'))
     discard = options.get('discard_unmatched',False)
     fields = {k:v for k,v in options.items() if k not in ('business','discard_unmatched')}
     if source is not None:
@@ -69,13 +70,16 @@ def prepare(profiles, options, source=None):
         fields = profile(source)
         common = False
     elif business in ('geo','logistics'):
-        require(not fields,'reserved_business')
+        if fields:
+            raise core.Problem('reserved_business',field='business')
         return core.task_config(profiles,business,discard_unmatched=discard),{}
     else:
         common = fields.pop('use_common',True)
         require(type(common) is bool and fields.keys() <= set(KEYS),'invalid_profile')
-        require(fields.get('topics'),'topics_required')
-    checked(business,40)
+        if not fields.get('topics'):
+            raise core.Problem('topics_required',field='topics')
+    with core.validating('business','non-contact code'):
+        checked(business,40)
     terms = dict(intent=[],exclude=[])
     for key,words in fields.items():
         with core.validating(key,'up to 100 non-contact terms including defaults, 64 characters each'):
@@ -111,7 +115,8 @@ def warnings(cfg):
 
 
 def preview(cfg,samples,removed=None):
-    core.check_batch(samples)
+    with core.validating('samples','1 to 500 messages'):
+        core.check_batch(samples)
     items = []
     for n,text in enumerate(samples,1):
         with core.validating('samples','plain synthetic text without contact details'):
