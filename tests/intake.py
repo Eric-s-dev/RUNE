@@ -1138,11 +1138,13 @@ class Native(unittest.TestCase):
                          'System WebKit for macOS only')
     def test_intake_in_webkit(self):
         import select
-        for mode in ('intake','intake-file'):
+        for mode in ('intake','intake-file','many'):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.') as temp:
                 env = dict(HOME=temp,TMPDIR=temp,PATH='/usr/bin:/bin',LANG='en_US.UTF-8')
                 command=[*CLI,'--state',str(Path(temp)/'state')]
-                if mode=='intake-file':
+                if mode=='many':
+                    args=['leads','sales','--business','geo','--basis','synthetic']
+                elif mode=='intake-file':
                     subprocess.run(command+['create','sales','geo'],cwd=temp,env=env,
                                    stdin=subprocess.DEVNULL,capture_output=True,check=True,timeout=12)
                     args=['desk','sales','--intake-basis','synthetic','--intake-source','web']
@@ -1158,7 +1160,7 @@ class Native(unittest.TestCase):
                                         str(ROOT/'tests/loopback.js'),mode], input=address,
                                        text=True,cwd=temp,env=env,capture_output=True,timeout=45)
                     self.assertEqual(p.returncode,0,p.stderr[-180:])
-                    self.assertEqual(p.stdout.strip(), 'imported' if mode=='intake-file' else 'withheld')
+                    self.assertEqual(p.stdout.strip(), 'withheld' if mode=='intake' else 'imported')
                     if mode=='intake':
                         self.assertFalse((Path(temp)/'state').exists())
                     else:
@@ -1362,7 +1364,17 @@ class Web(unittest.TestCase):
                 shutil.copyfile(ROOT/name,install/name)
             env = dict(HOME=tmp,PATH='/usr/bin:/bin')
             command = ['/bin/sh',str(install/'Workbench.command'),'--manual']
+            import sheets
+            import datetime
+            cli = [sys.executable,'-ISB',str(install/'run.py'),'--user-state']
+            captures = []
+            def invoke(*args,data=b''):
+                proc = subprocess.run(cli+list(args),input=data,capture_output=True,env=env,timeout=12)
+                captures.extend((proc.stdout,proc.stderr))
+                self.assertEqual(proc.returncode,0,proc.stderr[:100])
+                return proc.stdout
             for inputs in (b'sales\ngeo\nshop\nsynthetic\n',b''):
+                env['TZ'] = 'Etc/GMT+12' if inputs else 'Etc/GMT-12'
                 master,slave = pty.openpty()
                 p = subprocess.Popen(command,env=env,stdin=subprocess.PIPE,stderr=slave,stdout=subprocess.PIPE)
                 os.close(slave)
@@ -1378,7 +1390,61 @@ class Web(unittest.TestCase):
                     address = urlsplit(re.search(rb'http://[^ ]+/intake',output)[0].decode())
                     self.s = SimpleNamespace(host=address.netloc,server_port=address.port,handle_request=lambda:None,
                                              prefix=address.path[:-7])
-                    self.assertIn('shop',self.request('/intake'))
+                    page = self.request('/intake')
+                    self.s.token = re.search(r'name="csrf" value="([^"]+)"',page)[1]
+                    if inputs:
+                        self.assertIn('shop',page)
+                        tomorrow = (datetime.datetime.utcnow()+datetime.timedelta(hours=12)).date().isoformat()
+                        for index,source in enumerate(('shop','east'),1):
+                            if index==2:
+                                self.request('/intake-source',dict(source=source,basis='synthetic-east'))
+                            raw = sheets.write([['id','name','phone','wechat','uid','text'],
+                                                ['ref'+str(index),'PERSON_X9','1380000222'+str(index),
+                                                 'privatewx'+str(index),'PRIVATE_UID'+str(index),'hi']])
+                            preview = self.request('/intake-preview',self.sheet_upload(raw,account=source))
+                            ticket = re.search(r'name="ticket" value="([^"]+)"',preview)[1]
+                            self.request('/intake-apply',dict(ticket=ticket,confirm_batch='yes'))
+                            self.request('/review',dict(ids=str(index),status='approved',expected='pending'))
+                            dest = home/(source+'.xlsx')
+                            self.request('/intake-writeback',self.sheet_upload(raw,account=source,output=str(dest)))
+                            rows = list(csv.reader(io.StringIO(sheets.read(dest.read_bytes())[0])))
+                            rows[1][-10] = '签了' if index==1 else '已打电话'
+                            rows[1][-2] = tomorrow
+                            edited = sheets.write(rows)
+                            if index==1:
+                                args = ['return-calls','sales','-','--source',source]
+                                plan = json.loads(invoke(*args,data=edited))
+                                invoke(*args,'--apply',plan['plan_id'],data=edited)
+                            else:
+                                page = self.request('/intake-return',self.sheet_upload(edited,account=source))
+                                ticket = re.search(r'name="ticket" value="([^"]+)"',page)[1]
+                                self.request('/intake-apply',dict(ticket=ticket))
+                            captures.extend([preview.encode(),page.encode()])
+                        self.assertEqual(json.loads(invoke('list','sales','--due'))['total'],0)
+                        report = json.loads(invoke('summary','sales','--group-by','source'))
+                        self.assertEqual({x['source']:x['win_rate'] for x in report['items']},{'shop':1,'east':0})
+                    else:
+                        self.assertIn('synthetic-east',page)
+                        self.assertIn('ref2',self.request('/?due=yes'))
+                        frames = [dict(method='initialize',id=1,params=dict(protocolVersion='2025-11-25',
+                                  capabilities={},clientInfo=dict(name='local',version='1'))),
+                                  dict(method='notifications/initialized'),dict(method='tools/list',id=2)]
+                        for name,args in [('list_items',dict(due='yes')),('follow',dict(items=[
+                                dict(id=2,status='contacted',expected=1,next_contact='')]))]:
+                            frames.append(dict(method='tools/call',id=len(frames),params=dict(name=name,arguments=args)))
+                        wire = ''.join(json.dumps(dict(f,jsonrpc='2.0'))+'\n' for f in frames).encode()
+                        result = [json.loads(r)['result'] for r in invoke('mcp','sales','--allow-follow',data=wire).splitlines()]
+                        self.assertNotIn('return-calls',str(result[1]))
+                        self.assertEqual(json.loads(result[2]['content'][0]['text'])['total'],1)
+                        self.assertFalse(result[3]['isError'])
+                        self.assertEqual(json.loads(invoke('list','sales','--due'))['total'],0)
+                        backup = home/'backup'
+                        backup.mkdir(mode=0o700)
+                        invoke('snapshot',str(backup))
+                        for folder in (backup,home/'.local/share/rune'):
+                            captures.extend(f.read_bytes() for f in folder.iterdir() if f.is_file())
+                        for marker in (b'PERSON_X9',b'1380000222',b'privatewx',b'PRIVATE_UID'):
+                            self.assertFalse(any(marker in v for v in captures))
                     again = subprocess.run(command,input=b'',env=env,capture_output=True,timeout=6)
                     self.assertIn(b'already open',again.stderr)
                     self.assertNotIn(address.path.encode(),again.stderr+again.stdout)
@@ -1391,7 +1457,7 @@ class Web(unittest.TestCase):
             db = home/'.local/share/rune/local.sqlite'
             self.assertEqual(db.stat().st_mode&0o777,0o600)
             with sqlite3.connect(db) as saved:
-                self.assertEqual(saved.execute('SELECT task,source FROM desk_settings').fetchone(),('sales','shop'))
+                self.assertEqual(saved.execute('SELECT task,source FROM desk_settings').fetchone(),('sales','east'))
 
     def test_leads_command(self):
         from html import unescape

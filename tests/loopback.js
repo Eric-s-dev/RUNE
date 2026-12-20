@@ -6,7 +6,7 @@ ObjC.import('WebKit');
 function run(argv) {
   const data = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
   const url = ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data,$.NSUTF8StringEncoding));
-  const intake=['intake','intake-file','support','support-file'].includes(argv[0]);
+  const intake=['many','intake','intake-file','support','support-file'].includes(argv[0]);
   const path=intake && url.endsWith('/intake') ? url.slice(0,-6) : url;
   if (!/^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/[A-Za-z0-9_-]{32}\/$/.test(path)) throw Error('loopback only');
   $.NSApplication.sharedApplication;
@@ -60,6 +60,33 @@ function run(argv) {
     waitFor(expected);
   }
   view.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(url+'?ui=en')));
+  if (argv[0]==='many') {
+    waitFor('.sheet [multiple]');
+    evaluate(`(() => {
+      const files=new DataTransfer();
+      for(const name of ['wf1','bad','wf2']) {
+        const data=name==='bad' ? 'bad' : 'id,text,permission\\n'+name+',GEO,allowed';
+        files.items.add(new File([data], name+'.csv',{type:'text/csv'}));
+      }
+      const f=document.querySelector('.sheet form');
+      f.elements.upload.files=files.files;
+      f.querySelector('button').click();
+    })()`);
+    waitFor('main>section>button');
+    evaluate("document.querySelector('main>section>button').click()");
+    waitFor('button[form=commit]');
+    evaluate("document.querySelector('button[form=commit]').click()");
+    waitFor('main>ol>li:nth-child(2)');
+    evaluate("document.querySelector('main>section>button').click()");
+    waitFor('main>ol>li:nth-child(3)');
+    evaluate("document.querySelector('main>section>button').click()");
+    waitFor('button[form=commit]');
+    evaluate("document.querySelector('button[form=commit]').click()");
+    waitFor('main>section>a');
+    if(evaluate("String(document.querySelector('main>ol>li:nth-child(2)').textContent.includes('⚠'))")!=='true')
+      throw Error('missing per-file error');
+    return 'imported';
+  }
   if (argv[0]==='support') {
     waitFor('[data-sample=cases]');
     click('[data-sample=cases]', '.results li[data-reason=no_customer]');
