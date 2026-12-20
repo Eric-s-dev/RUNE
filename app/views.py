@@ -199,13 +199,13 @@ def filters(t, params):
     {hidden("ui",ui)}{hidden("status",params['status'])}
     <div class="primary">{simple}{order}<button>{t['search']}</button>
     <a href="{href({},ui=ui)}">{t['clear']}</a></div>
-    <label class="assessment-filter">{t["assessment"]}
+    <div class="follow-filters"><label class="assessment-filter">{t["assessment"]}
     {choice(t,"assessment",core.ASSESSMENT_FILTERS,params["assessment"])}</label>
-    <label><input type="checkbox" name="due" value="yes"{' checked' if params.get('due') else ''}> {t['due']}</label>
+    <label class="assessment-filter"><input type="checkbox" name="due" value="yes"{' checked' if params.get('due') else ''}> {t['due']}</label>
     <label class="assessment-filter">{t["follow"]}
     {choice(t,"follow",("",*core.FOLLOW),params["follow"])}</label>
     <label class="assessment-filter"><input type="checkbox" name="updated" value="yes"{' checked' if params.get('updated') else ''}> {t['updated']}</label>
-    <label class="assessment-filter"><input type="checkbox" name="possible_refusal" value="yes"{' checked' if params.get('possible_refusal') else ''}> {t['possible_refusal']}</label>
+    <label class="assessment-filter"><input type="checkbox" name="possible_refusal" value="yes"{' checked' if params.get('possible_refusal') else ''}> {t['possible_refusal']}</label></div>
     <details{' open' if active else ''}><summary>{t['more']}</summary>
     <div class="advanced">{expanded}</div></details></form>"""
 

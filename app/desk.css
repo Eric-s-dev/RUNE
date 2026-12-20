@@ -70,6 +70,7 @@ input[type=checkbox]{display:inline-block;margin:0;width:15px;height:15px;paddin
 .primary a{padding:4px}
 .primary input,.primary select,.advanced input,.selection input:not([type=checkbox]),textarea{width:100%}
 .primary input[name=query]{padding-left:14px}
+.follow-filters{display:flex;align-items:center;flex-wrap:wrap;column-gap:20px}
 .assessment-filter{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--muted)}
 .tabs a[data-customers]{white-space:normal;overflow-wrap:anywhere}
 .advice{display:block;margin-top:6px;overflow-wrap:anywhere}
@@ -283,7 +284,8 @@ aside[data-panel=license] pre{line-height:1.65}
 .confirm-panel .permission.update,.intake .hold>label{display:flex;gap:10px;margin-top:14px;align-items:center}
 .proportions i:first-child{background:#54c9a9}
 .proportions i:nth-child(2){background:#e4b365}
-.proportions i:last-child{background:#4b576c}
+.proportions i:nth-child(3){background:#64718a}
+.proportions i:nth-child(n+4){background:#709eff}
 .preview-grid{display:grid;grid-template-columns:minmax(0,1.83fr) minmax(295px,1fr);gap:24px;align-items:start}
 .confirm-panel{padding:17px;background:#131b29;border:1px solid #344259;border-radius:11px}
 .intake .confirm-panel p{font-size:13px;margin-bottom:0}

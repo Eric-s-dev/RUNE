@@ -1304,6 +1304,6 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
     result['unmatched'] = db.execute("SELECT count(*) FROM leads WHERE task=? AND status='unmatched'"
                                      +scope,[task]+params).fetchone()[0]
     result['unmatched_customers'] = _unmatched_customers(db,task,scope,params)
-    if order == 'arrival' and not offset:
+    if not due and order == 'arrival' and not offset:
         result['next_after_id'] = page[-1]['id'] if page else after_id
     return result
