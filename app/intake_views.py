@@ -21,8 +21,16 @@ TEXT = {
     'verified': ('如提示编号多在别的账号，我已核实此来源，继续生成','I verified this source. Proceed even if more IDs match another account','다른 계정과 더 많이 일치해도 이 출처를 확인했으므로 계속 진행'),
     'other_source': ('多数编号已在这个账号，请核对','Most IDs match this other account. Check the source','다수 번호가 다음 계정에 있습니다. 출처를 확인하세요'),
     'changes_count': ('{n} 条变化','{n} changes','변경 {n}건'),
-    'conflict_choice': ('工作台已改过。勾选才改用表中结果','Changed on desk. Check to replace with sheet values','작업대 변경됨. 표 내용으로 바꾸려면 선택'),
-    'changed_id': ('原始列、编号或校验信息已变','Original fields, ID or verification changed','원본 열, 번호 또는 확인 정보 변경'),
+    'conflict_choice': ('已有其他修改。勾选才采用表中跟进，拒绝始终处理','Other edits found. Check to use sheet values. Refusals apply either way.','다른 변경이 있습니다. 표 내용으로 바꾸려면 선택하세요. 거부는 항상 반영됩니다.'),
+    'call_row': ('第 {n} 行','Row {n}','{n}행'),
+    'call_stop': ('客户拒绝，确认后排除，不再写电话','Customer refused. Confirm to exclude and omit the phone number.','고객 거부. 확인하면 제외하고 전화번호를 쓰지 않습니다.'),
+    'call_possible': ('可能拒绝，确认后暂停写电话，待人工核实','Possible refusal. Confirm to hold the number for manual review.','거부 의심. 확인하면 직접 검토할 때까지 전화번호 제외'),
+    'group_rows': ('{n} 行','{n} rows','{n}행'),
+    'choose_group': ('看不懂的说法，按组选择本次状态。其他有效格照常写入。','Choose a status for each phrase this time. Other valid cells still apply.','이번에만 문구별 상태를 선택하세요. 다른 유효한 칸은 그대로 반영됩니다.'),
+    'unchanged_cell': ('本次保留原值','Keeping current value','기존 값 유지'),
+    'group_choice': ('跟进按第 {n} 组选项处理','Outcome follows group {n}','후속 상태는 {n}번 그룹 선택 적용'),
+    'keep_group': ('先不改','Leave unchanged','그대로 유지'),
+    'changed_id': ('身份或编号不符，本行未写入','Original fields, ID or verification changed','원본 열, 번호 또는 확인 정보 변경'),
     'invalid_note': ('备注含联系方式或格式不合要求','Contact details or invalid note','연락처 포함 또는 잘못된 메모'),
     'invalid_date': ('请用日期 YYYY-MM-DD','Use YYYY-MM-DD','YYYY-MM-DD 사용'),
     'unknown_status': ('跟进状态无法识别','Unknown outcome','알 수 없는 후속 상태'),
@@ -217,22 +225,53 @@ def _return_form(t,csrf):
 
 def _returned(t,plan,csrf='',ticket=''):
     errors = dict(plan['issues'],missing=plan['missing'],skipped=plan.get('skipped',[]))
-    body = ''.join(f'<p class="hold">{t[k]} · {", ".join(map(str,v))}</p>' for k,v in errors.items() if v)
+    def positions(values):
+        return '、'.join(t['call_row'].format(n=n) for n in values)
+    urgent = errors.pop('unresolved_refusal',[])
+    body = (f'<div class="hold" role="alert"><strong>{t["unresolved_refusal"]}</strong>'
+            f'<p>{positions(urgent)}</p></div>') if urgent else ''
+    body += ''.join(f'<div class="hold">{t[k]} · <div class="warning-rows">{positions(v)}</div></div>'
+                    for k,v in errors.items() if v)
     if not ticket:
         return '<h2>'+t['saved_calls'].format(**plan)+'</h2>'+body
     def value(item):
         return ' · '.join((t[item['status']],h(item['note']) or '—',h(item['next_contact']) or '—'))
+    problems = {}
+    for reason,field in [('invalid_date','next_contact'),('invalid_note','call_note'),('unknown_status','follow')]:
+        for n in errors.get(reason,[]):
+            problems.setdefault(n,[]).append(field)
     def line(row):
-        warning = {'stop':t['rejected'],'possible':t['possible_refusal'],'':''}[row['refusal']]
+        details = [t['group_choice'].format(n=row['group']) if field=='follow' and row['group']
+                   else t[field]+' · '+t['unchanged_cell'] for field in problems.get(row['row'],[])]
+        warning = {'stop':t['call_stop'],'possible':t['call_possible'],'':''}[row['refusal']]
         choose = (f'<label class="permission"><input type="checkbox" name="ids" value="{row["row"]}">'
                   f'{t["conflict_choice"]}</label>' if row['conflict'] else '')
-        return (f'<li><b>#{row["row"]} · {t["id"]} {row["id"]}</b> <strong>{warning}</strong>'
-                f'<p>{value(row["before"])} → {value(row["after"])}</p>{choose}</li>')
+        return (f'<div class="call-entry"><b>{t["call_row"].format(n=row["row"])} · {t["id"]} {row["id"]}</b>'
+                f'<strong class="caution">{warning}</strong>'
+                f'<p>{value(row["before"])} → {value(row["after"])}</p>{" · ".join(details)}{choose}</div>')
     fields = csrf+hidden('ticket',ticket)
-    lines = ''.join(line(row) for row in sorted(plan['rows'],key=lambda r:not (r['conflict'] or r['refusal'])))
+    def chunks(items,render):
+        for start in range(0,len(items),50):
+            chunk = items[start:start+50]
+            inner = ''.join(map(render,chunk))
+            if len(items)>50:
+                summary = t['remaining_rows'].format(a=start+1,b=start+len(chunk))
+                inner = f'<details><summary>{summary}</summary>{inner}</details>'
+            yield inner
+    options = ''.join(f'<option value="{k}">{t[k]}</option>' for k in core.FOLLOW)
+    def pick(group):
+        label = t['group_rows'].format(n=len(group['rows']))
+        return (f'<label>{group["group"]}. {h(group["value"])} · {label}<small>{positions(group["rows"])}</small>'
+                f'<select name="group{group["group"]}"><option value="">{t["keep_group"]}</option>'
+                f'{options}</select></label>')
+    groups = ''.join(chunks(plan['unknown_groups'],pick))
+    if groups:
+        groups = f'<section class="group-picks"><h3>{t["choose_group"]}</h3>{groups}</section>'
+    ordered = sorted(plan['rows'],key=lambda r:not (r['conflict'] or r['refusal']))
+    lines = ''.join(chunks(ordered,line))
     save = f'<button>{t["apply_intake"]}</button>' if lines else ''
-    return f"""<section class="panel"><h2>{t['changes_count'].format(n=plan['changes'])}</h2>{body}
-    <form action="./intake-apply" method="post">{fields}<ul class="outcomes" tabindex="0">{lines}</ul>{save}</form>
+    return f"""<section class="panel returned"><h2>{t['changes_count'].format(n=plan['changes'])}</h2>{body}
+    <form action="./intake-apply" method="post">{fields}{groups}<div class="outcomes" tabindex="0">{lines}</div>{save}</form>
     <form action="./intake-cancel" method="post">{fields}<button class="btn">{t['cancel_intake']}</button></form></section>"""
 
 

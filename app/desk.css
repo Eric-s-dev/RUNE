@@ -93,7 +93,7 @@ td{overflow-wrap:anywhere}
 tr:hover td{background:#1f2b3c}
 tr:has(input:checked) td{background:#1b304e}
 .c-id,.c-platform,.c-heat,.c-region,.c-published{font-size:13px;color:#c0cbde}
-.c-id label{display:flex;align-items:center;gap:10px;cursor:pointer}
+.c-id label{white-space:nowrap;min-width:8ch;display:flex;align-items:center;gap:10px;cursor:pointer}
 .c-platform{min-width:118px;max-width:158px}
 .c-excerpt{width:28%;min-width:195px}
 .c-excerpt div{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.55}
@@ -401,7 +401,15 @@ dd input[readonly]{width:100%;font-family:monospace}
 .intake .hold .warning-rows{max-height:9em;overflow:auto}
 
 .accounts,#return{margin:12px 0}
-.accounts form,.accounts label,.outcomes li{display:grid;gap:10px;min-width:0;padding:8px 0}
+.accounts form,.accounts label,.outcomes .call-entry{display:grid;gap:10px;min-width:0;padding:8px 0}
 .outcomes{overflow:auto;max-height:55vh;overflow-wrap:anywhere;padding-inline-start:12px}
-.outcomes li+li{border-top:1px solid #dfe5ee}
+.outcomes .call-entry+.call-entry{border-top:1px solid #dfe5ee}
 .outcomes p{margin:0}
+.returned form+form{margin-top:16px}
+.returned summary{padding:10px 0;cursor:pointer}
+.returned .outcomes,.group-picks{margin-block:14px}
+.group-picks{max-height:45vh;overflow:auto;overflow-wrap:anywhere;padding:6px}
+.group-picks label{display:grid;gap:4px;padding:8px 0;min-width:0}
+.group-picks select{max-width:100%;min-width:0}
+.group-picks small{max-height:5em;overflow:auto}
+.returned [role=alert]{max-height:12em;overflow:auto}

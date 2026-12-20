@@ -1757,9 +1757,17 @@ class Web(unittest.TestCase):
             self.assertIn('1 条变化',page)
             self.assertNotIn('13810001001',page+str(vars(self.session.pending['batch'])))
             return self.session.pending['ticket']
+        rows[1][-10] = '过几天再看'
+        rows[1][-2] = '明天'
+        page = self.request('/intake-return',self.sheet_upload(sheets.write(rows)))
+        self.assertIn('过几天再看',page)
+        self.assertIn('第 2 行',page)
+        self.assertIn('name="group1"',page)
+        self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],group1='interested'))
+        self.assertEqual(core.get(self.db,'sales',1)['follow']['status'],'interested')
         first = preview()
         import follow
-        follow.save(self.db,'sales',[dict(id=1,expected=0,status='interested')])
+        follow.save(self.db,'sales',[dict(id=1,expected=1,status='waiting')])
         self.request('/intake-apply',dict(ticket=first),status=409)
         second = preview()
         self.request('/intake-apply',dict(ticket=second,ids='2'))
@@ -1796,6 +1804,8 @@ class Web(unittest.TestCase):
         self.assertIn('1234567…1234',page)
         self.assertIn('.proportions i{background',page)
         self.assertIn('.confirm-panel .permission.update',page)
+        self.assertIn('.c-id label{white-space:nowrap',page)
+        self.assertIn('.returned form+form{margin-top:',page)
 
     def test_daily_change(self):
         from html import unescape

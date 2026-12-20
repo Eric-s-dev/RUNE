@@ -233,18 +233,18 @@ class Page(BaseHTTPRequestHandler):
         try:
             core.require(len(self.headers.get_all('Content-Length',[])) == 1)
             length = self.headers['Content-Length']
-            core.require(re.fullmatch(r'[0-9]{1,8}' if multipart else r'[0-9]{1,5}',length))
+            core.require(re.fullmatch(r'[0-9]{1,8}' if multipart or action=='apply' else r'[0-9]{1,5}',length))
             size = int(length)
             if multipart and size > intake_desk.MAX_BODY:
                 return self.reply(413, 'Upload too large')
-            core.require(0 < size <= (intake_desk.MAX_BODY if multipart else 65536))
+            core.require(0 < size <= (intake_desk.MAX_BODY if multipart else 262144 if action=="apply" else 65536))
             raw = self.rfile.read(size)
             core.require(len(raw) == size)
             if multipart:
                 fields = intake_desk.form(raw, self.headers['Content-Type'])
             else:
                 core.require(not re.search(rb'%(?![a-fA-F0-9]{2})',raw))
-                fields = parse_qs(raw.decode(), max_num_fields=5010 if action=="apply" else 110, errors='strict',
+                fields = parse_qs(raw.decode(), max_num_fields=10010 if action=="apply" else 110, errors='strict',
                                   strict_parsing=True, keep_blank_values=True)
             if fields.pop('csrf',None) != [s.token]:
                 return self.reply(403,'Forbidden')

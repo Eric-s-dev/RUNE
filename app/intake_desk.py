@@ -261,6 +261,13 @@ class Session:
         self.expire(check_changes=True)
         returning = self.pending and self.pending.get('returning')
         require(not ids or returning and action=='apply','invalid_form')
+        choices = {}
+        if returning and action=='apply':
+            for key in list(fields):
+                if re.fullmatch('group[1-9][0-9]{0,4}',key):
+                    selected = fields.pop(key)
+                    if selected:
+                        choices[int(key[5:])] = selected
         permitted = {'ticket'}
         if action == 'apply':
             permitted.add('confirm_holds')
@@ -279,7 +286,7 @@ class Session:
         if returning:
             require(set(fields)=={'ticket'} and all(re.fullmatch('[0-9]{1,5}',x) for x in ids),'invalid_form')
             result = pending['batch'].run(self.db,self.task,self.source,expected=pending['plan']['plan_id'],
-                                          accept=[int(x) for x in ids])
+                                          accept=[int(x) for x in ids],choices=choices)
             return dict(result,returned=True)
 
         def check_ticket():
