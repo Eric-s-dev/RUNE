@@ -24,6 +24,39 @@ CLI = [sys.executable, '-I', '-B', '-S', str(ROOT/'run.py')]
 
 
 class Lifecycle(unittest.TestCase):
+    def test_follow_lifecycle(self):
+        import follow, ledger, lifecycle
+        db = self.db
+        ledger.bind(db,'owner','cli')
+        self.ticket(1)
+        self.form(FORM)
+        self.add()
+        core.review(db,'demo',[1,2,3],'approved')
+        items = [dict(id=i,status='won',expected=0,note='synthetic outcome') for i in (1,2,3)]
+        follow.save(db,'demo',items)
+        self.ticket(2)
+        core.review(db,'demo',[4],'approved')
+        self.assertEqual(core.get(db,'demo',4)['follow']['version'],0)
+        self.form(STOP)
+        with db:
+            db.execute("UPDATE leads SET observed='2020-01-01' WHERE id=3")
+        policy = lifecycle.retention(db,'demo',days=1)
+        lifecycle.retention(db,'demo',days=1,expected=policy['plan_id'])
+        self.assertEqual(core.details(db,'demo')['follow_counts']['won'],0)
+        for item in items:
+            with self.assertRaisesRegex(core.Problem,'not_found'):
+                follow.save(db,'demo',[dict(item,expected=1)])
+        for mode,kwargs in [('withdrawn',{}),('expired',{}),('id',dict(ident=1))]:
+            plan = lifecycle.purge(db,'demo',mode,**kwargs)
+            self.assertEqual(plan['followups'],1)
+            with db:
+                db.execute("UPDATE followups SET version=version+1")
+            with self.assertRaisesRegex(core.Problem,'plan_changed'):
+                lifecycle.purge(db,'demo',mode,expected=plan['plan_id'],confirm=True,**kwargs)
+            plan = lifecycle.purge(db,'demo',mode,**kwargs)
+            lifecycle.purge(db,'demo',mode,expected=plan['plan_id'],confirm=True,**kwargs)
+        self.assertNotIn('synthetic outcome',str(list(db.iterdump())))
+
     def test_assessment_is_bound_to_visible_version(self):
         import assessment, ledger, lifecycle
         ledger.bind(self.db,'owner','cli')
