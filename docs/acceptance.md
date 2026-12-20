@@ -25,22 +25,22 @@ python3 -I -S -B tests/guides.py
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
-| [follow.py](../tests/follow.py) | 12 | OK |
-| [workspace.py](../tests/workspace.py) | 33 | OK |
-| [check.py](../tests/check.py) | 71 | OK |
+| [follow.py](../tests/follow.py) | 13 | OK |
+| [workspace.py](../tests/workspace.py) | 35 | OK |
+| [check.py](../tests/check.py) | 74 | OK |
 | [offline.py](../tests/offline.py) | 27 | OK |
 | [contracts.py](../tests/contracts.py) | 35 | OK |
 | [browser.py](../tests/browser.py) | 39 | OK |
 | [sources.py](../tests/sources.py) | 20 | OK |
 | [exports.py](../tests/exports.py) | 29 | OK |
-| [intake.py](../tests/intake.py) | 68 | OK |
+| [intake.py](../tests/intake.py) | 71 | OK |
 | [support.py](../tests/support.py) | 34 | OK |
 | [lifecycle.py](../tests/lifecycle.py) | 19 | OK |
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [ted.py](../tests/ted.py) | 11 | OK |
 | [connectors.py](../tests/connectors.py) | 15 | OK |
 | [guides.py](../tests/guides.py) | 34 | OK |
-| **Total** | **455** | **OK** |
+| **Total** | **464** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录

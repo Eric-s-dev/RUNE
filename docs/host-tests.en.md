@@ -1,6 +1,7 @@
 [简体中文](host-tests.md) · **English** · [한국어](host-tests.ko.md)　·　[README](../README.en.md)
 
 # Host trials and offline checks
+We ran `plugin.py plugin` with isolated synthetic storage and measured the entire UTF-8 `tools/list` response line including newline under `2025-11-25`. Adding read-only `preview_profile` changed the default from 6 to 7 tools and 4820 to 7661 bytes. Assessment alone gives 8 tools and 8822 bytes. All options give 14 tools and 13835 bytes. Standalone workspace and single-task defaults remain 5 and 4. Host installation results below cover earlier versions. No external host ran for this measurement.
 
 <a name="doctor"></a>
 

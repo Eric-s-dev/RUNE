@@ -49,7 +49,7 @@ agy plugin list --json
 ```
 确认列表有 `rune` 且已启用。重启应用，亲自检查信任提示，然后说“用 RUNE 调用 `list_tasks`”。能返回列表就连上了，首次可以为空。
 2026-12-19 在隔离配置中安装实测。Claude Code 显示 `plugin:rune:rune … ✔ Connected`。Codex 0.178.0 列出 6 个插件工具。Antigravity 仅确认安装和注册，连接未证实。[测试范围](docs/host-tests.md#observe)
-
+- “我做展会搭建。请提几组词，试几句虚构留言，等我确认再建任务。” 现在插件默认有 7 个工具，含只读试算 `preview_profile`。
 - “建一个跨境物流任务，叫 cargo，保留待确认记录。”
 - “只预览我提供的询问，告诉我重复和待确认各有多少，等我确认。”
 - “帮我看看 cargo 哪些是客户，待确认也要查。只给初判，别审核或导出。”
@@ -134,7 +134,7 @@ python3 -I -S -B run.py --user-state export leads --format csv --output "${OUT:?
 echo "${OUT:?}"
 ```
 ## 换成自己的行业
-例如展会搭建。把下列主题词、询价词和排除词保存为 `events.json`。
+插件可直接[试词再建任务](docs/guide.md#industry)，工作台可选“其他行业”。沿用文件方式时，以下展会搭建词表保存为 `events.json`，不会自动补通用词。
 <!-- example: events -->
 ```json
 {"events":{"topics":["booth"],"intent":["how much"],"exclude":["hiring"]}}

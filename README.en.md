@@ -49,7 +49,7 @@ agy plugin list --json
 ```
 Look for an enabled `rune` entry. Restart the app, review any trust prompts and ask “Use RUNE to call `list_tasks`.” A response with a list, even an empty one, confirms the connection.
 Installation was tested on 2026-12-19 with isolated settings. Claude Code showed `plugin:rune:rune … ✔ Connected`. Codex 0.178.0 listed 6 plugin tools. Antigravity installed and registered the plugin. Its connection is unverified. [Test details](docs/host-tests.en.md#observe)
-
+- “I build trade show booths. Suggest terms, try fictional messages and wait for confirmation before creating a task.” The plugin now has 7 default tools including read-only `preview_profile`.
 - “Create a cross-border logistics task called cargo. Keep unmatched inquiries.”
 - “Preview the inquiries I supply. Count duplicates and unmatched items, then wait for me.”
 - “Which cargo inquiries look like buyers? Include unmatched records. Give suggestions only. No reviews or exports.”
@@ -134,7 +134,7 @@ python3 -I -S -B run.py --user-state export leads --format csv --output "${OUT:?
 echo "${OUT:?}"
 ```
 ## Adapt the keywords to your industry
-For trade shows, save these topic, intent and exclusion terms as `events.json`.
+[Try terms before creating a task](docs/guide.en.md#industry) in the plugin or choose Other industry in the desk. For the file exercise save these trade show terms as `events.json`. Common phrases are not added to this file.
 <!-- example: events -->
 ```json
 {"events":{"topics":["booth"],"intent":["how much"],"exclude":["hiring"]}}

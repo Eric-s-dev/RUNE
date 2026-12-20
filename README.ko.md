@@ -49,7 +49,7 @@ agy plugin list --json
 ```
 목록에서 `rune`이 활성화됐는지 확인하세요. 앱을 다시 열고 신뢰 요청을 직접 확인한 뒤 “RUNE으로 `list_tasks`를 호출해 줘”라고 하세요. 빈 목록이라도 반환되면 연결된 것입니다.
 2026-12-19에 격리된 설정에서 설치를 시험했습니다. Claude Code에 `plugin:rune:rune … ✔ Connected`가 표시됐습니다. Codex 0.178.0에는 플러그인 도구가 6개 표시됐습니다. Antigravity는 설치와 등록까지만 확인했습니다. [시험 범위](docs/host-tests.ko.md#observe)
-
+- “전시 부스 시공 업체입니다. 키워드를 제안하고 가상 문의로 시험한 뒤 제가 확인하면 작업을 만드세요.” 현재 기본 도구는 읽기 전용 `preview_profile`을 포함해 7개입니다.
 - “해외 물류 작업을 cargo라는 이름으로 만들고 확인이 필요한 문의도 남겨 줘.”
 - “내가 준 문의에서 중복과 확인 필요 건수를 미리 보여 주고 기다려 줘.”
 - “cargo에서 고객 후보를 찾아 줘. 확인 필요 항목도 포함하고 검토 처리나 내보내기는 하지 마.”
@@ -134,7 +134,7 @@ python3 -I -S -B run.py --user-state export leads --format csv --output "${OUT:?
 echo "${OUT:?}"
 ```
 ## 업종에 맞게 키워드 바꾸기
-전시 부스 업체라면 다음 주제어, 문의 표현, 제외어를 `events.json`으로 저장하세요.
+플러그인에서 [키워드를 먼저 시험](docs/guide.ko.md#industry)하거나 작업대에서 기타 업종을 선택하세요. 파일 실습은 다음 전시 부스 키워드를 `events.json`으로 저장하세요. 이 파일에는 공통 표현이 자동 추가되지 않습니다.
 <!-- example: events -->
 ```json
 {"events":{"topics":["booth"],"intent":["how much"],"exclude":["hiring"]}}

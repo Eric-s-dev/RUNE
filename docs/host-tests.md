@@ -1,6 +1,7 @@
 **简体中文** · [English](host-tests.en.md) · [한국어](host-tests.ko.md)　·　[README](../README.md)
 
 # 宿主实测与离线自检
+本版使用隔离的合成数据目录，直接启动 `plugin.py plugin`，按 `2025-11-25` 协议测量 `tools/list` 完整 UTF-8 响应行（含换行）。新增只读 `preview_profile` 后，默认 6 → 7 项，4820 → 7661 字节。单开初判 8 项、8822 字节，全开 14 项、13835 字节。普通工作区和单任务仍为 5 和 4 项。下方宿主安装记录为旧版，本次未运行真实宿主。
 
 <a name="doctor"></a>
 
