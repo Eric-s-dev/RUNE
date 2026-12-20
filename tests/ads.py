@@ -219,5 +219,65 @@ class Ads(unittest.TestCase):
         with self.assertRaisesRegex(core.Problem,'ad_source'):
             leads.adopt(self.db,'sales','other')
 
+    def test_two_days(self):
+        import json
+        import sqlite3
+        import subprocess
+        import tempfile
+        import sheets
+        from contextlib import closing
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            state = base/'store'
+            cmd = [sys.executable,'-I','-S','-B',str(ROOT/'run.py'),'--state',str(state)]
+            captured = []
+            def call(*args,data=b'',rpc=False):
+                p = subprocess.run(cmd+list(args),input=data,capture_output=True,timeout=12)
+                captured.extend([p.stdout,p.stderr])
+                self.assertEqual(p.returncode,0,p.stderr[:180])
+                return [json.loads(s) for s in p.stdout.splitlines()] if rpc else json.loads(p.stdout)
+            call('create','sales','geo')
+            markers = ['UNIQUE_PERSON_6','13800006666','WX_PRIVATE_6','REDONLY_6']
+            rows = [['线索创建时间','姓名','手机号码','微信号','小红书号','广告计划','备注']]
+            with closing(sqlite3.connect(state/'local.sqlite')) as peer:
+                peer.execute('PRAGMA journal_mode=WAL').fetchone()
+                peer.execute('SELECT count(*) FROM tasks').fetchone()
+                for day in (1,2):
+                    rows.append([f'2026-01-0{day} 13:25',*markers,'Plan',' '.join(markers) if day==1 else ''])
+                    raw = sheets.write(rows)
+                    args = ['intake','sales','-','--source','ads','--basis','synthetic','--lead-sheet']
+                    plan = call(*args,data=raw)
+                    self.assertEqual((plan['would_add'],plan['duplicates']),(1,day-1))
+                    call(*args,'--apply',plan['plan_id'],'--confirm-batch',data=raw)
+                    frames = [dict(method='initialize',id=1,params=dict(protocolVersion='2025-11-25',
+                              capabilities={},clientInfo=dict(name='local',version='1'))),
+                              dict(method='notifications/initialized'),dict(method='tools/list',id=2)]
+                    for name,arguments in [('list_items',{}),('item',dict(id=day)),
+                                           ('assess',dict(items=[dict(id=day,category='uncertain',reason='check',expected=0)]))]:
+                        frames.append(dict(method='tools/call',id=len(frames),params=dict(name=name,arguments=arguments)))
+                    wire = ''.join(json.dumps(dict(f,jsonrpc='2.0'))+'\n' for f in frames).encode()
+                    responses = call('mcp','sales','--allow-assess',data=wire,rpc=True)
+                    self.assertNotIn('writeback',[t['name'] for t in responses[1]['result']['tools']])
+                    self.assertFalse(any(r['result']['isError'] for r in responses[2:]))
+                    self.assertNotIn('_seal',str(responses))
+                    call('review','sales','approved',str(day))
+                    out = base/f'calls{day}.xlsx'
+                    report = call('writeback','sales','-','--source','ads','--output',str(out),data=raw)
+                    self.assertEqual(report['written'],day)
+                    contents = sheets.read(out.read_bytes())[0]
+                    self.assertEqual(contents.count('uncertain'),day)
+                    self.assertIn(markers[1],contents)
+                call('audit','sales')
+                call('intake-log','sales')
+                call('export','sales')
+                backup = base/'backup'
+                backup.mkdir(mode=0o700)
+                call('snapshot',str(backup))
+                self.assertTrue((state/'local.sqlite-wal').exists())
+                for folder in [state,backup]:
+                    captured += [path.read_bytes() for path in folder.rglob('*') if path.is_file()]
+                for token in markers:
+                    self.assertFalse(any(token.encode() in data for data in captured),token)
+
 if __name__ == '__main__':
     unittest.main()

@@ -1421,6 +1421,18 @@ class Web(unittest.TestCase):
             self.assertIn(text,page)
         self.assertNotIn('13800000000',page+str(vars(self.session.pending['batch'])))
         self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],confirm_batch='yes'))
+        def assess(ident):
+            frames = [dict(method='initialize',id=1,params=dict(protocolVersion='2025-11-25',
+                      capabilities={},clientInfo=dict(name='local',version='1'))),
+                      dict(method='notifications/initialized'),
+                      dict(method='tools/call',id=2,params=dict(name='assess',arguments=dict(
+                           items=[dict(id=ident,category='uncertain',reason='check',expected=0)])))]
+            wire = ''.join(json.dumps(dict(f,jsonrpc='2.0'))+'\n' for f in frames).encode()
+            p = subprocess.run(CLI+['--state',str(self.path.parent),'mcp','sales','--allow-assess'],
+                               input=wire,capture_output=True,timeout=12)
+            self.assertEqual(p.returncode,0)
+            self.assertFalse(json.loads(p.stdout.splitlines()[-1])['result']['isError'])
+        assess(1)
         self.request('/review',dict(ids='1',status='approved',expected='pending'))
         self.s.allow_export = False
         self.request('/intake-writeback',workbook(output=str(output)),status=403)
@@ -1431,6 +1443,17 @@ class Web(unittest.TestCase):
         self.assertIn('13800000000',sheets.read(output.read_bytes())[0])
         self.assertEqual(output.stat().st_mode & 0o777,0o600)
         self.request('/intake-writeback',workbook(output=str(output)),status=400)
+        data = sheets.write([['创建时间','手机号','备注','广告计划'],['2026-12-01 12:35','13800000000','怎么收费','A'],
+                             ['2026-12-02 12:35','13800000001','','A']])
+        self.request('/intake-preview',workbook())
+        self.assertEqual(self.session.pending['plan']['duplicates'],1)
+        self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],confirm_batch='yes'))
+        assess(2)
+        self.request('/review',dict(ids='2',status='approved',expected='pending'))
+        output = self.path.with_name('second.xlsx')
+        page = self.request('/intake-writeback',workbook(output=str(output)))
+        self.assertIn('2 row',page)
+        self.assertIn('13800000001',sheets.read(output.read_bytes())[0])
 
     def test_lead_upload(self):
         raw = (ROOT/'examples/leads.csv').read_text(encoding='utf-8').encode('utf-16')
@@ -1479,8 +1502,9 @@ class Web(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(temp.cleanup)
-        self.path = Path(temp.name)/'test.sqlite'
+        self.path = Path(temp.name)/'local.sqlite'
         self.db = core.database(self.path)
+        self.path.chmod(0o600)
         self.addCleanup(self.db.close)
         core.create(self.db,'sales',core.task_config(PROFILES,'geo'))
         self.session = intake_desk.Session(self.db,'sales','web','synthetic')

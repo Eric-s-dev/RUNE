@@ -6,6 +6,7 @@
 
 <!-- example: verify -->
 ```sh
+python3 -I -S -B tests/ads.py
 python3 -I -S -B tests/follow.py
 python3 -I -S -B tests/workspace.py
 python3 -I -S -B tests/check.py
@@ -25,6 +26,7 @@ python3 -I -S -B tests/guides.py
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
+| [ads.py](../tests/ads.py) | 8 | OK |
 | [follow.py](../tests/follow.py) | 14 | OK |
 | [workspace.py](../tests/workspace.py) | 35 | OK |
 | [check.py](../tests/check.py) | 75 | OK |
@@ -33,14 +35,14 @@ python3 -I -S -B tests/guides.py
 | [browser.py](../tests/browser.py) | 39 | OK |
 | [sources.py](../tests/sources.py) | 20 | OK |
 | [exports.py](../tests/exports.py) | 29 | OK |
-| [intake.py](../tests/intake.py) | 71 | OK |
+| [intake.py](../tests/intake.py) | 72 | OK |
 | [support.py](../tests/support.py) | 34 | OK |
 | [lifecycle.py](../tests/lifecycle.py) | 19 | OK |
 | [titlehost.py](../tests/titlehost.py) | 8 | OK |
 | [ted.py](../tests/ted.py) | 11 | OK |
 | [connectors.py](../tests/connectors.py) | 15 | OK |
 | [guides.py](../tests/guides.py) | 34 | OK |
-| **Total** | **466** | **OK** |
+| **Total** | **475** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
