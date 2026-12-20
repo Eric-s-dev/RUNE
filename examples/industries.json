@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "topics": ["展会搭建", "展台设计", "booth construction", "exhibit design", "부스 시공", "전시 부스"],
+    "samples": {
+      "customer": [
+        "想换一家展会搭建团队", "展台设计预算两万", "下周展会搭建能接吗", "展台设计想先了解一下",
+        "We need booth construction next week", "Exhibit design quote please", "Looking for a booth construction team", "Considering exhibit design",
+        "부스 시공 견적 부탁드립니다", "전시 부스 업체 찾습니다", "다음 주 부스 시공 가능할까요", "전시 부스 상담 원해요"
+      ],
+      "chat": ["看展台设计很有趣", "展会搭建花絮", "An exhibit design photo", "Booth construction memories", "부스 시공 사진", "예쁜 전시 부스"],
+      "seller": ["我们提供展台设计", "展会搭建欢迎咨询", "We provide booth construction", "We specialize in exhibit design", "부스 시공 전문업체", "전시 부스 해드립니다"],
+      "other": ["天气真好", "展台设计招聘"]
+    }
+  },
+  "renovation": {
+    "topics": ["装修", "翻新", "renovation", "remodel", "인테리어", "리모델링"],
+    "samples": {
+      "customer": [
+        "厨房翻新多少钱", "办公室装修求推荐", "装修怎么收费", "店面翻新想看看方案",
+        "Kitchen remodel budget", "Looking for renovation help", "Can we get a renovation quote", "Considering a bathroom remodel",
+        "리모델링 예산이 궁금해요", "인테리어 업체 추천 부탁드려요", "가게 리모델링 비용 문의", "인테리어 상담 원합니다"
+      ],
+      "chat": ["装修日记", "老楼翻新纪录片", "Renovation stories", "Love this remodel", "인테리어 잡지", "리모델링 전후 사진"],
+      "seller": ["本公司承接装修", "翻新欢迎洽谈", "Our services include renovation", "We handle your remodel", "인테리어 전문 회사", "리모델링 상담 환영"],
+      "other": ["Good morning", "Renovation hiring"]
+    }
+  },
+  "software": {
+    "topics": ["软件外包", "应用开发", "software outsourcing", "app development", "개발 외주", "앱 개발"],
+    "samples": {
+      "customer": [
+        "求推荐软件外包团队", "应用开发报价", "想换一家软件外包公司", "应用开发预算十万",
+        "Seeking software outsourcing partners", "App development pricing", "We need app development", "Software outsourcing recommendations",
+        "개발 외주 견적 부탁드려요", "앱 개발 업체 찾고 있어요", "개발 외주 비용 문의", "앱 개발 맡기고 싶어요"
+      ],
+      "chat": ["应用开发课程笔记", "软件外包行业新闻", "Software outsourcing trends", "App development meetup", "개발 외주 통계", "앱 개발 이야기"],
+      "seller": ["专业承接软件外包", "应用开发找我们", "We specialize in software outsourcing", "We provide app development", "개발 외주 전문업체", "앱 개발 도와드립니다"],
+      "other": ["날씨 좋아요", "앱 개발 채용"]
+    }
+  }
+}

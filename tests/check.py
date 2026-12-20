@@ -43,6 +43,33 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_synthetic_industries(self):
+        import industry
+        fixtures = core.decode((ROOT/'examples/industries.json').read_text(encoding='utf-8'))
+        self.assertEqual(set(fixtures),{'expo','renovation','software'})
+        for name,fixture in fixtures.items():
+            with self.subTest(business=name):
+                cfg = industry.configure(PROFILES,dict(business=name,topics=fixture['topics']))
+                core.create(self.db,name,cfg)
+                groups = fixture['samples']
+                samples = sum(groups.values(),[])
+                self.assertGreaterEqual(len(set(samples)),20)
+                result = industry.preview(cfg,samples)['items']
+                scores = {k:[r['score'] for text,r in zip(samples,result) if text in group]
+                          for k,group in groups.items()}
+                self.assertGreaterEqual(min(scores['customer']),max(scores['chat']))
+                self.assertGreater(min(scores['customer']),max(scores['seller']))
+                self.assertTrue(all(r['status']=='pending' for r in result[:-2]))
+                self.assertEqual([r['status'] for r in result[-2:]],['unmatched','excluded'])
+                rows = [dict(platform='synthetic',source_id=str(i),region=('KR','SG')[i%2],text=text)
+                        for i,text in enumerate(samples)]
+                stored = self.add(rows+[rows[0]],name)
+                self.assertEqual((stored['added'],stored['duplicates'],stored['filtered']),
+                                 (len(samples)-1,1,{'excluded':1}))
+                page = core.search(self.db,name,limit=100)
+                self.assertEqual({int(r['source_id']):r['score'] for r in page['items']},
+                                 {i:r['score'] for i,r in enumerate(result[:-2])})
+
     def test_industry_trial(self):
         import industry
         proposal = dict(business='expo',topics=['展会搭建','booth construction','부스 시공'])
