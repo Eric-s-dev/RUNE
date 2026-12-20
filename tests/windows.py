@@ -304,6 +304,27 @@ class Native(unittest.TestCase):
         self.assertEqual(portable.failure(error),'storage_busy')
 
 
+    def test_incomplete_archive(self):
+        import shutil
+        for name in ('Workbench.cmd','Demo.cmd'):
+            path = self.folder/name
+            shutil.copyfile(ROOT/name,path)
+            text = path.read_text('ascii')
+            self.assertIn(r'if not exist "%~dp0app\launch.cmd"',text)
+            self.assertIn('pause',text)
+            self.assertIn('Extract the entire folder first',text)
+            codes = text.split('[char[]](')[1].split(')')[0]
+            prompt = ''.join(chr(int(v)) for v in codes.split(','))
+            self.assertIn('请先解压整个文件夹',prompt)
+            self.assertIn('전체 폴더',prompt)
+            if portable.WINDOWS:
+                result = subprocess.run(['cmd.exe','/d','/c',name],cwd=self.folder,
+                                        input=b'\r\n',capture_output=True,timeout=12)
+                self.assertEqual(result.returncode,2,result.stderr)
+                for phrase in ('请先解压整个文件夹','Extract the entire folder first','전체 폴더'):
+                    self.assertIn(phrase.encode(),result.stdout)
+            path.unlink()
+
     def test_launchers(self):
         import shutil
         install = self.folder
@@ -311,6 +332,7 @@ class Native(unittest.TestCase):
             text = (ROOT/name).read_text('ascii')
             self.assertIn('DisableDelayedExpansion',text)
             self.assertNotIn('py.exe',text)
+            self.assertNotIn('%%~$PATH:P',text)
         steps = ["& $python -I -S -B (Join-Path $root 'run.py') grant "+op for op in
                  ('set --allow-review --allow-export --operator desk-a','show','revoke')]
         for guide in (ROOT/'docs').glob('agents*.md'):
@@ -326,7 +348,12 @@ class Native(unittest.TestCase):
         data = self.root/'data'
         data.mkdir()
         env = portable.child_env(data)
-        env['PATH'] = str(Path(sys.executable).parent)+';'+env['PATH']
+        # Shadow both executable names with placeholders without runtime DLLs.
+        alias = self.folder/'Store aliases'
+        alias.mkdir()
+        for exe in ('python.exe','python3.exe'):
+            (alias/exe).touch()
+        env['PATH'] = os.pathsep.join([f'"{alias}"',str(Path(sys.executable).parent),env['PATH']])
         # Execute fixed, doc-matched commands only in the disposable installation.
         powershell = Path(env['SYSTEMROOT'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
         ps_env = dict(env,EXE=sys.executable,INSTALL=str(install),

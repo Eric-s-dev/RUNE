@@ -3,9 +3,14 @@ setlocal DisableDelayedExpansion
 if not defined RUNE_ACTION exit /b 2
 set "RUNE_PY="
 rem Only directly installed runtimes. Avoid Store aliases and automatic installs.
-for %%P in (python.exe python3.exe) do (
-    set "CANDIDATE=%%~$PATH:P"
-    call :probe
+rem Quote each directory separately. Never CALL a line containing PATH data.
+set "RUNE_PATH=%PATH:"=%"
+for %%D in ("%RUNE_PATH:;=" "%") do if not "%%~D"=="" (
+    for %%P in (python.exe python3.exe) do (
+        set "CANDIDATE=%%~fD\%%P"
+        call :probe
+        if defined RUNE_PY goto run
+    )
 )
 for /d %%D in ("%LOCALAPPDATA%\Python\pythoncore-*" "%LOCALAPPDATA%\Programs\Python\Python*" "%ProgramFiles%\Python*" "%ProgramFiles(x86)%\Python*") do (
     set "CANDIDATE=%%~fD\python.exe"
