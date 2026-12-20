@@ -9,6 +9,7 @@ from socketserver import TCPServer
 import re
 import secrets
 import selectors
+import portable
 import sqlite3
 import time
 import sys
@@ -420,6 +421,7 @@ class LoopbackServer(HTTPServer):
         # HTTPServer asks DNS for a display name before printing our ready URL.
         # The numeric loopback endpoint is the only authority we serve.
         core.require(self.server_address[0]=='127.0.0.1','loopback_required')
+        portable.bind(self)
         TCPServer.server_bind(self)
         self.server_name,self.server_port=self.server_address
 
@@ -492,7 +494,7 @@ class Local(LoopbackServer):
     def service_actions(self):
         if self.intake is not None:
             self.intake.expire()
-        for key, _ in self.waiting.select(0):
+        for key, _ in self.waiting.select(0) if self.waiting.get_map() else ():
             client = key.fileobj
             address, incoming = key.data
             try:
@@ -588,14 +590,7 @@ def _start(s,launch):
     address = 'http://'+s.host+s.prefix+entry
     interactive = s.setup_profile or (intake and intake.lead_sheet)
     if launch=='auto' or (launch is None and interactive and sys.stdin.isatty()):
-        import subprocess
-        # The capability travels over a private pipe, never in a process argument.
-        try:
-            opened = subprocess.run(['/usr/bin/osascript','-'],input='open location "'+address+'"\n',
-                                    text=True,capture_output=True,timeout=10).returncode==0
-        except (OSError,subprocess.TimeoutExpired):
-            opened = False
-        if not opened:
+        if not portable.open_browser(address):
             if not sys.stderr.isatty():
                 raise core.Problem('browser_unavailable')
             print(address,file=sys.stderr,flush=True)

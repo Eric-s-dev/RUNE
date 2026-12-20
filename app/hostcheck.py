@@ -9,6 +9,7 @@ import tempfile
 import time
 
 import core
+import portable
 from core import require
 import hosts
 import mcp
@@ -66,7 +67,7 @@ class Client:
         line = bytearray()
         while True:
             stream = self.child.stdout
-            require(select.select([stream], [], [], self.remaining())[0], 'host_check_timeout')
+            require(portable.pipe_ready(stream, self.remaining()), 'host_check_timeout')
             block = os.read(stream.fileno(), 8192)
             require(block and len(line) + len(block) <= 65536, 'host_check_framing')
             line.extend(block)
@@ -150,7 +151,7 @@ class Client:
 
 
 def exercise(folder, version):
-    env = dict(HOME=str(folder), TMPDIR=str(folder), PATH='/usr/bin:/bin', LANG='en_US.UTF-8')
+    env = portable.child_env(folder)
     with subprocess.Popen([sys.executable, *hosts.fixture_args()], cwd=folder, env=env,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
         try:
@@ -165,7 +166,7 @@ def exercise(folder, version):
 def check(single=None):
     require(sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode,
             'use_python_isolation_flags')
-    require(os.name == 'posix' and sys.version_info >= (3, 9), 'unsupported_runtime')
+    require(os.name in ('nt','posix') and sys.version_info >= (3, 9), 'unsupported_runtime')
     require(single is None or single in VERSIONS, 'host_check_protocol')
     summaries = []
     try:

@@ -199,6 +199,8 @@ def main():
     args = parser.parse_args()
     core.require(sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode,
                  'use_python_isolation_flags')
+    if os.name=='nt' and args.confirm_public_read:
+        raise core.Problem('Native title reading requires macOS.')
     raw = sys.stdin.buffer.read(4097)
     core.require(len(raw)<=4096,'scope_too_large')
     request = core.decode(raw.decode('utf-8'))
@@ -216,6 +218,8 @@ def main():
 
 
 if __name__=='__main__':
+    import portable
+    portable.stdio()
     try:
         sys.exit(main())
     except KeyboardInterrupt:

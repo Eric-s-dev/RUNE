@@ -49,6 +49,7 @@ def json_body(reply):
 def deadline(until):
     # This standalone command runs on the POSIX main thread. Bound DNS, TLS and
     # the entire read, in addition to individual socket operation timeouts.
+    require(os.name=='posix','live_read_requires_posix_timeout')
     def stop(*unused):
         raise core.Problem('timeout')
     require(not any(signal.getitimer(signal.ITIMER_REAL)),'existing_timer')

@@ -1,7 +1,7 @@
 """Explicit, task-scoped profile replacement. No re-import or evidence mutation."""
 import hashlib
 from pathlib import Path
-import shlex
+import portable
 
 import core
 import ledger
@@ -18,7 +18,7 @@ def info(db,task):
     if db.path and business in bundled and profile(cfg)!=profile(core.task_config(bundled,business)):
         result['profile_warning'] = ('Old or custom profile differs from bundled terms. '
                                      'Preview only if intended. Take a snapshot before applying.')
-        result['rescore_command'] = shlex.join(['python3','-I','-S','-B',str(root/'run.py'),
+        result['rescore_command'] = portable.command(['python3','-I','-S','-B',str(root/'run.py'),
                                                  '--state',str(Path(db.path).parent),'rescore',task])
     return result
 

@@ -16,6 +16,7 @@ if __name__ == "__main__":
 from site_policy import SOCIAL, excluded
 from core import Problem, clean, decode, dumps, instant, link, require, tag
 import time
+import portable
 
 NETWORK_ENABLED = False  # Offline distribution. No configuration override.
 CAP = 512 * 1024
@@ -245,7 +246,7 @@ def download(spec, name):
     # Watchdog also bounds DNS lookup and slow trickle responses.
     try:
         result = subprocess.run([sys.executable, '-I', '-S', '-B', str(Path(__file__).resolve())],
-                                input=dumps(spec).encode(), capture_output=True, timeout=15, env={})
+                                input=dumps(spec).encode(), capture_output=True, timeout=15, env=portable.child_env())
     except subprocess.TimeoutExpired:
         raise Problem("feed_timeout") from None
     if result.returncode:

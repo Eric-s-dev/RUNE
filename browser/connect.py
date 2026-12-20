@@ -21,7 +21,7 @@ import provider_errors
 import storage
 
 AUTH=('save','status','delete')
-GUARD=Path.home()/'.rune-reads'
+GUARD=Path.home()/'.rune-reads' if os.name!='nt' else None
 SAFE=public_guard.PLATFORM_END | {
     'unexpected_fields','keychain_disabled',
     'invalid_arguments','tty_required','macos_required','keychain_failed','invalid_credential',
@@ -102,7 +102,8 @@ def execute(args, plan):
         secret=credentials.obtain(args.platform,args.keychain)
         return platform_read.reader(args.platform,secret,plan['max_requests'])
 
-    GUARD.mkdir(mode=0o700,exist_ok=True)
+    import portable
+    portable.mkdir(GUARD)
     with public_guard.journal(GUARD,'local',report,args.platform,prepare=prepare) as get:
         try:
             if args.platform=='instagram':
@@ -122,9 +123,11 @@ def execute(args, plan):
 
 def main(argv):
     os.umask(0o077)
-    require(sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode and os.name=='posix',
+    require(sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode and os.name in ('nt','posix'),
             'isolated_posix_python_required')
     args=options(argv)
+    if GUARD is None and (args.action in AUTH or args.run and args.action!='retention'):
+        raise core.Problem('macos_required')
     if args.platform=='youtube':
         print('RUNE uses YouTube API Services. Use binds you to https://www.youtube.com/t/terms\n'
               'Privacy policy: docs/connect-youtube.en.md | https://policies.google.com/privacy\n'
@@ -171,6 +174,8 @@ def cli(argv):
     except Exception as exc:
         code=str(exc) if isinstance(exc,core.Problem) and str(exc) in SAFE else 'local_error'
         receipt=dict(error=code)
+        if code=='macos_required':
+            receipt['hint']='Account connections and Keychain access require macOS.'
         if isinstance(exc,ig.ShapeError):
             receipt['diagnostic']=exc.diagnostic
         if isinstance(exc,provider_errors.Failure):
@@ -182,4 +187,6 @@ def cli(argv):
 
 
 if __name__=='__main__':
+    import portable
+    portable.stdio()
     sys.exit(cli(sys.argv[1:]))

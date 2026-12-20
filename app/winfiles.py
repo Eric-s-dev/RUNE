@@ -226,3 +226,26 @@ def stream(path, mode, code, private=True):
         except BaseException:
             os.close(fd)
             raise
+
+
+def system_root():
+    get_root = api(kernel, 'GetSystemWindowsDirectoryW', DWORD, c.c_wchar_p, DWORD)
+    buf = c.create_unicode_buffer(32768)
+    check(0 < get_root(buf, len(buf)) < len(buf))
+    return buf.value
+
+
+def pipe_ready(stream, timeout):
+    import time
+    h = msvcrt.get_osfhandle(stream.fileno())
+    deadline = time.monotonic() + timeout
+    left = DWORD()
+    while time.monotonic() < deadline:
+        if not peek(h, None, 0, None, c.byref(left), None):
+            if c.get_last_error() == 109:  # EOF
+                return True
+            check(False)
+        if left.value:
+            return True
+        time.sleep(.005)
+    return False

@@ -101,6 +101,8 @@ def main():
 
 
 if __name__=='__main__':
+    import portable
+    portable.stdio()
     try:
         main()
     except (OSError,ValueError,KeyError,TypeError,RuntimeError):

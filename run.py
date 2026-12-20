@@ -58,7 +58,7 @@ def parser():
     state.add_argument('--user-state', dest='state', action='store_const', const='user',
                        help='Use the shared RUNE user data directory')
     state.add_argument('--state', type=Path,
-                   help='Private state directory for persistent tasks (default: .state beside run.py)')
+                   help='Private state directory for persistent tasks (default: LOCALAPPDATA/rune on Windows, .state beside run.py elsewhere)')
     p.add_argument('--operator',help='Local operator code, never a name, credential or contact detail')
     commands = p.add_subparsers(dest='action', required=True)
     commands.add_parser('plugin', help='Serve the plugin workspace with per-user grants')
@@ -644,13 +644,12 @@ def lead_desk(args):
         prompts['basis'] = 'Permission reference / 许可依据 / 허가 근거 (no personal data)'
     missing = ['--'+key for key in prompts]
     if missing and not sys.stdin.isatty():
-        import shlex
         command = ['python3','-I','-S','-B',str(ROOT/'run.py'),'--state',str(folder),'leads',task]
         if not existing:
             command.extend(['--business',args.business or 'geo'])
         command.extend(['--basis','YOUR_PERMISSION_REFERENCE','--source',args.source])
         raise core.Problem('missing_options',missing=missing,
-                           hint='Replace example industry and permission reference: '+shlex.join(command))
+                           hint='Replace example industry and permission reference: '+portable.command(command))
     for key,prompt in prompts.items():
         if key=='business':
             args.business = ask_industry()
@@ -709,7 +708,9 @@ def main():
         import workbench
         core.require(args.state in (None,'user'),'user_state_required')
         return workbench.launch(args,lead_desk,ask_industry)
-    if args.action=='leads' and args.state is None:
+    stateless = args.action in ('doctor','host-check','demo','intake-demo','browser-demo','license',
+                               'sources','check','contract','rehearse') or getattr(args,'ephemeral',False)
+    if args.state is None and (args.action=='leads' or portable.WINDOWS and not stateless):
         args.state = 'user'
     args.state = permissions.user_state() if args.state == 'user' else args.state or ROOT/'.state'
     if args.action=='profile':
@@ -874,7 +875,9 @@ def main():
         db.close()
 
 
-if __name__ == '__main__':
+if __name__=='__main__':
+    import portable
+    portable.stdio()
     try:
         result = main()
         if isinstance(result, dict) and result.get('error'):

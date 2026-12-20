@@ -170,7 +170,7 @@ def demo(emit):
 
 def main():
     os.umask(0o077)
-    require(sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode and os.name=='posix',
+    require(sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode and os.name in ('nt','posix'),
             'isolated_posix_python_required')
     parser=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     parser.add_argument('--demo',action='store_true',help='Use one fixed synthetic notice with no network')
@@ -180,6 +180,8 @@ def main():
     parser.add_argument('--guard-dir',type=Path,help='Same private absolute directory used by the EU title reader')
     parser.add_argument('--operator',help='Local operator code without personal information')
     args=parser.parse_args()
+    if os.name=='nt' and args.confirm_public_search is not None:
+        raise core.Problem('Live TED search requires the POSIX total timeout. Use --demo on Windows.')
     if args.demo:
         require(args.confirm_public_search is None and args.guard_dir is None and args.operator is None,
                 'fixture_only')
@@ -194,6 +196,8 @@ def main():
 
 
 if __name__=='__main__':
+    import portable
+    portable.stdio()
     try:
         main()
     except KeyboardInterrupt:

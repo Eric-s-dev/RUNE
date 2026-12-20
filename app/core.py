@@ -40,6 +40,7 @@ HINTS = {
     'local_drive_required': 'Use a local drive with persistent ACLs.',
     'persistent_acl_required': 'Use NTFS with persistent access controls. FAT and exFAT cannot protect private data.',
     'local_app_data_required': 'Pass the existing absolute LOCALAPPDATA directory to the host.',
+    'webkit_unavailable': 'The WebKit demonstration requires macOS.',
     'sheet_busy': '先在 Excel 里关掉这张表。Close this sheet in Excel first. Excel에서 이 파일을 먼저 닫으세요.',
     'invalid_group': 'With --apply use --set-group NUMBER STATUS. Choose waiting, contacted, interested, won or invalid_lead.',
     'missing_marker': '这张表缺少有效的 RUNE 标识列，请重新生成电话表。Regenerate the call sheet with its RUNE marker.',

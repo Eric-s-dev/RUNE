@@ -71,8 +71,9 @@ def plugin_options(folder):
     try:
         return dict(allow_create=True, **load(folder))
     except (OSError, core.Problem):
-        print('Unsafe or invalid plugin grants. Read-only mode. Run python3 -I -S -B run.py '
-              'grant revoke in the plugin directory and reconnect.', file=sys.stderr)
+        revoke = portable.command(['python3','-I','-S','-B','run.py','grant','revoke'])
+        print('Unsafe or invalid plugin grants. Read-only mode. Run '+revoke+
+              ' in the plugin directory and reconnect.', file=sys.stderr)
         return dict(allow_create=False)
 
 

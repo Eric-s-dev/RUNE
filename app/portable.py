@@ -207,3 +207,50 @@ def failure(exc):
     if getattr(exc, 'winerror', None) in (32, 33):
         return 'sheet_busy'
     return 'invalid_input_or_storage'
+
+
+def stdio():
+    if WINDOWS:
+        for stream in (sys.stdin, sys.stdout, sys.stderr):
+            if hasattr(stream, 'reconfigure') and not stream.isatty():
+                stream.reconfigure(encoding='utf-8', newline=None if stream is sys.stdin else '\n')
+
+
+def child_env(folder=None):
+    env = {}
+    if folder is not None:
+        env.update(HOME=str(folder), TMPDIR=str(folder), LANG='en_US.UTF-8', PATH='/usr/bin:/bin')
+    if WINDOWS:
+        import winfiles
+        root = winfiles.system_root()
+        env.update(SYSTEMROOT=root, PATH=str(Path(root)/'System32'))
+        if folder is not None:
+            env.update({k:str(folder) for k in ('USERPROFILE','TEMP','TMP','LOCALAPPDATA')})
+    return env
+
+
+def pipe_ready(stream, timeout):
+    if not WINDOWS:
+        import select
+        return bool(select.select([stream], [], [], timeout)[0])
+    import winfiles
+    return winfiles.pipe_ready(stream, timeout)
+
+
+def bind(listener):
+    if WINDOWS:
+        import socket
+        listener.allow_reuse_address = False
+        listener.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+
+
+def open_browser(address):
+    import subprocess
+    try:
+        if WINDOWS:
+            os.startfile(address)
+            return True
+        return subprocess.run(['/usr/bin/osascript','-'],input='open location "'+address+'"\n',
+                              text=True,capture_output=True,timeout=10).returncode==0
+    except (OSError,subprocess.TimeoutExpired):
+        return False

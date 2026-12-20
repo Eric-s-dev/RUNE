@@ -107,5 +107,56 @@ class Native(unittest.TestCase):
                 portable.local_data(env)
 
 
+    def test_minimal_child(self):
+        env = portable.child_env(self.root)
+        env['PYTHONIOENCODING'] = 'cp1252'
+        cmd = [sys.executable, '-ISB', str(ROOT/'run.py'), '--state', str(self.folder)]
+        for args in (['create','sales','geo'], ['tasks']):
+            subprocess.run(cmd+args, env=env, check=True, capture_output=True)
+        result = subprocess.run(cmd+['export','sales','--new'], env=env, capture_output=True, check=True)
+        self.assertIn('没有新通过'.encode(),result.stdout)
+        msg = b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n'
+        result = subprocess.run(cmd+['mcp','sales'],env=env,input=msg,capture_output=True,check=True)
+        self.assertEqual(result.stdout.count(b'\n'),1)
+        self.assertNotIn(b'\r',result.stdout)
+        self.assertEqual(core.decode(result.stdout)['id'],1)
+        if portable.WINDOWS:
+            for key in ('USERPROFILE','HOME','SYSTEMROOT','LOCALAPPDATA'):
+                env.pop(key,None)
+                result = subprocess.run([sys.executable,'-ISB',str(ROOT/'plugin.py'),'plugin'],
+                                        env=env,input=msg,capture_output=True)
+                if key == 'LOCALAPPDATA':
+                    self.assertIn(b'local_app_data_required',result.stderr)
+                else:
+                    self.assertEqual(result.returncode,0,result.stderr)
+                    self.assertEqual(core.decode(result.stdout)['id'],1)
+
+    def test_exclusive_listener(self):
+        import socket
+        import desk
+        with desk.LoopbackServer(('127.0.0.1',0),None) as server, socket.socket() as other:
+            other.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+            with self.assertRaises(OSError):
+                other.bind(server.server_address)
+
+    def test_busy(self):
+        path = self.folder/'表.xlsx'
+        path.write_bytes(b'test')
+        if portable.WINDOWS:
+            import winfiles as win
+            h = win.open_handle(str(path), win.READ, 0, None, win.OPEN_EXISTING, 0, None)
+            win.check(h != win.P(-1).value)
+            try:
+                with self.assertRaises(OSError) as caught:
+                    portable.input_file(path)
+                error = caught.exception
+            finally:
+                win.close(h)
+        else:
+            error = OSError()
+            error.winerror = 32
+        self.assertIn('先在 Excel',core.error_detail(portable.failure(error))['hint'])
+
+
 if __name__ == '__main__':
     unittest.main()

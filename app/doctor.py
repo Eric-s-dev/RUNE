@@ -7,6 +7,7 @@ import sys
 import tempfile
 
 import core
+import portable
 import hosts
 import mcp
 import notice
@@ -50,7 +51,7 @@ def _run(folder, args, data=b''):
     # No inherited host environment, credentials, changeable command or project settings.
     command = [sys.executable, '-I', '-S', '-B', str(ROOT/'run.py'),
                '--state', str(folder/'state'), *args]
-    env = dict(HOME=str(folder), TMPDIR=str(folder), PATH='/usr/bin:/bin', LANG='en_US.UTF-8')
+    env = portable.child_env(folder)
     try:
         child = subprocess.run(command, input=data, env=env, cwd=folder,
                                capture_output=True, timeout=15)
@@ -129,7 +130,7 @@ def check(host=None):
     """Use short, synthetic receipts. No arguments, excerpts or local paths in output."""
     core.require(sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode,
                  'use_python_isolation_flags')
-    core.require(os.name == 'posix' and sys.version_info >= (3, 9), 'unsupported_runtime')
+    core.require(os.name in ('nt','posix') and sys.version_info >= (3, 9), 'unsupported_runtime')
     core.require(host is None or host in hosts.HOSTS, 'unknown_host')
     try:
         with tempfile.TemporaryDirectory(dir=ROOT, prefix='.review.') as tmp:
