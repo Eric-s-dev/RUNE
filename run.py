@@ -197,6 +197,11 @@ def parser():
     ls.add_argument('--assessment',choices=core.ASSESSMENT_FILTERS,default='')
     ls.add_argument('--order',choices=list(core.SORTS),default='score')
     download = command('export', 'Export all approved summaries matching the filters, in arrival order')
+    batches = command('batches','List the latest 20 approval batches for replay')
+    batches.add_argument('--before',type=int,help='List older batches before this number')
+    mode = download.add_mutually_exclusive_group()
+    mode.add_argument('--new',action='store_true',help='Claim new approvals in review order, without filters')
+    mode.add_argument('--batch',type=int,help='Replay a batch, omitting ineligible records')
     download.add_argument('--limit',type=int,help='Page size 1..2000. Continue with --after-id')
     download.add_argument('--include-context',action='store_true')
     download.add_argument('--include-notes',action='store_true',help='Include the approval note locally')
@@ -358,13 +363,24 @@ def execute(db, args):
         if not items:
             return dict(received=0,added=0,duplicates=0,filtered={},task=t)
         return core.ingest(db,t,items,'feed:'+spec['url'],spec['basis'])
+    if op == 'batches':
+        return dict(task=t,items=exports.batches(db,t,before=args.before))
     if op == 'export':
-        report = exports.approved(db, t, {key:getattr(args,key) for key in exports.FILTERS},limit=args.limit,
-                                  include_context=args.include_context,include_notes=args.include_notes)
+        filters = {key:getattr(args,key) for key in exports.FILTERS}
+        if args.new or args.batch is not None:
+            core.require(not any(filters.values()) and not args.include_context and not args.include_notes
+                         and (args.new or args.limit is None),'invalid_filter')
+            report = (exports.new_batch(db,t,limit=args.limit) if args.new else
+                      exports.replay(db,t,args.batch))
+            if report is None:
+                return dict(task=t,total=0,message='没有新通过的线索')
+        else:
+            report = exports.approved(db,t,filters,limit=args.limit,
+                                      include_context=args.include_context,include_notes=args.include_notes)
         data = exports.serialize(report, args.format)
         if args.output is None:
             sys.stdout.buffer.write(data)
-            if args.limit is not None and args.format=='csv':
+            if (args.limit is not None or 'batch' in report) and args.format=='csv':
                 print(core.dumps(exports.receipt(report,args.format,data)),file=sys.stderr)
             return
         storage.save_export(args.output, args.format, data)
@@ -402,6 +418,8 @@ def task_connection(args):
     if args.action == 'create':
         return core.database(storage.database_path(args.state))
     readonly = args.action in ('info', 'tasks', 'list', 'show', 'selection-log', 'export', 'audit')
+    if args.action in ('export','batches'):
+        readonly = not getattr(args,'new',False)
     if args.action == 'import':
         readonly = args.dry_run
     if args.action in ('purge','retention'):

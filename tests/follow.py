@@ -178,5 +178,17 @@ class Commands(unittest.TestCase):
         self.assertEqual(page['total'],2)
         self.assertEqual(self.call('show','t','3')['follow']['version'],1)
 
+    def test_cli_days(self):
+        first = self.call('export','t','--new')
+        self.sheet(5,7)
+        self.call('review','t','approved','1','6')
+        second = self.call('export','t','--new')
+        self.assertEqual([i['source_id'] for i in second['items']],['A000','A005'])
+        self.assertEqual(self.call('export','t','--new')['message'],'没有新通过的线索')
+        self.assertEqual(len(self.call('batches','t')['items']),2)
+        self.assertEqual(self.call('export','t','--batch',str(first['batch'])),first)
+        self.assertEqual(self.call('export','t')['total'],4)
+        self.call('export','t','--new','--after-id','3',error=True)
+
 if __name__ == '__main__':
     unittest.main()

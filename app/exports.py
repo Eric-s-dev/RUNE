@@ -148,7 +148,7 @@ def serialize(report, fmt):
 
 
 def receipt(report, fmt, data):
-    cursor = {k:report[k] for k in ('next_after_id',) if k in report}
+    cursor = {k:report[k] for k in ('next_after_id','batch','remaining','skipped') if k in report}
     return dict(**cursor, task=report['task'], status='approved', total=report['total'],
                 format=fmt, bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
                 items_sha256=report['items_sha256'])
