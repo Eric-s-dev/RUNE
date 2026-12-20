@@ -169,7 +169,7 @@ Starting empty, the backup contains 2 tasks, 4 records and 1 review. It excludes
 ## Platform access and limits
 The plugin has no live platform connections. Separate terminal commands [`connect-instagram`](docs/connect-instagram.en.md) and [`connect-youtube`](docs/connect-youtube.en.md) require your own credentials and confirmation. Neither has been tested live. Keep credentials out of chat. Apps may share tool results with models. For offline use, stick to local commands or the browser demo.
 ## Guides, contributions and license
-The [operator guide and exercises](docs/guide.en.md#preflight) cover [forms](docs/intake.en.md), [tickets](docs/support.en.md), [channel samples](docs/channels.en.md), [TED](docs/ted-search.en.md) and [browser selections](docs/browser.en.md). [Lead sheets](docs/intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths.
+The [operator guide and exercises](docs/guide.en.md#preflight) cover [forms](docs/intake.en.md), [tickets](docs/support.en.md), [channel samples](docs/channels.en.md), [TED](docs/ted-search.en.md) and [browser selections](docs/browser.en.md). [Lead sheets](docs/intake.en.md#leads) · [ID lookup, follow-up and batches](docs/guide.en.md#follow) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths.
 
 [English skill instructions for agents](skills/local-review/SKILL.md) · [Tencent tools](docs/agents.en.md#tencent) · [Coverage](docs/coverage.en.md) · [Roadmap](docs/milestones.en.md)
 

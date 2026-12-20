@@ -169,7 +169,7 @@ echo "${BACKUP:?}"
 ## 플랫폼 연동과 제한
 플러그인은 온라인 플랫폼에 연결되지 않습니다. 별도 터미널 명령 [`connect-instagram`](docs/connect-instagram.ko.md)과 [`connect-youtube`](docs/connect-youtube.ko.md)는 본인의 인증 정보와 확인이 필요하며 실서비스에서는 아직 시험하지 않았습니다. 인증 정보는 모델에 주지 마세요. 앱이 결과를 모델에 보낼 수 있으니 오프라인에서는 로컬 명령이나 브라우저 데모를 쓰세요.
 ## 추가 문서, 기여와 라이선스
-[사용 설명서와 실습](docs/guide.ko.md#preflight)에서 [양식](docs/intake.ko.md), [상담 티켓](docs/support.ko.md), [채널 예시](docs/channels.ko.md), [TED](docs/ted-search.ko.md), [브라우저 선택문](docs/browser.ko.md)을 다룹니다. [광고 리드 표](docs/intake.ko.md#leads) · `intake --lead-sheet` · 가상 자료만 사용했고 실제 플랫폼 파일은 검증하지 않았습니다. 사용자만 허가를 확인하며 MCP는 파일 경로를 열지 않습니다.
+[사용 설명서와 실습](docs/guide.ko.md#preflight)에서 [양식](docs/intake.ko.md), [상담 티켓](docs/support.ko.md), [채널 예시](docs/channels.ko.md), [TED](docs/ted-search.ko.md), [브라우저 선택문](docs/browser.ko.md)을 다룹니다. [광고 리드 표](docs/intake.ko.md#leads) · [번호 검색, 후속 관리 및 신규 승인](docs/guide.ko.md#follow) · `intake --lead-sheet` · 가상 자료만 사용했고 실제 플랫폼 파일은 검증하지 않았습니다. 사용자만 허가를 확인하며 MCP는 파일 경로를 열지 않습니다.
 
 [에이전트용 영문 스킬 안내](skills/local-review/SKILL.md) · [텐센트 도구](docs/agents.ko.md#tencent) · [기능 범위](docs/coverage.ko.md) · [계획](docs/milestones.ko.md)
 

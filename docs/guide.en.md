@@ -253,6 +253,19 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" show sales 2
 
 ID 2 stays pending with an empty history. Re-read records before resolving a conflict. Do not blindly change the expected state to force a retry. Approval is a local review decision. It grants no permission to contact anyone and sends nothing.
 
+<a name="follow"></a>
+### Daily exports of newly approved leads
+
+Append these commands to `python3 -I -S -B run.py` using the same store. Search by whole original ID with `list sales --source-id XS001`. Surrounding spaces, tabs and apostrophes are removed. Matching ignores case and spans review queues. Check each `source_id`, `status` and local `id`. Default desk order puts ID hits before body matches in the current queue. Other filters still apply. `--query` and existing downloads search the body only. Withdrawn, expired and purged records cannot be found.
+
+Approval defaults to `waiting`. Record `contacted`, `interested`, `won` or `invalid_lead` and change back as needed. For the first update of local record 3 use `follow sales contacted 3 --expected 0`. Read the current `follow.version` with `list sales --follow contacted` or `show sales 3`. Example batch `follow sales interested 3 4 --expected 1 0`. Supply one shared version or one per ID in order. Up to 100 edits are atomic. Duplicate IDs or conflicts roll back all edits. `--note` replaces the note and omission clears it. Use at most 240 printable characters without contacts, links, markup or formulas. Reversing approval hides the outcome. Reapproval restores it. Revisions start fresh. `info` includes `follow_counts` for visible approved records.
+
+- `export sales --new` first collects existing approvals, then new approvals and reapprovals in review order. Ordinary exports leave batches unchanged. If day one delivers A002 and A003 and day two approves A000 and A005, batch two contains A000 and A005. Paging by arrival ID with `--after-id` can miss older leads approved later.
+- Task-wide batches hold up to 2,000 rows and 4 MiB. Reduce with `--limit`. Check `remaining` and repeat until no new approvals remain. Empty results create no batch. JSON and CSV add `batch` and `follow` and omit notes. CSV on stdout sends its receipt to stderr.
+- Batches are recorded before delivery. After a failed download or lost file use `batches sales` for the latest 20 and `--before` for earlier ones. Replay the first with `export sales --batch 1 --format csv`. Follow-up is current. `skipped` counts withdrawals, expiry, erasure and cancelled original approvals.
+- With `desk sales --allow-review --allow-export`, edit from details or Save outcome. Create and download under New approvals and batches. Export alone allows replay. Filenames show omissions. Approval grants no permission to contact.
+- 8924162 reads reviews and ordinary exports but ignores outcomes and batches. Its purge preview omits the new data. Use the newer build for erasure.
+
 <a name="export"></a>
 ### Export approved records
 

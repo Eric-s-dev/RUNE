@@ -253,6 +253,19 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" show sales 2
 
 第 2 条仍为 pending，历史为空。遇到冲突先重新读取，不要盲目更改预期状态重试。审核仅为本地决定，没有发送或授权联系的含义。
 
+<a name="follow"></a>
+### 每天只导出新通过的线索
+
+以下命令接在同一库的 `python3 -I -S -B run.py` 后。用 `list sales --source-id XS001` 查完整原始编号。去掉两端空格、制表符和单引号，忽略大小写，跨审核列表匹配。核对每条的 `source_id`、`status` 和本地 `id`。工作台默认优先显示编号命中，再显示当前列表中的正文命中。其他筛选仍生效。`--query` 和原有下载只按正文搜索。撤回、到期和清除的记录查不到。
+
+通过后默认为待联系 `waiting`。可改为已联系 `contacted`、有意向 `interested`、成交 `won` 或无效 `invalid_lead`，也能改回。本地 3 号首次跟进用 `follow sales contacted 3 --expected 0`。用 `list sales --follow contacted` 或 `show sales 3` 读取 `follow.version`。批量例子 `follow sales interested 3 4 --expected 1 0`。可共用一个版本，也可按编号逐项给出。每次最多 100 条，重复编号或冲突会整批回滚。`--note` 替换备注，省略会清空，限 240 个可打印字符，不写联系方式、网址、标记或公式。取消通过会隐藏跟进，重新通过会恢复，修订不继承。`info` 的 `follow_counts` 只统计可见的已通过记录。
+
+- `export sales --new` 首次收取现有通过记录，之后按通过顺序收取新通过和重新通过的记录。普通导出不改变批次。首日收取 A002、A003，次日才通过 A000、A005，第二批正好是 A000、A005。`--after-id` 按入库编号分页，续导会漏掉晚通过的旧线索。
+- 全任务收取，每批最多 2,000 条和 4 MiB，可用 `--limit` 缩小。看 `remaining` 并重复运行，直到没有新通过的线索。空结果不建批次。JSON 和 CSV 增加 `batch` 与 `follow`，不带备注。CSV 标准输出的回执在标准错误流。
+- 批次在下载前登记。文件丢失或写入失败，用 `batches sales` 看最近 20 批，`--before` 翻到更早批次。用 `export sales --batch 1 --format csv` 重导第一批。跟进按当前值，撤回、到期、清除或原通过已取消的记录跳过，`skipped` 给出减少数。
+- `desk sales --allow-review --allow-export` 可在详情或「更新跟进」修改，并从「新通过与历史批次」建立和下载批次。仅开导出可重下。文件名标明跳过数。审批不授予联系许可。
+- 8924162 可读原审核和普通导出，忽略跟进和批次，其清除预览不校验新数据。请使用新版清除。
+
 <a name="export"></a>
 ### 导出已通过记录
 

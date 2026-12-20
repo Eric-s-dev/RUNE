@@ -68,6 +68,10 @@ class Documentation(unittest.TestCase):
         server=run.mcp.catalog(False,False,allow_assess=True)
         for lang in LANGS:
             text=source('docs/agents',lang)
+            for name in ('--allow-follow','allow_follow','follow.version','stale_follow','source_id'):
+                self.assertIn(name,text)
+            for name in ('--source-id','--new','--batch','--after-id','follow_counts','8924162'):
+                self.assertIn(name,source('docs/guide',lang))
             batch=json.loads(re.search(r'`(\{"items":\[\{"id":1,.*?\}\]\})`',text)[1])
             db=run.core.database(':memory:')
             self.addCleanup(db.close)
