@@ -75,7 +75,7 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t,include_possible
     import calls, outcomes
     calls.resolve(db,task,source,batch)
     header = original[0]
-    result = [_headers(header,t)+['RUNE '+t['call_note'],'RUNE '+t['next_contact'],'RUNE v1']]
+    result = [_headers(header,t)+['RUNE '+t['call_note'],'RUNE '+t['next_contact'],'RUNE v2']]
     bindings = []
     reported = {}
     for skip in batch.skipped:
@@ -210,7 +210,7 @@ def _join(db,task,source,batch,original,all_rows,waiting_only,t,include_possible
             label = t['possible_customer']
         result[index].append(label)
     if bindings:
-        outcomes.sign(db,task,source,result,bindings)
+        outcomes.sign(db,task,source,result,bindings,batch.mapping)
     missing = []
     if known:
         approved = db.execute('''SELECT l.evidence,l.id FROM leads l JOIN intake_keys k

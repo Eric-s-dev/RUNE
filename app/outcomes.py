@@ -84,28 +84,65 @@ def _baseline(secret,values):
     return adkey.digest(secret,'original',*values)[:32]
 
 
-def sign(db,task,source,rows,bindings):
+def _column(secret,name):
+    return adkey.digest(secret,'column',name.strip())[:24] if name else ''
+
+
+def _contacts(header):
+    return [i for i,name in enumerate(header) if leads.alias(name) in leads.IDENTITY]
+
+
+def _anchors(secret,header,row,contacts):
+    return {adkey.digest(secret,'contact',header[i],row[i].strip())[:32]
+            for i in contacts if row[i].strip()}
+
+
+def _other(secret,header,row,excluded):
+    return _baseline(secret,[(name,str(row[i]).replace('\r\n','\n').rstrip())
+                             for i,name in enumerate(header) if i not in excluded])
+
+
+def sign(db,task,source,rows,bindings,mapping):
     secret = adkey.get(db)
     adkey.bind(db,adkey.checksum(secret))
     scope = _scope(secret,core.SessionTask(db,task),source)
     batch = secrets.token_hex(12)
-    # Keep the original row count independently, even when every row was deleted.
-    manifest = f'RUNE v1.{scope}.{batch}.{len(bindings)}'
-    rows[0][-1] = manifest+'.'+adkey.digest(secret,'manifest',manifest)
+    header = rows[0]
+    names = [header[i] for i in (-7,-10,-3,-2)]
+    names.extend(mapping.get(k,'') for k in ('source_id','published','remark','tag','text'))
+    columns = ':'.join(_column(secret,name) for name in names)
+    manifest = f'RUNE v2.{scope}.{batch}.{len(bindings)}.{columns}'
+    header[-1] = manifest+'.'+adkey.digest(secret,'manifest',manifest)
+    contacts = _contacts(header)
+    raw_id,created = (header.index(k) if k else None for k in names[4:6])
+    excluded = {len(header)-i for i in (10,3,2,1)}
     for n,(ident,revision,prior) in enumerate(bindings,2):
         row = rows[n-1]
         row.extend([prior['note'],prior.get('next_contact','')])
         base = _baseline(secret,[row[-9],*row[-2:]])
-        meta = '.'.join(map(str,[scope,batch,len(bindings),n,ident,revision,prior['version'],base]))
-        row.append(meta+'.'+_seal(secret,meta,rows[0],row))
-
-
-def _seal(secret,meta,header,row):
-    return adkey.digest(secret,'row',meta,header,[str(x) for x in row[:-9]+row[-8:-2]])
+        ref = _baseline(secret,[row[-6]])
+        original = row[raw_id].strip() if raw_id is not None else ''
+        anchor = _baseline(secret,[original]) if original else ''
+        stamp = _baseline(secret,[row[created]]) if not original and created is not None else ''
+        people = ':'.join(sorted(_anchors(secret,header,row,contacts)))
+        meta = '.'.join(map(str,[n,ident,revision,prior['version'],base,ref,anchor,stamp,people,
+                                 _other(secret,header,row,excluded)]))
+        row.append(meta+'.'+adkey.digest(secret,'row',header[-1],meta))
 
 
 def _date(raw):
     return re.sub(r'[ T]00:00:00(?:\.0+)?$','',raw.strip()).replace('/','-')
+
+
+def _signals(secret,fields):
+    result = []
+    for field,value in fields:
+        if not value.strip():
+            continue
+        decision = classify(value)
+        if decision in ('stop','possible'):
+            result.append((field,adkey.digest(secret,'note',field,value.strip()),decision))
+    return result
 
 
 class Batch:
@@ -117,28 +154,54 @@ class Batch:
         self.rows = []
         self.issues = defaultdict(list)
         self.missing = []
-        raw,_,_ = sheets.read(data)
+        require(data.startswith(b'PK'),'calls_xlsx')
+        raw,_,_ = sheets.read(data,call_sheet=True)
         reader = csv.reader(io.StringIO(raw,newline=''))
         header = next(reader)
-        require(len(header)>12 and re.fullmatch(
-            r'RUNE v1\.[a-f0-9]{32}\.[a-f0-9]{24}\.[0-9]{1,4}\.[a-f0-9]{64}',header[-1]),'return_sheet')
+        markers = [i for i,name in enumerate(header) if name.startswith('RUNE v2.')]
+        require(len(markers)==1,'missing_marker')
+        marker = markers[0]
+        title = header[marker]
         secret = adkey.get(db,create=False)
         require(secret,'missing_ad_key')
-        scope = _scope(secret,self.task,source)
-        positions = set()
-        _,owner,copy_id,size,proof = header[-1].split('.')
-        self.copy_id = copy_id
-        if owner!=scope:
+        manifest,_,proof = title.rpartition('.')
+        require(re.fullmatch('[a-f0-9]{64}',proof) and
+                hmac.compare_digest(proof,adkey.digest(secret,'manifest',manifest)),'missing_marker')
+        _,owner,self.copy_id,size,columns = manifest.split('.')
+        self.content = adkey.digest(secret,'input',core.digest(raw))
+        if owner!=_scope(secret,self.task,source):
             self.issues['wrong_source'].append(1)
-            self.content = adkey.digest(secret,'scope',header[-1])
             return
-        require(hmac.compare_digest(proof,adkey.digest(secret,'manifest',header[-1].rsplit('.',1)[0])),
-                'return_sheet')
-        private = [i for i,name in enumerate(header[:-12]) if leads.private(name)]
-        # Index private values only while parsing. A pasted handle may belong to
-        # a different row. Search bounded notes by length, never echo a match.
+        lookup = defaultdict(list)
+        for i,name in enumerate(header):
+            if name:
+                lookup[_column(secret,name)].append(i)
+        indexes = []
+        for key in columns.split(':'):
+            require(len(lookup[key])<=1,'missing_marker')
+            indexes.append(lookup[key][0] if lookup[key] else None)
+        ref,state_col,note_col,date_col,raw_id,created,remark,tag,text = indexes
+        require(None not in indexes[:4],'missing_marker')
+        excluded = {marker,state_col,note_col,date_col}
+        notes = {state_col:'call_status',note_col:'call_note'}
+        for col,field in ((remark,'remark'),(tag,'tag'),(text,'text')):
+            if col is not None:
+                notes[col] = field
+        for col,name in enumerate(header):
+            for field in ('remark','tag'):
+                if leads.alias(name) in leads.KEYS[field]:
+                    notes.setdefault(col,field+'-'+str(col))
+        contacts = _contacts(header)
+        private = [i for i,name in enumerate(header) if leads.private(name)]
         sensitive = defaultdict(set)
+        positions,known = set(),set()
         records = []
+
+        def reject(n,reason,signals):
+            self.issues[reason].append(n)
+            if signals:
+                self.issues['unresolved_refusal'].append(n)
+
         for n,cells in enumerate(reader,2):
             if not any(cells):
                 continue
@@ -146,31 +209,41 @@ class Batch:
                 value = core.norm(cells[i]).lstrip("'")
                 if 2<=len(value)<=assessment.REASON:
                     sensitive[len(value)].add(value)
-            token = cells[-1]
-            if not re.fullmatch(r'[a-f0-9]{32}\.[a-f0-9]{24}\.\d{1,4}\.\d{1,4}\.\d{1,19}\.\d{1,19}\.-?\d{1,19}\.[a-f0-9]{32}\.[a-f0-9]{64}',token):
-                self.issues['changed_id'].append(n)
+            signals = _signals(secret,[(field,cells[i]) for i,field in notes.items()])
+            meta,_,mac = cells[marker].rpartition('.')
+            if not (re.fullmatch('[a-f0-9]{64}',mac) and
+                    hmac.compare_digest(mac,adkey.digest(secret,'row',title,meta))):
+                reject(n,'changed_id',signals)
                 continue
-            bound,batch,total,pos,ident,rev,version,base,mac = token.split('.')
-            if bound!=scope:
-                self.issues['wrong_source'].append(n)
-                continue
-            if not hmac.compare_digest(mac,_seal(secret,token.rsplit('.',1)[0],header,cells[:-1])):
-                self.issues['changed_id'].append(n)
-                continue
-            require(batch==copy_id and size==total,'mixed_copies')
+            pos,ident,rev,version,base,rune,original,stamp,people,other = meta.split('.')
             positions.add(int(pos))
-            records.append((n,int(ident),int(rev),int(version),base,cells))
-        self.missing = sorted(set(range(2,int(size)+2))-positions)
+            anchors = set(people.split(':')) if people else set()
+            known.update(anchors)
+            actual = _anchors(secret,header,cells,contacts)
+            valid = rune==_baseline(secret,[cells[ref]])
+            if original and raw_id is not None:
+                valid &= original==_baseline(secret,[cells[raw_id].strip()])
+            else:
+                valid &= bool(anchors & actual)
+                if stamp:
+                    valid &= created is not None and stamp==_baseline(secret,[cells[created]])
+            records.append((n,int(ident),int(rev),int(version),base,cells,signals,valid,actual-anchors,other))
+        self.missing = sorted(set(range(2,int(size)+2))-positions-set(self.issues.get('changed_id',[])))
         counts = Counter(r[1] for r in records)
-        for n,ident,rev,version,base,cells in records:
+        for n,ident,rev,version,base,cells,signals,valid,added,other in records:
             if counts[ident]>1:
-                self.issues['duplicate'].append(n)
+                reject(n,'duplicate',signals)
+                continue
+            if not valid or added & known:
+                reject(n,'changed_id',signals)
                 continue
             if version<0:
-                self.issues['not_approved'].append(n)
+                reject(n,'not_approved',signals)
                 continue
-            state,note,day = cells[-10],cells[-3],_date(cells[-2])
-            if base==_baseline(secret,[state,note,day]):
+            if other!=_other(secret,header,cells,excluded):
+                self.issues['other_edits'].append(n)
+            state,note,day = cells[state_col],cells[note_col],_date(cells[date_col])
+            if base==_baseline(secret,[state,note,day]) and not signals:
                 continue
             invalid = False
             try:
@@ -188,11 +261,6 @@ class Batch:
                 self.issues['invalid_date'].append(n)
                 invalid = True
             status = classify(state)
-            signals = []
-            for field,value in [('call_status',state),('call_note',note)]:
-                decision = classify(value)
-                if decision in ('stop','possible'):
-                    signals.append((field,adkey.digest(secret,'note',field,value.strip()),decision))
             if status=='unknown':
                 self.issues['unknown_status'].append(n)
                 invalid = True
@@ -202,7 +270,6 @@ class Batch:
                     continue
                 status,note,day = None,None,None
             self.rows.append((n,ident,rev,version,status,note,day,signals))
-        self.content = adkey.digest(secret,'input',self.rows,self.missing,self.issues)
 
     def run(self,db,task,source,*,expected=None,accept=()):
         require(db.via!='mcp' and not db.in_transaction,'local_operator_required')
@@ -252,15 +319,17 @@ class Batch:
                 conflict = prior['version'] not in (v,own.get(i)) or rev!=history[i]
                 preview.append(dict(row=n,id=i,before=before,after=after,conflict=conflict,
                                     refusal='stop' if stop else 'possible' if active else ''))
+                warnings.extend(active)
+                if stop:
+                    stops.append((i,'approved','rejected'))
                 if conflict:
                     conflicts.append(n)
                     if n not in chosen:
                         continue
-                warnings.extend(active)
-                if stop:
-                    stops.append((i,'approved','rejected'))
                 if before!=after:
                     updates.append(dict(id=i,expected=prior['version'],**after))
+            for values in issues.values():
+                values.sort()
             report = dict(changes=len(preview),rows=preview,issues=issues,missing=self.missing,conflicts=conflicts)
             version = calls.note_version(db,task,0)
             plan = core.digest([db.store_id,self.content,task,source,version,report,history])
@@ -294,5 +363,6 @@ class Batch:
                                    [(task,key,ident,t) for t in ['']+tokens])
                 calls.guard(db,task)
             db.check_store()
-            return dict(updated=len(preview)-len(conflicts)+len(chosen),excluded=len(stops),
+            changed = {item['id'] for item in updates} | {w[1] for w in warnings}
+            return dict(updated=len(changed),excluded=len(stops),
                         skipped=sorted(set(conflicts)-chosen),issues=issues,missing=self.missing)

@@ -146,7 +146,7 @@ def _table(raw,strings,dates,epoch,budget):
     return stream.getvalue(),hidden,unsafe
 
 
-def read(data,sheet_name=None):
+def read(data,sheet_name=None,*,call_sheet=False):
     try:
         files = _archive(data)
         book = _xml(files['xl/workbook.xml'])
@@ -176,6 +176,12 @@ def read(data,sheet_name=None):
             if table:
                 tables[name] = table
         require(tables,'xlsx_empty')
+        if call_sheet:
+            marked = [name for name,(raw,_,_) in tables.items()
+                      if any(c.startswith('RUNE v2.') for c in next(csv.reader(io.StringIO(raw,newline=''))))]
+            require(marked,'missing_marker')
+            require(len(marked)==1,'mixed_copies')
+            sheet_name = marked[0]
         if sheet_name is None and len(tables)==1:
             sheet_name = next(iter(tables))
         if sheet_name not in tables:

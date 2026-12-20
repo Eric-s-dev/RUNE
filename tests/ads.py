@@ -699,6 +699,69 @@ no more discounts
             return outcomes.Batch(*args,raw).run(*args,**opts)
         return output,read
 
+    def test_return_conflict_refusal(self):
+        import follow,calls
+        output,read = self.call_fixture()
+        rows = output()
+        follow.save(self.db,'sales',[dict(id=i,status='interested',expected=0) for i in (1,2)])
+        rows[1][-10],rows[1][-3] = '拒绝联系','客户说以后不要再打电话了'
+        rows[2][-3] = '投诉骚扰'
+        rows[3][-10],rows[3][0] = '不要再联系','other'
+        rows[4][-10] = '拒绝联系'
+        rows.append(rows[4][:])
+        plan = read(rows)
+        self.assertEqual(plan['issues']['unresolved_refusal'],[4,5,6])
+        self.assertEqual(read(rows,expected=plan['plan_id'])['excluded'],1)
+        self.assertEqual(core.get(self.db,'sales',1)['status'],'rejected')
+        self.assertTrue(core.get(self.db,'sales',2)['possible_refusal'])
+        self.assertEqual(core.get(self.db,'sales',2)['follow']['note'],'')
+        self.assertEqual(len(output()),3)
+        calls.decide(self.db,'sales',2,calls.note_version(self.db,'sales',2),'allow')
+        self.assertFalse(read(rows)['rows'][0]['refusal'])
+
+    def test_return_columns(self):
+        output,read = self.call_fixture()
+        rows = output()
+        rows[1][2] = '客户说别再打了'
+        rows[2][1],rows[2][-10] = '13800009999','签了'
+        rows[3][3],rows[3][-10] = '报价\n请发','已打电话'
+        rows[4][0] = 'changed'
+        for row in rows:
+            row.insert(2,'extra')
+            row.append('right')
+        p = read(rows)
+        self.assertEqual(p['changes'],3)
+        self.assertEqual(p['issues']['changed_id'],[5])
+        self.assertEqual(p['missing'],[])
+        for row in rows:
+            del row[4]
+        self.assertEqual(read(rows)['changes'],3)
+        self.assertEqual(read(rows,expected=read(rows)['plan_id'])['excluded'],1)
+        for col in (-1,1):
+            rows = output()
+            rows[1][col],rows[2][col] = rows[2][col],rows[1][col]
+            self.assertEqual(read(rows)['issues']['changed_id'],[2,3])
+        rows = output()
+        rows[1][-10] = '有意向'
+        self.assertEqual(read([rows[0]]+rows[:0:-1])['changes'],1)
+        import sheets,zipfile,io
+        files = sheets._archive(sheets.write(rows))
+        files['xl/workbook.xml'] = files['xl/workbook.xml'].replace(
+            b'<sheets>',b'<sheets><sheet name="scratch" sheetId="2" r:id="rId2"/>')
+        rels = 'xl/_rels/workbook.xml.rels'
+        files[rels] = files[rels].replace(b'</Relationships>',
+            b'<Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>')
+        files['xl/worksheets/sheet2.xml'] = sheets._archive(sheets.write([['other']]))['xl/worksheets/sheet1.xml']
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf,'w') as z:
+            for key,value in files.items():
+                z.writestr(key,value)
+        self.assertEqual(read(buf.getvalue())['changes'],1)
+        with self.assertRaisesRegex(core.Problem,'missing_marker'):
+            read([r[:-1] for r in rows])
+        with self.assertRaisesRegex(core.Problem,'calls_xlsx'):
+            read(b'id,phone')
+
     def test_return_lineage(self):
         import follow
         output,read = self.call_fixture()
