@@ -291,6 +291,7 @@ class Workflow(unittest.TestCase):
             pages=[]
             for lang in ('zh','en','ko'):
                 t=labels(lang)
+                self.assertIn("AI",t["unverified"])
                 page=web('?ui='+lang).decode()
                 self.assertIn('name="assessment"',page)
                 self.assertIn('value="priority" selected',page)

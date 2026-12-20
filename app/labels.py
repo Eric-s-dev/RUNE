@@ -7,7 +7,7 @@ LANGUAGES = {'zh': '简体中文', 'en': 'English', 'ko': '한국어'}
 TEXT = {
     'priority': ('综合排序','Priority','종합순'),
     'assessment': ('初判','Assessment','예비 판단'),
-    'unverified': ('宿主 agent 初判 · 未核实','Host agent · Unverified','호스트 에이전트 판단 · 미검증'),
+    'unverified': ('AI 初判 · 未核实','AI assessment · Unverified','AI 예비 판단 · 미검증'),
     'customer': ('客户','Customer','고객'),
     'uncertain': ('不确定','Uncertain','불확실'),
     'seller': ('同行推销','Sales pitch','동종업체 홍보'),
