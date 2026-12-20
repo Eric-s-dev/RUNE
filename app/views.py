@@ -726,7 +726,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     banner = sample_label(t,demo,params) if demo else ''
     if guided is not None:
         banner = guided_banner(t,ui,db,info,guided,csrf)
-    mode = t['local'] + (' · '+t['read_only'] if not (writable or basis or allow_stop or intake_enabled) else '')
+    mode = t['local'] + (' · '+t['read_only'] if not (writable or basis or allow_stop or intake_enabled or allow_delete) else '')
     if intake_demo:
         mode = t['synthetic']
     if allow_stop:

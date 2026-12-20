@@ -84,7 +84,6 @@ HINTS = {
     'private_state_required': 'Use an existing directory you own, not a symlink. Run chmod 700 DIRECTORY.',
     'task_changed_reconnect': 'Task changed or removed. Reconnect to the current task.',
     'local_operator_required': 'Use --operator NAME in a local operator session.',
-    'confirm_holds_required': 'Deletion lifts re-import restrictions. Review before adding --confirm-holds.',
     'database_changed_reconnect': 'State was replaced. Reconnect to the current database.',
     'database_recovery_required': 'Restore owner write access to the private directory and database, then retry. Keep the journal intact.',
 }

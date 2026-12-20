@@ -199,7 +199,9 @@ def delete_task(db,task,*,expected=None,confirm=False,confirm_holds=False):
                        'Also pass --confirm-holds.' if restricted else '')
             return dict(counts,task=task,plan_id=plan,warning=warning,dry_run=True)
         require(expected==plan,'plan_changed')
-        require(not restricted or confirm_holds is True,'confirm_holds_required')
+        if restricted and confirm_holds is not True:
+            raise core.Problem('confirm_holds_required',
+                               hint='Deletion lifts re-import restrictions. Review before adding --confirm-holds.')
         # Retain only a global allocator floor, never a mapping to a deleted task.
         db.execute('CREATE TABLE IF NOT EXISTS lead_sequence (last INTEGER NOT NULL)')
         last = db.execute('SELECT coalesce(max(last),0) FROM lead_sequence').fetchone()[0]

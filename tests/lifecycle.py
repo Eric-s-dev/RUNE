@@ -71,8 +71,10 @@ class Lifecycle(unittest.TestCase):
             lifecycle.delete_task(*args,expected=plan['plan_id'],confirm=True)
         plan = lifecycle.delete_task(*args)
         self.assertEqual(plan['holds'],1)
-        with self.assertRaisesRegex(core.Problem,'confirm_holds'):
+        with self.assertRaisesRegex(core.Problem,'confirm_holds') as err:
             lifecycle.delete_task(*args,expected=plan['plan_id'],confirm=True)
+        self.assertIn('re-import',core.error_detail(err.exception)['hint'])
+        self.assertNotIn('re-import',core.error_detail(core.Problem('confirm_holds_required')).get('hint',''))
         lifecycle.delete_task(*args,expected=plan['plan_id'],confirm=True,confirm_holds=True)
         for word in ('synthetic-payload','unique-review','unique-follow','private-synthetic-basis'):
             self.assertNotIn(word,str(list(db.iterdump())))
