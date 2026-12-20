@@ -1297,9 +1297,10 @@ class Web(unittest.TestCase):
                     self.assertIn('value="expo"' if field!='business' else 'value="中文"',resp)
                     self.assertIn('we provide booth construction' if field!='samples' else '&lt;script&gt;',resp)
                     self.assertNotIn('name="plan_id"',resp)
-                too_many = self.request('/profile-preview',dict(draft,intent=';'.join('term'+str(i) for i in range(26))),status=400)
+                draft['intent'] = ';'.join('term'+str(i) for i in range(100))
+                too_many = self.request('/profile-preview',dict(draft,intent=draft['intent']+';last'),status=400)
                 alert = too_many.split('role="alert">')[1].split('</p>')[0]
-                for val in ('intent','75','25','100'):
+                for val in ('intent','75','100','custom'):
                     self.assertIn(val,alert)
                 split = self.request('/profile-preview',dict(draft,topics='园林绿化、草坪养护；绿植租摆;苗木销售',
                                                             samples='绿植租摆费用'))

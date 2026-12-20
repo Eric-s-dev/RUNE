@@ -458,10 +458,11 @@ UNKNOWN_REGIONS = frozenset(('', '--', 'unknown', 'n/a', 'ip未知', '未知', '
 
 
 def task_config(profiles, business, regions=(), triggers=(), block=(), alias_block=(),
-                *, include_unknown_region=False, discard_unmatched=False, allow_empty_intent=False):
+                *, include_unknown_region=False, discard_unmatched=False, allow_empty_intent=False, default_counts=None):
     tag(business)
     require(isinstance(profiles, dict) and business in profiles, "unknown_business")
     p = profiles[business]
+    credits = dict(default_counts or {})
     if isinstance(p,dict) and p.get('use_common') is True:
         common = profiles.get('_common')
         require(isinstance(common,dict),'invalid_profile')
@@ -470,6 +471,8 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
         for key, words in common.items():
             extra = p.get(key,[])
             require(isinstance(words,list) and isinstance(extra,list),'invalid_terms')
+            require(len(words)<=100,'invalid_terms')
+            credits[key] = len(words)
             p[key] = words + extra
     required = {"topics", "intent", "exclude"}
     require(isinstance(p, dict) and required <= p.keys() <= required | {"intent_ignore", "inquiry", "offer", "qualified", "promotion", "buyer", "promotion_prefix"},
@@ -477,7 +480,7 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
     cfg = dict(p, regions=list(regions), triggers=list(triggers), block=list(block),
                alias_block=list(alias_block))
     for key, words in cfg.items():
-        require(isinstance(words, list) and len(words) <= 100, "invalid_terms")
+        require(isinstance(words, list) and len(words) <= 100 + credits.get(key,0), "invalid_terms")
         cfg[key] = sorted(set(norm(clean(w, 64)) for w in words))
     require(cfg['topics'] and (cfg['intent'] or allow_empty_intent), "empty_profile")
     require(type(include_unknown_region) is bool)

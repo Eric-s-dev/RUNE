@@ -539,7 +539,16 @@ def profile_command(args):
     if args.from_task is not None:
         with closing(storage.open_existing(args.state,readonly=True)) as db:
             source = core.config(db,args.from_task)
-    cfg,removed = industry.prepare(core.decode(read(ROOT/'profiles.json')),options,source)
+    profiles = core.decode(read(ROOT/'profiles.json'))
+    additions = {k:(v,[]) for k,v in options.items() if k in industry.KEYS}
+    if args.business in ('geo','logistics') and additions and source is None and args.use_common is None:
+        base = core.task_config(profiles,args.business)
+        cfg = industry.edit(profiles,base,additions)
+        if args.discard_unmatched:
+            cfg.pop('keep_unmatched',None)
+        removed = {}
+    else:
+        cfg,removed = industry.prepare(profiles,options,source)
     if args.apply is None:
         return industry.preview(cfg,args.sample,removed)
     core.require(args.apply==core.digest(cfg),'plan_changed')

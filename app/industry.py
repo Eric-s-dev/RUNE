@@ -63,18 +63,26 @@ def configure(profiles, options, source=None):
 
 def check_capacity(key,received,defaults=0,existing=0):
     if received>100:
-        available = max(0,100-defaults-existing)
+        available = max(0,100-existing)
         raise core.Problem('invalid_terms',field=key,defaults=defaults,existing=existing,
                            available=available,received=received,limit=100,
-                           hint=f'{key} allows 100 terms. {defaults} defaults and {existing} existing '
+                           hint=f'{key} allows 100 custom terms. {defaults} defaults are free. {existing} existing '
                                 f'custom terms leave room for {available} additional terms.')
 
 
-def read_terms(key,words,defaults=0):
-    with core.validating(key,'up to 100 non-contact terms including defaults, 64 characters each'):
+def read_terms(key,words,defaults=0,credit=0):
+    with core.validating(key,'up to 100 custom non-contact terms excluding defaults, 64 characters each'):
         require(isinstance(words,list),'invalid_terms')
-        check_capacity(key,len(words),defaults)
+        check_capacity(key,len(words)-credit,defaults)
         return sorted({checked(word,64) for word in words})
+
+
+def included(profiles,cfg):
+    business = cfg['business']
+    if business in ('geo','logistics'):
+        bundled = core.task_config(profiles,business)
+        return {k:set(v) for k,v in profile(bundled).items()}
+    return common_terms(profiles) if 'common_overrides' in cfg else {}
 
 
 def prepare(profiles, options, source=None):
@@ -98,20 +106,22 @@ def prepare(profiles, options, source=None):
             raise core.Problem('topics_required',field='topics')
     with core.validating('business','non-contact code'):
         checked(business,40)
-    terms = dict(topics=read_terms('topics',fields.pop('topics',[])),intent=[],exclude=[])
+    free = included(profiles,source) if source else {}
+    credits = {k:len(words.intersection(fields.get(k,()))) for k,words in free.items()}
+    terms = dict(topics=read_terms('topics',fields.pop('topics',[]),credit=credits.get('topics',0)),intent=[],exclude=[])
     defaults = common_terms(profiles) if common else {}
     removed = overlaps(terms['topics'],defaults)
     for key,skip in removed.items():
         defaults[key].difference_update(skip)
     for key,words in fields.items():
-        terms[key] = read_terms(key,words,len(defaults.get(key,())))
+        terms[key] = read_terms(key,words,len(defaults.get(key,())),credits.get(key,0))
     conflicts(terms['topics'],terms['exclude'])
     # Preserve deliberate choices even when a term also occurs in the defaults.
     manual = {k:sorted(v.intersection(terms.get(k,()))) for k,v in common_terms(profiles).items()} if common else {}
     for key,words in defaults.items():
         terms[key] = sorted(words.union(terms.get(key,())))
-        check_capacity(key,len(terms[key]),len(words))
-    cfg = core.task_config({business:terms},business,discard_unmatched=discard,allow_empty_intent=True)
+        credits[key] = len(words)
+    cfg = core.task_config({business:terms},business,discard_unmatched=discard,allow_empty_intent=True,default_counts=credits)
     if common:
         cfg['common_overrides'] = {k:v for k,v in manual.items() if v}
     elif source is not None and 'common_overrides' in source:
@@ -131,6 +141,7 @@ def checked_overrides(cfg):
 def edit(profiles,cfg,edits):
     """Patch frozen terms only. Never fill back previously removed defaults."""
     current = profile(cfg)
+    free = included(profiles,cfg)
     overrides = checked_overrides(cfg) if 'common_overrides' in cfg else None
     defaults = common_terms(profiles) if overrides is not None else {}
     manual = {k:set(v) for k,v in (overrides or {}).items()}
@@ -138,7 +149,7 @@ def edit(profiles,cfg,edits):
         with core.validating(key,'distinct additions and existing removals'):
             require(key in KEYS,'invalid_terms')
             original = set(current.get(key,()))
-            auto = (original & defaults.get(key,set())) - manual.get(key,set())
+            auto = original & free.get(key,set())
             check_capacity(key,max(len(add),len(remove)),len(auto),len(original)-len(auto))
             additions = {checked(w,64) for w in add}
             deletions = {checked(w,64) for w in remove}
@@ -156,14 +167,15 @@ def edit(profiles,cfg,edits):
     automatic = {k:words.intersection(current.get(k,()))-manual.get(k,set()) for k,words in defaults.items()}
     for key,skip in overlaps(current['topics'],automatic).items():
         current[key] = sorted(set(current[key])-set(skip))
+    credits = {}
     for key,words in current.items():
-        if len(words)>100:
-            base = set(cfg.get(key,())) & set(words)
-            n = len(base.intersection(automatic.get(key,())))
-            check_capacity(key,len(words),n,len(base)-n)
+        builtins = free.get(key,set())
+        credits[key] = len(builtins.intersection(words))
+        existing = len(set(cfg.get(key,())).intersection(words)-builtins)
+        check_capacity(key,len(words)-credits[key],credits[key],existing)
     conflicts(current['topics'],current['exclude'])
     business = cfg['business']
-    result = core.task_config({business:current},business,allow_empty_intent=True)
+    result = core.task_config({business:current},business,allow_empty_intent=True,default_counts=credits)
     if overrides is not None:
         result['common_overrides'] = {k:sorted(v) for k,v in manual.items() if v}
     return result

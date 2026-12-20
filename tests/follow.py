@@ -303,6 +303,21 @@ class Commands(unittest.TestCase):
         self.assertEqual(self.call('info','t')['counts']['unmatched'],0)
 
     def test_profile_cli(self):
+        for name,business,key in [('cargo','logistics','topic'),('brand','geo','intent'),('local','expo','intent')]:
+            args = ['profile',name,business]
+            if business=='expo':
+                args += ['--topic','booth']
+            for i in range(60):
+                args.extend(['--'+key,'custom'+str(i)])
+            p = self.call(*args,'--sample','custom8')
+            self.call(*args,'--apply',p['plan_id'])
+            add = ['rescore',name]
+            for i in range(60,100):
+                add.extend(['--add-'+key,'custom'+str(i)])
+            self.call(*add,'--apply',self.call(*add)['plan_id'])
+            self.call('rescore',name,'--add-'+key,'overflow',error=True)
+            self.call('profile',name+'copy',business,'--from-task',name,'--sample','custom89')
+
         def create(name,topic):
             args = ('profile',name,'expo','--topic',topic)
             plan = self.call(*args,'--sample','展会搭建预算')
