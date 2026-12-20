@@ -602,7 +602,14 @@ def queue_args(raw):
 def page_confirmation(ui,csrf,rows,status,args,token):
     t = labels(ui)
     title = t['review_confirm'].format(state=t[status],n=len(rows))
-    lines = ''.join(f'<li>#{r["id"]} · <bdi>{h(r.get("source_id",""))}</bdi> · {t[r["status"]]}</li>' for r in rows)
+    def line(row):
+        note = row.get('no_message') and row.get('staff_note')
+        text = note or row.get('excerpt') or t['no_message']
+        prefix = f'<b>{t["staff_note"]}</b> · ' if note else ''
+        snippet = h(text[:96]) + ('…' if len(text)>96 else '')
+        return (f'<li>#{row["id"]} · <bdi>{h(row.get("source_id",""))}</bdi> · {t[row["status"]]}'
+                f'<div dir="auto">{prefix}<bdi>{snippet}</bdi></div></li>')
+    lines = ''.join(line(row) for row in rows)
     return page(ui,title,f"""<main class="receipt"><h1>{title}</h1>
         <ol>{lines}</ol><p>{t['notice']}</p>
         <form method="post" action="./review-confirm">{hidden('csrf',csrf)}{hidden('ui',ui)}

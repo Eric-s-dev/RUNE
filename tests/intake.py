@@ -1442,6 +1442,13 @@ class Web(unittest.TestCase):
         preview = self.request('/review-page',dict(form(page,'review-page'),status='approved'))
         self.assertIn('#1',preview)
         self.assertIn('#2',preview)
+        self.assertIn('GEO',preview.split('<li>')[1].split('</li>')[0])
+        import views
+        row = dict(id=1,source_id='x',status='pending',no_message=True,staff_note='<test>'+'x'*200)
+        note = views.page_confirmation('zh','', [row],'approved',{},'')
+        for part in ['客服备注','&lt;test&gt;','…']:
+            self.assertIn(part,note)
+        self.assertNotIn('x'*120,note)
         self.assertNotIn('<li>#3',preview)
         data = form(preview,'review-confirm')
         core.review(self.db,'sales',[2],'rejected')
