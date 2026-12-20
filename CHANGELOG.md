@@ -3,7 +3,7 @@
 <a name="zh"></a>
 # RUNE 版本记录
 
-## 0.2.0-dev.20261225 · 未发布
+## 0.2.0-dev.20261224 · 未发布
 
 - 每天可重导最多 5000 行的广告表。先看留言、备注和联系方式有哪些变化，再决定是否更新。原来的审核和跟进都保留。生成电话表时会再查拒绝记录，同一客户在别的广告账号拒绝过也会跳过。
 - 整页确认从标题开始，列表上下都能操作。来源汇总用“查看”提交。补充跨境目的地，区分客户询价和提问式推销。
@@ -71,7 +71,7 @@
 <a name="en"></a>
 # RUNE changelog
 
-## 0.2.0-dev.20261225 · Unreleased
+## 0.2.0-dev.20261224 · Unreleased
 
 - Reimport up to 5000 ad leads daily. Review message, note and contact changes before updating. Reviews and follow-up remain. Call sheets recheck refusals across linked advertising accounts.
 - Page confirmation opens at the heading with controls at both ends. Choose View for the source summary. More destinations are recognized and sales pitches phrased as questions are distinguished from buyer inquiries.
@@ -139,7 +139,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 <a name="ko"></a>
 # RUNE 변경 기록
 
-## 0.2.0-dev.20261225 · 미배포
+## 0.2.0-dev.20261224 · 미배포
 
 - 매일 광고 표를 최대 5000행까지 다시 가져옵니다. 메시지, 메모, 연락처 변경을 확인한 뒤 업데이트하세요. 검토와 후속 기록은 유지됩니다. 전화 목록을 만들 때 다른 광고 계정의 동일 고객 거부도 확인합니다.
 - 페이지 확인 화면이 제목부터 열리고 목록 위아래에서 확인할 수 있습니다. 출처 요약은 조회를 누르세요. 해외 목적지를 추가하고 질문형 영업 문구와 고객 문의를 구분합니다.

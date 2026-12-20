@@ -3,7 +3,7 @@
   "name": "RUNE · Offline excerpt preview",
   "description": "Preview an explicitly selected excerpt locally before transferring it by hand.",
   "version": "0.2.0",
-  "version_name": "0.2.0-dev.20261225",
+  "version_name": "0.2.0-dev.20261224",
   "permissions": ["contextMenus"],
   "incognito": "not_allowed",
   "background": {"service_worker": "worker.js"},
