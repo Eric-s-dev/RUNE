@@ -173,6 +173,18 @@ no more discounts
         self.assertEqual(p['rows'][0]['customer_count'],2)
         self.assertEqual(core.get(self.db,'sales',1)['related'][0]['id'],2)
 
+    def test_refusal_preview(self):
+        import intake_views,intake_desk
+        self.apply(self.sheet('id,留言,手机号\na,需要报价,13810000001'))
+        core.review(self.db,'sales',[1],'approved')
+        s = intake_desk.Session(*self.args,lead_sheet=True)
+        s.can_return = True
+        raw = 'id,留言,手机号,备注\na,需要报价,13810000002,不要再打了'
+        s.preview(dict(fmt='leads',offset='',mapping='',pasted='',upload=raw.encode('utf-8-sig')))
+        html = intake_views.render(s,'zh','token')
+        for label in ('从通过改为排除','原来已通过 1 条','有更新','第 2 行','需要报价','>#1<'):
+            self.assertIn(label,html)
+
     def test_cumulative(self):
         import follow
         first = 'id,text,广告名称,备注,线索标签,手机号\na,想做GEO,广告,本人,一般,13810000001'
@@ -835,7 +847,7 @@ no more discounts
                 self.assertNotIn('contact_changed',report['rows'])
                 self.assertNotIn('13800006668',sheets.read(path.read_bytes())[0])
                 markers.extend(['13800006667','13800006668','WXTHIRD','REDTHIRD'])
-                for table in ('ad_people','ad_stops'):
+                for table in ('ad_people','ad_stops','ad_notes'):
                     for token, in peer.execute('SELECT token FROM '+table):
                         if token:
                             self.assertFalse(any(token.encode() in data for data in captured))

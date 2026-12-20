@@ -1619,6 +1619,35 @@ class Web(unittest.TestCase):
         self.assertEqual(sheets.read(second.read_bytes())[0].count('1382026'),1)
         self.assertIn('13820260004',sheets.read(second.read_bytes())[0])
 
+        # Direct corrections apply to this field only, even on another day's file.
+        self.request('/review',dict(ids='2',status='approved',expected='rejected'))
+        third = self.path.with_name('corrected.xlsx')
+        send('writeback',output=str(third))
+        self.assertIn('13820260002',sheets.read(third.read_bytes())[0])
+        self.assertNotIn('data-reason="staff_refusal"',send('preview'))
+        self.request('/intake-apply',dict(ticket=self.session.pending['ticket']))
+        rows[2][2] = '客户对回访有投诉倾向'
+        warning = '备注可能是拒绝，先看原文'
+        self.assertIn(warning,send('preview'))
+        self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],confirm_updates='yes'))
+        self.assertIn('class="caution"',self.request('/?possible_refusal=yes'))
+        def decision(action):
+            page = self.request('/?id=2')
+            form = page.split('action="./note-decision"',1)[1].split('</form>',1)[0]
+            self.assertIn(warning,form)
+            fields = dict(re.findall('name="(version|ids)" value="([^"]+)"',form))
+            fields['decision'] = action
+            self.request('/note-decision',fields)
+            self.request('/note-decision',fields,status=409)
+            self.assertNotIn('action="./note-decision"',self.request('/?id=2'))
+        decision('allow')
+        self.assertNotIn('class="caution"',send('preview'))
+        rows[2][2] += '，请核实'
+        self.assertIn(warning,send('preview'))
+        self.request('/intake-apply',dict(ticket=self.session.pending['ticket'],confirm_updates='yes'))
+        decision('stop')
+        self.assertEqual(core.get(self.s.db,'sales',2)['status'],'rejected')
+
     def test_workbook_return(self):
         import sheets
         output = self.path.with_name('calls.xlsx')

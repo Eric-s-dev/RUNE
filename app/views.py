@@ -203,6 +203,7 @@ def filters(t, params):
     <label class="assessment-filter">{t["follow"]}
     {choice(t,"follow",("",*core.FOLLOW),params["follow"])}</label>
     <label class="assessment-filter"><input type="checkbox" name="updated" value="yes"{' checked' if params.get('updated') else ''}> {t['updated']}</label>
+    <label class="assessment-filter"><input type="checkbox" name="possible_refusal" value="yes"{' checked' if params.get('possible_refusal') else ''}> {t['possible_refusal']}</label>
     <details{' open' if active else ''}><summary>{t['more']}</summary>
     <div class="advanced">{expanded}</div></details></form>"""
 
@@ -260,6 +261,8 @@ def follow_form(t,items,fields,*,single=False):
 
 def customer(t,item,ui):
     lines = []
+    if item.get('possible_refusal'):
+        lines.append('<strong class="caution">'+t['possible_refusal']+'</strong>')
     if item.get('updated_after_review'):
         lines.append(t['updated'])
     if (item.get('assessment') or {}).get('before_update'):
@@ -523,7 +526,7 @@ def batch_panel(t,db,task,csrf,q,writable,ui):
 def export_panel(t, db, task, params, csrf, q):
     selected = {key:params[key] for key in exports.FILTERS if params.get(key)}
     body = f'<h2>{t["approved_export"]}</h2>'
-    if params['assessment'] or params.get('updated'):
+    if params['assessment'] or params.get('updated') or params.get('possible_refusal'):
         body += f'<p>{t["export_advice"]}</p>'
     try:
         options = export_options(q)
@@ -620,7 +623,7 @@ def summary_panel(t,db,task,q,ui):
 
 
 def check_query(q, *, page_export=False):
-    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status', 'assessment','follow','updated'}
+    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status', 'assessment','follow','updated','possible_refusal'}
     core.require(not page_export or q.get('status')!='unmatched','invalid_filter')
     if not page_export:
         fields.update(('panel', 'id'))
@@ -652,7 +655,7 @@ def review_return(db, task, raw, ids, expected):
 
 def queue_args(raw):
     args = core.decode(raw)
-    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order','assessment','follow','updated'}
+    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order','assessment','follow','updated','possible_refusal'}
     core.require(isinstance(args,dict) and set(args)==fields and
                  all(type(v) is (int if k in NUMERIC else str) for k,v in args.items()))
     return args
@@ -714,7 +717,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     t = labels(ui)
     info = core.details(db,task)
     cfg = info['config']
-    args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status','assessment','follow','updated') if k not in NUMERIC}
+    args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status','assessment','follow','updated','possible_refusal') if k not in NUMERIC}
     args.update({k:int(q.get(k,v)) for k,v in NUMERIC.items()})
     args['order'] = q.get('order','priority')
     if args['follow']:
@@ -773,6 +776,14 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     if 'id' in q:
         item = core.get(db,task,int(q['id']))
         content = customer(t,item,ui)+evidence_panel(t,item)
+        if writable and item.get('possible_refusal'):
+            import calls
+            version = calls.note_version(db,task,item['id'])
+            content = f"""<form method="post" action="./note-decision" class="hold">{csrf}
+                {hidden("ids",item["id"])}{hidden("version",version)}
+                <b>{t["possible_refusal"]}</b>
+                <button name="decision" value="stop">{t["note_stop"]}</button>
+                <button name="decision" value="allow">{t["note_allow"]}</button></form>"""+content
         if writable and 'follow' in item:
             content += follow_form(t,[item],review_fields,single=True)
         if writable and guided is not None:

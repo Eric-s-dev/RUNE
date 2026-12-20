@@ -289,6 +289,13 @@ def _start(t, session, csrf):
 
 def _metrics(t, data, preview):
     slots = ('received','would_add' if preview else 'added','duplicates','filtered')
+    if data.get('sheet') or data.get('kind')=='leads':
+        if data.get('would_update'):
+            slots += ('would_update',)
+        for key,label in [('updated','applied_updates'),('skipped_updates','omitted_updates')]:
+            if data.get(key):
+                slots += (label,)
+                data = dict(data,**{label:data[key]})
     total = data['received']
     nums = [data[k] if k!='filtered' else sum(data[k].values()) for k in slots]
     cells = ''.join(f'<div><small>{t[k]}</small><b>{n}</b></div>' for k,n in zip(slots, nums)
@@ -342,6 +349,10 @@ def _line(label,values):
     return f'<p><b>{h(label)}</b> · {h(", ".join(map(str,values)))}</p>'
 
 
+def _positions(t,numbers):
+    return [t['sheet_positions'].format(positions=', '.join(map(str,numbers)))] if numbers else []
+
+
 def _recognition(t,plan):
     if plan.get('possible_contact_rows'):
         return _line(t['warn_contacts'],plan['possible_contact_rows'])
@@ -349,7 +360,7 @@ def _recognition(t,plan):
     if not sheet:
         return ''
     def positions(numbers):
-        return [n+sheet['header_row'] for n in numbers]
+        return _positions(t,[n+sheet['header_row'] for n in numbers])
     info = _line(t['leads'],[t[sheet['mode']]])
     permission = t['batch_needed' if sheet.get('statement') else 'per_row']
     info += f'<p>{permission} {t["check_contacts"]}</p>'+_skipped(t,plan)
@@ -359,14 +370,14 @@ def _recognition(t,plan):
         info += _line(t['offset'],['UTC'+sheet['offset']])
     if plan.get('ignored_blanks'):
         info += _line(t['ignored_blanks'],[plan['ignored_blanks']])
-    info += _line(t['contact_change'],plan.get('contact_changed_rows',[]))
+    info += _line(t['contact_change'],_positions(t,plan.get('contact_changed_rows',[])))
     info += _line(t['bind_original_rows'],positions(plan.get('bind_original_rows',[])))
     info += _line(t['boolean_columns'],sheet.get('boolean_columns'))
     info += _line(t['cleaned'].format(n=plan['redacted']),positions(sheet['redacted_rows']))
     info += _line(t['omitted_times'],positions(sheet['omitted_times']))
     info += _line(t['skipped_times'],positions(sheet['missing_timezone']))
     missing = positions(sheet['missing_text_rows'])
-    info += _line(t['missing_text_rows'].format(n=len(missing)),missing)
+    info += _line(t['missing_text_rows'].format(n=len(sheet['missing_text_rows'])),missing)
     return f'<section class="recognition">{info}</section>'
 
 
@@ -387,7 +398,7 @@ def _preview(t, session, csrf, ui):
     ticket = hidden('ticket',current['ticket'])
     rows = []
     def priority(r):
-        if r.get('staff_refusal') or r.get('new_hold'):
+        if r.get('staff_refusal') or r.get('new_hold') or r.get('possible_refusal'):
             return 0
         return 1 if any(k in r for k in ('changes','contact_changed','customer_count','refusal_row',
                                         'refusal_lead','refusal_source','possible_customer','legacy_ids')) else 2
@@ -409,9 +420,16 @@ def _preview(t, session, csrf, ui):
         if row['row'] in missing:
             text += ' · '+t['no_message']
         extra = customer(t,row,ui)
-        if row.get('staff_refusal'):
-            text += ' · '+t['staff_refusal']+' · '+row['staff_refusal']
-        if row.get('refusal_row'):
+        if row.get('lead_id'):
+            target = href({},ui=ui,id=row['lead_id'])
+            extra = f'<a href="{target}">#{row["lead_id"]}</a> '+extra
+        if row.get('staff_refusal') and key!='withheld':
+            state = row.get('previous_status')
+            effect = (t['note_stays'] if state=='rejected' else
+                      t['note_change'].format(state=t[state]) if state else t['note_exclude'])
+            text = t['note_hit'].format(field=t['lead_'+row['refusal_field']],hit=row['staff_refusal'],effect=effect)
+            key = 'staff_refusal'
+        elif row.get('refusal_row'):
             text += ' · '+t['refusal_row'].format(n=row['refusal_row'])
         if row.get('contact_changed'):
             text += ' · '+t['contact_change']
@@ -463,7 +481,9 @@ def _preview(t, session, csrf, ui):
         hold = f"""<div class="hold"><b>{warning}</b>{impact}<p>{t['hold_warning']}</p>
         <label class="permission"><input type="checkbox" name="confirm_holds" value="yes" required>
         <span>{t['confirm_holds']}</span></label></div>"""
-    conclusion = '' if plan.get('sheet') and not plan['would_add'] else (
+    if plan.get('note_excluded'):
+        hold += '<div class="hold"><b>'+t['note_impact'].format(**plan)+'</b></div>'
+    conclusion = '' if plan.get('sheet') and (not plan['would_add'] or plan.get('note_excluded')) else (
         '<p>'+t['will_add'].format(n=plan['would_add'])+'</p>')
     return f"""<section class="panel"><h2>{t['preview_heading']}</h2><p>{t['expires_in']}</p>
     {_metrics(t,plan,True)}{_recognition(t,plan)}
@@ -482,7 +502,7 @@ def _preview(t, session, csrf, ui):
 def _summary(t, result, queue, back):
     if 'written' in result:
         title = t['written'].format(n=result['written']) if result['written'] else t['no_copy']
-        rows = ''.join(f'<p>{t["not_found_row" if k=="unmatched" else k]} ({len(v)}) · {", ".join(map(str,v))}</p>'
+        rows = ''.join(f'<p>{t["not_found_row" if k=="unmatched" else k]} ({len(v)}) · {_positions(t,v)[0]}</p>'
                        for k,v in result['rows'].items())
         if result.get('output'):
             rows = f'<pre>{h(result["output"])}</pre>'+rows
@@ -497,6 +517,8 @@ def _summary(t, result, queue, back):
     for key,label in [('updated','updated_total'),('skipped_updates','skipped_updates')]:
         if key in result:
             message += ' · '+t[label].format(n=result[key])
+    if result.get('note_excluded'):
+        message += ' · '+t['note_impact'].format(**result)
     if 'replaced' in result:
         message += ' · '+t['result_updates'].format(**result)
     return f"""<section class="panel" data-added="{result['added']}" data-hidden="{result['hidden']}"

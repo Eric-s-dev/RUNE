@@ -346,6 +346,12 @@ class Page(BaseHTTPRequestHandler):
                     items.append(dict(id=ident,expected=version,status=data['status'],**note))
                 queue = review_return(s.db,s.task,data['queue'],[],None)
                 result = follow.save(s.db,s.task,items)
+            elif self.path == s.prefix+'/note-decision' and s.writable and s.guided is None:
+                import calls
+                core.require(set(data)=={'decision','version'} and len(ids)==1 and
+                             re.fullmatch('[1-9][0-9]{0,18}',ids[0]) and core.in_range('id',int(ids[0])))
+                result = calls.decide(s.db,s.task,int(ids[0]),data['version'],data['decision'])
+                queue = dict(id=ids[0])
             elif self.path == s.prefix+'/review' and s.writable:
                 core.require(set(data) <= {'expected','status','note','queue'})
                 core.require(all(re.fullmatch('[1-9][0-9]{0,18}', value) for value in ids))

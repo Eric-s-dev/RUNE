@@ -196,6 +196,7 @@ class Updates:
     def __init__(self,db,task,source,batch,initialized,cfg,counts):
         self.db,self.task,self.batch,self.cfg,self.counts = db,task,batch,cfg,counts
         self.first,self.changes,self.bindings = {},[],[]
+        self.excerpts = {}
         self.by_ref = defaultdict(list)
         self.version = db.execute('SELECT max(id) FROM audit_events WHERE task=?',(task,)).fetchone()[0] if ledger.exists(db,'audit_events') else None
         if not initialized:
@@ -228,6 +229,8 @@ class Updates:
             return True
         old = core.decode(prior['evidence'])
         ident = prior['id']
+        outcome.update(lead_id=ident,previous_status=prior['status'])
+        self.excerpts[n] = (old.get('text') or old.get('staff_note') or '')[:160]
         seal = old.get('_seal',old.get('_blocked_seal'))
         fresh = record.get('_seal')
         new = old.copy()
@@ -596,12 +599,20 @@ class Customers:
 
     def preview(self,outcomes,snippets,counts):
         previews = {r['row']:r for r in snippets}
+        affected = set()
         for row in outcomes:
             n = row['row']
             if n in self.batch.stops:
                 row['staff_refusal'] = self.batch.stops[n]
                 row['refusal_field'] = self.batch.stop_fields[n].split('-')[0]
                 counts.setdefault('staff_refusal_rows',[]).append(row['sheet_row'])
+                key = self.keys[-n]
+                if key not in affected and row.get('reason')!='withheld':
+                    affected.add(key)
+                    prior = [self.info[x]['status'] for x in self.owners[key] if x>0]
+                    changes = sum(s!='rejected' for s in prior) if prior else int(row['outcome']!='filtered')
+                    counts['note_excluded'] = counts.get('note_excluded',0)+changes
+                    counts['note_approved'] = counts.get('note_approved',0)+prior.count('approved')
             if n in self.batch.possible:
                 row['possible_refusal'] = True
             self.describe(-n,row)

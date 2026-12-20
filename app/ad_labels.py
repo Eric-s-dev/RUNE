@@ -1,5 +1,14 @@
 """Operator guidance for in-memory ad spreadsheets."""
 TEXT = {
+    'would_update': ('有更新','With updates','변경 있음'),
+    'applied_updates': ('已更新','Updated','변경됨'),
+    'omitted_updates': ('未更新','Not updated','변경 안 함'),
+    'note_impact': ('因留言、备注或标签排除 {note_excluded} 条，其中原来已通过 {note_approved} 条','Excluded by messages, notes or tags · {note_excluded} leads, {note_approved} previously approved','문의·메모·태그로 제외 {note_excluded}건 · 기존 승인 {note_approved}건'),
+    'note_hit': ('{field}写了“{hit}”，确认后{effect}','{field} says “{hit}”. On confirmation, {effect}','{field}에 “{hit}” 문구 · 확인하면 {effect}'),
+    'note_change': ('从{state}改为排除','change from {state} to excluded','{state}에서 제외로 변경'),
+    'note_exclude': ('直接排除','exclude this lead','바로 제외'),
+    'note_stays': ('保持排除','keep excluded','제외 유지'),
+    'sheet_positions': ('第 {positions} 行','Rows {positions}','{positions}행'),
     'refusal_row': ('拒绝联系 · 表中第 {n} 行','Contact refused · sheet row {n}','연락 거부 · 표 {n}행'),
     'update_rows': ('{n} 条有更新，确认时一并更新','Apply changes to {n} leads','변경된 {n}건 함께 반영'),
     'updated_total': ('已更新 {n} 条','Updated {n} leads','{n}건 변경됨'),

@@ -392,7 +392,7 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
                     assessed = core._assess(cfg,[record],'intake:'+source,basis)[0]
                 _, score, fingerprint = assessed
                 if batch.sheet and updates.existing(n,record,outcome,keys[ref]):
-                    pass
+                    snippet = updates.excerpts.get(n,'')
                 elif isinstance(score, str):
                     reason = score
                 elif ledger.erased(db,task,fingerprint):

@@ -15,7 +15,7 @@ def _revision(db,task,ids):
                           AND status!='withheld'"""+scope+' ORDER BY id',[task]+ids+params))
     require(len(rows)==len(ids),'stale_page')
     state = [tuple(r) for r in rows]
-    for table in ('followups','assessments'):
+    for table in ('followups','assessments','ad_notes'):
         if ledger.exists(db,table):
             state.extend(tuple(r) for r in db.execute(
                 f'SELECT * FROM {table} WHERE lead IN ({slots}) ORDER BY lead',ids))
