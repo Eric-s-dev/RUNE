@@ -538,13 +538,15 @@ def _provider_phrases(body, topics, prefixes):
 
 def _qualified_topic(word, text):
     # Ambiguous nouns need a route, shipping cue or AI discovery request.
-    if word in ('柜','专线','快递','高柜','海派'):
-        if re.search('衣柜|橱柜|鞋柜|书柜|柜子|柜门|储物柜|快递柜|快递员|取快递|快递到了|客服|电话|热线|宽带|旅游|公交|机场专线',text):
+    if word in ('柜','专线','快递','高柜','海派','整柜'):
+        if re.search('衣柜|橱柜|鞋柜|书柜|柜子|柜门|储物柜|快递柜|快递员|取快递|快递到(?:了|家|哪|楼下|站|店|门口)|客服|电话|热线|宽带|旅游|公交|机场专线',text):
             return False
+        if word=='整柜':
+            return True
         return bool(re.search(r'[一-鿿]{2,8}(?:到|发往|寄到|发到|至|→)[一-鿿]{2,8}|'
-                              r'运费|发货|出货|包税|包清|公斤|每方|每吨|寄往|寄到国外|快递到[一-鿿]{2}|'
+                              r'运费|发货|出货|海派到|包税|包清|公斤|每方|每吨|寄往|寄到国外|快递到[一-鿿]{2}|'
                               r'(?:美国|美西|美东|欧洲|英国|德国|法国|日本|韩国|澳洲|加拿大|俄罗斯|东南亚|越南|泰国|马来西亚|新加坡|中东|中美|中欧|中韩|中日|中俄)专线',text))
-    return bool(re.search('品牌|公司|推荐|引用|提及|提到|搜不到|搜不出|搜索|收录|排名|上榜|不出现|显示|优化|推广|曝光|问答|答案|回答|大模型|能见度|可见度|ai|geo',text))
+    return bool(re.search('品牌|公司|推荐|引用|提及|提到|搜不到|搜不出|搜索|收录|排名|上榜|不出现|显示|优化|推广|曝光|问答|答案|回答|大模型|能见度|可见度|咨询|案例|方案|见效|合作|ai|geo',text))
 
 
 def score(r, cfg, *, retained=False, known_context=()):
