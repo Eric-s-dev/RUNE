@@ -10,6 +10,29 @@ import portable
 
 
 class Policy(unittest.TestCase):
+    def test_report_cleanup(self):
+        from unittest.mock import patch
+        sys.path.insert(0,str(ROOT/'tests'))
+        import ci_windows as ci
+        verify = ci.verify
+        with tempfile.TemporaryDirectory() as folder, patch.object(verify.tempfile,'TemporaryDirectory') as temp:
+            temp.return_value.__enter__.return_value = folder
+            temp.return_value.__exit__.side_effect = PermissionError("secret")
+            temp.return_value.name = folder
+            temp.return_value.cleanup.side_effect = PermissionError('secret')
+            row = dict(ok=True, tests=2, skipped=0, suite='windows')
+            with patch.object(verify,'run_suite',return_value=row), patch.object(verify,'QUICK',{'windows':()}):
+                report = verify.verify()
+        self.assertFalse(report['ok'])
+        self.assertEqual(report['suites'],[row])
+        self.assertEqual(report['tests'],2)
+        self.assertEqual(report['cleanup_error'],'workspace_cleanup_failed')
+        self.assertNotIn('secret',str(report))
+        for bad in ({}, {'suites':[]}, None):
+            self.assertEqual(ci.failures(bad),list(verify.QUICK))
+        self.assertEqual(ci.failures({'suites':[row,dict(row,ok=False,suite='ads'),
+                                                dict(row,ok=False,suite='other')]}),['ads'])
+
     def test_acl(self):
         user, admin, system = 'S-1-5-21-1', 'S-1-5-32-544', 'S-1-5-18'
         for owner in (user, admin, system):

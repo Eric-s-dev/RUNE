@@ -48,10 +48,20 @@ def trace(name):
         return name+'\n'+re.sub(r'http://127\.0\.0\.1:\d+/[\w-]+','[loopback]',log.decode('utf-8','replace'))
 
 
+def failures(report):
+    rows = report.get('suites') if isinstance(report, dict) else None
+    if not isinstance(rows, list) or not rows:
+        return list(verify.QUICK)
+    return [name for name in verify.QUICK if any(
+            isinstance(row,dict) and row.get('suite') == name and not row.get('ok') for row in rows)]
+
+
 def retry():
-    report = json.loads((Path(os.environ['RUNNER_TEMP'])/'rune.json').read_text('utf-8-sig'))
-    failed = [name for name in verify.QUICK if any(
-              row['suite']==name and not row['ok'] for row in report['suites'])]
+    try:
+        report = json.loads((Path(os.environ['RUNNER_TEMP'])/'rune.json').read_text('utf-8-sig'))
+    except (OSError,ValueError):
+        report = None
+    failed = failures(report)
     with ThreadPoolExecutor(max_workers=4) as pool:
         for result in pool.map(trace,failed):
             print(result,flush=True)

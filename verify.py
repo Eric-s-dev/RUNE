@@ -130,7 +130,9 @@ def verify(full=False, progress=None):
             portable.private_directory(state)
     except (OSError,ValueError):
         return dict(result, reason='untrusted_state_directory')
-    with tempfile.TemporaryDirectory(dir=ROOT, prefix='.review.') as folder:
+    workspace = tempfile.TemporaryDirectory(dir=ROOT, prefix='.review.')
+    try:
+        folder = workspace.name
         def run(name):
             home = Path(folder)/name
             home.mkdir(mode=0o700)
@@ -160,8 +162,14 @@ def verify(full=False, progress=None):
                 row = run(name)
                 record(row)
                 if not row['ok']:
-                    return result
-    return dict(result, ok=all(row['ok'] for row in result['suites']))
+                    break
+    finally:
+        try:
+            workspace.cleanup()
+        except OSError:
+            result['cleanup_error'] = 'workspace_cleanup_failed'
+    result['ok'] = 'cleanup_error' not in result and all(row['ok'] for row in result['suites'])
+    return result
 
 
 def main():
