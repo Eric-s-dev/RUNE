@@ -83,7 +83,8 @@ def sheet_choices(fields,mapping):
 
 class Session:
     """One source and permission basis fixed by the local operator, outside page data."""
-    def __init__(self, db, task, source, basis, *, synthetic=False, kind='form'):
+    def __init__(self, db, task, source, basis, *, synthetic=False, kind='form', lead_sheet=False):
+        self.lead_sheet = lead_sheet
         require(kind in ('form','support'),'invalid_intake_kind')
         self.kind = kind
         intake.source_name(source)

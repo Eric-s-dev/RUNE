@@ -94,6 +94,10 @@ def parser():
     batch = commands.add_parser('intake-demo',allow_abbrev=False,help='Try fixed synthetic form or support batches in memory')
     batch.add_argument('--kind',choices=('form','support'),default='form')
     batch.add_argument('business',choices=['geo','logistics'],nargs='?',default='geo')
+    leads = command('leads','Open the shared lead sheet desk with local review, follow-up and export')
+    leads.add_argument('--source',default='ads',help='Use a stable distinct name per ad account')
+    leads.add_argument('--basis',help='Permission reference without personal information')
+    leads.add_argument('--business',choices=('geo','logistics'),help='Required for a new task')
     c = command('create','Freeze a new task from a business profile')
     c.add_argument('business')
     c.add_argument('--discard-unmatched',action='store_true',help='Drop off-topic input instead of saving it for separate review')
@@ -452,6 +456,50 @@ def task_connection(args):
     return storage.open_existing(args.state, readonly=readonly)
 
 
+def lead_desk(args):
+    from contextlib import closing
+    import intake
+    from intake_desk import Session
+    folder = args.state or permissions.user_state()
+    task = core.tag(args.task)
+    intake.source_name(args.source)
+    try:
+        with closing(storage.open_existing(folder,readonly=True)) as db:
+            existing = core.SessionTask(db,task)
+    except core.Problem as error:
+        if str(error) not in ('missing_database','unknown_task'):
+            raise
+        existing = None
+    prompts = {}
+    if not existing and not args.business:
+        prompts['business'] = 'Industry / 行业 / 업종 (geo, logistics)'
+    if not args.basis:
+        prompts['basis'] = 'Permission reference / 许可依据 / 허가 근거 (no personal data)'
+    missing = ['--'+key for key in prompts]
+    if missing and not sys.stdin.isatty():
+        raise core.Problem('missing_options',missing=missing)
+    for key,prompt in prompts.items():
+        print(prompt+' > ',file=sys.stderr,end='',flush=True)
+        value = sys.stdin.readline().strip()
+        core.require(value,'missing_'+key)
+        setattr(args,key,value)
+    selection.excerpt(args.basis,240)
+    if existing:
+        connection = storage.open_existing(folder,readonly=False)
+    else:
+        cfg = core.task_config(core.decode(read(ROOT/'profiles.json')),args.business)
+        connection = core.database(storage.database_path(folder))
+    with closing(connection) as db:
+        ledger.bind(db,args.operator,'desk')
+        if existing:
+            cfg = core.config(db,existing)
+            core.require(not args.business or args.business==cfg['business'],'business_mismatch')
+        else:
+            existing = core.create(db,task,cfg,pin=True)['task']
+        session = Session(db,existing,args.source,args.basis,lead_sheet=True)
+        return desk.serve(db,existing,'',True,allow_export=True,intake=session)
+
+
 def main():
     os.umask(0o077)
     args = parser().parse_args()
@@ -470,7 +518,11 @@ def main():
             return session.serve()
         finally:
             session.close()
+    if args.action=='leads' and args.state is None:
+        args.state = 'user'
     args.state = permissions.user_state() if args.state == 'user' else args.state or ROOT/'.state'
+    if args.action=='leads':
+        return lead_desk(args)
     if args.action in ('mcp','preview'):
         core.require(args.task is None or not (args.allow_create or args.import_basis),'workspace_only')
         if args.import_basis:

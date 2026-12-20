@@ -1203,6 +1203,50 @@ class Web(unittest.TestCase):
         upload(400,**choices,decision0='ignore:授权日期',unexpected='x')
         self.assertIsNone(self.session.pending)
 
+    def test_leads_command(self):
+        from html import unescape
+        from types import SimpleNamespace
+        import select
+        with tempfile.TemporaryDirectory() as home:
+            env = dict(HOME=home,PATH='/usr/bin:/bin')
+            command = CLI+['leads','sales']
+            missing = subprocess.run(command,env=env,input=b'',capture_output=True,timeout=8)
+            self.assertEqual(json.loads(missing.stderr)['missing'],['--business','--basis'])
+            self.assertFalse((Path(home)/'.local').exists())
+            server = subprocess.Popen(command+['--business','geo','--basis','synthetic'],env=env,
+                                      stdin=subprocess.DEVNULL,stderr=subprocess.PIPE)
+            try:
+                self.assertTrue(select.select([server.stderr],[],[],8)[0])
+                address = urlsplit(server.stderr.readline().decode().strip())
+                self.assertEqual(address.hostname,'127.0.0.1')
+                self.assertTrue(address.path.endswith('/intake'))
+                self.s = SimpleNamespace(host=address.netloc,server_port=address.port,handle_request=lambda:None,
+                                         prefix=address.path[:-7])
+                page = self.request('/intake')
+                self.assertIn('class="sheet" open',page)
+                self.s.token = re.search(r'name="csrf" value="([^"]+)"',page)[1]
+                data = b'lead_id,text,permission\nZ04,GEO quote,allowed\nZ05,GEO cost,allowed'
+                form = self.form(fmt='leads',upload=data).replace(
+                    b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n')
+                preview = self.request('/intake-preview',form)
+                ticket = re.search(r'name="ticket" value="([^"]+)"',preview)[1]
+                self.request('/intake-apply',dict(ticket=ticket))
+                self.request('/review',dict(ids=1,status='approved',expected='pending'))
+                page = self.request('/?query=Z04')
+                queue = unescape(re.search(r'name="queue" value="([^"]+)"',page)[1])
+                self.request('/follow',dict(queue=queue,ids='1:0',status='won'))
+                self.request('/new',{})
+                result = json.loads(self.request('/batch',dict(batch=1,format='json')))
+                self.assertEqual(result['items'][0]['follow'],'won')
+                info = subprocess.check_output(CLI+['--user-state','info','sales'],env=env,timeout=8)
+                self.assertEqual(json.loads(info)['total'],2)
+                missing = subprocess.run(command,env=env,input=b'',capture_output=True,timeout=8)
+                self.assertEqual(json.loads(missing.stderr)['missing'],['--basis'])
+            finally:
+                server.terminate()
+                server.wait(timeout=5)
+                server.stderr.close()
+
     def test_daily_desk(self):
         from html import unescape
         for day,(start,end,ids,refs) in enumerate([(0,5,(3,4),['A002','A003']),

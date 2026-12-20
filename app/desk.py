@@ -404,5 +404,13 @@ def server(db, task, basis, writable, demo=None, allow_stop=False, allow_export=
 def serve(db,task,basis,writable,demo=None,allow_stop=False,allow_export=False,*,guided=None,intake=None):
     with server(db,task,basis,writable,demo,allow_stop,allow_export,guided=guided,intake=intake) as s:
         entry = '/intake' if intake is not None else '/'
-        print('http://'+s.host+s.prefix+entry,file=sys.stderr,flush=True)
+        address = 'http://'+s.host+s.prefix+entry
+        print(address,file=sys.stderr,flush=True)
+        if intake and intake.lead_sheet and sys.stdin.isatty():
+            import webbrowser
+            # A terminal may have no GUI browser. The printed link still works.
+            try:
+                webbrowser.open(address)
+            except (webbrowser.Error,OSError):
+                pass
         s.serve_forever()

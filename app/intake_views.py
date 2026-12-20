@@ -183,9 +183,9 @@ def _history(t, session):
             + (f'<ul>{data}</ul>' if data else f'<p>{t["no_changes"]}</p>') + '</section>')
 
 
-def _sheet_form(t,csrf,controls=''):
+def _sheet_form(t,csrf,controls='',*,expanded=False):
     example = '' if controls else h('{"source_id":"Lead ID","text":"Message"}')
-    return f"""<details class="sheet"{" open" if controls else ""}><summary>{t['leads']} · CSV / TSV</summary>
+    return f"""<details class="sheet"{" open" if controls or expanded else ""}><summary>{t['leads']} · CSV / TSV</summary>
     <p>{t['lead_help']}</p>
     <form class="file-form" action="./intake-preview" method="post" enctype="multipart/form-data"
           autocomplete="off">{csrf}{hidden('fmt','leads')}{controls}
@@ -234,7 +234,7 @@ def _start(t, session, csrf):
         <span>{t['permission_check']}</span></label>
         <button type="submit">{t['sample_preview']} →</button></form>"""
         if session.kind=='form':
-            content = _sheet_form(t,csrf)+content
+            content = _sheet_form(t,csrf,expanded=session.lead_sheet)+content
     return (f'<div class="intake-grid"><section class="panel">{content}</section>'
             f'<div>{_instructions(t,session)}{_history(t,session)}</div></div>')
 
