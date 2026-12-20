@@ -111,6 +111,17 @@ class Review(Db):
         cfg = industry.configure(PROFILES,dict(proposal,topics=['展','服务','公司','预算','招聘'],buyer=['预算']))
         self.assertTrue({'short','generic','overlap','missing_languages'} <=
                         {w['code'] for w in industry.preview(cfg,samples)['warnings']})
+        broad = ['咨询','项目','合作','consulting','inquiry','project','cooperation','collaboration','상담','문의','프로젝트','협력','협업']
+        cfg = industry.configure(PROFILES,dict(proposal,topics=broad))
+        self.assertEqual(set(broad),{w['term'] for w in industry.warnings(cfg) if w['code']=='generic'})
+        for key,topics,n,defaults in [('intent',['软件外包'],27,74),('promotion',['展会'],101,83),
+                                      ('exclude',['招聘外包'],100,1),('buyer',['展会'],19,82),('topics',[],101,0)]:
+            opts = dict(proposal,topics=topics)
+            opts[key] = ['extra '+str(i) for i in range(n)]
+            with self.assertRaisesRegex(core.Problem,'invalid_terms') as err:
+                industry.configure(PROFILES,opts)
+            details = err.exception.details
+            self.assertEqual((details['field'],details['defaults'],details['available']),(key,defaults,100-defaults))
         for bad in ['a'*65,'','<script>',False,'a@b.invalid','微信:abcd1234','010-1234-5678','=x','\u202eabc']:
             with self.assertRaises(core.Problem):
                 industry.configure(PROFILES,dict(proposal,topics=[bad]))

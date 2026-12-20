@@ -12,7 +12,9 @@ def profile(config):
     return {k:config[k] for k in KEYS if k in config}
 
 
-GENERIC = {'服务','公司','业务','产品','service','services','company','business','product','업체','회사','서비스','제품'}
+GENERIC = {'咨询','项目','合作','consult','consultation','consulting','inquiry','enquiry','project','projects',
+           'cooperation','collaboration','partnership','상담','컨설팅','문의','프로젝트','사업','협력','협업','제휴',
+           '服务','公司','业务','产品','service','services','company','business','product','업체','회사','서비스','제품'}
 SCRIPTS = {'zh':'[一-鿿]', 'en':'[a-z]', 'ko':'[가-힣]'}
 
 
@@ -59,6 +61,22 @@ def configure(profiles, options, source=None):
     return prepare(profiles, options, source)[0]
 
 
+def check_capacity(key,received,defaults=0,existing=0):
+    if received>100:
+        available = max(0,100-defaults-existing)
+        raise core.Problem('invalid_terms',field=key,defaults=defaults,existing=existing,
+                           available=available,received=received,limit=100,
+                           hint=f'{key} allows 100 terms. {defaults} defaults and {existing} existing '
+                                f'custom terms leave room for {available} additional terms.')
+
+
+def read_terms(key,words,defaults=0):
+    with core.validating(key,'up to 100 non-contact terms including defaults, 64 characters each'):
+        require(isinstance(words,list),'invalid_terms')
+        check_capacity(key,len(words),defaults)
+        return sorted({checked(word,64) for word in words})
+
+
 def prepare(profiles, options, source=None):
     """Return the effective configuration and trial-only explanations separately."""
     with core.validating('business','lowercase industry code'):
@@ -80,20 +98,19 @@ def prepare(profiles, options, source=None):
             raise core.Problem('topics_required',field='topics')
     with core.validating('business','non-contact code'):
         checked(business,40)
-    terms = dict(intent=[],exclude=[])
-    for key,words in fields.items():
-        with core.validating(key,'up to 100 non-contact terms including defaults, 64 characters each'):
-            require(isinstance(words,list) and len(words)<=100,'invalid_terms')
-            terms[key] = sorted({checked(word,64) for word in words})
-    conflicts(terms['topics'],terms['exclude'])
+    terms = dict(topics=read_terms('topics',fields.pop('topics',[])),intent=[],exclude=[])
     defaults = common_terms(profiles) if common else {}
-    # Preserve deliberate choices even when a term also occurs in the defaults.
-    manual = {k:sorted(v.intersection(terms.get(k,()))) for k,v in defaults.items()}
     removed = overlaps(terms['topics'],defaults)
+    for key,skip in removed.items():
+        defaults[key].difference_update(skip)
+    for key,words in fields.items():
+        terms[key] = read_terms(key,words,len(defaults.get(key,())))
+    conflicts(terms['topics'],terms['exclude'])
+    # Preserve deliberate choices even when a term also occurs in the defaults.
+    manual = {k:sorted(v.intersection(terms.get(k,()))) for k,v in common_terms(profiles).items()} if common else {}
     for key,words in defaults.items():
-        terms[key] = sorted(words.difference(removed.get(key,())).union(terms.get(key,())))
-        if len(terms[key])>100:
-            raise core.Problem('invalid_terms',field=key)
+        terms[key] = sorted(words.union(terms.get(key,())))
+        check_capacity(key,len(terms[key]),len(words))
     cfg = core.task_config({business:terms},business,discard_unmatched=discard,allow_empty_intent=True)
     if common:
         cfg['common_overrides'] = {k:v for k,v in manual.items() if v}
@@ -119,10 +136,13 @@ def edit(profiles,cfg,edits):
     manual = {k:set(v) for k,v in (overrides or {}).items()}
     for key,(add,remove) in edits.items():
         with core.validating(key,'distinct additions and existing removals'):
-            require(key in KEYS and max(len(add),len(remove))<=100,'invalid_terms')
+            require(key in KEYS,'invalid_terms')
+            original = set(current.get(key,()))
+            auto = (original & defaults.get(key,set())) - manual.get(key,set())
+            check_capacity(key,max(len(add),len(remove)),len(auto),len(original)-len(auto))
             additions = {checked(w,64) for w in add}
             deletions = {checked(w,64) for w in remove}
-            words = set(current.get(key,()))
+            words = original
             require(not additions & deletions,'conflicting_edits')
             require(deletions<=words,'unknown_term')
             if key in defaults:
@@ -136,6 +156,11 @@ def edit(profiles,cfg,edits):
     automatic = {k:words.intersection(current.get(k,()))-manual.get(k,set()) for k,words in defaults.items()}
     for key,skip in overlaps(current['topics'],automatic).items():
         current[key] = sorted(set(current[key])-set(skip))
+    for key,words in current.items():
+        if len(words)>100:
+            base = set(cfg.get(key,())) & set(words)
+            n = len(base.intersection(automatic.get(key,())))
+            check_capacity(key,len(words),n,len(base)-n)
     conflicts(current['topics'],current['exclude'])
     business = cfg['business']
     result = core.task_config({business:current},business,allow_empty_intent=True)

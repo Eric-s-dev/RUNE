@@ -24,6 +24,7 @@ TEXT = {
     'topics_required': ('请至少输入一个业务词。','Enter at least one topic.','업종 키워드를 하나 이상 입력하세요.'),
     'bad_term': ('每个词限 64 字，请检查空白和控制字符。','Use 1–64 printable characters per term.','표현마다 인쇄 가능한 문자 1~64자를 입력하세요.'),
     'bad_samples': ('请填 1 到 500 句，每句限 4000 个可打印字符。','Enter 1–500 messages, each up to 4000 printable characters.','문의 1~500개를 입력하세요. 각 4000자 이내로 인쇄 가능한 문자만 사용하세요.'),
+    'capacity': ('上限 100 个，通用词占 {defaults} 个，还可添加 {available} 个。','Limit 100. Defaults use {defaults} slots. You can add {available} terms.','최대 100개 중 기본 표현은 {defaults}개입니다. {available}개 더 추가할 수 있습니다.'),
     'invalid_terms': ('每组含通用词最多 100 个。','Each group allows 100 terms including defaults.','기본 표현 포함 그룹별 최대 100개입니다.'),
     'sensitive_or_markup': ('请删除联系方式、链接或标记。','Remove contact details, links or markup.','연락처, 링크와 태그를 삭제하세요.'),
     'unsafe_cell': ('不能以 = + - @ 开头。','Remove a leading = + - or @.','맨 앞의 = + - @ 기호를 지우세요.'),
@@ -69,6 +70,8 @@ def message(t,error):
     details = error.details
     key = str(error)
     field = details.get('field','')
+    if key=='invalid_terms' and 'available' in details:
+        key = 'capacity'
     if key in ('invalid_name','invalid_input','expected_1_to_500','split_sheet'):
         key = {'business':'bad_code','samples':'bad_samples'}.get(field,'bad_term')
     label = t['code'] if field=='business' else t.get(field,'')
