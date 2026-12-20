@@ -21,8 +21,8 @@ def _validate(entry):
     validate_reason(entry['reason'])
 
 
-def validate_reason(reason):
-    text = selection.excerpt(reason, REASON, check_digits=False)
+def validate_reason(reason, limit=REASON):
+    text = selection.excerpt(reason, limit, check_digits=False)
     core.check_numbers(core.mask_business(core.norm(text)))
     core.safe_prefix(text)
     require(not core.chat_contact(text) and text.isprintable() and not re.search(r'[<>@]|https?://|www\.',core.norm(text)),

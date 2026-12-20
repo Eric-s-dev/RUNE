@@ -43,6 +43,38 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_industry_trial(self):
+        import industry
+        proposal = dict(business='expo',topics=['展会搭建','booth construction','부스 시공'])
+        samples = ['展会搭建报价','we provide booth construction','부스 시공','预算','招聘展会搭建']
+        cfg = industry.configure(PROFILES,proposal)
+        report = industry.preview(cfg,samples)
+        self.assertEqual([r['score'] for r in report['items']],[100,0,50,50,50])
+        self.assertEqual([r['status'] for r in report['items']],['pending']*3+['unmatched','excluded'])
+        self.assertEqual(report['items'][4]['matches']['exclude'],['招聘'])
+        self.assertNotIn('we provide booth construction',str(report))
+        self.assertFalse(report['warnings'])
+        cfg = industry.configure(PROFILES,dict(proposal,use_common=False,discard_unmatched=True))
+        self.assertEqual(industry.preview(cfg,samples)['items'][3]['status'],'off_topic')
+        self.assertEqual(core.score(dict(text=samples[1]),cfg)[0],50)
+        cfg = industry.configure(PROFILES,dict(proposal,topics=['展','服务','公司','预算','招聘']))
+        self.assertTrue({'short','generic','overlap','missing_languages'} <=
+                        {w['code'] for w in industry.preview(cfg,samples)['warnings']})
+        for bad in ['a'*65,'','<script>',False,'a@b.invalid','微信:abcd1234','010-1234-5678','=x','\u202eabc']:
+            with self.assertRaises(core.Problem):
+                industry.configure(PROFILES,dict(proposal,topics=[bad]))
+            if bad!='a'*65:
+                with self.assertRaises(core.Problem):
+                    industry.preview(cfg,[bad])
+        for bad in [[],['x']*101,'x',None]:
+            with self.assertRaises(core.Problem):
+                industry.configure(PROFILES,dict(proposal,topics=bad))
+        for bad in [[],['a'*4001],['a']*501]:
+            with self.assertRaises(core.Problem):
+                industry.preview(cfg,bad)
+        with self.assertRaises(core.Problem):
+            industry.configure(PROFILES,dict(proposal,business='geo'))
+
     def test_shared_signals(self):
         for key,digest in [('geo','228568c6cc07ccedc277c52e6a92b8f43d0bb02dff4d49f10d94bcc6a4c94e5c'),
                            ('logistics','7251b673ea790410f78fdb7e5850ab521e84f38e21c33d4fa425a602cd3853f1')]:

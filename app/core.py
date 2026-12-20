@@ -431,7 +431,7 @@ UNKNOWN_REGIONS = frozenset(('', '--', 'unknown', 'n/a', 'ip未知', '未知', '
 
 
 def task_config(profiles, business, regions=(), triggers=(), block=(), alias_block=(),
-                *, include_unknown_region=False, discard_unmatched=False):
+                *, include_unknown_region=False, discard_unmatched=False, allow_empty_intent=False):
     tag(business)
     require(isinstance(profiles, dict) and business in profiles, "unknown_business")
     p = profiles[business]
@@ -452,7 +452,7 @@ def task_config(profiles, business, regions=(), triggers=(), block=(), alias_blo
     for key, words in cfg.items():
         require(isinstance(words, list) and len(words) <= 100, "invalid_terms")
         cfg[key] = sorted(set(norm(clean(w, 64)) for w in words))
-    require(cfg['topics'] and cfg['intent'], "empty_profile")
+    require(cfg['topics'] and (cfg['intent'] or allow_empty_intent), "empty_profile")
     require(type(include_unknown_region) is bool)
     if include_unknown_region:
         require(cfg['regions'],'region_filter_required')
