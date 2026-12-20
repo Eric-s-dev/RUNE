@@ -374,9 +374,12 @@ def _pick_headers(t,details,csrf,back):
             if known==[header]:
                 controls += f'<p>{t["per_row"]} · {title}</p>'
                 continue
+            use = ''
+            if leads.permission_candidate(header) or not leads.PRIVATE.search(leads.key(header)):
+                use = f'<option value="use:{title}">{t["use_permission"]}</option>'
             controls += (f'<label>{t["lead_permission"]} · <bdi>{title}</bdi><select name="decision{i}" required>'
                          f'<option value="">{t["pick_permission"]}</option>'
-                         f'<option value="use:{title}">{t["use_permission"]}</option>'
+                         f'{use}'
                          f'<option value="ignore:{title}">{t["ignore_permission"]}</option></select></label>')
     heading = t['no_headers'] if details['no_matches'] else t['choose_columns']
     labels = ' · '.join(t['lead_'+field] for field in fields)

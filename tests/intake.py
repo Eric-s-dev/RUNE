@@ -34,6 +34,31 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_refusal_cells_in_dropped_columns(self):
+        import leads
+        args = self.db,'sales','web','synthetic'
+        for value in ['不愿意','不同意','拒绝','不可以','不允许','勿扰','退订','declined',' REFUSED ',
+                      'Opt Out','opt-out','do not contact','거부','거절','미동의','원하지 않음','withdrawn','撤回']:
+            raw = f'id,message,Other,Nickname\na,GEO,Yes,FAKE_NICK\nb,NEVER,{value},FAKE_NICK'.encode('utf-8-sig')
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(core.Problem,'permission_column') as err:
+                    leads.Batch(raw)
+                self.assertEqual(err.exception.details['permission_candidates'],['Other'])
+                self.assertNotIn('FAKE_NICK',str(err.exception.details))
+                self.assertNotIn(value,str(err.exception.details))
+                mapped = leads.Batch(raw,mapping={'permission':'Other'})
+                self.assertEqual(mapped.run(*args)['would_add'],1)
+                self.assertNotIn('NEVER',str(vars(mapped)))
+                ignore = leads.Batch(raw,not_permission=['Other'])
+                self.assertEqual(ignore.run(*args)['sheet']['not_permission'],['Other'])
+        other = b'id,message,permission,Other\na,GEO,Y,refused'
+        with self.assertRaisesRegex(core.Problem,'permission_column'):
+            leads.Batch(other)
+        raw = 'id,message,Other\n1,GEO,不愿意公开报价\n2,GEO,not refused\n3,GEO,거부 안내'.encode('utf-8-sig')
+        self.assertEqual(leads.Batch(raw).run(*args)['would_add'],3)
+        with self.assertRaisesRegex(core.Problem,'permission_column'):
+            leads.Batch(raw,not_permission=['Other'])
+
     def test_willingness_and_callback_headers(self):
         import leads
         args = self.db,'sales','web','synthetic'
@@ -1054,6 +1079,21 @@ class Native(unittest.TestCase):
 
 
 class Web(unittest.TestCase):
+    def test_refusal_picker_protects_private_columns(self):
+        raw = 'id,message,Other,Nickname\nA,GEO,REFUSED,拒绝'.encode('utf-8-sig')
+        def upload(status=400,**choices):
+            form = self.form(fmt='leads',upload=raw,ui='zh',**choices)
+            form = form.replace(b'name="allowed"\r\n\r\nyes',b'name="offset"\r\n\r\n')
+            return self.request('/intake-preview',form,status=status)
+        page = upload()
+        self.assertIn('use:Other',page)
+        self.assertIn('ignore:Nickname',page)
+        self.assertNotIn('use:Nickname',page)
+        self.assertNotIn('REFUSED',page)
+        upload(decision0='ignore:Other',decision1='use:Nickname')
+        upload(200,decision0='use:Other',decision1='ignore:Nickname')
+        self.assertEqual(self.session.pending['plan']['filtered'],{'declined':1})
+
     def test_reverse_permission_upload(self):
         raw = '线索ID,留言,是否退订\nN1,NEVER,是\nN2,GEO,否'.encode('utf-8-sig')
         for fields in [{},dict(decision0='use:是否退订'),dict(decision0='ignore:是否退订'),

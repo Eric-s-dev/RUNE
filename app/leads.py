@@ -89,7 +89,7 @@ REVERSE_PERMISSION = re.compile(
 
 
 PERMISSION_HINT = re.compile(
-    r'愿意|願意|可否|能否|回访|回訪|接收|订阅|訂閱|subscrib|willing|원함|희망|'
+    r'愿意|願意|可否|能否|回访|回訪|接收|订阅|訂閱|subscri|willing|원함|희망|'
     r'同意|授权|授權|许可|許可|允许|接受联系|consent|permission|agree|optin|'
     r'authori[sz]|allowcontact|donotcontact|동의|수신|허용|철회')
 
@@ -98,7 +98,7 @@ def permission_candidate(name):
     return key(name) in KEYS['permission'] or bool(PERMISSION_HINT.search(key(name)))
 
 
-def columns(names, mapping=None, *, not_permission=()):
+def columns(names, mapping=None, *, not_permission=(), refusals=()):
     require(0 < len(names) <= 128 and all(n.strip() and n.isprintable() and len(n)<=100
                                         for n in names),'invalid_sheet_header')
     reverse = [n for n in names if REVERSE_PERMISSION.search(key(n))]
@@ -117,18 +117,20 @@ def columns(names, mapping=None, *, not_permission=()):
         fail('invalid_sheet_mapping',[])
     result = result.copy()
     excluded = set(not_permission)
-    if (not excluded<=set(possible) or excluded.intersection(result.values())
-            or (known and set(known)<=excluded)):
-        fail('permission_column',['permission'])
     unresolved = []
     for field,aliases in KEYS.items():
         if field in result:
             continue
-        candidates = [n for n in names if n not in excluded and key(n) in aliases]
+        candidates = [n for n in names if key(n) in aliases and not (field=='permission' and n in excluded)]
         if len(candidates)==1:
             result[field] = candidates[0]
         elif candidates or field in ('source_id','text'):
             unresolved.append(field)
+    # Only discarded columns need this fallback. A message may itself be a refusal.
+    possible.extend(n for n in names if n in refusals and n not in result.values() and n not in possible)
+    if (not excluded<=set(possible) or excluded.intersection(result.values())
+            or (known and set(known)<=excluded)):
+        fail('permission_column',['permission'])
     if any(n not in excluded and n!=result.get('permission') for n in possible):
         if 'permission' not in unresolved:
             unresolved.append('permission')
@@ -141,7 +143,7 @@ def columns(names, mapping=None, *, not_permission=()):
     for field,name in result.items():
         # A contact-consent header may contain “contact”. Only the
         # permission parser can consume it, never an evidence field.
-        if field=='permission' and name in possible:
+        if field=='permission' and permission_candidate(name):
             continue
         if PRIVATE.search(key(name)):
             fail('private_column',[field])
@@ -153,7 +155,8 @@ def project(raw, fmt, mapping, *, not_permission=()):
         first = next((line for line in io.StringIO(raw) if line.strip()),'')
         fmt = 'tsv' if '\t' in first else 'csv'
     require(fmt in ('csv','tsv'),'save_csv_utf8')
-    reader = csv.reader(io.StringIO(raw,newline=''),delimiter='\t' if fmt=='tsv' else ',',strict=True)
+    stream = io.StringIO(raw,newline='')
+    reader = csv.reader(stream,delimiter='\t' if fmt=='tsv' else ',',strict=True)
     try:
         leading = 0
         names = next(reader,None)
@@ -163,17 +166,14 @@ def project(raw, fmt, mapping, *, not_permission=()):
         require(names and len(names)<=128,'invalid_sheet_header')
         unnamed = [i for i,n in enumerate(names) if not n.strip()]
         named = [n for n in names if n.strip()]
-        resolved = columns(named,mapping,not_permission=not_permission)
-        indexes = {field:names.index(name) for field,name in resolved.items()}
-        meta = dict(format=fmt,mapping=resolved,dropped=[n for n in named if n not in resolved.values()],
-                    empty_columns=[i+1 for i in unnamed])
-        meta['not_permission'] = [n for n in names if n in not_permission]
-        rows = []
+        start = stream.tell()
+        refusals = set()
+        numbers = []
         count = 0
-        meta.update(blank_rows=leading,row_numbers=[])
+        blanks = leading
         for line,cells in enumerate(reader,1):
             if not any(c.strip() for c in cells):
-                meta['blank_rows'] += 1
+                blanks += 1
                 continue
             for i in unnamed:
                 if i<len(cells) and cells[i].strip():
@@ -182,11 +182,21 @@ def project(raw, fmt, mapping, *, not_permission=()):
                 cells.extend(['']*(len(names)-len(cells)))
             count += 1
             if count<=intake.MAX_ROWS and len(cells)==len(names):
-                meta['row_numbers'].append(line)
-                rows.append({field:cells[i] for field,i in indexes.items()})
+                numbers.append(line)
+                for name,cell in zip(names,cells):
+                    if core.norm(cell) in REFUSALS:
+                        refusals.add(name)
         if count>intake.MAX_ROWS:
             raise Problem('split_sheet',received=count,limit=intake.MAX_ROWS)
-        require(count and len(rows)==count,'invalid_csv')
+        require(count and len(numbers)==count,'invalid_csv')
+        resolved = columns(named,mapping,not_permission=not_permission,refusals=refusals)
+        indexes = {field:names.index(name) for field,name in resolved.items()}
+        meta = dict(format=fmt,mapping=resolved,dropped=[n for n in named if n not in resolved.values()],
+                    empty_columns=[i+1 for i in unnamed],blank_rows=blanks,row_numbers=numbers,
+                    not_permission=[n for n in names if n in not_permission])
+        # Re-read the bounded input so that no discarded cells are cached.
+        stream.seek(start)
+        rows = [{field:cells[i] for field,i in indexes.items()} for cells in reader if any(c.strip() for c in cells)]
         return meta,rows
     except csv.Error:
         raise Problem('invalid_csv') from None
@@ -211,10 +221,14 @@ STATEMENT = 'I verified permission for local review of every row in this batch.'
 STATES = {
     'allowed':('allowed','yes','y','true','愿意','可以','同意','已同意','允许','已授权','是','동의','허용','예'),
     'unknown':('','unknown','未知','不明','미확인'),
-    'declined':('declined','no','n','false','不愿意','不可以','拒绝','否','不同意','未同意','未授权','不允许','거절','미동의','아니오'),
-    'withdrawn':('withdrawn','撤回','已撤回','철회'),
+    'declined':('declined','refused','do not contact','do not call','no','n','false','不愿意','不可以','拒绝',
+                '否','不同意','未同意','未授权','不允许','勿扰','免打扰','不要联系','거부','거절','미동의','아니오','원하지 않음'),
+    'withdrawn':('withdrawn','opt out','opt-out','opted out','unsubscribed','退订','已退订','撤回','已撤回','철회'),
 }
 PERMISSIONS = {word:state for state,words in STATES.items() for word in words}
+
+
+REFUSALS = set(STATES['declined']+STATES['withdrawn']) - {'no','n','false','否','아니오'}
 
 
 LOCAL_TIME = re.compile(
