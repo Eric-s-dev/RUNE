@@ -160,18 +160,20 @@ def verify(full=False, progress=None):
             result['tests'] += row['tests']
             result['skipped'] += row['skipped']
         if full:
-            # Run the Swift build alone, then report it in manifest order.
-            title = run('titlehost')
+            # Keep the Swift build and Windows shell cold starts clear of pool load.
+            serial = {'titlehost': run('titlehost')}
+            if portable.WINDOWS:
+                serial['windows'] = run('windows')
             cores = getattr(os, 'process_cpu_count', os.cpu_count)()
             workers = max(1, min(5, cores or 1))
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 # The walkthrough and WebKit suites start many subprocesses. Run
                 # them alongside each other while retaining manifest output order.
-                order = sorted((name for name in QUICK if name != 'titlehost'),
+                order = sorted((name for name in QUICK if name not in serial),
                                key=lambda name: name not in ('guides', 'browser', 'exports'))
                 rows = {name: pool.submit(run, name) for name in order}
                 for name in QUICK:
-                    record(title if name == 'titlehost' else rows[name].result())
+                    record(serial[name] if name in serial else rows[name].result())
         else:
             for name in QUICK:
                 row = run(name)
