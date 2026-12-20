@@ -682,6 +682,30 @@ class Plugin(unittest.TestCase):
                 else:
                     self.assertEqual(log,b'')
 
+    def test_plugin_custom_task(self):
+        command = self.command[:-1]+[str(self.install/'plugin.py'),'plugin']
+        options = dict(business='signs',topics=['店招','shop sign','간판'])
+        with self.session(command) as (tools,call):
+            self.assertEqual(len(tools),7)
+            plan = call('preview_profile',samples=['店招多少钱','We provide shop sign design','간판 견적'],**options)
+            self.assertFalse(self.folder.exists())
+            self.assertEqual(call('create_task',task='shop',plan_id=plan['plan_id'],**options)['total'],0)
+            call('preview_import','set --import-basis')
+            call('review','set --allow-review')
+            call('assess','set --allow-assess')
+            call('export_approved','set --allow-export')
+        self.assertFalse(self.file.exists())
+        self.assertNotIn('店招多少钱'.encode(),(self.folder/'local.sqlite').read_bytes())
+        self.cli('grant','set','--import-basis','synthetic','--allow-assess','--allow-review')
+        with self.session(command) as (_,call):
+            args = dict(task='shop',items=[row('간판 견적')])
+            plan = call('preview_import',**args)
+            call('confirm_import',plan_id=plan['plan_id'],**args)
+            call('assess',task='shop',items=[dict(id=1,category='customer',reason='견적 요청',expected=0)])
+            call('review',task='shop',id=1,status='approved',expected='pending')
+            item = call('item',task='shop',id=1)
+            self.assertEqual((item['assessment']['category'],item['status']),('customer','approved'))
+
     def test_shared_state(self):
         self.env['XDG_DATA_HOME']='relative'
         self.cli('--state','other','--user-state','tasks',fail=True)
