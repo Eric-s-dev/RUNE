@@ -7,7 +7,7 @@ import unicodedata
 import core
 
 SCHEMA = 'local-review.approved.v1'
-TEXT_FILTERS = ('region', 'platform', 'query', 'alias', 'bio', 'since', 'until',
+TEXT_FILTERS = ('follow', 'region', 'platform', 'query', 'alias', 'bio', 'since', 'until',
                 'author_ref', 'work_url')
 NUMBER_FILTERS = ('after_id', 'minimum')
 FILTERS = TEXT_FILTERS + NUMBER_FILTERS

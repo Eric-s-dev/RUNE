@@ -396,7 +396,7 @@ def export_options(fields):
 
 
 def export_panel(t, db, task, params, csrf, q):
-    selected = {key:params[key] for key in exports.FILTERS if params[key]}
+    selected = {key:params[key] for key in exports.FILTERS if params.get(key)}
     body = f'<h2>{t["approved_export"]}</h2>'
     if params['assessment']:
         body += f'<p>{t["export_advice"]}</p>'

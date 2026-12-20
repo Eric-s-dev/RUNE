@@ -566,6 +566,18 @@ class Plugin(unittest.TestCase):
                      'assess','--allow-assess','unverified','review','export_approved'):
             self.assertIn(term,skill)
 
+    def test_follow_grant(self):
+        self.cli('grant','set','--allow-review')
+        data = self.cli('grant','show')
+        self.assertFalse(data.pop('allow_follow'))
+        self.file.write_text(json.dumps(data))
+        with self.session() as (tools,call):
+            self.assertNotIn('follow',tools)
+            call('follow','set --allow-follow')
+        self.cli('grant','set','--allow-follow')
+        with self.session() as (tools,call):
+            self.assertEqual(tools,self.BASE|{'create_task','follow'})
+
     def test_separate_assessment_grant_and_legacy_file(self):
         self.cli('grant','set','--allow-review')
         data=self.cli('grant','show')

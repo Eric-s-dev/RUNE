@@ -57,6 +57,20 @@ class Follow(unittest.TestCase):
         core.review(db,'t',[3],'approved')
         self.assertEqual(core.get(db,'t',3)['follow']['note'],'call again')
 
+    def test_mcp(self):
+        import mcp
+        self.assertNotIn('follow',mcp.Server(self.db,'t',writable=True).tools)
+        s = mcp.Server(self.db,'t',allow_follow=True,allow_export=True)
+        s.invoke('follow',dict(items=[change(note='private outcome')]))
+        self.assertEqual(s.invoke('task_info',{})['follow_counts']['contacted'],1)
+        for tool in ('list_items','export_approved'):
+            page = s.invoke(tool,dict(follow='contacted'))
+            self.assertEqual(page['total'],1)
+            self.assertNotIn('private outcome',str(page))
+        item = s.invoke('item',dict(id=3))
+        self.assertEqual(item['follow']['version'],1)
+        self.assertNotIn('private outcome',str(item))
+
     def test_conflicts(self):
         db = self.db
         for bad in (change(4,expected=1),change(expected=1),change(1),change(expected=True)):
