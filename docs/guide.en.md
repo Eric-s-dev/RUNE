@@ -724,14 +724,14 @@ See the [offline MCP check](guide.en.md#mcp) and [host configuration matrix](age
 
 ## Verification and troubleshooting
 
-**Start with a quick check.** From the source root run the command below. It covers 75 tests across sixteen suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+**Start with a quick check.** From the source root run the command below. It covers 78 tests across seventeen suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
 
 <!-- example: quickCheck -->
 ```sh
 python3 -I -S -B verify.py
 ```
 
-Quick mode stops at the first failing suite. With `--full`, all 16 suites run (536 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
+Quick mode stops at the first failing suite. With `--full`, all 17 suites run (547 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
 
 <!-- example: verify -->
 ```sh
@@ -751,6 +751,7 @@ python3 -I -S -B tests/titlehost.py
 python3 -I -S -B tests/ted.py
 python3 -I -S -B tests/connectors.py
 python3 -I -S -B tests/guides.py
+python3 -I -S -B tests/windows.py
 ```
 
 Fifteen suites cover rules and protocols, independent processes, channel contracts, browser controls, source boundaries, exports, form permissions, ticket revisions, retention and erasure, public title safeguards, notice search contracts, offline connector tests and documentation examples. Each should end with `OK`. Some native checks are skipped outside macOS. See the [verification record](acceptance.md#en).

@@ -31,3 +31,36 @@ jobs:
         run: |
           set -o pipefail
           python3 -I -S -B verify.py --full | tee -a "$GITHUB_STEP_SUMMARY"
+
+  windows:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            python: '3.13'
+          - os: windows-2025
+            python: '3.9'
+          - os: windows-11-arm
+            python: '3.13'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Recheck tracked bytes with autocrlf enabled
+        run: python -I -S -B tests/ci_windows.py checkout
+      - name: Run all suites
+        id: verify
+        shell: pwsh
+        run: |
+          python -I -S -B verify.py --full --json | Tee-Object -FilePath "$env:RUNNER_TEMP/rune.json"
+          exit $LASTEXITCODE
+      - name: Rerun failed suites with tracebacks
+        if: failure() && steps.verify.outcome == 'failure'
+        run: python -I -S -B tests/ci_windows.py retry

@@ -724,14 +724,14 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 검증 및 문제 해결
 
-**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 16개 묶음에서 75개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
+**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 17개 묶음에서 78개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
 
 <!-- example: quickCheck -->
 ```sh
 python3 -I -S -B verify.py
 ```
 
-빠른 검사는 실패한 묶음에서 멈춥니다. `--full`은 16개 묶음의 536개 검사를 모두 실행합니다. 실패한 묶음만 다시 실행할 수 있습니다. `--json`으로 `ok`와 `skipped`를 확인하세요.
+빠른 검사는 실패한 묶음에서 멈춥니다. `--full`은 17개 묶음의 547개 검사를 모두 실행합니다. 실패한 묶음만 다시 실행할 수 있습니다. `--json`으로 `ok`와 `skipped`를 확인하세요.
 
 <!-- example: verify -->
 ```sh
@@ -751,6 +751,7 @@ python3 -I -S -B tests/titlehost.py
 python3 -I -S -B tests/ted.py
 python3 -I -S -B tests/connectors.py
 python3 -I -S -B tests/guides.py
+python3 -I -S -B tests/windows.py
 ```
 
 열다섯 개 테스트 묶음은 업무 규칙과 프로토콜, 독립 프로세스, 채널 연동 규격, 브라우저, 데이터 출처 범위, 내보내기, 양식 권한, 티켓 수정, 보관과 삭제, 공개 제목 확인 제한, 조달 검색 규격, 오프라인 커넥터, 문서 예시를 검사합니다. 각 실행이 `OK`로 끝나야 합니다. macOS 외 환경에서는 일부 기본 엔진 검증을 건너뜁니다. [검증 기록](acceptance.md#ko)을 확인하세요.

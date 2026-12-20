@@ -22,6 +22,7 @@ python3 -I -S -B tests/titlehost.py
 python3 -I -S -B tests/ted.py
 python3 -I -S -B tests/connectors.py
 python3 -I -S -B tests/guides.py
+python3 -I -S -B tests/windows.py
 ```
 
 | Suite | Tests | Result |
@@ -42,7 +43,8 @@ python3 -I -S -B tests/guides.py
 | [ted.py](../tests/ted.py) | 11 | OK |
 | [connectors.py](../tests/connectors.py) | 15 | OK |
 | [guides.py](../tests/guides.py) | 34 | OK |
-| **Total** | **536** | **OK** |
+| [windows.py](../tests/windows.py) | 11 | OK |
+| **Total** | **547** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录

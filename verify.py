@@ -10,6 +10,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0,str(ROOT/'app'))
+import portable
 # Fixed test selectors. Never execute commands taken from docs or input files.
 QUICK = {
     'ads': ('Ads.test_workbook',),
@@ -76,6 +78,7 @@ QUICK = {
                    'Live.test_retention_plan_review_export_withdraw_erase'),
     'guides': ('Documentation.test_local_links', 'Documentation.test_language_parity',
                'Walkthrough.test_quick_start'),
+    'windows': ('Policy.test_acl','Policy.test_names','Policy.test_quote'),
 }
 
 
@@ -85,9 +88,11 @@ def run_suite(name, selected, env):
     if path.resolve() != path or not path.is_file():
         return dict(result, reason='missing_or_symlinked_suite')
     cmd = [sys.executable, '-I', '-S', '-B', str(path), *selected]
+    if portable.WINDOWS:
+        cmd[4:4] = ['-X','utf8']
     try:
         p = subprocess.run(cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
-                           capture_output=True, timeout=180)
+                           capture_output=True, timeout=540 if portable.WINDOWS else 180)
     except (OSError, subprocess.TimeoutExpired):
         return dict(result, reason='launch_or_timeout')
     # Do not publish raw stderr, stack traces, loopback URLs or local paths.
@@ -117,18 +122,19 @@ def verify(full=False, progress=None):
                   ok=False, synthetic=True, live_connections=0, external_hosts_tested=False)
     if (not sys.flags.isolated or not sys.flags.no_site or not sys.dont_write_bytecode):
         return dict(result, reason='use_python_isolation_flags')
-    if sys.version_info < (3, 9) or os.name != 'posix':
-        return dict(result, reason='posix_python_3_9_or_newer_required')
+    if sys.version_info < (3, 9) or os.name not in ('nt','posix'):
+        return dict(result, reason='python_3_9_or_newer_required')
     state = ROOT/'.state'
-    if (state.is_symlink() or (state.exists() and (not state.is_dir()
-            or state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077))):
+    try:
+        if state.exists() or state.is_symlink():
+            portable.private_directory(state)
+    except (OSError,ValueError):
         return dict(result, reason='untrusted_state_directory')
     with tempfile.TemporaryDirectory(dir=ROOT, prefix='.review.') as folder:
-        env = dict(HOME=folder, TMPDIR=folder, LANG='en_US.UTF-8', PATH='/usr/bin:/bin')
         def run(name):
             home = Path(folder)/name
             home.mkdir(mode=0o700)
-            return run_suite(name, [] if full else QUICK[name], dict(env,HOME=str(home),TMPDIR=str(home)))
+            return run_suite(name, [] if full else QUICK[name], portable.child_env(home))
 
         def record(row):
             result['suites'].append(row)
@@ -183,4 +189,5 @@ def main():
 
 
 if __name__ == '__main__':
+    portable.stdio()
     sys.exit(main())

@@ -192,7 +192,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(blocks['quickCheck'], 'python3 -I -S -B verify.py')
         names = [Path(shlex.split(line)[-1]).stem for line in blocks['verify'].splitlines()]
         self.assertEqual(names, list(verify.QUICK))
-        self.assertEqual(sum(map(len, verify.QUICK.values())), 75)
+        self.assertEqual(sum(map(len, verify.QUICK.values())), 78)
         for name, cases in verify.QUICK.items():
             tree = ast.parse((ROOT/'tests'/(name+'.py')).read_text('utf-8'))
             methods = {f'{cls.name}.{m.name}' for cls in tree.body if isinstance(cls, ast.ClassDef)
@@ -481,7 +481,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(readme['practiceFresh'].splitlines()[0],
                          'REVIEW_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"')
         self.assertEqual(readme['verify'].splitlines(), [
-            'python3 -I -S -B tests/'+name+'.py' for name in ('ads','follow','workspace','check','offline','contracts','browser','sources','exports','intake','support','lifecycle','titlehost','ted','connectors','guides')])
+            'python3 -I -S -B tests/'+name+'.py' for name in ('ads','follow','workspace','check','offline','contracts','browser','sources','exports','intake','support','lifecycle','titlehost','ted','connectors','guides','windows')])
         steps = recipes('docs/open-data')['notice'].splitlines()
         self.assertEqual(steps[:2], readme['practiceFresh'].replace('REVIEW_DIR','NOTICE_DIR').splitlines())
         base = 'python3 -I -S -B run.py --state "${NOTICE_DIR:?}" '

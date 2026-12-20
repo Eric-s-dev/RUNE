@@ -71,6 +71,7 @@ python3 -I -S -B tests/titlehost.py
 python3 -I -S -B tests/ted.py
 python3 -I -S -B tests/connectors.py
 python3 -I -S -B tests/guides.py
+python3 -I -S -B tests/windows.py
 git diff --check
 git diff --cached --check
 git status --short
