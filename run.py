@@ -27,7 +27,7 @@ import notice
 import permissions
 
 
-def read(path):
+def read_bytes(path):
     if path == '-':
         data = sys.stdin.buffer.read(2**20 + 1)
     else:
@@ -36,7 +36,11 @@ def read(path):
         with target.open('rb') as f:
             data = f.read(2**20 + 1)
     core.require(len(data) <= 2**20, 'size_limit')
-    return data.decode('utf-8-sig')
+    return data
+
+
+def read(path):
+    return read_bytes(path).decode('utf-8-sig')
 
 
 def parser():
@@ -136,6 +140,10 @@ def parser():
     intake.add_argument('--basis', required=True, help='Permission reference, no personal information')
     intake.add_argument('--format', choices=('csv','tsv','json'))
     intake.add_argument('--mapping', help='Optional local JSON mapping of field names to headers')
+    intake.add_argument('--lead-sheet',action='store_true',help='Form only. Detect lead CSV/TSV, headers and encoding')
+    intake.add_argument('--utc-offset',help='Lead sheet local time, e.g. --utc-offset=+09:00')
+    intake.add_argument('--confirm-batch',action='store_true',
+                        help='With --apply only. I verified local review permission for every row without a permission column')
     intake.add_argument('--apply', metavar='PLAN_ID')
     intake.add_argument('--confirm-holds', action='store_true', help='Accept the previewed reference holds')
     intake.add_argument('--confirm-updates', action='store_true',
@@ -282,6 +290,14 @@ def execute(db, args):
             core.require(args.mapping != '-', 'invalid_mapping')
             mapping = core.decode(read(args.mapping))
             core.require(isinstance(mapping,dict), 'invalid_mapping')
+        if args.lead_sheet:
+            import leads
+            core.require(args.kind=='form' and not args.confirm_updates,'form_only')
+            core.require(Path(args.file).suffix.lower() not in ('.xls','.xlsx','.html','.htm'),'save_csv_utf8')
+            batch = leads.Batch(read_bytes(args.file),args.format,mapping,offset=args.utc_offset)
+            return batch.run(db,t,args.source,args.basis,expected=args.apply,
+                             confirm_batch=args.confirm_batch,confirm_holds=args.confirm_holds)
+        core.require(args.utc_offset is None and not args.confirm_batch,'lead_sheet_required')
         if args.kind=='support':
             import support
             batch = support.Batch(read(args.file),fmt,mapping)

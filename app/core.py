@@ -35,6 +35,15 @@ def validating(name, expected):
 TIME_FORMAT = 'ISO 8601 with seconds and UTC offset, e.g. 2026-01-01T00:00:00Z'
 URL_FORMAT = 'HTTPS without query, fragment or @ account. Use source_id instead or preview eligible queries with --strip-query.'
 HINTS = {
+    'choose_headers': 'Supply --mapping with a JSON object mapping each unresolved field to one listed header.',
+    'invalid_sheet_mapping': 'Map each field to one distinct header from this file.',
+    'invalid_sheet_header': 'Use 1 to 128 nonblank printable headers up to 100 characters each.',
+    'duplicate_headers': 'Rename identical headers and preview again.',
+    'private_column': 'Remove contact and identity fields from your mapping.',
+    'permission_column': 'Select the actual permission column. Never replace it with another field.',
+    'invalid_offset': 'Use a UTC offset such as --utc-offset=+09:00 or omit it to skip local times.',
+    'confirm_batch_required': 'Verify permission for every row before adding --confirm-batch to --apply.',
+    'row_permission': 'Remove --confirm-batch. The permission column controls each row.',
     'split_sheet': 'Split into files of at most 500 data rows each. Repeat the header and process refusals first.',
     'save_csv_utf8': 'Save as CSV UTF-8 with BOM and upload again. Excel and HTML files are not supported.',
     'writable_home_required': 'Set HOME to an absolute, existing, writable home directory.',
@@ -61,6 +70,8 @@ def error_detail(error):
     result = dict(error=code)
     if isinstance(error, Problem):
         result.update(error.details)
+    if code.endswith(':phone_reference'):
+        result['hint'] = 'This ID looks like a phone number. Use the original non-contact lead ID.'
     if code in HINTS:
         result['hint'] = HINTS[code]
     return result

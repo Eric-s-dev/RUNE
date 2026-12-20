@@ -449,6 +449,41 @@ class Intake(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
+    def test_lead_cli(self):
+        args = ['intake','sales','-','--lead-sheet','--source','ads','--basis','synthetic','--utc-offset=+09:00']
+        raw = (ROOT/'examples/leads.csv').read_text(encoding='utf-8').encode('gb18030')
+        outputs = []
+        def run(*flags,data=raw):
+            result = self.invoke(*args,*flags,stdin=data)
+            outputs.append(result)
+            return result
+        plan = run()
+        self.assertEqual(plan['sheet']['encoding'],'GB18030')
+        self.invoke(*args,'--apply',plan['plan_id'],stdin=raw,error='confirm_batch_required')
+        self.assertEqual(run('--apply',plan['plan_id'],'--confirm-batch')['added'],2)
+        self.assertEqual(run()['duplicates'],3)
+        self.invoke('review','sales','approved','1','2')
+        outputs.append(self.invoke('export','sales'))
+        self.assertEqual(outputs[-1]['total'],2)
+        stop = b'id,message,consent\nXS001,,withdrawn'
+        plan = run(data=stop)
+        self.assertEqual(run('--apply',plan['plan_id'],'--confirm-holds',data=stop)['approved_hidden'],1)
+        result = self.invoke('export','sales')
+        self.assertEqual([r['source_id'] for r in result['items']],['xs001'])
+        backup = self.root/'backup'
+        backup.mkdir(mode=0o700)
+        self.invoke('snapshot',str(backup))
+        outputs.extend([result,self.invoke('audit','sales'),self.invoke('intake-log','sales')])
+        for data,code in [(raw.replace(b'XS001',b'13800000000'),'row_1:phone_reference'),
+                          (b'PK\x03\x04','save_csv_utf8'),(b'<table>','save_csv_utf8'),
+                          (b'id,message,text\n1,a,b','choose_headers')]:
+            proc = subprocess.run(self.command+args,input=data,capture_output=True,timeout=10)
+            outputs.append(json.loads(proc.stderr))
+            self.assertEqual(outputs[-1]['error'],code)
+        contents = core.dumps(outputs).encode()+b''.join(p.read_bytes() for p in self.root.rglob('*') if p.is_file())
+        for token in [b'FAKE_NICK',b'13800000000',b'fake_wx000',b'example_wx123']:
+            self.assertNotIn(token,contents)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory(dir=ROOT,prefix='.review.')
         self.addCleanup(temp.cleanup)
