@@ -75,7 +75,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" tasks
 
 `{"business":"expo","topics":["展会搭建","exhibit design","부스 시공"],"samples":["想换一家展会搭建团队","An exhibit design photo","부스 시공 전문업체"]}`
 
-`business` 用小写字母起头的英文代号，`topics` 必填。可加 `intent`、`buyer`、`promotion`、`promotion_prefix`、`intent_ignore` 和 `exclude`。每组含默认词最多 100 个，每词 64 字，`samples` 为 1 到 500 句，每句最多 4000 字，受协议总长度限制。默认加入通用词，包括会过滤整条的招聘、we offer、hiring、채용。先说明后果，再由用户决定是否用 `use_common=false` 关闭。旧三字段 `--profiles` 文件仍只用文件中的词。
+`business` 用小写字母起头的英文代号，`topics` 必填。可加 `intent`、`buyer`、`promotion`、`promotion_prefix`、`intent_ignore` 和 `exclude`。每组最多 100 个自定义词，默认词另计，每词 64 字，`samples` 为 1 到 500 句，每句最多 4000 字，受协议总长度限制。默认加入通用词，包括会过滤整条的招聘、we offer、hiring、채용。先说明后果，再由用户决定是否用 `use_common=false` 关闭。旧三字段 `--profiles` 文件仍只用文件中的词。
 
 逐项核对过短、宽泛、重叠或缺少语言的提示。文字种类只作粗略判断。与用户确认最终任务名、词、排除项及试算结果后，调用 `create_task`，去掉 `samples`，保留配置，加 `task` 和返回的 `plan_id`。摘要只绑定最终配置，不能代替同意。复制时两次均传原任务的 `business` 和 `from_task`，省略所有词和通用词选项。只复制行业词，默认保留未命中。不要自行丢弃、导入、审核、导出或更改授权。
 
@@ -129,7 +129,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 - `topics` 匹配正文或上下文，`intent` 只匹配正文，`exclude` 从正文中排除指定词。三个字段都必须出现，前两组不能为空。
 - 可选的 `intent_ignore` 同时约束需求词和求购词。物流示例为 `["申请报价"]`。
 - `--trigger` 要求正文至少命中一个触发词。`--block` 检查正文和昵称，`--alias-block` 只检查昵称。均可重复指定。
-- 每组最多 100 个词，每词最多 64 个字符。业务、任务、平台、订阅源和作者代号遵循 `[a-z][a-z0-9_-]{0,39}`。普通文本支持 UTF-8。
+- 每组最多 100 个自定义词，每词最多 64 个字符。业务、任务、平台、订阅源和作者代号遵循 `[a-z][a-z0-9_-]{0,39}`。普通文本支持 UTF-8。
 - 创建任务时保存归一化后的规则。修改源文件不会更新已有任务。比较新旧规则时用新任务名导入同一批样本。
 
 <a name="inputs"></a>
@@ -210,6 +210,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info inbox
 普通导入会将平台名转为小写。需要时在预览和确认命令中都加 `--ignore-extra-columns` 或 `--skip-invalid-rows`，核对 `ignored_columns` 和 `skipped_rows`。错误按数据行从 1 计，含字段、原因和格式。普通导入允许长数字。预览和回执的 `possible_contact_rows` 只列出正文或上下文疑似含号码的数据行号。请清理后重新预览，提示不能替代人工检查。链接接受 UTF-8 百分号编码文字，拒绝控制字符、编码的路径分隔符、点段和账号路径。可省略链接，改填来源编号。
 
 `feed-file` 支持本地 RSS 2.0 的 title、description、pubDate 以及 Atom 1.0 的 title、summary、published。Atom 的 updated 不作发布时间。只读取文本字段，不展开链接或附件。每份 XML 最多 512 KiB、100 条、32 层、5000 个元素，每个元素最多 40 个属性。拒绝 DTD 和实体声明。条目需有 guid、id 或可用链接，作为标识的值最多 159 字符。给不同订阅源使用不同且稳定的名字，换名会改变去重键。`feed` 在线命令在本版固定拒绝。
+
+CLI 新建内置任务也可以追加词，例如 `profile lane logistics --topic 冷链 --sample 冷链询价`。内置组合规则保存在 `patterns`，不占词数。按词筛选时，单独的 AI 产品名不够，还要有品牌、引用或曝光等语境。物流会组合地名、寄送动作和装载单位。新规则尝试识别提问和广告转述，自家广告扣分需要更明确的招揽证据。口语可能漏判，请同时查看待确认。旧任务保留原规则，先备份并预览 `rescore` 再决定是否应用。
 
 <a name="scoring"></a>
 ## 4. 理解评分与去重
@@ -727,7 +729,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 python3 -I -S -B verify.py
 ```
 
-快速检查遇到失败就停止。加 `--full` 会跑完全部 16 组 495 项，可单跑失败组。加 `--json` 检查 `ok` 和 `skipped`。
+快速检查遇到失败就停止。加 `--full` 会跑完全部 16 组 498 项，可单跑失败组。加 `--json` 检查 `ok` 和 `skipped`。
 
 <!-- example: verify -->
 ```sh

@@ -168,7 +168,7 @@ root=$(agy plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for 
 | 도구 | 입력 | 권한 및 출력 |
 | --- | --- | --- |
 | `sources` | 선택 사항 `platform`, `capability` | 기본 제공. `connected`는 빈 목록입니다. 인자가 없으면 범위를 표시합니다. 플랫폼 지정 시 [내장 예시를 재생](channels.ko.md)하며 원본 응답 입력은 받지 않습니다 |
-| `task_info` | 기본은 빈 객체. `summary=true`에서 `group_by`는 `source` 또는 `campaign`. `since`, `until`, `limit`, `offset` 선택 가능 | 읽기 전용. 기본은 규칙과 건수입니다. 집계에서는 표시 가능한 양식의 현재 상태를 봅니다. `next_offset`으로 이동하세요. `small_sample`이면 비교하지 마세요. 작업 삭제 금지 |
+| `task_info` | 기본은 빈 객체. `summary=true`에서 `group_by`는 `source` 또는 `campaign`. `since`, `until`, `limit`, `offset` 선택 가능 | 읽기 전용. 기본은 규칙과 건수입니다. 집계에서는 표시 가능한 양식의 현재 상태를 봅니다. `next_offset`으로 이동하세요. 승인율은 검토 건수 기준이며 검토 전이면 null입니다. 계약률은 전체 리드 기준입니다. `approval_small_sample`과 `win_small_sample`을 각각 확인해 분모가 30 미만인 비율은 비교하지 마세요. 작업 삭제 금지 |
 | `list_items` | 선택 항목 `query`, `region`, `platform`, `status`, `minimum`, `since`, `until`, `work_url`, `after_id`, `limit`, `offset`, `order`, `assessment`, `source_id`, `follow` | 기본 제공. 페이지당 최대 100건. [조회](guide.ko.md#queries) 참고 |
 | `item` | 정수 `id` | 기본 제공. 별명, 소개, 작성자 코드, 내부 허가 근거와 검토 메모를 제외한 근거와 상태 변경 |
 | `export_approved` | `list_items`에서 `source_id`, 예비 판단, 상태, 오프셋, 정렬을 제외한 조건과 `limit` | `--allow-export`로 별도 활성화. 승인 요약만 반환하며 파일 경로는 받지 않습니다. 한도와 필드는 [내보내기](guide.ko.md#export) 참고 |

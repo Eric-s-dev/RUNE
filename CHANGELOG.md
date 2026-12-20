@@ -5,6 +5,7 @@
 
 ## 0.2.0-dev.20261224 · 未发布
 
+- 每组可另加 100 个自定义词。提问和转述广告更少被当作推销。整页确认显示留言摘要。来源汇总可选日期，按已审数量计算通过率。
 - 补充物流、AI 搜索和本地服务的常见说法。可预览整页审核、撤销上次操作或在详情里连续审核。按账号和计划比较当前结果，样本少时有提示。本人可预览并删除任务，丢失拒绝和撤回限制需另行确认。
 - 把广告后台下载的 XLSX、CSV 或 TSV 拖进工作台即可预览。自己的广告按意向排队，没有留言也能审，命中排除词的留在待确认。没有线索编号时用本机密钥生成假名编号。
 - 审完再选一次原表，就能得到一份带电话和审核结果的新表。仅由本人操作，默认只写已通过的行。通过审核不代表获准联系。
@@ -70,6 +71,7 @@
 
 ## 0.2.0-dev.20261224 · Unreleased
 
+- Add up to 100 custom terms per group. Questions and quoted ads are less likely to count as pitches. Page confirmations show excerpts. Pick dates in the summary and compare approval among reviewed leads.
 - Recognize more shipping, AI discovery and local service phrases. Preview page reviews, undo the last review or advance from details. Compare current outcomes by account and campaign with small sample warnings. Operators can preview task removal and must separately accept loss of refusal and withdrawal holds.
 - Drop XLSX, CSV or TSV into the desk. Own ads are ranked by intent. Empty messages remain reviewable and exclusions go to unmatched. A local key supplies pseudonymous IDs where needed.
 - Select the original again to make a private workbook with phone numbers and reviews. Operator only, approved rows by default. Approval grants no contact permission.
@@ -135,6 +137,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 
 ## 0.2.0-dev.20261224 · 미배포
 
+- 그룹별로 표현 100개를 추가할 수 있습니다. 질문이나 광고 인용을 홍보와 구분하고 페이지 확인 시 문의 요약을 표시합니다. 집계 날짜를 고를 수 있고 검토 건수로 승인율을 계산합니다.
 - 물류, AI 검색 및 지역 서비스 표현을 추가했습니다. 페이지 검토를 미리 보고 마지막 검토를 취소하거나 상세에서 다음 건으로 이동하세요. 계정과 캠페인별 결과를 비교하고 표본 부족 안내를 확인하세요. 작업 삭제 시 운영자가 범위를 미리 보고 거절 및 철회 차단 해제를 별도로 확인합니다.
 - XLSX, CSV 또는 TSV를 작업대로 끌어 놓으세요. 자사 광고는 문의 의도순으로 표시합니다. 빈 문의도 검토할 수 있고 제외 단어가 있으면 확인 대기로 보냅니다. 번호가 없으면 로컬 키로 가명을 생성합니다.
 - 운영자가 원본을 다시 선택하면 전화번호와 검토 결과를 담은 새 사본을 만들 수 있습니다. 기본은 승인 건만 포함합니다. 승인은 연락 허가가 아닙니다.

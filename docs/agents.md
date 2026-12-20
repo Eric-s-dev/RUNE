@@ -168,7 +168,7 @@ root=$(agy plugin list --json | python3 -I -S -B -c 'import json,sys; p,=[x for 
 | 工具 | 输入 | 权限与输出 |
 | --- | --- | --- |
 | `sources` | 可选 `platform` 和 `capability` | 默认可用。`connected` 为空。无参数列出范围，指定平台仅[回放合成样例](channels.md)，不接受原始响应 |
-| `task_info` | 默认空对象。可选 `summary=true`，`group_by` 选 `source` 或 `campaign`，可加 `since`、`until`、`limit`、`offset` | 只读。默认返回任务规则和数量。汇总返回可见表单的当前状态，按 `next_offset` 翻页。`small_sample` 为真时不比较。禁止删除任务 |
+| `task_info` | 默认空对象。可选 `summary=true`，`group_by` 选 `source` 或 `campaign`，可加 `since`、`until`、`limit`、`offset` | 只读。默认返回任务规则和数量。汇总返回可见表单的当前状态，按 `next_offset` 翻页。通过率按已审数算，无已审为 null。成交率按全部线索算。各自看 `approval_small_sample` 和 `win_small_sample`，分母不足 30 不比较。禁止删除任务 |
 | `list_items` | 可选 `query`、`region`、`platform`、`status`、`minimum`、`since`、`until`、`work_url`、`after_id`、`limit`、`offset`、`order`, `assessment`, `source_id`, `follow` | 默认可用。每页最多 100 条，见[查询](guide.md#queries) |
 | `item` | 整数 `id` | 默认可用。证据和状态变化，省略昵称、签名、作者代号、内部授权说明及审核备注 |
 | `export_approved` | 与 `list_items` 相同的筛选项，去掉 `source_id`、初判、状态、偏移和排序，可用 `limit` | `--allow-export` 单独开启。返回已通过摘要，不接受文件路径。上限与字段见[导出](guide.md#export) |

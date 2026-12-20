@@ -75,7 +75,7 @@ Expect scores of 100, 50 and 0, all `pending`. Topic misses enter `unmatched`. A
 
 `{"business":"expo","topics":["展会搭建","exhibit design","부스 시공"],"samples":["想换一家展会搭建团队","An exhibit design photo","부스 시공 전문업체"]}`
 
-Use a lowercase English code for `business`. Supply `topics` and optionally `intent`, `buyer`, `promotion`, `promotion_prefix`, `intent_ignore` and `exclude`. Each group allows 100 terms including defaults, each up to 64 characters. Send 1 to 500 messages in `samples`, up to 4000 characters each within protocol limits. Common terms include hard filters 招聘, we offer, hiring and 채용. Explain the effect before the user chooses `use_common=false` to disable defaults. Legacy three-field `--profiles` files still use only their own terms.
+Use a lowercase English code for `business`. Supply `topics` and optionally `intent`, `buyer`, `promotion`, `promotion_prefix`, `intent_ignore` and `exclude`. Each group allows 100 custom terms in addition to defaults, each up to 64 characters. Send 1 to 500 messages in `samples`, up to 4000 characters each within protocol limits. Common terms include hard filters 招聘, we offer, hiring and 채용. Explain the effect before the user chooses `use_common=false` to disable defaults. Legacy three-field `--profiles` files still use only their own terms.
 
 Discuss short, broad or overlapping terms and missing languages. Script detection is approximate. Obtain explicit confirmation of the task name, terms, exclusions and results. Repeat settings in `create_task` without `samples`, adding `task` and the returned `plan_id`. The digest covers configuration only. It cannot establish consent. To copy, pass the original `business` and `from_task` in both calls without terms or common settings. Only industry terms transfer. Keep misses by default. Never infer authorization to discard, import, review, export or change grants.
 
@@ -129,7 +129,7 @@ Expect this receipt for the import.
 - `topics` applies to text and context. `intent` and `exclude` apply to the text only. All three fields are required. The first two lists must contain at least one term each.
 - Optional `intent_ignore` applies to both intent and buyer terms. Logistics uses `["申请报价"]`.
 - `--trigger` requires at least one trigger in the text. `--block` checks both text and alias. `--alias-block` only checks the alias. Each option can be repeated.
-- Each list takes up to 100 terms of up to 64 characters each. Business, task, platform, feed and author identifiers follow `[a-z][a-z0-9_-]{0,39}`. Free text supports UTF-8.
+- Each list takes up to 100 custom terms of up to 64 characters each. Business, task, platform, feed and author identifiers follow `[a-z][a-z0-9_-]{0,39}`. Free text supports UTF-8.
 - A task stores the normalized rules at creation. Changing the source file leaves existing tasks unchanged. Import the same fixture into a new task to compare two versions.
 
 <a name="inputs"></a>
@@ -210,6 +210,8 @@ For ordinary imports, supply CSV headers or a JSON object or array. Empty string
 Ordinary imports lowercase platform names. Add `--ignore-extra-columns` or `--skip-invalid-rows` to both preview and confirmation. Check `ignored_columns` and `skipped_rows`. Errors give a one-based data row, field, reason and format. Ordinary imports accept long numbers. Preview and receipt flag possible contacts in text or context by data row number only in `possible_contact_rows`. Clean and preview again. Check manually even without a warning. Links accept percent-encoded UTF-8 text. Controls, encoded separators, dot segments and account paths fail. Use a source ID without a link instead.
 
 `feed-file` reads title, description and pubDate in local RSS 2.0 files and title, summary and published in Atom 1.0 files. Atom updated is never substituted for publication time. The parser reads text without following links or attachments. Each XML file is limited to 512 KiB, 100 entries, 32 nesting levels, 5000 elements and 40 attributes per element. DTDs and entity declarations are rejected. Each entry needs a guid, id or usable link. The value used as an identifier is limited to 159 characters. Use a unique, stable name per feed. Renaming changes its deduplication key. The online `feed` command always fails closed in this build.
+
+The CLI can extend a built-in profile at creation, for example `profile lane logistics --topic coldchain --sample coldchain`. Frozen `patterns` are separate from the term limit. Keyword filtering requires visibility context such as a brand or citation for AI product names. Transport rules combine places, shipment actions and load units. New rules distinguish questions and reported pitches, requiring stronger evidence of solicitation for own ads. Check unmatched for misses. Existing tasks keep their rules. Back up and preview `rescore` before applying.
 
 <a name="scoring"></a>
 ## 4. Understand scoring and duplicate detection
@@ -727,7 +729,7 @@ See the [offline MCP check](guide.en.md#mcp) and [host configuration matrix](age
 python3 -I -S -B verify.py
 ```
 
-Quick mode stops at the first failing suite. With `--full`, all 16 suites run (495 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
+Quick mode stops at the first failing suite. With `--full`, all 16 suites run (498 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
 
 <!-- example: verify -->
 ```sh
