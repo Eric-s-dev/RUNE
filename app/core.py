@@ -1105,7 +1105,11 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
                 local = state==status if status else state!='unmatched'
                 if row.get('source_id','').casefold()==needle:
                     return 2
-                return int(local and text_needle in norm(row['text']))
+                if not local:
+                    return 0
+                return int(text_needle in norm(row['text']) or
+                           ('staff_note' in row and text_needle in norm(row['staff_note'])) or
+                           ('campaign' in row and text_needle in norm(row['campaign'])))
             db.create_function('desk_lookup',2,lookup)
             conditions.append('desk_lookup(evidence,status)')
             query = ''

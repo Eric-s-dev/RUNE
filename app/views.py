@@ -267,13 +267,19 @@ def table(t, params, result, writable):
         source = h(item['platform'])
         if item.get('source_id'):
             source += '<small><bdi>'+h(item['source_id'])+'</bdi></small>'
+        if item.get('campaign'):
+            source += f'<small>{t["campaign"]} · <bdi>{h(item["campaign"])}</bdi></small>'
+        excerpt = h(item['excerpt'])
+        if item.get('no_message'):
+            excerpt = (f'<b>{t["staff_note"]}</b> · '+h(item['staff_note'])
+                       if item.get('staff_note') else t['no_message'])
         if item['platform']==core.IG_INTERACTION:
             source+='<br>'+h(t['ig_notice'])
         state = item['status']
         score = item['score']
         values = [
             f'<label>{check}{i}</label>', source,
-            '<div dir="auto">'+(t['no_message'] if item.get('no_message') else h(item['excerpt']))+'</div>'+suggestion(t,item), signals,
+            '<div dir="auto">'+excerpt+'</div>'+suggestion(t,item), signals,
             f'<b class="score{" high" if score >= 80 else ""}">{score}</b>',
             h(item.get('heat','—')), h(item.get('region','—')), time_cell(item.get('published')),
             f'<span class="state {state}">{t[state]}</span>'+outcome(t,item),

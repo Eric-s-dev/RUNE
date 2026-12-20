@@ -84,6 +84,23 @@ class Ads(unittest.TestCase):
         with self.assertRaisesRegex(core.Problem,'private_column'):
             leads.columns(['用户小红书ID','留言'],{'source_id':'用户小红书ID'})
 
+    def test_note_search(self):
+        import mcp
+        import views
+        data = '线索ID,备注,广告计划\nABC,接待 <复诊>,Winter & Spring\nXYZ,,Other'
+        self.apply(leads.Batch(data.encode('utf-8-sig'),db=self.db))
+        for query in ('复诊','winter'):
+            html,page = views.render(self.db,'sales',dict(query=query),'token','',True)
+            self.assertEqual(page['total'],1)
+            table = html.split('<tbody>')[1].split('</tbody>')[0]
+            self.assertIn('客服备注',table)
+            self.assertIn('接待 &lt;复诊&gt;',table)
+            self.assertIn('Winter &amp; Spring',table)
+            self.assertNotIn('没有留言',table)
+        row = mcp.Server(self.db,'sales').invoke('list_items',dict(source_id='ABC'))['items'][0]
+        self.assertEqual((row['excerpt'],row['staff_note'],row['no_message']),('','接待 <复诊>',True))
+        self.assertEqual(row['campaign'],'Winter & Spring')
+
     def test_key_snapshot(self):
         import storage
         import tempfile
