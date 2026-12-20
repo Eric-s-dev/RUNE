@@ -154,8 +154,10 @@ class Follow(unittest.TestCase):
         self.assertEqual(page['total'],3)
         self.assertIn('xs001',html)
         self.assertIn('name="expected" required><option value="" disabled selected>',html)
+        self.assertIn('name="status" required><option value="" disabled selected>',html)
         html,_ = views.render(db,'t',dict(query='XS003'),'x','',True)
         self.assertIn('value="unmatched" selected',html.split('name="expected"')[1].split('</select>')[0])
+        self.assertIn('value="pending" selected',html.split('name="expected"')[1].split('name="status"')[1].split('</select>')[0])
         _,page = views.render(db,'t',dict(query='XS001',limit='2'),'x','',True)
         self.assertEqual({i['source_id'] for i in page['items']},{'XS001','xs001'})
         with self.assertRaises(core.Problem):

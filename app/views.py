@@ -62,7 +62,7 @@ def choice(t, key, options, current):
     entries = ''.join(f'<option value="{v}"{" selected" if v == current else ""}>{t[v or "all"]}</option>'
                       for v in options)
     required = ''
-    if key == 'expected' and current is None:
+    if key in ('expected','status') and current is None:
         required = ' required'
         entries = f'<option value="" disabled selected>{t["choose_state"]}</option>' + entries
     return f'<select aria-label="{t[key]}" name="{key}"{required}>{entries}</select>'
@@ -288,7 +288,8 @@ def table(t, params, result, writable):
 
 def review_controls(t, current):
     before = choice(t, 'expected', core.REVIEW_FROM, current)
-    after = choice(t, 'status', core.STATES, 'approved' if current == 'pending' else 'pending')
+    target = 'approved' if current == 'pending' else 'pending'
+    after = choice(t, 'status', core.STATES, target if current else None)
     return f"""<div class="review">
     <label>{t["expected"]} {before}</label><label>{t["change"]} {after}</label>
     {field(t,"note")}<button>{t["review"]}</button></div>"""
