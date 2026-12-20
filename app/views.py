@@ -202,6 +202,7 @@ def filters(t, params):
     {choice(t,"assessment",core.ASSESSMENT_FILTERS,params["assessment"])}</label>
     <label class="assessment-filter">{t["follow"]}
     {choice(t,"follow",("",*core.FOLLOW),params["follow"])}</label>
+    <label class="assessment-filter"><input type="checkbox" name="updated" value="yes"{' checked' if params.get('updated') else ''}> {t['updated']}</label>
     <details{' open' if active else ''}><summary>{t['more']}</summary>
     <div class="advanced">{expanded}</div></details></form>"""
 
@@ -257,6 +258,28 @@ def follow_form(t,items,fields,*,single=False):
         <button>{t["save_follow"]}</button></form>"""
 
 
+def customer(t,item,ui):
+    lines = []
+    if item.get('updated_after_review'):
+        lines.append(t['updated'])
+    if (item.get('assessment') or {}).get('before_update'):
+        lines.append(t['old_advice'])
+    if 'refusal_lead' in item:
+        ident = item['refusal_lead']
+        lines.append(t['refusal_origin'].format(n=ident) if ident else t['refusal_other'])
+    if item.get('possible_customer'):
+        lines.append(t['possible_customer'])
+    if 'customer_count' in item:
+        lines.append(t['customer_group'].format(n=item['customer_count']))
+    for peer in item.get('related',[]):
+        target = href({},ui=ui,id=peer['id'])
+        state = t[peer['status']]
+        if peer.get('follow'):
+            state += ' · '+t[peer['follow']]
+        lines.append(f'<a href="{target}">#{peer["id"]} · {state}</a>')
+    return ''.join(f'<small class="customer">{line}</small>' for line in lines)
+
+
 def table(t, params, result, writable):
     head = ''.join(f'<th scope="col">{t[k]}</th>' for k in COLUMNS)
     rows = []
@@ -267,7 +290,7 @@ def table(t, params, result, writable):
         signals = tags(terms,2)
         if item['matches'].get('promotion'):
             signals = f'<small>{t["promotion"]}</small>'+tags(item['matches']['promotion'],2)
-        source = h(item['platform'])
+        source = h(item['platform'])+customer(t,item,params['ui'])
         if item.get('source_id'):
             ref = item['source_id']
             if ref.startswith('ad-') and len(ref)==27:
@@ -497,7 +520,7 @@ def batch_panel(t,db,task,csrf,q,writable,ui):
 def export_panel(t, db, task, params, csrf, q):
     selected = {key:params[key] for key in exports.FILTERS if params.get(key)}
     body = f'<h2>{t["approved_export"]}</h2>'
-    if params['assessment']:
+    if params['assessment'] or params.get('updated'):
         body += f'<p>{t["export_advice"]}</p>'
     try:
         options = export_options(q)
@@ -594,7 +617,7 @@ def summary_panel(t,db,task,q,ui):
 
 
 def check_query(q, *, page_export=False):
-    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status', 'assessment','follow'}
+    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'ui', 'order', 'status', 'assessment','follow','updated'}
     core.require(not page_export or q.get('status')!='unmatched','invalid_filter')
     if not page_export:
         fields.update(('panel', 'id'))
@@ -626,7 +649,7 @@ def review_return(db, task, raw, ids, expected):
 
 def queue_args(raw):
     args = core.decode(raw)
-    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order','assessment','follow'}
+    fields = set(MAIN) | set(MORE) | set(NUMERIC) | {'status','order','assessment','follow','updated'}
     core.require(isinstance(args,dict) and set(args)==fields and
                  all(type(v) is (int if k in NUMERIC else str) for k,v in args.items()))
     return args
@@ -661,7 +684,7 @@ def fast_form(t,fields,rows,item=None):
 
 def delete_preview(ui,csrf,report):
     t = labels(ui)
-    holds = report['holds'] + report['erased']
+    holds = report['holds'] + report['erased'] + report.get('contact_stops',0)
     warning = (f'<label class="hold"><input type="checkbox" required name="holds" value="yes">'
                f'{t["lost_holds"].format(n=holds)}</label>') if holds else ''
     return page(ui,t['delete_task'],f"""<main class="receipt">
@@ -688,7 +711,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     t = labels(ui)
     info = core.details(db,task)
     cfg = info['config']
-    args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status','assessment','follow') if k not in NUMERIC}
+    args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status','assessment','follow','updated') if k not in NUMERIC}
     args.update({k:int(q.get(k,v)) for k,v in NUMERIC.items()})
     args['order'] = q.get('order','priority')
     if args['follow']:
@@ -746,7 +769,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
         content = selection_panel(t,cfg,csrf,basis,demo)
     if 'id' in q:
         item = core.get(db,task,int(q['id']))
-        content = evidence_panel(t,item)
+        content = customer(t,item,ui)+evidence_panel(t,item)
         if writable and 'follow' in item:
             content += follow_form(t,[item],review_fields,single=True)
         if writable and guided is not None:

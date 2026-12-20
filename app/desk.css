@@ -383,3 +383,8 @@ form[action="./batch"] nav,.receipt a.btn{margin-top:12px}
 .receipt ol li{padding:8px 0;line-height:1.5;border-bottom:1px solid var(--line)}
 .receipt li div{margin-top:4px}
 dd input[readonly]{width:100%;font-family:monospace}
+.results li.more-rows{display:block}
+.results li small,.customer{display:block;overflow-wrap:anywhere;white-space:pre-wrap;margin-block:4px}
+.results summary,.customer a{display:inline-block;padding-block:5px}
+.results summary{cursor:pointer}
+.results li:has([id]:target){outline:2px solid currentColor;outline-offset:-2px}

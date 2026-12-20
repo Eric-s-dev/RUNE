@@ -246,6 +246,7 @@ def parser():
     for k, n in [('after-id',0),('limit',20),('offset',0),('minimum',0)]:
         ls.add_argument('--'+k, type=int, default=n)
     ls.add_argument('--source-id',help='Whole original ID, ignoring case and queue status')
+    ls.add_argument('--updated',action='store_const',const='yes',default='',help='Changed after human review')
     ls.add_argument('--follow',choices=core.FOLLOW,default='')
     ls.add_argument('--assessment',choices=core.ASSESSMENT_FILTERS,default='')
     ls.add_argument('--order',choices=list(core.SORTS),default='score')

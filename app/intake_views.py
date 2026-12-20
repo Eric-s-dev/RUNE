@@ -10,7 +10,7 @@ import leads
 from intake_desk import MAP_FIELDS
 import support_labels
 from labels import LANGUAGES, labels
-from views import MARK, h, hidden, href, page
+from views import MARK, h, hidden, href, page, customer
 
 TEXT = {
     **ad_labels.TEXT,
@@ -301,6 +301,9 @@ def _metrics(t, data, preview):
 
 
 def _updates(t, plan, rows):
+    if plan.get('would_update'):
+        return f"""<label class="permission update"><input type="checkbox" name="confirm_updates" value="yes" checked>
+            <span>{t['update_rows'].format(n=plan['would_update'])}</span></label>"""
     if not plan.get('would_replace'):
         return ''
     impact = ''
@@ -354,6 +357,9 @@ def _recognition(t,plan):
         info += _line(t['hidden_rows'],[sheet['hidden_rows']])
     if sheet['offset']:
         info += _line(t['offset'],['UTC'+sheet['offset']])
+    if plan.get('ignored_blanks'):
+        info += _line(t['ignored_blanks'],[plan['ignored_blanks']])
+    info += _line(t['contact_change'],plan.get('contact_changed_rows',[]))
     info += _line(t['bind_original_rows'],positions(plan.get('bind_original_rows',[])))
     info += _line(t['boolean_columns'],sheet.get('boolean_columns'))
     info += _line(t['cleaned'].format(n=plan['redacted']),positions(sheet['redacted_rows']))
@@ -375,12 +381,21 @@ def _columns(t,sheet):
     return f'<section class="recognition">{info}</section>'
 
 
-def _preview(t, session, csrf):
+def _preview(t, session, csrf, ui):
     current = session.pending
     plan = current['plan']
     ticket = hidden('ticket',current['ticket'])
     rows = []
-    for row in current['rows']:
+    def priority(r):
+        if r.get('staff_refusal') or r.get('new_hold'):
+            return 0
+        return 1 if any(k in r for k in ('changes','contact_changed','customer_count','refusal_row',
+                                        'refusal_lead','possible_customer','legacy_ids')) else 2
+    ordered = current['rows']
+    missing = set(plan.get('sheet',{}).get('missing_text_rows',[]))
+    if plan.get('sheet'):
+        ordered = sorted(ordered,key=priority)
+    for row in ordered:
         if 'first_sheet_row' in row:
             row = dict(row,first_row=row['first_sheet_row'])
         key = row.get('reason',row['outcome'])
@@ -391,11 +406,29 @@ def _preview(t, session, csrf):
             text += ' · '+t['exclude']+' '+', '.join(row['exclude'])
         if row.get('staff_note'):
             text += ' · '+t['staff_note']
-        if row['row'] in plan.get('sheet',{}).get('missing_text_rows',[]):
+        if row['row'] in missing:
             text += ' · '+t['no_message']
+        extra = customer(t,row,ui)
+        if row.get('staff_refusal'):
+            text += ' · '+t['staff_refusal']+' · '+row['staff_refusal']
+        if row.get('refusal_row'):
+            text += ' · '+t['refusal_row'].format(n=row['refusal_row'])
+        if row.get('contact_changed'):
+            text += ' · '+t['contact_change']
+        for field,change in row.get('changes',{}).items():
+            extra += f'<small>{t["lead_"+field]} · {h(change["before"])} → {h(change["after"])}</small>'
+        for pos in row.get('related_rows',[]):
+            extra += f'<a href="#sheet-{pos}">#{pos}</a> '
+        if row.get('legacy_ids'):
+            text += ' · '+t['legacy_ids']+' '+', '.join(map(str,row['legacy_ids']))
         rows.append(f'<li data-outcome="{row["outcome"]}" data-reason="{key}">'
-                    f'<b>{row.get("sheet_row",row["row"])} · {h(row["ref"])}{_ticket_label(t,row)}</b><span dir="auto">{h(row["excerpt"]) or "—"}</span>'
+                    f'<b id="sheet-{row.get("sheet_row",row["row"])}">{row.get("sheet_row",row["row"])} · {h(row["ref"])}{_ticket_label(t,row)}</b><span dir="auto">{h(row["excerpt"]) or "—"}{extra}</span>'
                     f'<em>{h(text)}</em></li>')
+    if plan.get('sheet') and len(rows)>100:
+        rows = rows[:100]+['<li class="more-rows"><details><summary>'+
+            t['remaining_rows'].format(a=start+1,b=min(start+100,len(rows)))+
+            '</summary><ol>'+''.join(rows[start:start+100])+'</ol></details></li>'
+            for start in range(100,len(rows),100)]
     remap = ''
     if plan.get('sheet'):
         sheet = plan['sheet']
@@ -461,6 +494,9 @@ def _summary(t, result, queue, back):
         return (f'<section class="panel"><h2>{title}</h2><p>{t["sensitive_copy"]}</p>{rows}'
                 f'<div class="confirm-row"><a class="btn" href="{back}">{t["again"]}</a>{queue}</div></section>')
     message = t['result_changes'].format(n=result['new_holds'],hide=result['hidden'],approved=result['approved_hidden'])
+    for key,label in [('updated','updated_total'),('skipped_updates','skipped_updates')]:
+        if key in result:
+            message += ' · '+t[label].format(n=result[key])
     if 'replaced' in result:
         message += ' · '+t['result_updates'].format(**result)
     return f"""<section class="panel" data-added="{result['added']}" data-hidden="{result['hidden']}"
@@ -586,7 +622,7 @@ def _render(session, ui, token, result, error, cancelled, copy):
     elif result:
         content = _summary(t,result,queue,back)
     elif session.pending:
-        content = _preview(t,session,csrf)
+        content = _preview(t,session,csrf,ui)
     else:
         content = (f'<p role="status">{t["no_changes_saved"]}</p>' if cancelled else '') + _start(t,session,csrf)
     mode = t['synthetic'] if session.synthetic else t['local']

@@ -1,5 +1,13 @@
 """Operator guidance for in-memory ad spreadsheets."""
 TEXT = {
+    'refusal_row': ('拒绝联系 · 表中第 {n} 行','Contact refused · sheet row {n}','연락 거부 · 표 {n}행'),
+    'update_rows': ('{n} 条有更新，确认时一并更新','Apply changes to {n} leads','변경된 {n}건 함께 반영'),
+    'updated_total': ('已更新 {n} 条','Updated {n} leads','{n}건 변경됨'),
+    'skipped_updates': ('未更新 {n} 条','Skipped {n} updates','변경 {n}건 건너뜀'),
+    'ignored_blanks': ('保留旧值的空白单元格','Blank cells keeping old values','이전 값을 유지한 빈 셀'),
+    'contact_change': ('联系方式有变化','Contact details changed','연락처 변경'),
+    'legacy_ids': ('旧库同编号记录','Older versions of this ID','같은 번호의 기존 기록'),
+    'remaining_rows': ('展开第 {a}–{b} 项','Show entries {a}–{b}','{a}–{b}번째 항목 펼치기'),
     'customer_link': ('同一客户','Same customer','동일 고객'),
     'staff_refusal': ('客服备注或标签拒绝联系','Refusal in staff notes or tags','메모 또는 태그에서 연락 거부'),
     'customer_refusal': ('同一客户已拒绝联系','Customer declined contact','동일 고객 연락 거부'),
