@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "rune",
-  "version": "0.2.0-dev.20261224",
+  "version": "0.2.0-dev.20261225",
   "description": "Review permitted excerpts offline, preview local imports and check unmatched evidence. No live platform connections or outreach.",
   "author": {
     "name": "Eric-s-dev"
