@@ -1112,7 +1112,7 @@ class Native(unittest.TestCase):
                     text=True,input=json.dumps(pages),capture_output=True,timeout=45)
             self.assertEqual(p.returncode,0,p.stderr[:180])
             result=json.loads(p.stdout)
-            self.assertEqual(result['checks'],81)
+            self.assertEqual(result['checks'],84)
             self.assertFalse(result['issues'],result['issues'][:4])
 
     @unittest.skipUnless(sys.platform=='darwin' and Path('/usr/bin/osascript').is_file(),
@@ -1255,10 +1255,19 @@ class Web(unittest.TestCase):
                 for ui in ['zh','ko','en']:
                     page = self.request('/intake?ui='+ui)
                     self.assertIn('name="topics"',page)
+                    self.assertIn('name="business" value="sales"',page)
+                    self.assertLess(page.index('name="topics"'),page.index('name="samples"'))
+                    self.assertLess(page.index('name="samples"'),page.index('<details'))
+                    self.assertIn('name="language"',page)
+                    for name in ('intent','buyer','exclude','promotion','intent_ignore','promotion_prefix'):
+                        self.assertIn('name="'+name+'"',page.split('<details')[1].split('</details>')[0])
                 self.s.token = re.search(r'name="csrf" value="([^"]+)"',page)[1]
                 draft = dict(business='expo',topics='展会搭建，booth construction, 부스 시공',
                              samples='展会搭建预算\nwe provide booth construction\n부스 시공',use_common='yes')
                 self.request('/profile-preview',dict(draft,csrf='bad'),status=403)
+                switched = self.request('/profile-language',dict(draft,language='ko',buyer='맞춤 단어'))
+                for value in ['lang="ko"',draft['topics'],draft['samples'],'맞춤 단어','value="expo"','<details open']:
+                    self.assertIn(value,switched)
                 self.request('/review',dict(ids='1',status='approved',expected='pending'),status=403)
                 for field,bad,hint in [('topics','a@b.invalid','contact'),('business','中文','a-z'),
                                        ('samples','</textarea><script>','contact'),('exclude','展会','展会搭建')]:

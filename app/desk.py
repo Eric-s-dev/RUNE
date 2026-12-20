@@ -178,10 +178,14 @@ class Page(BaseHTTPRequestHandler):
             core.require(data.get('ui','zh') in LANGUAGES)
             ui = data.pop('ui','zh')
             if s.setup_profile:
-                if ids or self.path not in (s.prefix+'/profile-preview',s.prefix+'/profile-create'):
+                if ids or self.path not in (s.prefix+'/profile-preview',s.prefix+'/profile-create',s.prefix+'/profile-language'):
                     return self.reply(403,'Disabled')
                 profiles,create = s.setup_profile
                 expected = data.pop('plan_id',None)
+                if self.path.endswith('/profile-language'):
+                    language = data.pop('language',None)
+                    core.require(language in LANGUAGES)
+                    return self.reply(200,industry_desk.render(s.task,language,s.token,data))
                 try:
                     cfg,report = industry_desk.parse(profiles,data)
                     if self.path.endswith('/profile-preview'):

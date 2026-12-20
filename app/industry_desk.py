@@ -4,9 +4,20 @@ import re
 import core
 import industry
 from labels import LANGUAGES, labels
-from views import h, hidden, languages, page, tags
+from views import h, hidden, page, tags
 
 TEXT = {
+    'optional': ('更多词（可选）','More terms (optional)','추가 표현 (선택)'),
+    'intent': ('询价与需求词','Inquiry terms','견적과 수요 표현'),
+    'buyer': ('买家求助词','Buyer requests','구매자 요청 표현'),
+    'topics_help': ('客户通常怎样称呼你的业务？例如展会搭建。','Use the names customers use, such as booth construction.','고객이 쓰는 업종명을 넣으세요. 예를 들면 전시 부스입니다.'),
+    'samples_help': ('分别试一句询价、闲聊和广告。','Try an inquiry, a casual remark and an ad.','견적 문의, 일상 대화, 광고를 각각 시험하세요.'),
+    'intent_help': ('“报价”“多少钱”等询价或需求表达，最多加 50 分。','Price or demand phrases such as “quote” add up to 50 points.','“견적”, “비용” 같은 문의 표현에 최대 50점을 더합니다.'),
+    'buyer_help': ('“想换一家”“求推荐”等买家表达也可加分，与需求词不重复加分，遇到推销词时少扣分。','“Seeking” or “budget” can earn the same points once and soften a sales penalty.','“찾습니다”, “예산”은 수요 표현과 중복 가산하지 않고 광고 감점을 줄입니다.'),
+    'promotion_help': ('“欢迎咨询”等广告用语会降低分数。','Sales pitches such as “we provide” lower the score.','“상담 환영” 같은 광고 문구는 감점합니다.'),
+    'promotion_prefix_help': ('例如“我司”，后面紧跟业务词才算推销。','“We do” counts as a pitch only immediately before a topic.','업종 키워드 바로 앞에 있을 때만 홍보로 보는 표현입니다.'),
+    'exclude_help': ('含这些词的留言导入时整条过滤，无法从库中恢复。','Messages with these terms are filtered on import and cannot be recovered from the store.','이 표현이 있으면 가져올 때 제외하며 저장소에서 복구할 수 없습니다.'),
+    'intent_ignore_help': ('短语内部的询价和买家求助词不加分。','Ignore inquiry and buyer signals inside these phrases.','이 문구 안에 있는 문의와 구매 요청 표현은 가산하지 않습니다.'),
     'plan_changed': ('词表已修改，刚才没有创建任务。请核对下方新结果，再确认。','Settings changed. No task was created. Review the updated trial before confirming.','키워드가 바뀌어 작업을 만들지 않았습니다. 새 결과를 확인하고 다시 승인하세요.'),
     'bad_code': ('请用 a-z 开头，只含小写字母、数字、下划线和连字符，最多 40 字。','Start with a-z. Use lowercase letters, digits, _ or - up to 40 characters.','a-z로 시작하고 소문자, 숫자, _, -만 40자 이내로 쓰세요.'),
     'reserved_business': ('geo 和 logistics 是内置代号，请换一个。','Choose a code other than the reserved geo and logistics.','기본 코드인 geo와 logistics 외의 코드를 선택하세요.'),
@@ -43,7 +54,7 @@ def parse(profiles,data):
     core.require(data.get('use_common','yes')=='yes')
     options = dict(business=data.get('business'),use_common='use_common' in data)
     for key in industry.KEYS:
-        if key in data:
+        if data.get(key):
             options[key] = [v.strip() for v in re.split('[,，、;；\r\n]',data[key]) if v.strip()]
     cfg,removed = industry.prepare(profiles,options)
     samples = [v.strip() for v in data.get('samples','').splitlines() if v.strip()]
@@ -69,7 +80,7 @@ def render(task,ui,token,data=None,report=None,error=None):
     t = labels(ui)
     index = tuple(LANGUAGES).index(ui)
     t.update({k:v[index] for k,v in TEXT.items()})
-    data = data if data is not None else dict(use_common='yes')
+    data = data if data is not None else dict(use_common='yes',business=task)
     output = ''
     confirm = ''
     if error:
@@ -86,17 +97,25 @@ def render(task,ui,token,data=None,report=None,error=None):
             matches = ' '.join(t[k]+' '+tags(v) for k,v in item['matches'].items())
             output += f'<p>#{item["row"]} <bdi>{h(item["excerpt"])}</bdi><br>{t[item["status"]]} · {t["score"]} {item["score"]} · {matches}</p>'
         confirm = hidden('plan_id',report['plan_id'])+f'<button formaction="./profile-create">{t["create"]}</button>'
-    fields = ''
-    for key in ('topics','intent','buyer','promotion','exclude','samples'):
-        required = ' required' if key in ('topics','samples') else ''
-        fields += (f'<label>{t[key]}{" *" if required else ""}<textarea name="{key}" rows="{4 if key=="samples" else 2}"'
-                   f'{required}>{h(data.get(key,""))}</textarea></label>')
-    return page(ui,t['title'],f"""<main class="intake" style="max-width:840px;overflow-wrap:anywhere">
-        <header><h1>{t['title']} · {h(task)}</h1>{languages(ui,{})}</header>
-        <form class="panel file-form" method="post" action="./profile-preview" autocomplete="off">
+    def field(key,required=False):
+        attrs = ' required' if required else ''
+        return (f'<label>{t[key]}{" *" if required else ""}<small>{t[key+"_help"]}</small>'
+                f'<textarea name="{key}" rows="{4 if key=="samples" else 2}"'
+                f'{attrs}>{h(data.get(key,""))}</textarea></label>')
+
+    optional = ('intent','buyer','promotion','promotion_prefix','exclude','intent_ignore')
+    expanded = ' open' if any(data.get(key) for key in optional) else ''
+    languages = ''.join(f'<button form="industry" formnovalidate formaction="./profile-language" '
+                        f'name="language" value="{lang}" lang="{lang}" '
+                        f'aria-current="{str(lang==ui).lower()}">{name}</button>'
+                        for lang,name in LANGUAGES.items())
+    return page(ui,t['title'],f"""<main class="intake industry">
+        <form id="industry" class="panel file-form" method="post" action="./profile-preview" autocomplete="off">
         {hidden('ui',ui)}{hidden('csrf',token)}<p>{t['intro']}</p>
-        <label>{t['code']} * <input required maxlength="40" name="business" placeholder="expo"
-        value="{h(data.get('business',''))}"></label>{fields}
+        {field('topics',True)}{field('samples',True)}
+        <label>{t['code']} * <input required maxlength="40" name="business" value="{h(data.get('business',''))}"></label>
+        <details{expanded}><summary>{t['optional']}</summary>{''.join(field(k) for k in optional)}</details>
         <label class="permission"><input type="checkbox" name="use_common" value="yes"
         {'checked' if 'use_common' in data else ''}>{t['common']}</label>
-        <button>{t['try']}</button>{output}{confirm}</form></main>""")
+        <button>{t['try']}</button>{output}{confirm}</form>
+        <header><h1>{t['title']} · {h(task)}</h1><nav class="langs">{languages}</nav></header></main>""")

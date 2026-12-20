@@ -357,3 +357,14 @@ aside[data-panel=license] pre{line-height:1.65}
 form[action="./new"] button,.receipt a.btn{height:auto;min-height:38px;white-space:normal}
 form[action="./batch"]{margin:15px 0}
 form[action="./batch"] nav,.receipt a.btn{margin-top:12px}
+
+/* Put the language switch after the trial submitter in native form order. */
+.intake.industry{display:flex;flex-direction:column;max-width:840px}
+.industry header{order:-1}
+.industry .langs button{padding:4px 9px;font-size:12px;background:transparent;color:var(--muted);border:none}
+.industry .langs button[aria-current=true],.industry .langs button:hover{background:#2a3547;color:white}
+.industry .file-form{grid-template-columns:minmax(0,1fr)}
+.industry .file-form small{margin:3px 0}
+.industry details label{display:block;margin-top:16px}
+.industry summary{color:var(--blue);cursor:pointer}
+.industry [role=alert]{color:#ffda9c}

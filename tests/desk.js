@@ -30,6 +30,10 @@ function inspect(kind, language) {
   fit(document.documentElement, 'page');
   if (kind === 'profile') {
     fit(find('.file-form'), 'industry');
+    button('button[name=language]');
+    find('details').open = true;
+    button('textarea[name=buyer]');
+    button('textarea[name=exclude]');
     button('input[name=business]');
     button('textarea[name=topics]');
     button('textarea[name=samples]');
@@ -166,9 +170,10 @@ function run() {
   }
   let checks=0;
   const issues=[];
-  for (const width of [1260,390,320]) {
+  for (const width of [1260,1200,390,320]) {
     const view = $.WKWebView.alloc.initWithFrameConfiguration($.NSMakeRect(0,0,width,740),config);
     for (const page of pages) {
+      if (width===1200 && page.kind!=='profile') continue;
       const script='('+inspect.toString()+')('+JSON.stringify(page.kind)+','+JSON.stringify(page.language)+')';
       view.loadHTMLStringBaseURL($(page.html),$.NSURL.URLWithString('about:blank'));
       until(() => !view.loading);
