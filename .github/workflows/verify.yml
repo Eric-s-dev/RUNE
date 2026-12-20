@@ -59,7 +59,7 @@ jobs:
         id: verify
         shell: pwsh
         run: |
-          python -I -S -B verify.py --full --json | Tee-Object -FilePath "$env:RUNNER_TEMP/rune.json"
+          python -I -S -B verify.py --full --json | Microsoft.PowerShell.Utility\Tee-Object -FilePath "$env:RUNNER_TEMP/rune.json"
           exit $LASTEXITCODE
       - name: Rerun failed suites with tracebacks
         if: failure() && steps.verify.outcome == 'failure'
