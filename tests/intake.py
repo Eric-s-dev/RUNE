@@ -34,6 +34,31 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_possible_permission_requires_decision(self):
+        import leads
+        args = self.db,'sales','web','synthetic'
+        for header in ['其他同意项','授权时间','许可备注','Contact permission date','Consent log','agree version',
+                       'marketing opt-in date','동의 이력','문자 수신 기록','是否接受联系']:
+            data = f'id,message,{header}\na,GEO,N'.encode('utf-8-sig')
+            with self.assertRaisesRegex(core.Problem,'permission_column') as exc:
+                leads.Batch(data)
+            self.assertEqual(exc.exception.details['permission_candidates'],[header])
+            with self.assertRaises(core.Problem):
+                leads.Batch(data,mapping={'context':header})
+            treat = leads.Batch(data,mapping={'permission':header})
+            self.assertEqual(treat.run(*args)['filtered'],dict(declined=1))
+            ignore = leads.Batch(data,not_permission=[header])
+            plan = ignore.run(*args)
+            self.assertEqual(plan['sheet']['not_permission'],[header])
+            self.assertNotEqual(plan['plan_id'],treat.run(*args)['plan_id'])
+        ignore.run(*args,expected=plan['plan_id'],confirm_batch=True)
+        self.assertEqual(intake.log(self.db,'sales')[0]['not_permission'],[header])
+        for mapping in [None,{'permission':'consent'}]:
+            with self.assertRaises(core.Problem):
+                leads.Batch(b'id,message,consent,permission\na,GEO,Y,N',mapping=mapping)
+        with self.assertRaises(core.Problem):
+            leads.Batch(b'id,message,permission\na,GEO,N',not_permission=['permission'])
+
     def test_contact_permission_column(self):
         import leads
         args = self.db,'sales','web','synthetic'

@@ -78,11 +78,23 @@ PRIVATE = re.compile(
     r'^(tel|telno|fax|mail|cell|ssn|dob|zip|uid|im|idno|姓名拼音)$')
 
 
-def columns(names, mapping=None):
+PERMISSION_HINT = re.compile(
+    r'同意|授权|授權|许可|許可|允许|接受联系|退订|撤回|拒绝|consent|permission|agree|optin|optout|'
+    r'authori[sz]|allowcontact|donotcontact|동의|수신|허용|철회')
+
+
+def permission_candidate(name):
+    return key(name) in KEYS['permission'] or bool(PERMISSION_HINT.search(key(name)))
+
+
+def columns(names, mapping=None, *, not_permission=()):
     require(0 < len(names) <= 128 and all(n.strip() and n.isprintable() and len(n)<=100
                                         for n in names),'invalid_sheet_header')
+    possible = [n for n in names if permission_candidate(n)]
+    known = [n for n in possible if key(n) in KEYS['permission']]
     def fail(code,fields):
-        raise Problem(code,headers=names,fields=fields)
+        raise Problem(code,headers=names,fields=fields,permission_candidates=possible,
+                      no_matches=not any(key(n) in HEADER_KEYS for n in names))
     if len(set(names))!=len(names):
         fail('duplicate_headers',[])
     result = {} if mapping is None else mapping
@@ -90,15 +102,24 @@ def columns(names, mapping=None):
             and all(isinstance(v,str) and v in names for v in result.values())):
         fail('invalid_sheet_mapping',[])
     result = result.copy()
+    excluded = set(not_permission)
+    if (not excluded<=set(possible) or excluded.intersection(result.values())
+            or (known and set(known)<=excluded)):
+        fail('permission_column',['permission'])
     unresolved = []
     for field,aliases in KEYS.items():
         if field in result:
             continue
-        candidates = [n for n in names if key(n) in aliases]
+        candidates = [n for n in names if n not in excluded and key(n) in aliases]
         if len(candidates)==1:
             result[field] = candidates[0]
         elif candidates or field in ('source_id','text'):
             unresolved.append(field)
+    if any(n not in excluded and n!=result.get('permission') for n in possible):
+        if 'permission' not in unresolved:
+            unresolved.append('permission')
+        if unresolved==['permission'] and len(known)<=1:
+            fail('permission_column',unresolved)
     if unresolved:
         fail('choose_headers',unresolved)
     if len(set(result.values()))!=len(result):
@@ -106,17 +127,14 @@ def columns(names, mapping=None):
     for field,name in result.items():
         # A contact-consent header may contain “contact”. Only the
         # permission parser can consume it, never an evidence field.
-        if field=='permission' and key(name) in KEYS['permission']:
+        if field=='permission' and name in possible:
             continue
         if PRIVATE.search(key(name)):
             fail('private_column',[field])
-    permissions = [n for n in names if key(n) in KEYS['permission']]
-    if permissions and result.get('permission') not in permissions:
-        fail('permission_column',['permission'])
     return result
 
 
-def project(raw, fmt, mapping):
+def project(raw, fmt, mapping, *, not_permission=()):
     if fmt is None:
         first = raw.split('\n',1)[0]
         fmt = 'tsv' if '\t' in first else 'csv'
@@ -124,9 +142,10 @@ def project(raw, fmt, mapping):
     reader = csv.reader(io.StringIO(raw,newline=''),delimiter='\t' if fmt=='tsv' else ',',strict=True)
     try:
         names = next(reader,[])
-        resolved = columns(names,mapping)
+        resolved = columns(names,mapping,not_permission=not_permission)
         indexes = {field:names.index(name) for field,name in resolved.items()}
         meta = dict(format=fmt,mapping=resolved,dropped=[n for n in names if n not in resolved.values()])
+        meta['not_permission'] = [n for n in names if n in not_permission]
         rows = []
         count = 0
         for count,cells in enumerate(reader,1):
@@ -161,11 +180,11 @@ PERMISSIONS = {word:state for state,words in STATES.items() for word in words}
 
 
 class Batch(intake.Batch):
-    def __init__(self,data,fmt=None,mapping=None,*,offset=None):
+    def __init__(self,data,fmt=None,mapping=None,*,offset=None,not_permission=()):
         require(offset is None or re.fullmatch(r'[+-](?:0[0-9]|1[0-4]):[0-5][0-9]',offset)
                 and (offset[1:3]!='14' or offset.endswith(':00')),'invalid_offset')
         raw,encoding = decode(data)
-        sheet,rows = project(raw,fmt,mapping)
+        sheet,rows = project(raw,fmt,mapping,not_permission=not_permission)
         sheet.update(encoding=encoding,offset=offset,missing_timezone=[],permission='per_row')
         self.mapping = sheet['mapping']
         if 'permission' not in self.mapping:

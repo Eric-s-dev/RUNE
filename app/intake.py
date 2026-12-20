@@ -413,6 +413,8 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         summary = dict(counts, format=batch.fmt, applied_plan=plan, basis_sha256=core.digest(basis))
         if batch.sheet:
             summary.update(kind='leads',encoding=batch.sheet['encoding'],permission='per_row')
+            if batch.sheet['not_permission']:
+                summary['not_permission'] = batch.sheet['not_permission']
             if statement:
                 summary.update(permission='confirmed',confirmation=dict(statement=statement))
         # The lock may have taken time. Recheck the desk ticket on this connection

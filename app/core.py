@@ -40,7 +40,7 @@ HINTS = {
     'invalid_sheet_header': 'Use 1 to 128 nonblank printable headers up to 100 characters each.',
     'duplicate_headers': 'Rename identical headers and preview again.',
     'private_column': 'Remove contact and identity fields from your mapping.',
-    'permission_column': 'Select the actual permission column. Never replace it with another field.',
+    'permission_column': 'Use --mapping to choose the permission header and --not-permission HEADER only for unrelated candidates.',
     'invalid_offset': 'Use a UTC offset such as --utc-offset=+09:00 or omit it to skip local times.',
     'confirm_batch_required': 'Verify permission for every row before adding --confirm-batch to --apply.',
     'row_permission': 'Remove --confirm-batch. The permission column controls each row.',
