@@ -212,7 +212,7 @@ def _contact_columns(names,permission,*,previous=False):
     return roles
 
 
-def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None, unsafe=(), legacy=False):
+def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None, unsafe=(), legacy=False, repairs=None):
     if fmt is None:
         first = next((line for line in io.StringIO(raw) if line.strip()),'')
         fmt = 'tsv' if '\t' in first else 'csv'
@@ -312,16 +312,19 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
             if secret or hit or maybe:
                 token = adkey.digest(secret,'note',field,note) if secret and (hit or maybe) else ''
                 row.setdefault('_signals',[]).append((field,token,hit,maybe))
+        extracted = []
         if secret:
-            row['_people'] = [token for n,v in zip(names,cells) if n in roles
-                              for token in [calls.identity(secret,roles[n],v)] if token]
-            # Keep WeChat and telephone bindings independently replaceable.
-            # Role 4 carries the mobile key supplied through the WeChat field.
-            for name in identity:
-                if roles[name]==2:
-                    mobile = calls.identity(secret,1,cells[names.index(name)])
-                    if mobile and mobile[0]==1:
-                        row['_people'].append((4,mobile[1]))
+            people = row['_people'] = []
+            supplied = row['_roles'] = set()
+            for name,raw_value in zip(names,cells):
+                if name not in roles or not raw_value.strip():
+                    continue
+                role = roles[name]
+                supplied.update((1,3) if role==1 else (2,4) if role==2 else (0,))
+                account = calls.identity(secret,role,raw_value,repairs=repairs if legacy else None,
+                                         private_values=extracted)
+                if account:
+                    people.append(account)
             contact = sorted((contacts[n],v) for n,v in zip(names,cells) if n in contacts)
             if contact and not any(v.strip() for _,v in contact):
                 row['_blank_contacts'] = True
@@ -372,13 +375,18 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
         # A known personal value repeated in a note must not become evidence.
         sensitive = [v.strip() for n,v in zip(names,cells) if n in personal and v.strip()]
         ref = row.get('source_id','').strip().lstrip("'")
-        if ref in sensitive:
+        if ref in sensitive or (extracted and core.norm(ref) in extracted):
             row['_error'] = 'phone_reference' if core.MOBILE.fullmatch(ref) else 'private_column'
         for field in ('text','context','region','language','campaign','creative','remark','tag'):
             if row.get(field):
                 for value in sensitive:
                     if len(value)>1 and value in row[field]:
                         row[field] = row[field].replace(value,MARK)
+                        row['_masked'] = True
+                for handle in extracted:
+                    masked,count = re.subn(re.escape(handle),MARK,unicodedata.normalize('NFKC',row[field]),flags=re.I)
+                    if count:
+                        row[field] = masked
                         row['_masked'] = True
         rows.append(row)
     return meta,rows
@@ -480,8 +488,9 @@ class Batch(intake.Batch):
             raw,encoding = decode(data)
         secret = adkey.get(db,create=create_key) if db is not None else None
         self.key_check = adkey.checksum(secret) if secret else None
+        self.repairs,self.supplied_roles = {},{}
         sheet,rows = project(raw,fmt,mapping,not_permission=not_permission,secret=secret,original=original,unsafe=unsafe,
-                             legacy=bool(db and calls.ledger.exists(db,'intake_keys')))
+                             legacy=bool(db and calls.ledger.exists(db,'intake_keys')),repairs=self.repairs)
         if details:
             sheet.update(format='xlsx',**details)
         self.extras = {}
@@ -511,6 +520,7 @@ class Batch(intake.Batch):
             if row.pop('_blank_contacts',False):
                 self.blank_contacts.add(n)
             self.people[n] = row.pop('_people',[])
+            self.supplied_roles[n] = row.pop('_roles',set())
             if '_previous' in row:
                 self.previous[n] = row.pop('_previous')
             self.signals[n] = row.pop('_signals',[])

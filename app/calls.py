@@ -361,21 +361,60 @@ def placeholder(value):
             or (value.isdigit() and len(set(value))==1 and (value=='0' or len(value)>5)))
 
 
-def identity(secret,role,raw):
+# Match an entire cell. Never fish a plausible substring out of prose.
+_WECHAT_LABEL = r'(?:微信(?:号|id)?|we\s?chat(?:\s?id)?|weixin|wx|위챗|qq(?:号)?)'
+_WECHAT_VALUE = re.compile(rf'(?:{_WECHAT_LABEL}\s*:\s*(.+)|(.+?)\s*\(\s*{_WECHAT_LABEL}\s*\))')
+_WECHAT = re.compile('[a-z][a-z0-9_-]{5,19}')
+_QQ = re.compile('(?!(?:400|800)[0-9]{7}$)[1-9][0-9]{4,9}')
+# Platform IDs include numerical IDs, mixed handles and opaque OpenIDs.
+_PLATFORM = re.compile(r'(?=[a-z0-9_.-]*[0-9_-])[a-z0-9_-][a-z0-9_.-]{3,62}[a-z0-9_-]')
+_PHONE = re.compile(r'\+?[0-9(][0-9 ().-]*[0-9]')
+
+
+def _phone(value):
+    if not _PHONE.fullmatch(value):
+        return
+    value = re.sub(r'[ +().-]','',value)
+    value = re.sub(r'^(?:00)?86(?=1[0-9]{10}$)','',value)
+    value = re.sub(r'^(?:00)?82(?=10[0-9]{7,8}$)','0',value)
+    if re.fullmatch('[0-9]{7,15}',value) and not placeholder(value):
+        return value
+
+
+def _mobile(value):
+    return value and re.fullmatch(r'1[3-9][0-9]{9}|010[0-9]{7,8}',value)
+
+
+def identity(secret,role,raw,*,repairs=None,private_values=None):
     value = core.norm(raw).lstrip("'").strip()
     if placeholder(value):
         return
     if role==1:
-        value = re.sub(r'[ +().-]','',value)
-        value = re.sub(r'^(?:00)?86(?=1\d{10}$)','',value)
-        value = re.sub(r'^(?:00)?82(?=10\d{7,8}$)','0',value)
-        if not re.fullmatch(r'\d{7,15}',value):
-            return
-        if not re.fullmatch(r'1[3-9]\d{9}|010\d{7,8}',value):
-            role = 3
-    if placeholder(value):
+        number = _phone(value)
+        if number:
+            kind = 1 if _mobile(number) else 3
+            return kind,adkey.digest(secret,'customer',kind,number)
         return
-    return role,adkey.digest(secret,'customer',role,value)
+    result = None
+    normalized = value
+    if role==2:
+        label = _WECHAT_VALUE.fullmatch(value)
+        if label:
+            normalized = label[1] or label[2]
+        number = _phone(normalized)
+        if _mobile(number):
+            # Role 4 reuses the mobile digest, with WeChat as its source.
+            result = 4,adkey.digest(secret,'customer',1,number)
+        elif (_WECHAT.fullmatch(normalized) or _QQ.fullmatch(normalized)) and not placeholder(normalized):
+            result = 2,adkey.digest(secret,'customer',2,normalized)
+        if label and result and private_values is not None:
+            private_values.append(normalized)
+    elif role==0 and _PLATFORM.fullmatch(value):
+        result = 0,adkey.digest(secret,'customer',0,value)
+    if repairs is not None and (not result or result[0]!=role or normalized!=value):
+        # Recover only the exact old digest that this column used to produce.
+        repairs[adkey.digest(secret,'customer',role,value)] = result
+    return result
 
 
 def stop_token(token):
@@ -494,6 +533,28 @@ def release(db,task,changes):
         guard(db,task)
 
 
+def repair_accounts(db,task,repairs):
+    # Old digests cannot be decoded. A re-upload supplies exact old-to-new
+    # pairs. Never remove a reference hold or another type of contact key.
+    if not repairs:
+        return
+    stops = {stop_token(old):new for old,new in repairs.items()}
+    for ref,token in db.execute('SELECT ref,token FROM ad_stops WHERE task=?',(task,)).fetchall():
+        if token not in stops:
+            continue
+        new = stops[token]
+        if new:
+            db.execute('UPDATE OR IGNORE ad_stops SET token=? WHERE task=? AND ref=? AND token=?',
+                       (stop_token(new[1]),task,ref,token))
+        db.execute('DELETE FROM ad_stops WHERE task=? AND ref=? AND token=?',(task,ref,token))
+    # Use the token index for task-local repairs, even with large histories.
+    for old,new in repairs.items():
+        if new:
+            db.execute('UPDATE OR IGNORE ad_people SET role=?,token=? WHERE task=? AND token=?',
+                       (*new,task,old))
+    db.executemany('DELETE FROM ad_people WHERE task=? AND token=?',[(task,old) for old in repairs])
+
+
 class Customers:
     """Connect stored leads and temporary negative row numbers in one snapshot."""
     def __init__(self,db,task,source=None,batch=None,subset=None):
@@ -503,16 +564,21 @@ class Customers:
         self.weak = defaultdict(set)
         self.nodes = {}
         self.stopped = {}
+        repairs = batch.repairs if batch else {}
+        old_stops = {stop_token(k):stop_token(v[1]) if v else None for k,v in repairs.items()}
         scope,params = ledger.visible(db,task)
         if ledger.exists(db,'ad_people'):
             for ref,lead,token,reason in db.execute('SELECT ref,lead,token,reason FROM ad_stops WHERE task=?',(task,)):
                 origin = reason if reason.startswith('hold:') else lead or 0
-                self.stopped[token] = self.denied[ref] = origin
+                self.denied[ref] = origin
+                token = old_stops.get(token,token)
+                if token:
+                    self.stopped[token] = origin
             # Follow indexed token edges for small list pages. Imports and
             # copies need the whole task, including links via other accounts.
             selected = ''
             args = [task]+params
-            if batch and len(batch.rows)<=800:
+            if batch and len(batch.rows)<=800 and not any(repairs.values()):
                 subset = set()
                 for table,column,values in [
                     ('intake_keys','ref',[core.digest([task,source,r['source_id']]) for _,r in batch.rows]),
@@ -555,7 +621,9 @@ class Customers:
                         info['follow'] = outcome or 'waiting'
                     self.add(ident,key)
                 if token:
-                    self.link(ident,role,token)
+                    account = repairs.get(token,(role,token))
+                    if account:
+                        self.link(ident,*account)
         if batch:
             note_checks(db,task,source,batch)
             for n,(state,row) in zip(batch.numbers,batch.rows):
@@ -659,6 +727,7 @@ class Customers:
     def save(self,outcomes,apply):
         db,task = self.db,self.task
         schema(db)
+        repair_accounts(db,task,self.batch.repairs)
         if self.batch.note_changes:
             note_schema(db)
         records = {r['row']:r for r in outcomes}
@@ -704,9 +773,7 @@ class Customers:
                 continue
             ident = ids[0]
             if row.get('contact_changed'):
-                roles = {role for role,_ in self.batch.people[n]}
-                if 2 in roles:
-                    roles.add(4)
+                roles = self.batch.supplied_roles[n]
                 for role in roles:
                     db.execute('DELETE FROM ad_people WHERE lead=? AND role=?',(ident,role))
             db.executemany('INSERT OR IGNORE INTO ad_people VALUES(?,?,?,?)',

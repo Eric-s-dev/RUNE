@@ -73,3 +73,34 @@ if ref=='9726200':
         assert not plan.get('staff_refusal_rows')
         assert writeback.run(*args[:3],raw,Path(folder)/'corrected.xlsx')['written']==1
         print('Pre-upgrade correction retained')
+
+if ref in ('9726200','f6ec141'):
+    import writeback,follow
+    raw = ('id,手机号,微信号,用户编号,线索标签\n'
+           'a,13900000009,同手机,甲方,\nb,13900000008,同手机,甲方,\n'
+           'c,13900000007,微信同号,乙方,\nd,13900000006,微信同号,乙方,\n'
+           'e,13900000009,微信：test_123,,\nf,13900000005,test_123,,').encode('utf-8-sig')
+    args=db,'t','roles','synthetic'
+    def load(data):
+        b=leads.Batch(data,db=db)
+        p=b.run(*args)
+        b.run(*args,expected=p['plan_id'],confirm_batch=True,confirm_holds=True)
+        return p
+    denied=raw.replace('甲方,'.encode(),'甲方,拒绝联系'.encode(),1)
+    start=db.execute('select max(id) from leads').fetchone()[0]
+    if before:
+        load(raw)
+        core.review(db,'t',list(range(start+1,start+7)),'approved')
+        follow.save(db,'t',[dict(id=start+3,status='contacted',expected=0)])
+        load(denied)
+        assert 'refusal_source' in core.get(db,'t',start+2)
+    else:
+        p=load(denied)
+        assert not p['rows'][1].get('refusal_source')
+        assert 'refusal_source' not in core.get(db,'t',start-4)
+        assert 'refusal_source' in core.get(db,'t',start-1)
+        assert 'refusal_source' in core.get(db,'t',start)
+        assert not core.get(db,'t',start-2).get('related')
+        assert writeback.run(*args[:3],raw,Path(folder)/'waiting.xlsx',waiting_only=True)['written']==2
+        assert writeback.run(*args[:3],raw,Path(folder)/'all.xlsx')['written']==3
+        print('Reimport repaired historic graph and retained phone holds')

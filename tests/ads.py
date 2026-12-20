@@ -170,6 +170,59 @@ no more discounts
         self.assertEqual([core.get(self.db,'sales',i)['status'] for i in (1,2,3)],
                          ['rejected','rejected','pending'])
 
+    def test_account_values(self):
+        import follow, tempfile, writeback, sheets
+        header = ['id','手机号','微信号','小红书号','备注']
+        rows = [header]
+        for value in ('同手机','手机号就是微信','微信同号','请先打电话','昵称🙂','青山','见备注','wx: abc123 或 def456'):
+            for _ in range(2):
+                i = len(rows)
+                rows.append([f'a{i}',f'1390000{i:04}',value,'平台同名',''])
+        count = len(rows)-1
+        rows.extend([['w1','同微信','微信：ＡＢＣ１２３','', ''],
+                     ['w2','见备注',' abc123（微信） ','', '']])
+        def batch():
+            return leads.Batch(sheets.write(rows),db=self.db)
+        p = self.apply(batch())
+        for row in p['rows'][:count]:
+            self.assertNotIn('related_rows',row)
+        self.assertEqual(p['rows'][-1]['customer_count'],2)
+        core.review(self.db,'sales',list(range(1,len(rows))),'approved')
+        follow.save(self.db,'sales',[dict(id=i,status='contacted',expected=0) for i in (1,count+1)])
+        with tempfile.TemporaryDirectory() as d:
+            def copy(name,waiting=False):
+                return writeback.run(*self.args[:3],sheets.write(rows),Path(d)/name,waiting_only=waiting)
+            report = copy('waiting.xlsx',True)
+            self.assertEqual(report['rows']['customer_contacted'],[count+3])
+            self.assertEqual(report['written'],count-1)
+            rows[1][-1]=rows[-2][-1]='请勿联系'
+            self.assertEqual(copy('fresh.xlsx')['written'],count-1)
+            self.apply(batch())
+            self.assertNotIn('refusal_lead',core.get(self.db,'sales',2))
+            self.assertEqual(core.get(self.db,'sales',count+2)['refusal_lead'],count+1)
+            self.assertEqual(copy('after.xlsx')['written'],count-1)
+
+    def test_account_formats(self):
+        import calls
+        key = b'local synthetic'
+        for role,values in [(2,('1234','小明','https://example.com','abc@123','张三-123','wx1','1abcdz',
+                                'ab c123','one,two','_hello','手机号就是微信','abc123(加好友)','4001234567')),
+                            (0,('小红书用户','同手机','😀😀','昵称-2026','use my name','@@@','猫咪')),
+                            (1,('见备注','同微信','010-88888888转123','abc1234567'))]:
+            for v in values:
+                with self.subTest(value=v):
+                    self.assertIsNone(calls.identity(key,role,v))
+        for role,x,y in [(2,'WeChat: A_B-99','a_b-99'),(2,'微信号：12345678','12345678'),
+                         (2,' ＷＸａｂｃＤ ','wxabcd'),(0,' ＲＥＤ_123 ','red_123'),(0,'123456789','１２３４５６７８９')]:
+            self.assertTrue(calls.identity(key,role,x))
+            self.assertEqual(calls.identity(key,role,x),calls.identity(key,role,y))
+
+        with self.assertRaisesRegex(core.Problem,'private_column'):
+            self.sheet('id,微信号\nABC123,微信：abc123')
+        batch = self.sheet('id,微信号,留言\na,微信：ＡＢＣ１２３,ＡＢＣ１２３ abc123')
+        self.assertNotIn('abc123',str(vars(batch)).lower())
+        self.assertNotIn('ＡＢＣ１２３',str(vars(batch)))
+
     def test_numeric_wechat(self):
         p = self.apply(self.sheet('id,微信号,手机号\na,+86 138-0000-1234,\nb,,13800001234'))
         self.assertEqual(p['rows'][0]['customer_count'],2)
@@ -262,14 +315,14 @@ no more discounts
         import lifecycle, ledger
         ledger.bind(self.db,"sales","cli")
         head = 'id,小红书号,手机号,微信号,备注\n'
-        batch = self.sheet(head+'a,redone,13810000001,,\nb,redone,,wxABC,\nc,,13810000001,,')
+        batch = self.sheet(head+'a,red_01,13810000001,,\nb,red_01,,wxABC1,\nc,,13810000001,,')
         self.assertEqual(self.apply(batch)['rows'][0]['customer_count'],3)
-        other = self.sheet(head+'d,other,,WXabc,')
+        other = self.sheet(head+'d,other,,WXabc1,')
         args = self.db,'sales','elsewhere','synthetic'
         plan = other.run(*args)
         other.run(*args,expected=plan['plan_id'],confirm_batch=True)
         self.assertEqual(core.get(self.db,'sales',1)['customer_count'],4)
-        self.apply(self.sheet(head+'a,redone,13810000001,,请勿联系'))
+        self.apply(self.sheet(head+'a,red_01,13810000001,,请勿联系'))
         self.assertEqual(core.get(self.db,'sales',4)['refusal_lead'],1)
         p = lifecycle.purge(self.db,'sales','id',ident=1)
         lifecycle.purge(self.db,'sales','id',ident=1,expected=p['plan_id'],confirm=True)
