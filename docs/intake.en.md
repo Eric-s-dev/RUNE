@@ -22,7 +22,7 @@ Expand Switch or add account on intake or writeback. Use up to 30 lowercase lett
 Select multiple files in a local browser. Submit, review and confirm or skip each separately. An error leaves the next file available. Check each result and reopen files that need column mapping individually. Leaving the page discards unsubmitted selections.
 
 ### Return completed call sheets
-Edit only RUNE Follow-up, RUNE Follow-up note and RUNE Next contact. Use the dropdown or terms like Called, Signed or Wrong number. No answer remains To contact. Never enter contact details. Blank notes or dates clear existing values. Keep the hidden verification column and all original fields. Save as XLSX.
+Edit only RUNE Follow-up, RUNE Follow-up note and RUNE Next contact. Use the dropdown or terms like Called, Signed or Wrong number. No answer, a busy line or a switched-off phone remains To contact. “Number does not exist” means Invalid. Check the suggested outcome. Keep contact details out of notes and statuses. Checks include handles followed by platform names, phone numbers written in Chinese numerals and disguised email addresses. Blank notes or dates clear existing values. Keep the hidden verification column and all original fields. Save as XLSX.
 
 Keep using the same file. Keep the hidden RUNE marker and both IDs. Sort whole rows only. Ordinary column edits, extra cells on the right and phone corrections can trigger a warning but never update customer data. With no original ID, preserve the original contact and creation time for matching. Keep just one current call sheet per workbook. Regenerate older sheets or missing markers. Save CSV as XLSX.
 

@@ -5,6 +5,7 @@
 
 ## 0.2.0-dev.20261226 · 未发布
 
+- 导回电话表时能看懂“已经签了”“没人接电话”等说法。备注和状态里多检查几种联系方式，旧备注保持原样。
 - 同一份电话表能接着填。看不懂的说法可以成组选，日期填错也能记下成交。即使保留工作台原值，也会处理客户拒绝。请从原表重新生成一次电话表。
 - 双击打开真实工作台，不用重启就能换广告账号。多份表可逐一核对。把电话表里的跟进结果、备注和下次联系日期导回来，遇到冲突自己选。今天该联系谁、哪个账号有成交，打开工作台就能查。
 - 每天可重导最多 5000 行的广告表。先看留言、备注和联系方式有哪些变化，再决定是否更新。原来的审核和跟进都保留。生成电话表时会再查拒绝记录，同一客户在别的广告账号拒绝过也会跳过。
@@ -76,6 +77,7 @@
 
 ## 0.2.0-dev.20261226 · Unreleased
 
+- Call sheets recognize more conversational outcomes. New notes and unfamiliar statuses get additional contact checks. Existing notes stay unchanged.
 - Reuse the same call sheet. Choose an outcome for each unfamiliar phrase and keep a sale even when the date is invalid. Refusals still apply when keeping desk values. Regenerate older sheets once.
 - Double-click to resume the desk, switch ad accounts and review multiple files in sequence. Bring back outcomes, notes and dates from a call sheet, choose how to handle conflicts and see who is due and which accounts won business.
 - Reimport up to 5000 ad leads daily. Review message, note and contact changes before updating. Reviews and follow-up remain. Call sheets recheck refusals across linked advertising accounts.
@@ -147,6 +149,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 
 ## 0.2.0-dev.20261226 · 미배포
 
+- 전화 목록을 가져올 때 더 많은 일상 표현을 인식합니다. 새 메모와 알 수 없는 상태에서 연락처를 더 꼼꼼히 검사하며 기존 메모는 그대로 유지합니다.
 - 같은 전화 목록을 계속 사용하세요. 모르는 문구별로 상태를 고르고 날짜가 틀려도 계약을 기록합니다. 작업대 값을 유지해도 거부는 반영됩니다. 이전 파일은 한 번 다시 만드세요.
 - 더블 클릭으로 작업대를 다시 열고 광고 계정을 바꾸며 여러 파일을 차례로 확인하세요. 전화 목록에서 결과, 메모, 날짜를 가져오고 충돌은 직접 선택합니다. 오늘 연락할 고객과 계정별 계약 현황을 볼 수 있습니다.
 - 매일 광고 표를 최대 5000행까지 다시 가져옵니다. 메시지, 메모, 연락처 변경을 확인한 뒤 업데이트하세요. 검토와 후속 기록은 유지됩니다. 전화 목록을 만들 때 다른 광고 계정의 동일 고객 거부도 확인합니다.
