@@ -25,6 +25,74 @@ class Ads(unittest.TestCase):
                   confirm_holds=bool(plan['new_holds']))
         return plan
 
+    def test_refusal_language(self):
+        from calls import refusal
+        yes = """客户说不要再打了
+请勿联系
+已退订
+不同意电话回访
+以后别再给我打电话
+请不要再联络我
+用户明确拒绝联系
+不希望再收到短信
+不要再打扰
+停止联系
+asked us not to call again
+DO NOT CONTACT
+please don't phone me
+unsubscribed
+opted out yesterday
+no more calls please
+stop texting me
+never contact me again
+remove me from your call list
+doesn't want to be contacted
+연락하지 마세요
+다시 전화하지 말아 주세요
+수신 거부
+동의 철회
+연락 금지
+전화 거절 요청
+연락을 원하지 않아요
+문자 보내지 마세요
+구독 취소
+전화하지 말라고 함""".splitlines()
+        no = """拒接两次，晚点再打
+没接
+客户拒绝了上家报价，想找我们
+不要再打折了
+说不需要代理费
+怕打扰，先加微信
+之前说别联系，今天又主动来问价
+无效
+空号
+已成交
+no answer
+missed call
+declined our proposal
+not interested in discounts
+please call later
+did not call yet
+do not call before noon
+opted out but opted back in today
+not unsubscribed
+no more discounts
+부재중
+전화 안 받음
+견적 거절
+다음 주 연락
+오전에 전화하지 마세요
+구독 취소 아님
+수신 거부 해제
+가격 문의
+잘못된 번호
+계약 완료""".splitlines()
+        for expected,examples in ((True,yes),(False,no)):
+            self.assertEqual(len(examples),30)
+            for phrase in examples:
+                with self.subTest(phrase=phrase):
+                    self.assertEqual(bool(refusal(phrase)),expected)
+
     def test_page_transactions(self):
         import queue_review as review
         self.apply(leads.Batch(b'id,text\na,hello\nb,hello\nc,hello'))
