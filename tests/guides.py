@@ -1043,6 +1043,11 @@ class Walkthrough(unittest.TestCase):
     def test_form_guide_recipes(self):
         # Compare recipes literally. Only known arguments and bundled synthetic inputs run here.
         guide = recipes('docs/intake')
+        self.assertIn('examples/leads.csv --lead-sheet',guide['leadPreview'])
+        for lang in LANGS:
+            self.assertIn('name="leads"',source('docs/intake',lang))
+            for doc in ['README','docs/guide','docs/channels','docs/agents']:
+                self.assertIn('intake'+lang+'.md#leads',source(doc,lang))
         for lang in LANGS:
             agents = source('docs/agents',lang)
             for marker in ('`--intake-source`','`--intake-basis`','`doctor`','`resultType`'):

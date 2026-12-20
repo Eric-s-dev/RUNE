@@ -8,6 +8,36 @@ Turn a minimal export from your own form or incoming inquiry into a review queue
 
 For multiple customer turns or ordered revisions use the [ticket workflow](support.en.md#demo). The same reference is independent across these workflows. Apply a withdrawal under its original kind and source.
 
+<a name="leads"></a>
+
+## Lead sheets
+
+Synthetic data only. **No real platform export has been verified.** Start in a terminal at the source root. This exercise creates a task that keeps unmatched items. Use only files you may process locally.
+
+<!-- example: leadPreview -->
+```sh
+LEAD_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" create leads geo
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake leads examples/leads.csv --lead-sheet --source ads --basis synthetic
+```
+
+Check the `examples/leads.csv` preview. UTF-8, 4 rows, 3 additions including 1 unmatched, 1 duplicate, 0 filtered. Nickname, mobile and WeChat columns are dropped. Row 1 has a redaction. Rows 1–3 lack offsets, so their timestamps are omitted. No permission column. Nothing saved yet. Copy the 64 characters of `plan_id` without quotes. Run just the first line below, paste the value and press Enter. Then run the remaining three lines.
+
+<!-- example: leadConfirm -->
+```sh
+read -r LEAD_PLAN
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake leads examples/leads.csv --lead-sheet --source ads --basis synthetic --apply "${LEAD_PLAN:?}" --confirm-batch
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake leads examples/leads.csv --lead-sheet --source ads --basis synthetic
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake-log leads
+```
+
+Expect 3 saved, then 0 new and 4 duplicates on replay. One log entry records the statement and UTC time. Alternatively open Lead sheet in the local file desk below, choose the sample, leave the offset blank, preview and confirm. That desk exercise uses `--discard-unmatched`, so expect 2 additions, 1 duplicate and 1 filtered. Cancel or close the desk to abandon the preview.
+
+- Only `--lead-sheet` detects CSV/TSV automatically. Limit 1 MiB, 500 rows, 128 columns. Use UTF-8, GB18030 or UTF-16 with BOM. For ambiguous encodings, Excel or HTML, save as CSV UTF-8 with BOM. Split larger batches with headers and process withdrawals first. For local times supply the actual offset such as `--utc-offset=+09:00`. Preview again after changing the file, mapping or offset.
+- Auto-detected fields are `source_id`, `text`, `context`, `region`, `language`, `published`, `permission`. The first two are required. For missing or competing headers, use the reported names in a UTF-8 file such as `{"text":"咨询原文"}` and pass it with `--mapping`. Rename identical headers first. Keep displayed headers free of personal data. Identity and contact columns cannot be mapped. Check dropped columns for custom permission fields.
+- Only the operator adds `--confirm-batch` when saving without a permission column. Otherwise each row controls permission through `allowed`, `unknown` (including blank), `declined` or `withdrawn`. To withdraw, reuse task, source and original ID, keep an empty message column, preview and use `--confirm-holds`. Holds cover all versions. IDs must match `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`. Phone-like IDs are rejected. `XS001` and `xs001` differ. Snapshot `9f8844c` can read, review and export uppercase IDs but cannot withdraw them through strict intake. Use the new lead sheet.
+- Recognized phones, labelled WeChat and QQ handles, emails and common links become `[contact removed]` in messages and context. Deduplication uses the resulting text and context. Check original rows manually for missed variants and mistaken numeric matches. Strict flows add only `possible_contact_rows` warnings for WeChat and QQ. The `assess` tool rejects such handles in reasons.
+
 <a name="desk"></a>
 
 ## Try the browser desk

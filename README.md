@@ -169,7 +169,7 @@ echo "${BACKUP:?}"
 ## 平台接入和限制
 插件没有在线平台连接。独立终端命令 [`connect-instagram`](docs/connect-instagram.md) 和 [`connect-youtube`](docs/connect-youtube.md) 需本人凭据和确认，尚未实测。不要把凭据交给模型。应用可能把工具结果发给模型，纯离线请用本地命令或浏览器演示。
 ## 更多文档、贡献与许可
-[操作手册与演练](docs/guide.md#preflight)涵盖[表单](docs/intake.md)、[工单](docs/support.md)、[渠道样例](docs/channels.md)、[TED](docs/ted-search.md) 和[浏览器选文](docs/browser.md)。
+[操作手册与演练](docs/guide.md#preflight)涵盖[表单](docs/intake.md)、[工单](docs/support.md)、[渠道样例](docs/channels.md)、[TED](docs/ted-search.md) 和[浏览器选文](docs/browser.md)。 [广告线索表](docs/intake.md#leads) · `intake --lead-sheet` · 仅用合成数据，未用真实平台导出验证。仅由用户确认许可，MCP 不读取文件路径。
 
 [给 agent 看的英文技能说明](skills/local-review/SKILL.md) · [腾讯工具](docs/agents.md#tencent) · [功能范围](docs/coverage.md) · [路线图](docs/milestones.md)
 

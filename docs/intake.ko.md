@@ -8,6 +8,36 @@
 
 여러 고객 발화나 순차적인 수정이 있다면 [티켓 흐름](support.ko.md#demo)을 사용하세요. 두 흐름의 같은 번호는 별개입니다. 철회는 처음 사용한 유형과 출처에 적용하세요.
 
+<a name="leads"></a>
+
+## 광고 리드 표
+
+가상 자료로만 시험했습니다. **실제 플랫폼에서 내려받은 파일로 검증하지 않았습니다.** 소스 루트에서 터미널을 열어 확인 필요 항목을 보존하는 새 작업을 만듭니다. 로컬 처리가 허용된 파일만 사용하세요.
+
+<!-- example: leadPreview -->
+```sh
+LEAD_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" create leads geo
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake leads examples/leads.csv --lead-sheet --source ads --basis synthetic
+```
+
+`examples/leads.csv` 미리보기를 확인하세요. UTF-8, 입력 4행, 신규 3건(확인 필요 1건 포함), 중복 1건, 제외 0건입니다. 닉네임, 휴대폰, 위챗 열은 제외됩니다. 1행의 연락처를 대체하고 시차가 없는 1~3행의 시각을 생략합니다. 허가 열이 없으며 아직 저장되지 않았습니다. `plan_id`의 64자를 따옴표 없이 복사하세요. 아래 첫 줄만 실행하고 값을 붙여 넣은 후 Enter를 누르고 나머지 세 줄을 실행하세요.
+
+<!-- example: leadConfirm -->
+```sh
+read -r LEAD_PLAN
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake leads examples/leads.csv --lead-sheet --source ads --basis synthetic --apply "${LEAD_PLAN:?}" --confirm-batch
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake leads examples/leads.csv --lead-sheet --source ads --basis synthetic
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake-log leads
+```
+
+저장 3건, 다시 미리보면 신규 0건, 중복 4건입니다. 로그 1건에 확인 문구와 UTC 시각이 남습니다. 아래 로컬 파일 작업대에서 광고 리드 표를 열고 같은 예시를 선택해 시차를 비운 채 미리보고 확인해도 됩니다. 해당 실습은 `--discard-unmatched`를 사용하므로 신규 2건, 중복 1건, 제외 1건입니다. 취소하거나 작업대를 종료하면 미리보기를 폐기합니다.
+
+- `--lead-sheet`에서만 CSV/TSV를 자동 감지합니다. 최대 1 MiB, 500행, 128열입니다. UTF-8, GB18030, BOM이 있는 UTF-16을 지원합니다. 인코딩이 모호하거나 Excel, HTML 파일이면 BOM이 있는 CSV UTF-8로 저장하세요. 초과하면 머리글을 유지해 나누고 철회부터 처리하세요. 현지 시각은 `--utc-offset=+09:00`처럼 실제 시차를 지정합니다. 파일, 매핑, 시차를 변경하면 다시 미리보세요.
+- 자동 인식 필드는 `source_id`, `text`, `context`, `region`, `language`, `published`, `permission`입니다. 앞의 두 열은 필수입니다. 누락이나 중복 후보는 표시된 실제 열 이름으로 `{"text":"咨询原文"}` 같은 UTF-8 파일을 만들고 `--mapping`으로 지정하세요. 같은 이름은 먼저 바꾸세요. 열 이름이 화면에 나오므로 개인 정보를 넣지 마세요. 신원 및 연락처 열은 매핑할 수 없습니다. 제외 열에 별도 허가 항목이 없는지 확인하세요.
+- 허가 열이 없을 때만 사용자가 저장 시 `--confirm-batch`를 추가합니다. 열이 있으면 행별로 `allowed`, `unknown`(빈칸 포함), `declined`, `withdrawn`을 적용합니다. 철회 시 같은 작업과 출처, 원래 번호를 사용하고 빈 메시지 열을 유지해 미리본 후 `--confirm-holds`로 확인하세요. 거절과 철회는 모든 버전에 적용됩니다. 번호 형식은 `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`입니다. 전화번호로 보이면 거절합니다. `XS001`과 `xs001`은 다릅니다. 이전 버전 `9f8844c`에서 대문자 번호를 읽고 검토하고 내보낼 수 있지만 기존 양식으로 철회할 수 없습니다. 새 리드 표를 사용하세요.
+- 메시지와 맥락에서 감지된 전화번호, 표시가 있는 위챗과 QQ 계정, 이메일, 일반 링크를 `[contact removed]`로 바꿉니다. 처리한 본문과 맥락으로 중복을 확인합니다. 누락 및 숫자 오인 가능성이 있으니 원본을 직접 확인하세요. 기존 절차에는 위챗과 QQ에 대해 `possible_contact_rows` 경고만 추가합니다. `assess` 사유에 이런 계정을 넣으면 거절합니다.
+
 <a name="desk"></a>
 
 ## 브라우저에서 실습하기

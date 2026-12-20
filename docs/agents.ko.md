@@ -2,6 +2,8 @@
 
 # 코딩 에이전트와 브라우저 연동
 
+[광고 리드 표](intake.ko.md#leads) · `intake --lead-sheet` · 가상 자료만 사용했고 실제 플랫폼 파일은 검증하지 않았습니다. 사용자만 허가를 확인하며 MCP는 파일 경로를 열지 않습니다.
+
 **메모리 모드**　`mcp TASK` 뒤에 `--ephemeral geo` 또는 `--ephemeral logistics`를 추가합니다. `--state`를 무시하고 `--browser-run`과 함께 사용할 수 없습니다. 종료하면 작업이 사라집니다. [로컬 선택문 검증](title-bridge.ko.md)을 확인하세요.
 
 ## 사용 방식 선택

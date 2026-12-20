@@ -2,6 +2,8 @@
 
 # Coding agents and browsers
 
+[Lead sheets](intake.en.md#leads) · `intake --lead-sheet` · Synthetic only. No real platform export verified. Only the operator confirms permission. MCP cannot open file paths.
+
 **Memory mode**　Append `--ephemeral geo` or `--ephemeral logistics` after `mcp TASK`. The process ignores `--state` and rejects `--browser-run`. The task expires on exit. See [local selection verification](title-bridge.en.md).
 
 ## Choose an interface

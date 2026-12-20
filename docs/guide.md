@@ -2,6 +2,8 @@
 
 # 操作手册
 
+[广告线索表](intake.md#leads) · `intake --lead-sheet` · 仅用合成数据，未用真实平台导出验证。仅由用户确认许可，MCP 不读取文件路径。
+
 本页第 1 至 10 节的固定练习用 `--discard-unmatched` 保持示例编号与数量。新任务省略此选项时，获准但未命中业务关键词的内容会进入 `unmatched`，详见[默认队列](../README.md#queue)。
 
 无需迁移旧表。新任务的 `keep_unmatched` 保存在规则中，旧任务没有此标记，继续过滤 `off_topic`。不要用 `v0.1.0` 读新库或快照，它会把待确认混入默认列表，无法按此状态审核，也不识别撤回。运行 `python3 -I -S -B tests/workspace.py --sample` 检查[三语合成数据](../examples/keyword-review.csv)。保留统计默认列表中的询价，待确认统计所有未命中，误收统计默认列表中的无关项。只作回归，不估算准确率。

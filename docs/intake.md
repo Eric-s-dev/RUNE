@@ -8,6 +8,36 @@
 
 如果有同一工单的多条客户发言或有序修订，请使用[工单流程](support.md#demo)。同一编号在两条流程中独立，撤回必须在原来的类型和来源内处理。
 
+<a name="leads"></a>
+
+## 广告线索表
+
+只用合成数据，**未用真实平台导出验证**。请在源码根目录开一个终端。以下练习新建任务，保留待确认记录。只导入有权在本机处理的文件。
+
+<!-- example: leadPreview -->
+```sh
+LEAD_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" create leads geo
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake leads examples/leads.csv --lead-sheet --source ads --basis synthetic
+```
+
+检查 `examples/leads.csv` 的预览。UTF-8，输入 4 行，新增 3（含待确认 1），重复 1，过滤 0。忽略昵称、手机号、微信号 3 列。第 1 行替换了联系方式，第 1–3 行缺时区，跳过时间。无许可列，尚未入库。复制 `plan_id` 的 64 位值，去掉引号。先单独运行下一段首行，粘贴该值并回车，再运行余下三行。
+
+<!-- example: leadConfirm -->
+```sh
+read -r LEAD_PLAN
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake leads examples/leads.csv --lead-sheet --source ads --basis synthetic --apply "${LEAD_PLAN:?}" --confirm-batch
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake leads examples/leads.csv --lead-sheet --source ads --basis synthetic
+python3 -I -S -B run.py --state "${LEAD_DIR:?}" intake-log leads
+```
+
+确认后新增 3，再预览新增 0、重复 4。日志 1 批，含确认声明和 UTC 时间。也可在下方本机文件工作台展开「广告线索表」，选同一样例、留空偏移、预览并勾选确认。该工作台练习启用 `--discard-unmatched`，首次新增 2、重复 1、过滤 1。取消或关闭工作台可放弃预览。
+
+- 仅在 `--lead-sheet` 下自动识别 CSV/TSV，最多 1 MiB、500 行、128 列。支持 UTF-8、GB18030、带 BOM 的 UTF-16。编码不确定或 Excel、HTML 文件请另存为带 BOM 的 CSV UTF-8。超限时保留表头拆分，先处理撤回。无时区的时间需提供 `--utc-offset=+09:00` 等真实偏移。文件、映射、偏移等变化须重新预览。
+- 自动对应 `source_id`、`text`、`context`、`region`、`language`、`published`、`permission`。前两列必有。缺列或候选冲突时，按报错中的实际表头写 UTF-8 映射文件，例如 `{"text":"咨询原文"}`，用 `--mapping` 指定。相同列名先改名。列名会显示，请勿含个人资料。身份和联系列禁止映射。核对忽略列，尤其是自定义许可列。
+- 无许可列时仅由用户在写入时加 `--confirm-batch`。有许可列按行使用 `allowed`、`unknown`（含空白）、`declined`、`withdrawn`。撤回时沿用原任务、来源和原始编号，保留空留言列，预览后用 `--confirm-holds`。拒绝和撤回覆盖同编号全部版本。编号限 `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`，疑似电话会被拒绝。`XS001` 与 `xs001` 不同。旧快照 `9f8844c` 能读、审、导出大写编号，但严格入口无法按该编号撤回。请用新版线索表。
+- 留言及上下文中识别到的电话、带标识的微信号和 QQ、邮箱、常见链接替换为 `[contact removed]`。按处理后的正文和上下文去重。可能漏掉变体或误判数字，请人工核查原表。严格流程对微信和 QQ 只增加 `possible_contact_rows` 提醒，`assess` 拒绝含这些账号的理由。
+
 <a name="desk"></a>
 
 ## 在浏览器里试一遍
