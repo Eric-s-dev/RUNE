@@ -180,6 +180,24 @@ class Follow(unittest.TestCase):
         s.invoke('follow',dict(items=[change(expected=2,note='')]))
         self.assertEqual(core.get(self.db,'t',3)['follow']['note'],'')
 
+    def test_page_limit(self):
+        import mcp
+        db = self.db
+        core.ingest(db,'t',[dict(lead('long'+str(i),'GEO '+'😀'*237),context='a'*241)
+                            for i in range(100)],'json','synthetic')
+        s = mcp.Server(db,'t')
+        seen = []
+        while len(seen)<100:
+            page = s.invoke('list_items',dict(limit=100,order='arrival',after_id=seen[-1] if seen else 5))
+            self.assertLess(len(page['items']),100)
+            self.assertTrue(page['items'])
+            self.assertFalse(any(row['complete'] for row in page['items']))
+            seen.extend(row['id'] for row in page['items'])
+            self.assertEqual(page['next_after_id'],seen[-1])
+        self.assertEqual(seen,list(range(6,106)))
+        page = s.invoke('list_items',dict(limit=100))
+        self.assertEqual(page['next_offset'],len(page['items']))
+
     def test_conflicts(self):
         db = self.db
         for bad in (change(4,expected=1),change(expected=1),change(1),change(expected=True)):

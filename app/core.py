@@ -1070,7 +1070,8 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
 @consistent_read
 def search(db, task, status='', region='', platform='', query='', alias='', bio='',
            since='', until='', order='score', limit=20, offset=0, minimum=0,
-           work_url='', author_ref='', after_id=0, assessment='', follow='', source_id=None, desk_search=False):
+           work_url='', author_ref='', after_id=0, assessment='', follow='', source_id=None, desk_search=False,
+           agent_page=False):
     require(assessment in ASSESSMENT_FILTERS,'invalid_filter')
     require(in_range('limit', limit) and in_range('offset', offset), "invalid_range")
     require(order in SORTS, "invalid_filter")
@@ -1104,6 +1105,12 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
         item.update({k: v for k,v in r.items() if k not in ('text','context')})
         item['assessment'] = None
         item["excerpt"] = r['text'][:240]
+        if agent_page:
+            context = r.get('context','')
+            if context and len(context)<=240:
+                item['context'] = context
+            item['complete'] = (len(r['text'])<=240 and len(context)<=240
+                                and not r.get('context_truncated',False))
         item["matches"] = {k:v for k,v in decode(item.pop('reasons')).items()
                            if k not in ("points", "intent_ignore") and v}
         page.append(item)

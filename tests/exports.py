@@ -273,6 +273,57 @@ class Download(HTMLParser):
 
 
 class Workflow(unittest.TestCase):
+    def test_short_stdio(self):
+        samples = [dict(platform='fixture',source_id=str(i),text='GEO quote',context='budget',
+                        alias='PRIVATE',bio='PRIVATE',author_ref='private') for i in range(100)]
+        self.run_cli('import','sales','-','--basis','PRIVATE',data=json.dumps(samples).encode())
+        process = subprocess.Popen(self.command+['mcp','sales','--allow-assess'],cwd=self.base,
+                                   env=self.env,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+        def exchange(method,params,ident):
+            raw = (json.dumps(dict(jsonrpc='2.0',method=method,id=ident,params=params))+'\n').encode()
+            process.stdin.write(raw)
+            process.stdin.flush()
+            self.assertTrue(select.select([process.stdout],[],[],8)[0])
+            line = process.stdout.readline()
+            self.assertLessEqual(len(line),65536)
+            self.assertNotIn(b'private',line.lower())
+            result = json.loads(line)['result']
+            self.assertFalse(result['isError'])
+            sizes.append(len(raw)+len(line))
+            return json.loads(result['content'][0]['text'])
+        sizes = []
+        def call(name,**args):
+            return exchange('tools/call',dict(name=name,arguments=args),len(sizes)+1)
+        try:
+            process.stdin.write(b'{"jsonrpc":"2.0","method":"initialize","id":0,"params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}\n')
+            process.stdin.flush()
+            process.stdout.readline()
+            process.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+            seen = []
+            for status in ('pending','unmatched'):
+                after = 0
+                while True:
+                    page = call('list_items',status=status,order='arrival',assessment='none',after_id=after)
+                    if not page['items']:
+                        break
+                    batch = []
+                    for row in page['items']:
+                        if not row.get('complete'):
+                            call('item',id=row['id'])
+                        else:
+                            self.assertEqual(row['context'],'budget')
+                        seen.append(row['id'])
+                        batch.append(dict(id=row['id'],expected=0,category='customer',reason='asks for quote'))
+                    self.assertEqual(call('assess',items=batch)['updated'],len(batch))
+                    after = page['next_after_id']
+            self.assertEqual(seen,list(range(1,101)))
+            self.assertLessEqual(len(sizes),15,(len(sizes),sum(sizes)))
+            self.assertLess(sum(sizes),69500,sum(sizes))
+        finally:
+            process.stdin.close()
+            process.stdout.close()
+            process.wait(timeout=5)
+
     def test_daily_stdio(self):
         for start,end,ids,refs in [(0,5,[3,4],['A002','A003']),(5,7,[1,6],['A000','A005'])]:
             sheet = 'lead_id,text,permission\n'+''.join(
