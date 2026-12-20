@@ -563,8 +563,14 @@ def score(r, cfg, *, retained=False, known_context=()):
             return any(not limits or start + len(term) > limits[start]
                        for start in _term_starts(term, text))
         terms = [w for w in cfg[key] if present(w)]
-        if key == 'topics':
-            terms.extend(w for w in cfg.get('qualified',()) if present(w) and _qualified_topic(w,text))
+        if key == 'topics' and text:
+            patterns = cfg.get('patterns',())
+            terms.extend(w for w in cfg.get('qualified',()) if present(w) and
+                         ('discovery-v1' in patterns or _qualified_topic(w,text)))
+            if 'discovery-v1' in patterns:
+                return signals.discovery(text,terms)
+            if 'transport-v1' in patterns:
+                return signals.transport(text,terms)
         return terms
 
     owned = r.get('own_ad')
@@ -586,7 +592,7 @@ def score(r, cfg, *, retained=False, known_context=()):
     if cfg.get('inquiry'):
         why['intent'] += [w for w in hits('inquiry',body,limits) if w not in why['intent']]
     if known_context:
-        why['context'] = sorted(set(why['context']) | set(known_context).intersection(cfg['topics'] + cfg.get('qualified',[])))
+        why['context'] = sorted(set(why['context']) | set(known_context).intersection(cfg['topics'] + cfg.get('qualified',[]) + cfg.get('patterns',[])))
     if ignored:
         why['intent_ignore'] = ignored
     if owned:
@@ -617,7 +623,7 @@ def score(r, cfg, *, retained=False, known_context=()):
     for phrase in _provider_phrases(body, why['topics'], cfg.get('promotion_prefix')):
         if phrase not in promotion:
             promotion.append(phrase)
-    if 'speaker-v1' in cfg.get('patterns',()) and (promotion or owned):
+    if body and 'speaker-v1' in cfg.get('patterns',()) and (promotion or owned):
         request = signals.request(body)
         if request:
             promotion = []

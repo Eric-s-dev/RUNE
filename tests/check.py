@@ -160,6 +160,22 @@ class Review(Db):
                 self.assertIn('promotion',why)
                 self.assertLess(value,100)
 
+    def test_cross_border_sentences(self):
+        for task,requests,irrelevant in [
+            ('two',['家具想从佛山发到悉尼','样品三公斤寄到首尔多少钱','Got 12 pallets in Shenzhen that need to get to Dallas',
+                    '부산에서 도쿄까지 보내려고 하는데요','电池出口需要哪些资料','陆运班车有舱位吗','能做门到门吗'],
+                    ['去首尔的机票多少钱','我在悉尼买家具','北京寄到广州的快递怎么查','上海到广州的快递查询',
+                     '移民加拿大搬家','Moving house to London','Flights to Dallas','서울에서 부산까지 출근','미국 유학 준비']),
+            ('one',['大模型里我们信息是错的','AI 说我们关门了','同行被推荐我们没有','Perplexity never lists our firm',
+                    '클로드에 우리 가게가 안 나와요','Kimi 推荐的公司没有我们'],
+                    ['ChatGPT会员多少钱一个月','Kimi能不能读PDF','how to cancel my Perplexity subscription','클로드 어떻게 써요',
+                     'ChatGPT帮我写论文引用','DeepSeek 教程','AI推荐我买哪款手机','Claude pricing for students','챗GPT 논문 요약'])]:
+            cfg = core.config(self.db,task)
+            for rows,expected in [(requests,'pending'),(irrelevant,'unmatched')]:
+                for body in rows:
+                    result=core.score(dict(text=body),cfg)
+                    self.assertEqual(core.initial_status(result[1]),expected,body)
+
     def test_natural_requests(self):
         import industry
         cfg = industry.configure(PROFILES,dict(business='clean',topics=['保洁','cleaning','청소']))
