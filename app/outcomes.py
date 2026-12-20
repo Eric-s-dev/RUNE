@@ -29,47 +29,142 @@ STATES = {core.norm(s):k for k,words in ALIASES.items()
           for s in [k,*labels.TEXT[k],*words.split('|')]}
 
 
-# Full cells only. Completion must apply to the action, never a substring
-# of a question, a negation, a forecast or a different outcome.
+# Check the original sentence before discarding anything. Negative cores
+# such as "not reached" and "number does not exist" can only be non-positive
+# outcomes. A question, prediction or report cannot establish any result.
+_UNCERTAIN = re.compile(
+    r'[?？]|吗|是否|能否|能不能|可不可以|有没有|是不是|到底|可能|大概|似乎|好像|也许|应该|'
+    r'将要|明[天早晚]|下[周月次]|下个|后天|准备|打算|计划|要是|如果|假如|等|差点|想要?签|预计|即将|'
+    r'听说|据说|别人|别家|其他人|他说|她说|客户说|对方说|转述|'
+    r'\b(?:will|would|might|should|can|may|maybe|probably|if|when|once|unless|tomorrow|soon|later|'
+    r'next|plans?|planned|planning|going to|about to|said|says|reported|reportedly|apparently|someone|another)\b|'
+    r'\b(?:has|have|had|is|was|are|were|did|do|does|could) (?:he|she|they|we|you|i|it|the|our|this|customer|client)\b|'
+    r'예정|계획|내일|다음주|다음달|하려고|할거|할것|다른|라고|다고|나요|습니까|까요|인가요|하면|한다면')
+_NEGATIVE = re.compile(
+    r'没|还未|未|不|无|别|否|尚待|拒|'
+    r"\b(?:not|no|never|yet|cannot|without|hardly|[a-z]+n['’]t)\b|안|못|않|아니|없")
+
+# Only remove complete edge tokens. Keep a completion cue for otherwise
+# ambiguous verbs ("签" alone is not evidence of a sale).
+_ZH_PREFIX = re.compile(
+    r'今天|今日|昨天|昨日|前天|昨晚|今早|早上|上午|中午|下午|晚上|刚才|刚刚|刚好|刚|'
+    r'已经|早已|已|一直|总是|始终|现在|目前|暂时|之前|终于|'
+    r'(?:跟|和)?(?:这位客户|客户|顾客|对方|本人|用户|买家|他|她|我)(?:的)?|'
+    r'这个(?:电话号码|手机号|号码|电话|号)|电话号码|手机号码|手机号|手机|号码|电话|这(?:是个|是)|是个|是')
+_ZH_END = re.compile(r'(?:了|啦|啊|呀|哦|喽|呢|哟|哈|噢|咯|的)$')
+_EN_PREFIX = re.compile(
+    r"(?:(?:the |our |this )?(?:customer|client|buyer|prospect|phone|number|line)|"
+    r"(?:i|we|they|he|she|it)(?:['’](?:ve|s))?|already|just|finally|still|now|"
+    r"today|yesterday|earlier|this morning|this afternoon|last night|has|have|was|is|been) ")
+_EN_END = re.compile(r' (?:today|yesterday|just now|earlier|this morning|this afternoon|last night|already)$')
+_KO_PREFIX = re.compile(
+    r'오늘|어제|방금|아까|지금|현재|이미|계속|오전|오후|'
+    r'(?:고객님?|손님|상대방|본인|이번호|전화번호|번호|전화)(?:께서|이|가|은|는|와|과|로|을|를)')
+_KO_END = re.compile(r'(?:입니다|이에요|예요|네요|요)$')
+_PUNCT = ' .,。!！、;；~～…'
+
+
+def _cores(word):
+    compact = re.sub(r'(?<=[가-힣一-鿿]) +(?=[가-힣一-鿿])','',word)
+    if re.search('[一-鿿]',compact):
+        prefix,end = _ZH_PREFIX,_ZH_END
+    elif re.search('[가-힣]',compact):
+        prefix,end = _KO_PREFIX,_KO_END
+    else:
+        prefix,end = _EN_PREFIX,_EN_END
+    completed = False
+    # Try the longer form first: the subject can itself be meaningful,
+    # e.g. "号码" in "号码不对" or "number" in "number does not exist".
+    while compact:
+        yield compact,completed
+        match = end.search(compact)
+        if match:
+            completed |= match[0]=='了'
+            compact = compact[:match.start()].rstrip(_PUNCT)
+            continue
+        match = prefix.match(compact)
+        if not match:
+            break
+        completed |= match[0] in ('已经','已','早已','刚','刚才','刚刚')
+        compact = compact[match.end():].lstrip(_PUNCT)
+
+
+# A whole core must match. Bare actions that need an independent completion
+# cue are handled separately, not promoted by removing the subject alone.
+_COMPLETED = {
+    'contacted': re.compile(r'(?:给(?:客户|他|她|对方))?打(?:电话)?|拨打|打给(?:客户|他|她)|致电|联系|沟通|通话|聊(?:天)?|接(?:听|电话)?|'
+                            r'(?:加|添加)(?:为)?(?:微信|好友|微信好友)|微信(?:通过|加)|加上'),
+    'won': re.compile(r'签(?:订|署)?(?:合同|协议)?|合同签|付|付钱|付款|收款|收钱|收到款项?|支付|下单|'
+                      r'回款|到账|付清|打款|交款|转账|买|购买|订购|(?:付|交|收|收到|支付)(?:定金|订金|尾款|全款|首款|首付|货款)'),
+}
+_MONEY = r'(?:款项?|钱|定金|订金|尾款|首付款?|全款|货款|押金)'
 PHRASES = {
     'waiting': (
-        r'(?:电话|对方|客户|打了|暂时|一直|多次|拨打)?(?:没人接听?|无人(?:接听?|应答|回复)|没(?:有)?(?:人接|接听?|接通|打通|联系上|回复)|未(?:能)?(?:接通?|打通|接听|联系上|回复)|无法(?:接通|联系)|打不通|联系不上)|明天再打',
-        r'(?:no (?:reply|response|answer|pickup)|not reached|missed call|unreachable|(?:did not|didn[’\x27]t) (?:answer|pick up)|(?:could not|couldn[’\x27]t) reach(?: client)?)(?: yet)?',
-        r'(?:통화|연결|연락)(?:실패|불가|안됨|못함)|(?:전화)?(?:부재중|미응답|무응답|응답없음|안받음|받지않음)(?:입니다)?'),
+        r'(?:响铃|打了|多次|拨打)?(?:没人接听?|无人(?:接听?|应答|回复)|没(?:有)?(?:人接听?|接听?|接通|打通|联系上|回复)|'
+        r'未(?:能)?(?:接通?|接听|打通|联系上|回复)|无法(?:接通|联系)|打不通|联系不上)(?:电话)?|'
+        r'(?:关机|占线)中?|忙音|正在通话中?|通话中|不在服务区|信号不好|打不进去|接不通|没有信号',
+        r'no (?:reply|response|answer|pickup)|not reached|missed call|unreachable|'
+        r"(?:did not|didn['’]t|no one|nobody) (?:answer(?:ed)?|pick(?:ed)? up)|(?:could not|couldn['’]t) reach(?: client)?|"
+        r'(?:phone |line )?(?:busy|switched off|turned off|out of coverage|unavailable)',
+        r'(?:통화|연결|연락)(?:실패|불가|안됨|못함)|(?:전화)?(?:부재중|미응답|무응답|응답없음|안받음|받지않음|안받아|통화중|전원꺼짐)'),
     'contacted': (
-        r'(?:已经?|刚刚?|刚才)?(?:跟客户|和客户|客户)?(?:打(?:过|了)?电话|电话打|致电|拨打|联系|聊(?:天)?|沟通|通话|接通|(?:添加|加)(?:了|过)?(?:微信|好友|微信好友)|(?:微信|好友)(?:已)?加)(?:过|好|完|上|成功|完成|过了|完了|好了|上了|了|完毕)?',
-        r'(?:already )?(?:called|contacted|reached|spoke (?:to|with) (?:the )?(?:client|customer|them)|added (?:on )?wechat|talked|connected)(?: today| by phone)?',
-        r'(?:전화|통화|연락|상담|위챗(?:친구)?추가|친구추가)(?:함|완료|했어요|했습니다|했음|됨|성공|드림|드렸습니다)'),
+        r'(?:给(?:客户|他|她|对方))?(?:打|拨|接)(?:过|了|完|通)(?:电话)?|拨通过?|接通|'
+        r'(?:接听|通话|沟通|联系|聊(?:天)?|致电|拨打|拨号|打电话|接电话)(?:过|上|好|完|成功|完成|完毕)|'
+        r'(?:添加|加)(?:了|过|完|上了?|好)(?:微信|好友|微信好友)|(?:添加|加)(?:为)?(?:微信|好友|微信好友)(?:成功|完成|上)|'
+        r'(?:微信|好友)(?:已)?(?:通过|加上|加过|加好|加完|已加)|(?:通过|接受)(?:了)?好友申请',
+        r'(?:called|contacted|reached|phoned|spoke (?:to|with)|talked (?:to|with))'
+        r'(?: (?:the )?(?:client|customer|them|him|her))?(?: by phone)?|'
+        r'(?:added|connected)(?: (?:them|him|her))? (?:on )?wechat|talked|connected|got in touch|'
+        r'(?:chat|conversation) completed|had a (?:chat|conversation)|spoken|picked up|answered',
+        r'(?:전화|통화|연락|상담|위챗(?:친구)?추가|친구추가)(?:함|완료|했어|했습니다|했음|됨|성공|드림|드렸어|드렸습니다)'),
     'won': (
-        r'(?:已经?|成功)?(?:签(?:了|好)?(?:合同|单|约)|成交|成单|收款|收钱|收[到]?款项|付款|支付|下单|回款|到账|付清)(?:成功|完成|完毕|了)?|(?:货款|尾款|全款|款项?|定金)(?:已)?(?:付|收|到账|结清|付清|付了|收到)(?:了)?',
-        r'(?:deal closed|signed contract|contract signed|closed (?:the )?deal|paid|payment received|order (?:placed|confirmed)|sale (?:closed|made)|converted|won)',
-        r'(?:수주|계약|결제|입금|판매|구매|주문)(?:성사|완료|체결|함|했음|됨|했습니다|했어요|성공)'),
+        r'(?:签约|签单|成交|成单|付款|收款|回款|到账|支付|下单|打款|转账|付清)(?:成功|完成|完毕|已完成)|'
+        r'(?:合同|协议)?(?:已)?签(?:了|好|完|订|署|下)(?:合同|单|约|协议)?|下了单|'
+        r'(?:付|交|收|支付|打)(?:过|完|了|清|到了?)' + _MONEY + r'|'
+        + _MONEY + r'(?:已)?(?:付|收|到账|结清|付清|收到|到|交|打过来|支付)|'
+        r'付(?:清|完|过)|(?:买|订购)了|转(?:了|过)账',
+        r'(?:deal closed|signed (?:the |a )?(?:contract|agreement)|(?:contract|agreement) signed|closed (?:the )?deal|'
+        r'paid(?: in full| (?:the |a )?(?:deposit|balance))?|(?:payment|deposit|money) received|'
+        r'(?:received|got) (?:the |a )?(?:payment|deposit)|made (?:a |the )?payment|order (?:placed|confirmed)|'
+        r'placed (?:an |the )?order|sale (?:closed|made)|converted|won|purchased|bought)',
+        r'(?:수주|계약|계약서서명|결제|입금|판매|구매|주문|송금|계약금입금)(?:성사|완료|체결|함|했음|됨|했습니다|했어|성공|됐어|확인|확인됨)'),
     'invalid_lead': (
-        r'(?:电话|手机)?(?:号码?|号)(?:不对|错误|有误|无效|不存在|错了|错)|(?:已(?:经)?)?(?:停机|销号|空号)|打错(?:电话|号码|号)?了?|(?:并)?(?:不是|非)(?:客户)?本人',
-        r'(?:wrong (?:contact|person|phone number)|bad number|disconnected number|(?:number )?(?:disconnected|invalid|out of service|not in service|not in use))',
-        r'(?:잘못된|틀린|없는|사용하지않는)(?:전화)?번호|(?:전화)?번호(?:가)?(?:틀림|오류|없음)|본인아님|결번(?:입니다)?'),
+        r'(?:电话|手机)?号码?(?:不对|错误|有误|无效|不存在|错)|停机|销号|空号|打错(?:电话|号码|号)?|'
+        r'(?:并)?(?:不是|非)(?:客户|他|她)?本人|无此号码|无此人|查无此人|号码是错的',
+        r'wrong (?:contact|person|phone number)|bad number|disconnected number|(?:phone )?(?:number )?'
+        r"(?:disconnected|invalid|out of service|not in service|not in use|does not exist|doesn['’]t exist|no longer in service)|"
+        r'(?:phone )?number (?:is )?(?:wrong|incorrect|invalid)',
+        r'(?:잘못된|틀린|없는|사용하지않는)(?:전화)?번호|(?:전화)?번호(?:가)?(?:틀림|오류|없음)|본인아님|결번|잘못걸었음'),
     'interested': (
-        r'(?:客户)?(?:有(?:点|些|一定|较强|强烈)?(?:兴趣|意愿|意向)|(?:意向|意愿|兴趣)(?:比较|较|很|一般|非常)?(?:强烈?|高|大|低|弱|一般|浓厚)|(?:想要?|需要|要|要求|索要|咨询|让发|请发)(?:报价单?|价格表?)|询价)',
-        r'(?:(?:very|highly|somewhat) interested|(?:some|high|low|strong) interest|(?:wants?|asked for|requested) (?:a )?(?:price|pricing|quote|quotation))',
-        r'(?:관심|흥미)(?:이)?(?:있음|있어요|보임|많음|높음|낮음)|견적(?:서)?(?:요청|문의|원함)'),
+        r'(?:很|挺|非常|比较|有点|有些)?感兴趣|有(?:点|些|一定|较强|强烈)?(?:兴趣|意愿|意向)|'
+        r'(?:购买)?(?:意向|意愿|兴趣)(?:比较|较|很|挺|一般|非常)?(?:强烈?|高|大|低|弱|一般|浓厚)|'
+        r'(?:想要?|需要|要|要求|索要|咨询|让发|请发)(?:了)?(?:一?份)?(?:报价单?|价格表?)|询价|问价',
+        r'(?:very|highly|somewhat) interested|(?:some|high|low|strong) interest|'
+        r'(?:wants?|asked for|requested) (?:a )?(?:price|pricing|quote|quotation)',
+        r'(?:관심|흥미)(?:이)?(?:있음|있어|보임|많음|높음|낮음)|견적(?:서)?(?:요청|문의|원함)'),
 }
 PATTERNS = {key:[re.compile(p) for p in patterns] for key,patterns in PHRASES.items()}
 
 
 def classify(value):
-    word = core.norm(value).strip('。.!！')
+    word = core.norm(value).strip(_PUNCT)
     if word in STATES:
         return STATES[word]
-    if len(word)<=80:
-        compact = re.sub(r'(?<=[가-힣一-鿿]) +(?=[가-힣一-鿿])','',word)
-        for status,patterns in PATTERNS.items():
-            if any(p.fullmatch(compact) for p in patterns):
-                if status=='contacted' and re.fullmatch(r'(?:跟客户|和客户|客户)?[一-鿿]+',compact) and not re.search(
-                        r'已|刚|了|过|完|好$|上$|成功|接通',compact):
-                    continue
-                if compact in ('付款','收款','支付','下单','回款','签合同','收钱','打错','收款项'):
-                    continue
+    if len(word)<=80 and not _UNCERTAIN.search(word):
+        negative = _NEGATIVE.search(word)
+        for kernel,completed in _cores(word):
+            status = STATES.get(kernel)
+            if status and (not negative or status in ('waiting','invalid_lead')):
                 return status
+            for status,patterns in PATTERNS.items():
+                if negative and status not in ('waiting','invalid_lead'):
+                    continue
+                if any(p.fullmatch(kernel) for p in patterns):
+                    return status
+            if completed and not negative:
+                for status,action in _COMPLETED.items():
+                    if action.fullmatch(kernel):
+                        return status
     hit,maybe = calls.classify(value)
     if word in leads.REFUSALS or hit:
         return 'stop'

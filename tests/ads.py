@@ -825,6 +825,52 @@ no more discounts
         self.assertNotIn('13800009001',str(read(rows)))
         self.assertEqual(read(rows)['unknown_groups'][0]['rows'],[5])
 
+    def test_return_combinations(self):
+        import outcomes
+        from itertools import product
+        # Exercise the same kernels in different time, subject and tone frames.
+        cases = [
+            (['','今天','昨天客户','刚刚对方','他已经','客户一直'],
+             ['','啊','啦！','。'], ['还没','准备','要是','听说','下周','等他'], '吗',
+             dict(won=['签了','付完款了','定金已收'], contacted=['沟通过','加了好友','接通了'],
+                  waiting=['没人接电话','占线','关机了'], interested=['有意向','要报价'],
+                  invalid_lead=['是空号','停机了'])),
+            (['','Yesterday ','The customer just ','She already '],['','!',' today.'],
+             ['not ','will ','if ','someone said ','has not yet '], '?',
+             dict(won=['paid','signed'],contacted=['called','got in touch'],
+                  waiting=['no answer','line busy'],interested=['interested','requested a quote'],
+                  invalid_lead=['wrong number','number does not exist'])),
+            (['','어제 ','오늘 고객님이 ','방금 '],['','!','요.'],
+             ['안 ','못 ','아직 안 ','다음 주 ','다른 사람이 '], '나요',
+             dict(won=['결제했어','계약 완료'],contacted=['전화했어','통화 완료'],
+                  waiting=['부재중','통화 중'],interested=['관심 있음','견적 요청'],
+                  invalid_lead=['결번','본인 아님'])),
+        ]
+        for prefixes,endings,negatives,question,groups in cases:
+            for expected,cores in groups.items():
+                for prefix,base,end in product(prefixes,cores,endings):
+                    phrase = prefix+base+end
+                    self.assertEqual(outcomes.classify(phrase),expected,phrase)
+                    self.assertNotIn(outcomes.classify(phrase+question),core.FOLLOW,phrase)
+                    for neg in negatives:
+                        denied = prefix+neg+base+end
+                        self.assertNotIn(outcomes.classify(denied),core.FOLLOW,denied)
+        for text,expected in [('号码不存在','invalid_lead'),('电话停机了','invalid_lead'),
+                              ('号码是空号','invalid_lead'),('这是个空号','invalid_lead'),
+                              ('一直不在服务区','waiting'),('电话没接通','waiting'),
+                              ('客户刚打款了','won'),('已经签了','won'),('已付定金','won'),
+                              ('the number does not exist','invalid_lead'),('계약했어요','won'),
+                              ('Could not reach','waiting'),('电话号码不存在','invalid_lead'),
+                              ('暂时没有人接听','waiting'),('已加上了微信','contacted'),
+                              ('客户已付清尾款','won'),('昨天收到了货款','won')]:
+            self.assertEqual(outcomes.classify(text),expected,text)
+        for text in ('签','付','定金','接','明天签了','准备付款','还没签呢','能签吗','下周已经签了',
+                     '客户说别人签了','等签了','给客户打款了','他给别人付了','不打算付','没兴趣','差点成交了','还没加上呢',
+                     'not signed','not yet paid','will be contacted','has he signed','paid yet',
+                     'have they paid','is the customer interested','收到了','收过','交过','款项','今天收到了',
+                     '관심 없어요','못 했어요','계약 예정','입금 안 했음','계약 완료인가요'):
+            self.assertNotIn(outcomes.classify(text),core.FOLLOW,text)
+
     def test_return_words(self):
         import outcomes
         for expected,values in {
