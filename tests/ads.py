@@ -181,7 +181,7 @@ no more discounts
         import follow, tempfile, writeback, sheets
         header = ['id','手机号','微信号','小红书号','备注']
         rows = [header]
-        for value in ('同手机','手机号就是微信','微信同号','请先打电话','昵称🙂','青山','见备注','wx: abc123 或 def456'):
+        for value in ('wechat',' ＷＥＩＸＩＮ ','微信：wechat','同手机','手机号就是微信','微信同号','请先打电话','昵称🙂','青山','见备注','wx: abc123 或 def456'):
             for _ in range(2):
                 i = len(rows)
                 rows.append([f'a{i}',f'1390000{i:04}',value,'平台同名',''])

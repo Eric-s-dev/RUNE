@@ -343,6 +343,7 @@ def placeholder(value):
 
 # Match an entire cell. Never fish a plausible substring out of prose.
 _WECHAT_LABEL = r'(?:微信(?:号|id)?|we\s?chat(?:\s?id)?|weixin|wx|위챗|qq(?:号)?)'
+_WECHAT_LABEL_NAME = re.compile(_WECHAT_LABEL+r'|whatsapp|telegram|kakao(?:talk)?|instagram|facebook|douyin|xiaohongshu|tiktok')
 _WECHAT_VALUE = re.compile(rf'(?:{_WECHAT_LABEL}\s*:\s*(.+)|(.+?)\s*\(\s*{_WECHAT_LABEL}\s*\))')
 _WECHAT = re.compile('[a-z][a-z0-9_-]{5,19}')
 _QQ = re.compile('(?!(?:400|800)[0-9]{7}$)[1-9][0-9]{4,9}')
@@ -385,7 +386,8 @@ def identity(secret,role,raw,*,repairs=None,private_values=None):
         if _mobile(number):
             # Role 4 reuses the mobile digest, with WeChat as its source.
             result = 4,adkey.digest(secret,'customer',1,number)
-        elif (_WECHAT.fullmatch(normalized) or _QQ.fullmatch(normalized)) and not placeholder(normalized):
+        elif ((_WECHAT.fullmatch(normalized) or _QQ.fullmatch(normalized))
+              and not placeholder(normalized) and not _WECHAT_LABEL_NAME.fullmatch(normalized)):
             result = 2,adkey.digest(secret,'customer',2,normalized)
         if label and result and private_values is not None:
             private_values.append(normalized)
