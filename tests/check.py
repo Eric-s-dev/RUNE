@@ -43,6 +43,26 @@ class Db(unittest.TestCase):
 
 
 class Review(Db):
+    def test_industry_conflicts(self):
+        import industry
+        samples = ['招聘外包怎么收费','채용 대행 비용 얼마인가요','We are hiring engineers and need a headhunter']
+        proposal = dict(business='recruit',topics=['招聘外包','채용 대행','headhunter'])
+        cfg = industry.configure(PROFILES,proposal)
+        self.assertEqual([r['status'] for r in industry.preview(cfg,samples)['items']],['pending']*3)
+        for topic in ['招聘外包','채용 대행','HIRING agency']:
+            cfg = industry.configure(PROFILES,dict(proposal,topics=[topic]))
+            self.assertEqual(cfg['exclude'],['we offer'])
+        cfg = industry.configure(PROFILES,dict(proposal,topics=['预算分析','招商加盟','我司业务','软件外包']))
+        for key,word in [('buyer','预算'),('promotion','招商'),('promotion_prefix','我司'),('intent','外包')]:
+            self.assertNotIn(word,cfg[key])
+        self.assertEqual(core.score(dict(text='软件外包新闻'),cfg)[0],50)
+        for common in (True,False):
+            with self.assertRaisesRegex(core.Problem,'topic_excluded') as err:
+                industry.configure(PROFILES,dict(proposal,exclude=['招聘'],use_common=common))
+            self.assertEqual((err.exception.details['topic'],err.exception.details['exclude']),('招聘外包','招聘'))
+        cfg = industry.configure(PROFILES,dict(proposal,topics=['shipping'],exclude=['hip']))
+        self.assertIn('hip',cfg['exclude'])
+
     def test_synthetic_industries(self):
         import industry
         fixtures = core.decode((ROOT/'examples/industries.json').read_text(encoding='utf-8'))
@@ -57,6 +77,7 @@ class Review(Db):
                 result = industry.preview(cfg,samples)['items']
                 scores = {k:[r['score'] for text,r in zip(samples,result) if text in group]
                           for k,group in groups.items()}
+                self.assertLessEqual(max(scores['chat']),50)
                 self.assertGreaterEqual(min(scores['customer']),max(scores['chat']))
                 self.assertGreater(min(scores['customer']),max(scores['seller']))
                 self.assertTrue(all(r['status']=='pending' for r in result[:-2]))
@@ -84,7 +105,7 @@ class Review(Db):
         cfg = industry.configure(PROFILES,dict(proposal,use_common=False,discard_unmatched=True))
         self.assertEqual(industry.preview(cfg,samples)['items'][3]['status'],'off_topic')
         self.assertEqual(core.score(dict(text=samples[1]),cfg)[0],50)
-        cfg = industry.configure(PROFILES,dict(proposal,topics=['展','服务','公司','预算','招聘']))
+        cfg = industry.configure(PROFILES,dict(proposal,topics=['展','服务','公司','预算','招聘'],buyer=['预算']))
         self.assertTrue({'short','generic','overlap','missing_languages'} <=
                         {w['code'] for w in industry.preview(cfg,samples)['warnings']})
         for bad in ['a'*65,'','<script>',False,'a@b.invalid','微信:abcd1234','010-1234-5678','=x','\u202eabc']:

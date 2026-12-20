@@ -99,6 +99,9 @@ class Workspace(unittest.TestCase):
         with self.session('--allow-create') as call:
             proposal = dict(business='expo',topics=['展会搭建'],intent=['造价'])
             self.assertTrue(self.tools['preview_profile']['annotations']['readOnlyHint'])
+            trial = call('preview_profile',business='agency',topics=['招聘外包'],samples=['招聘外包怎么收费'])
+            self.assertEqual(set(trial['removed_common']['exclude']),{'hiring','招聘','채용'})
+            self.assertEqual(trial['removed_common']['intent'],['外包'])
             call('create_task','preview_required',task='expo',**proposal)
             call('preview_profile','sensitive_or_markup',samples=['a@b.invalid'],**proposal)
             plan = call('preview_profile',samples=['预算展会搭建','无关'],**proposal)

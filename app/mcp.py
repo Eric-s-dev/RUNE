@@ -588,9 +588,9 @@ class Workspace(Server):
             task = options.pop('task',None)
             plan = options.pop('plan_id',None)
             samples = options.pop('samples',None)
-            cfg = industry.configure(self.profiles,options,source)
+            cfg,removed = industry.prepare(self.profiles,options,source)
             if name=='preview_profile':
-                result = industry.preview(cfg,samples)
+                result = industry.preview(cfg,samples,removed)
                 require(len(json.dumps(dumps(result)))<MAX-1024,'try_fewer_samples')
                 return result
             task = core.tag(task)

@@ -24,8 +24,43 @@ def checked(value,limit):
     return normalized
 
 
+HIRING = {'招聘','hiring','채용'}
+
+
+def common_terms(profiles):
+    groups = dict(profiles['_common'])
+    groups['intent'] = groups['intent'] + ['报价','怎么收费']
+    return {k:set(map(core.norm,v)) for k,v in groups.items()}
+
+
+def containing(topics,word):
+    return next((topic for topic in topics if next(core._term_starts(word,topic),None) is not None),None)
+
+
+def conflicts(topics,excluded):
+    for word in sorted(excluded):
+        topic = containing(topics,word)
+        if topic:
+            raise core.Problem('topic_excluded',field='exclude',topic=topic,exclude=word)
+
+
+def overlaps(topics,groups):
+    removed = {}
+    for key,words in groups.items():
+        skip = {word for word in words if containing(topics,word)}
+        if key=='exclude' and HIRING & skip:
+            skip.update(HIRING.intersection(words))
+        if skip:
+            removed[key] = sorted(skip)
+    return removed
+
+
 def configure(profiles, options, source=None):
-    """Copy only industry terms, never permissions, scope filters or decisions."""
+    return prepare(profiles, options, source)[0]
+
+
+def prepare(profiles, options, source=None):
+    """Return the effective configuration and trial-only explanations separately."""
     business = core.tag(options.get('business'))
     discard = options.get('discard_unmatched',False)
     fields = {k:v for k,v in options.items() if k not in ('business','discard_unmatched')}
@@ -35,24 +70,26 @@ def configure(profiles, options, source=None):
         common = False
     elif business in ('geo','logistics'):
         require(not fields,'reserved_business')
-        return core.task_config(profiles,business,discard_unmatched=discard)
+        return core.task_config(profiles,business,discard_unmatched=discard),{}
     else:
         common = fields.pop('use_common',True)
         require(type(common) is bool and fields.keys() <= set(KEYS),'invalid_profile')
         require(fields.get('topics'),'topics_required')
     checked(business,40)
     terms = dict(intent=[],exclude=[])
-    if common:
-        terms.update(profiles['_common'])
-        # General quote phrases that only one of the two built-ins uses.
-        terms['intent'] = terms['intent'] + ['报价','怎么收费']
     for key,words in fields.items():
         with core.validating(key,'up to 100 non-contact terms including defaults, 64 characters each'):
             require(isinstance(words,list) and len(words)<=100,'invalid_terms')
-            values = [checked(word,64) for word in words]
-            terms[key] = sorted(set(terms.get(key,[])+values))
-            require(len(terms[key])<=100,'invalid_terms')
-    return core.task_config({business:terms},business,discard_unmatched=discard,allow_empty_intent=True)
+            terms[key] = sorted({checked(word,64) for word in words})
+    conflicts(terms['topics'],terms['exclude'])
+    defaults = common_terms(profiles) if common else {}
+    removed = overlaps(terms['topics'],defaults)
+    for key,words in defaults.items():
+        terms[key] = sorted(words.difference(removed.get(key,())).union(terms.get(key,())))
+        if len(terms[key])>100:
+            raise core.Problem('invalid_terms',field=key)
+    cfg = core.task_config({business:terms},business,discard_unmatched=discard,allow_empty_intent=True)
+    return cfg,removed
 
 
 def warnings(cfg):
@@ -73,7 +110,7 @@ def warnings(cfg):
             yield dict(code='overlap',term=term,field='exclude')
 
 
-def preview(cfg,samples):
+def preview(cfg,samples,removed=None):
     core.check_batch(samples)
     items = []
     for n,text in enumerate(samples,1):
@@ -88,4 +125,4 @@ def preview(cfg,samples):
             status = 'off_topic'
         why.pop('points')
         items.append(dict(row=n,status=status,score=score,matches={k:v for k,v in why.items() if v}))
-    return dict(plan_id=core.digest(cfg),warnings=list(warnings(cfg)),items=items,exclude=cfg['exclude'])
+    return dict(plan_id=core.digest(cfg),removed_common=removed or {},warnings=list(warnings(cfg)),items=items,exclude=cfg['exclude'])

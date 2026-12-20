@@ -20,6 +20,7 @@ TEXT = {
     'generic': ('范围可能太宽','Broad term','범위가 넓은 키워드'),
     'missing_languages': ('缺少以下语言的业务词','Consider terms in','추가할 언어'),
     'overlap': ('词义可能冲突','Check overlapping terms','겹치는 키워드 확인'),
+    'removed': ('已略过冲突的通用词','Skipped conflicting defaults','겹치는 기본 표현 제외'),
     'excluded': ('将过滤','Filtered out','제외됨'),
     'invalid': ('请检查代号、词和样例后重新试算。','Check the code, terms and examples, then retry.','코드, 키워드와 예시를 확인하고 다시 시도하세요.'),
 }
@@ -32,9 +33,9 @@ def parse(profiles,data):
     for key in industry.KEYS:
         if key in data:
             options[key] = [v.strip() for v in re.split('[,，\r\n]',data[key]) if v.strip()]
-    cfg = industry.configure(profiles,options)
+    cfg,removed = industry.prepare(profiles,options)
     samples = [v.strip() for v in data.get('samples','').splitlines() if v.strip()]
-    return cfg,industry.preview(cfg,samples)
+    return cfg,industry.preview(cfg,samples,removed)
 
 
 def render(task,ui,token,data=None,report=None,error=None):
@@ -48,6 +49,8 @@ def render(task,ui,token,data=None,report=None,error=None):
         output = f'<p role="alert">{t["invalid"]} · {h(error)}</p>'
     if report:
         output = f'<p>{t["exclude"]} · {tags(report["exclude"]) or "—"}</p>'
+        for key,words in report['removed_common'].items():
+            output += f'<p>{t["removed"]} · {t[key]} · {tags(words)}</p>'
         for warning in report['warnings']:
             issue = warning.get('term') or ', '.join(LANGUAGES[k] for k in warning['languages'])
             output += f'<p>{t[warning["code"]]} · {h(issue)} {t.get(warning.get("field"),"")}</p>'
