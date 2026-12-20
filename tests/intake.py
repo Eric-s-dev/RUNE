@@ -34,6 +34,22 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_sheet_projection(self):
+        import leads
+        for name in ['客户手机号','微信号','QQ','昵称','邮箱','联系地址','护照','证件号','姓名','身份证',
+                     'Mobile Phone','E-mail','First name','WeChat ID','Contact','User ID','Street address',
+                     '휴대폰 번호','신청자 성명','주소','이메일','닉네임','전화번호','고객명','身份证号码']:
+            with self.subTest(name=name), self.assertRaisesRegex(core.Problem,'private_column'):
+                leads.columns(['id','text',name],{'context':name})
+        with self.assertRaisesRegex(core.Problem,'permission_column'):
+            leads.columns(['id','text','许可','other'],{'permission':'other'})
+        for sep in [',','\t']:
+            raw = 'id,text,昵称,other\nXS001,quote,NEVER1,NEVER2'.replace(',',sep)
+            meta,rows = leads.project(raw,None,None)
+            self.assertEqual(meta['dropped'],['昵称','other'])
+            self.assertEqual(rows,[{'source_id':'XS001','text':'quote'}])
+            self.assertNotIn('NEVER',str(meta))
+
     def test_sheet_headers(self):
         import leads
         for header in ['线索ID,留言内容,来源笔记,地区,语言,创建时间,处理许可',

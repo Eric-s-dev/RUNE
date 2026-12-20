@@ -1,5 +1,7 @@
 """Explicit local lead sheets. Only projected, permitted fields survive planning."""
 import codecs
+import csv
+import io
 import re
 
 import core
@@ -44,6 +46,17 @@ ALIASES = {
 KEYS = {field:{key(s) for s in words.split()} for field,words in ALIASES.items()}
 
 
+PRIVATE = re.compile(
+    r'手机|电话|座机|联系|微信|微讯|微号|邮箱|邮件|电邮|姓名|名字|昵称|称呼|称谓|地址|住址|街道|邮编|'
+    r'证件|身份证|护照|账号|帐号|用户id|客户id|个人id|用户名称|性别|生日|出生|银行卡|'
+    r'phone|mobile|cellular|contact|wechat|weixin|wx|vx|qq|email|mailbox|name|address|street|'
+    r'passport|identity|nationalid|idcard|userid|customerid|openid|unionid|account|handle|'
+    r'whatsapp|kakao|telegram|gender|birth|postal|zipcode|socialsecurity|'
+    r'휴대|핸드폰|전화|연락|이메일|메일|이름|성명|닉네임|고객명|신청자명|주소|우편번호|'
+    r'주민|여권|신분|위챗|계정|카카오|성별|생년|아이디|사용자id|고객id|'
+    r'^(tel|telno|fax|mail|cell|ssn|dob|zip|uid|im|姓名拼音)$')
+
+
 def columns(names, mapping=None):
     require(0 < len(names) <= 128 and all(n.strip() and n.isprintable() and len(n)<=100
                                         for n in names),'invalid_sheet_header')
@@ -69,4 +82,30 @@ def columns(names, mapping=None):
         fail('choose_headers',unresolved)
     if len(set(result.values()))!=len(result):
         fail('invalid_sheet_mapping',[])
+    for field,name in result.items():
+        if PRIVATE.search(key(name)):
+            fail('private_column',[field])
+    permissions = [n for n in names if key(n) in KEYS['permission']]
+    if permissions and result.get('permission') not in permissions:
+        fail('permission_column',['permission'])
     return result
+
+
+def project(raw, fmt, mapping):
+    if not fmt:
+        first = raw.split('\n',1)[0]
+        fmt = 'tsv' if '\t' in first else 'csv'
+    require(fmt in ('csv','tsv'),'save_csv_utf8')
+    reader = csv.reader(io.StringIO(raw,newline=''),delimiter='\t' if fmt=='tsv' else ',',strict=True)
+    try:
+        names = next(reader,[])
+        resolved = columns(names,mapping)
+        indexes = {field:names.index(name) for field,name in resolved.items()}
+        meta = dict(format=fmt,mapping=resolved,dropped=[n for n in names if n not in resolved.values()])
+        rows = []
+        for cells in reader:
+            require(len(cells)==len(names),'invalid_csv')
+            rows.append({field:cells[i] for field,i in indexes.items()})
+        return meta,rows
+    except csv.Error:
+        raise Problem('invalid_csv') from None
