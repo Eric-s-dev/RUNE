@@ -87,10 +87,17 @@ class Batch:
         positions = set()
         batches = set()
         private = [i for i,name in enumerate(header[:-12]) if leads.private(name)]
+        # Index private values only while parsing. A pasted handle may belong to
+        # a different row. Search bounded notes by length, never echo a match.
+        sensitive = defaultdict(set)
         records = []
         for n,cells in enumerate(reader,2):
             if not any(cells):
                 continue
+            for i in private:
+                value = core.norm(cells[i]).lstrip("'")
+                if 2<=len(value)<=assessment.REASON:
+                    sensitive[len(value)].add(value)
             token = cells[-1]
             if not re.fullmatch(r'[a-f0-9]{32}\.[a-f0-9]{24}\.\d{1,4}\.\d{1,4}\.\d{1,19}\.\d{1,19}\.-?\d{1,19}\.[a-f0-9]{32}\.[a-f0-9]{64}',token):
                 self.issues['changed_id'].append(n)
@@ -119,28 +126,35 @@ class Batch:
             state,note,day = cells[-10],cells[-3],_date(cells[-2])
             if base==_baseline(secret,[state,note,day]):
                 continue
+            invalid = False
             try:
                 if note:
                     assessment.validate_reason(note)
-                    require(not any(core.norm(cells[i]) in core.norm(note) for i in private
-                                    if len(core.norm(cells[i]))>=2),'invalid_note')
+                    text = core.norm(note)
+                    require(not any(text[i:i+size] in values for size,values in sensitive.items()
+                                    for i in range(len(text)-size+1)),'invalid_note')
             except core.Problem:
                 self.issues['invalid_note'].append(n)
-                continue
+                invalid = True
             try:
                 follow.validate_date(day)
             except core.Problem:
                 self.issues['invalid_date'].append(n)
-                continue
+                invalid = True
             status = classify(state)
             signals = []
             for field,value in [('call_status',state),('call_note',note)]:
                 decision = classify(value)
                 if decision in ('stop','possible'):
                     signals.append((field,adkey.digest(secret,'note',field,value.strip()),decision))
-            if status=='unknown' and not signals:
+            if status=='unknown':
                 self.issues['unknown_status'].append(n)
-                continue
+                invalid = True
+            if invalid:
+                # Invalid edits must not suppress a refusal in the other cell.
+                if not signals:
+                    continue
+                status,note,day = None,None,None
             self.rows.append((n,ident,rev,version,status,note,day,signals))
         self.content = adkey.digest(secret,'input',self.rows,self.missing,self.issues)
 
@@ -183,7 +197,7 @@ class Batch:
                 stop = any(row[-1]=='stop' for row in active)
                 status = state if state in core.FOLLOW else prior['status']
                 before = dict(status=prior['status'],note=prior['note'],next_contact=prior.get('next_contact',''))
-                after = dict(status=status,note=note,next_contact=day)
+                after = before if state is None else dict(status=status,note=note,next_contact=day)
                 if before==after and not active:
                     continue
                 conflict = v!=prior['version'] or rev!=history[i]

@@ -681,6 +681,53 @@ no more discounts
             with self.assertRaisesRegex(core.Problem,code):
                 leads.Batch(b'\xd0\xcf\x11\xe0',suffix=suffix)
 
+    def test_return_safety(self):
+        import csv, io, tempfile, sheets, writeback, outcomes, calls, follow
+        db = self.db
+        raw = sheets.write([['id','phone','wechat','备注'],['a','13800009991','springbirds',''],
+                            ['b','13800009992','otherbirds','']])
+        self.apply(leads.Batch(raw,db=db))
+        core.review(db,'sales',[1,2],'approved')
+        with tempfile.TemporaryDirectory() as tmp:
+            def copy(data,name,**options):
+                path = Path(tmp)/name
+                report = writeback.run(db,'sales','ads',data,path,**options)
+                return report,list(csv.reader(io.StringIO(sheets.read(path.read_bytes())[0]))) if path.exists() else []
+            newer = sheets.write([['id','wechat','备注'],['a','springbirds','投诉骚扰'],['b','otherbirds','']])
+            _,rows = copy(newer,'latest.xlsx',include_possible=True)
+            old = calls.note_version(db,'sales',1)
+            rows[1][-10] = '签了'
+            rows[2][-3] = 'springbirds'
+            def update():
+                sheet = outcomes.Batch(db,'sales','ads',sheets.write(rows))
+                p = sheet.run(db,'sales','ads')
+                self.assertNotIn('springbirds',str(vars(sheet))+str(p))
+                sheet.run(db,'sales','ads',expected=p['plan_id'])
+                return p
+            p = update()
+            self.assertEqual(p['issues']['invalid_note'],[3])
+            with self.assertRaisesRegex(core.Problem,'stale_page'):
+                calls.decide(db,'sales',1,old,'allow')
+            self.assertEqual(copy(raw,'after.xlsx')[0]['rows']['possible_refusal'],[2])
+            calls.decide(db,'sales',1,calls.note_version(db,'sales',1),'allow')
+            self.assertEqual(copy(newer,'ok.xlsx')[0]['written'],2)
+            _,rows = copy(raw,'second.xlsx',lang='ko')
+            rows[2][-10] = 'not a status'
+            rows[2][-3] = '不要再联系'
+            p = update()
+            self.assertEqual(p['issues']['unknown_status'],[3])
+            self.assertEqual(core.get(db,'sales',2)['status'],'rejected')
+            core.review(db,'sales',[2],'approved',expected='rejected')
+            self.assertNotIn('possible_refusal',core.get(db,'sales',2))
+            self.assertEqual(update()['changes'],0)
+            rows[1][-10] = '拒绝联系'
+            rows[1][-3] = '13800009991'
+            rows[1][-2] = '2026-02-30'
+            p = update()
+            self.assertEqual(p['issues']['invalid_note'],[2])
+            self.assertEqual(core.get(db,'sales',1)['status'],'rejected')
+            self.assertNotIn('13800009991',str(p))
+
     def test_return_sheet(self):
         import csv, io, tempfile, sheets, writeback, follow, calls
         import outcomes
