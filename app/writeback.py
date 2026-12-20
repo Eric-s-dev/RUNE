@@ -44,6 +44,8 @@ def _publish(path,data):
 
 
 def _join(db,task,source,batch,original,all_rows,waiting_only,t):
+    import calls
+    calls.resolve(db,task,source,batch)
     header = original[0]
     result = [_headers(header,t)]
     reported = {}

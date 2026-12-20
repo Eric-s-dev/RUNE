@@ -7,6 +7,7 @@ import unicodedata
 
 import core
 import adkey
+import calls
 import sheets
 import intake
 from core import Problem, require
@@ -212,7 +213,7 @@ def _contact_columns(names,permission):
     return roles
 
 
-def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None, unsafe=()):
+def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None, unsafe=(), legacy=False):
     if fmt is None:
         first = next((line for line in io.StringIO(raw) if line.strip()),'')
         fmt = 'tsv' if '\t' in first else 'csv'
@@ -304,6 +305,9 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
                         value = re.sub(r'[ ()-]','',value)
                     stamp = canonical_time(row['published'])
                     row['source_id'] = 'ad-'+adkey.digest(secret,'identity',group,value,stamp)[:24]
+                    parsed = LOCAL_TIME.fullmatch(row['published'].strip().replace('年','-').replace('月','-').replace('日',' '))
+                    if parsed:
+                        row['_minute'] = (*calls.clock(secret,group,value,stamp,bool(parsed[7]),legacy),row['source_id'])
                     if not stamp and '_error' not in row:
                         row['_error'] = 'missing_creation_time'
                     break
@@ -423,7 +427,8 @@ class Batch(intake.Batch):
             raw,encoding = decode(data)
         secret = adkey.get(db,create=create_key) if db is not None else None
         self.key_check = adkey.checksum(secret) if secret else None
-        sheet,rows = project(raw,fmt,mapping,not_permission=not_permission,secret=secret,original=original,unsafe=unsafe)
+        sheet,rows = project(raw,fmt,mapping,not_permission=not_permission,secret=secret,original=original,unsafe=unsafe,
+                             legacy=bool(db and calls.ledger.exists(db,'intake_keys')))
         if details:
             sheet.update(format='xlsx',**details)
         self.extras = {}
@@ -436,6 +441,7 @@ class Batch(intake.Batch):
         self.sheet = sheet
         self.fmt = sheet['format']
         self.content_id = core.digest(['leads-v1',hashlib.sha256(data).hexdigest(),fmt,mapping,offset])
+        self.times = {}
         self.numbers,complete,self.skipped = [],[],[]
         for i,(n,row) in enumerate(zip(sheet.pop('row_numbers'),rows),1):
             reason = row.get('_error')
@@ -446,6 +452,8 @@ class Batch(intake.Batch):
                 if permission in ('allowed','unknown'):
                     self.skipped.append(dict(row=n,sheet_row=n+sheet['header_row'],reason=reason))
                     continue
+            if '_minute' in row:
+                self.times[n] = row.pop('_minute')
             self.numbers.append(n)
             complete.append(row)
             if original is not None:
@@ -461,6 +469,7 @@ class Batch(intake.Batch):
                 error['sheet_row'] = error['row']+sheet['header_row']
             raise
 
+        self.raw_refusals,self.raw_unknown = self.refusals,self.undecided
         sheet['redaction_notice'] = 'Check original rows manually. Contact detection can miss details.'
         sheet['redacted_rows'] = []
         sheet['missing_text_rows'] = [n for n,(state,r) in zip(self.numbers,self.rows)

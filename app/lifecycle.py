@@ -215,7 +215,7 @@ def delete_task(db,task,*,expected=None,confirm=False,confirm_holds=False):
                 db.execute(f'DELETE FROM {table} WHERE '+linked,(task,))
         if ledger.exists(db,'browser_events'):
             db.execute('DELETE FROM browser_events WHERE run IN (SELECT run FROM browser_runs WHERE task=?)',(task,))
-        for table in ('support_cases','intake_keys','intake_holds','intake_log','approval_batches',
+        for table in ('ad_minutes','support_cases','intake_keys','intake_holds','intake_log','approval_batches',
                       'retention','erased_leads','selections','browser_runs','audit_events','leads'):
             if ledger.exists(db,table):
                 db.execute(f'DELETE FROM {table} WHERE task=?',(task,))

@@ -93,6 +93,19 @@ no more discounts
                 with self.subTest(phrase=phrase):
                     self.assertEqual(bool(refusal(phrase)),expected)
 
+    def sheet(self,data):
+        return leads.Batch(data.encode('utf-8-sig'),db=self.db)
+
+    def test_precision(self):
+        for j,seconds in enumerate((':37','')):
+            raw = f'手机号,创建时间,留言\n1381000000{j},2026-12-12 10:00'
+            self.apply(self.sheet(raw+seconds+',hi'))
+            other = raw+('' if seconds else ':37')
+            self.assertEqual(self.apply(self.sheet(other+',hi'))['duplicates'],1)
+        self.assertEqual(self.apply(self.sheet(raw+':39,hi'))['would_add'],1)
+        with self.assertRaisesRegex(core.Problem,'ambiguous_minute'):
+            self.sheet(raw+',hi').run(*self.args)
+
     def test_large_ads(self):
         self.assertEqual(len(leads.Batch(b'id,text\n'+b'a,hi\n'*5000).rows),5000)
 

@@ -332,6 +332,10 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         created = db.execute("SELECT created FROM tasks WHERE name=?", (task,)).fetchone()[0]
         initialized,_ = core.check_intake_links(db,task)
         _check_namespace(db,task,platform,initialized)
+        if batch.sheet:
+            import calls
+            calls.resolve(db,task,source,batch)
+            refusals,undecided = batch.refusals,batch.undecided
         keys, prior, affected, pending, changes = _scope(db,task,source,rows,refusals,initialized,batch.numbers)
         revision = db.execute("SELECT max(id) FROM intake_log WHERE task=? AND source=?",
                               (task,source)).fetchone()[0] if initialized else None
@@ -485,4 +489,6 @@ def _process(db, task, source, basis, batch, expected, confirm_holds, preview_ro
         if not initialized:
             _create_tables(db)
         _apply(db, task, source, basis, prepared, affected, pending, summary)
+        if batch.sheet:
+            calls.save_times(db,task,source,batch)
         return dict(summary, task=task, source=source)

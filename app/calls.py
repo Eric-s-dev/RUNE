@@ -30,3 +30,81 @@ def refusal(note):
         if match:
             return match[0]
     return ''
+
+
+# The original ad ID hashes :00 for minute-only exports. Keep the first ID as
+# the stable join key, recording precision independently, including explicit :00.
+from collections import defaultdict
+import core
+import ledger
+import adkey
+
+
+def clock(secret,group,value,stamp,precise,legacy):
+    def encode(second):
+        return 'ad-'+adkey.digest(secret,'identity',group,value,stamp[:17]+second+stamp[19:])[:24]
+    bucket = encode('00')
+    candidates = tuple(encode(f'{s:02}') for s in range(60)) if legacy and not precise else ()
+    return bucket,precise,candidates
+
+
+def resolve(db,task,source,batch):
+    if not batch.times:
+        return
+    existing = defaultdict(dict)
+    if ledger.exists(db,'ad_minutes'):
+        for bucket,ref,exact in db.execute('SELECT bucket,ref,exact FROM ad_minutes WHERE task=? AND source=?',
+                                           (task,source)):
+            existing[bucket][ref] = exact
+    known = set()
+    if ledger.exists(db,'intake_keys'):
+        known = {r[0] for r in db.execute('SELECT ref FROM intake_keys WHERE task=? UNION SELECT ref FROM intake_holds WHERE task=?',(task,task))}
+    groups = defaultdict(list)
+    for n,entry in batch.times.items():
+        groups[entry[0]].append(n)
+    mapping = {}
+    batch.resolved = {}
+    for bucket,positions in groups.items():
+        prior = existing[bucket]
+        incoming = set()
+        coarse = False
+        for n in positions:
+            _,precise,candidates,raw = batch.times[n]
+            for ref in candidates or (bucket,raw):
+                if ref not in prior and core.digest([task,source,ref]) in known:
+                    prior[ref] = None if ref==bucket else ref
+            if precise:
+                incoming.add(raw)
+            else:
+                coarse = True
+        exact = {v:k for k,v in prior.items() if v}
+        unknown = [k for k,v in prior.items() if not v]
+        if ((coarse or unknown) and (len(set(exact)|incoming)>1 or len(prior)>1)
+                or (coarse and len(positions)>1)):
+            raise core.Problem('ambiguous_minute',rows=[dict(sheet_row=n+batch.sheet['header_row'],
+                               row=n,reason='ambiguous_minute') for n in positions])
+        for n in positions:
+            _,precise,_,raw = batch.times[n]
+            second = raw if precise else next(iter(exact),None)
+            ref = exact.get(second) or (unknown[0] if unknown else raw)
+            if ref in prior and prior[ref] and second!=prior[ref]:
+                # A coarse first upload was subsequently disambiguated. Its
+                # original :00 identifier is already in use.
+                ref = 'ad-'+core.digest(['exact',bucket,second])[:24]
+            mapping[raw] = ref
+            batch.resolved[n] = (bucket,ref,second)
+    batch.refusals = {mapping.get(k,k):v for k,v in batch.raw_refusals.items()}
+    batch.undecided = {mapping.get(k,k) for k in batch.raw_unknown}
+    for n,(_,row) in zip(batch.numbers,batch.rows):
+        if n in batch.resolved:
+            row['source_id'] = batch.resolved[n][1]
+
+
+def save_times(db,task,source,batch):
+    if not batch.times:
+        return
+    db.execute("""CREATE TABLE IF NOT EXISTS ad_minutes(task TEXT,source TEXT,bucket TEXT,
+                  ref TEXT,exact TEXT,PRIMARY KEY(task,source,ref))""")
+    db.executemany('''INSERT OR REPLACE INTO ad_minutes VALUES(?,?,?,?,?)''',
+                   [(task,source,*batch.resolved[n]) for n,(state,_) in zip(batch.numbers,batch.rows)
+                    if n in batch.resolved and state in ('allowed','withdrawn','declined')])
