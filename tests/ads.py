@@ -718,6 +718,13 @@ no more discounts
         self.assertEqual(len(output()),3)
         calls.decide(self.db,'sales',2,calls.note_version(self.db,'sales',2),'allow')
         self.assertFalse(read(rows)['rows'][0]['refusal'])
+        rows = output()
+        rows[1][2] = '不方便联系'
+        read(rows,expected=read(rows)['plan_id'])
+        self.assertTrue(core.get(self.db,'sales',2)['possible_refusal'])
+        import sheets
+        self.apply(leads.Batch(sheets.write([['id','备注'],['2','旧备注']]),db=self.db))
+        self.assertTrue(core.get(self.db,'sales',2)['possible_refusal'])
 
     def test_return_columns(self):
         output,read = self.call_fixture()
@@ -773,6 +780,9 @@ no more discounts
         self.assertEqual(read(a)['conflicts'],[])
         read(a,expected=read(a)['plan_id'])
         self.assertEqual(core.get(self.db,'sales',1)['follow']['status'],'won')
+        a[1][-10] = '待联系'
+        self.assertEqual(read(a)['changes'],1)
+        a[1][-10] = '已成交'
         follow.save(self.db,'sales',[dict(id=1,status='waiting',expected=2)])
         self.assertEqual(read(a)['conflicts'],[2])
 

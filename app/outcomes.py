@@ -260,8 +260,7 @@ class Batch:
             if other!=_other(secret,header,cells,excluded):
                 self.issues['other_edits'].append(n)
             state,note,day = cells[state_col],cells[note_col],_date(cells[date_col])
-            if base==_baseline(secret,[state,note,day]) and not signals:
-                continue
+            original_values = base==_baseline(secret,[state,note,day])
             if note and not _safe(note,sensitive):
                 self.issues['invalid_note'].append(n)
                 note = None
@@ -276,7 +275,7 @@ class Batch:
                 self.issues['unknown_status'].append(n)
                 if state.strip() and _safe(state,sensitive):
                     unknown = state.strip()
-            self.rows.append((n,ident,rev,version,status,note,day,signals,unknown))
+            self.rows.append((n,ident,rev,version,status,note,day,signals,unknown,original_values))
 
     def run(self,db,task,source,*,expected=None,accept=(),choices=None):
         require(db.via!='mcp' and not db.in_transaction,'local_operator_required')
@@ -313,7 +312,11 @@ class Batch:
             issues = {k:list(v) for k,v in self.issues.items()}
             preview,conflicts,updates,warnings,stops = [],[],[],[],[]
             chosen = set(accept)
-            for n,i,rev,v,state,note,day,signals,unknown in self.rows:
+            for n,i,rev,v,state,note,day,signals,unknown,original_values in self.rows:
+                # A reused copy can deliberately restore its export values.
+                # An untouched row from any other copy must never roll back edits.
+                if original_values and not signals and i not in own:
+                    continue
                 if i not in current:
                     issues.setdefault('not_approved',[]).append(n)
                     continue
@@ -324,6 +327,8 @@ class Batch:
                 before = dict(status=prior['status'],note=prior['note'],next_contact=prior.get('next_contact',''))
                 after = dict(status=status,note=prior['note'] if note is None else note,
                              next_contact=before['next_contact'] if day is None else day)
+                if original_values and own.get(i)!=prior['version']:
+                    after = before
                 group = None
                 if unknown:
                     match = groups.setdefault(unknown,dict(group=len(groups)+1,value=unknown,rows=[]))
