@@ -60,16 +60,27 @@ def open_existing(folder, *, readonly):
     if not readonly:
         require_writable(path)
     mode = 'ro' if readonly else 'rw'
-    db = portable.database(path, mode, timeout=3, factory=ledger.Connection)
+    journal = path.with_name(path.name+'-journal')
+    db = None
     try:
+        db = portable.database(path, mode, timeout=3, factory=ledger.Connection)
         db.row_factory = sqlite3.Row
-        db.execute('PRAGMA foreign_keys=ON')
         if readonly:
             db.recover = _recover
+        db.execute('PRAGMA foreign_keys=ON')
+        if readonly:
             db.execute('PRAGMA query_only=ON')
+            if journal.is_file():
+                # Force the first schema read inside the same error boundary as
+                # connect and PRAGMA setup. SQLite alone decides if rollback is due.
+                db.execute('SELECT count(*) FROM sqlite_master').fetchone()
         return db
-    except Exception:
-        db.close()
+    except Exception as error:
+        if db is not None:
+            db.close()
+        if (readonly and isinstance(error,(sqlite3.OperationalError,PermissionError))
+                and journal.is_file() and not portable.writable(path)):
+            raise Problem('database_recovery_required') from None
         raise
 
 

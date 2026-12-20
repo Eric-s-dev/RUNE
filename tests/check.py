@@ -947,6 +947,17 @@ os.kill(os.getpid(),9)
             crash()
             path.chmod(0o400)
             try:
+                # SQLite builds can surface rollback errors at open or on the
+                # first schema read. Neither should expose a generic CLI error.
+                for phase in ('open','schema'):
+                    failure = sqlite3.OperationalError('disk I/O error')
+                    with patch.object(storage.portable,'database') as connect:
+                        if phase == 'open':
+                            connect.side_effect = failure
+                        else:
+                            connect.return_value.execute.side_effect = [None,None,failure]
+                        with self.assertRaisesRegex(core.Problem,'database_recovery_required'):
+                            storage.open_existing(folder,readonly=True)
                 self.assertEqual(json.loads(self.cmd('info','one',code=2).stderr)['error'],
                                  'database_recovery_required')
             finally:
