@@ -1,5 +1,7 @@
 """Explicit, task-scoped profile replacement. No re-import or evidence mutation."""
 import hashlib
+from pathlib import Path
+import shlex
 
 import core
 import ledger
@@ -9,6 +11,20 @@ KEYS = ('topics','intent','exclude','intent_ignore','buyer','promotion','promoti
 
 def profile(config):
     return {k:config[k] for k in KEYS if k in config}
+
+
+def info(db,task):
+    result = core.details(db,task)
+    cfg = result['config']
+    business = cfg['business']
+    root = Path(__file__).resolve().parents[1]
+    bundled = core.decode((root/'profiles.json').read_text(encoding='utf-8'))
+    if db.path and business in bundled and profile(cfg)!=profile(core.task_config(bundled,business)):
+        result['profile_warning'] = ('Old or custom profile differs from bundled terms. '
+                                     'Preview only if intended. Take a snapshot before applying.')
+        result['rescore_command'] = shlex.join(['python3','-I','-S','-B',str(root/'run.py'),
+                                                 '--state',str(Path(db.path).parent),'rescore',task])
+    return result
 
 
 def _revision(db,task):

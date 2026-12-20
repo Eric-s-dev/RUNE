@@ -24,6 +24,7 @@ import desk
 import storage
 import exports
 import follow
+import rescore
 import notice
 import permissions
 
@@ -105,6 +106,9 @@ def parser():
     preview.add_argument('host',choices=hosts.HOSTS)
     preview.add_argument('--name',default='local_review')
     command('info','Show rules and review counts')
+    refresh = command('rescore','Preview new industry terms. Take a snapshot before applying')
+    refresh.add_argument('--profiles',default=str(ROOT/'profiles.json'))
+    refresh.add_argument('--apply',metavar='PLAN_ID')
     audit = command('audit','Page through local operation receipts without excerpts or notes')
     audit.add_argument('--after',type=int,default=0)
     audit.add_argument('--limit',type=int,default=100)
@@ -291,7 +295,9 @@ def execute(db, args):
         mode = 'id' if args.id is not None else 'expired' if args.expired else 'withdrawn'
         return lifecycle.purge(db,t,mode,ident=args.id,expected=args.apply,confirm=args.confirm_erase)
     if op == 'info':
-        return core.details(db, t)
+        return rescore.info(db,t)
+    if op == 'rescore':
+        return rescore.run(db,t,core.decode(read(args.profiles)),args.apply)
     if op == 'import':
         fmt = args.format or ('csv' if args.file.lower().endswith('.csv') else 'json')
         items = core.parse(read(args.file), fmt,ignore_extra_columns=args.ignore_extra_columns)
@@ -432,7 +438,7 @@ def task_connection(args):
         readonly = not getattr(args,'new',False)
     if args.action == 'import':
         readonly = args.dry_run
-    if args.action in ('purge','retention'):
+    if args.action in ('purge','retention','rescore'):
         readonly = args.apply is None
     if args.action in ('intake','intake-log'):
         readonly = args.action == 'intake-log' or args.apply is None

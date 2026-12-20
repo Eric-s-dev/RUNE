@@ -9,6 +9,7 @@ import core
 import exports
 import handoff
 import notice
+import rescore
 import selection
 from labels import LANGUAGES, labels
 
@@ -586,6 +587,10 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
         content = channel_panel(t,ui,demo['channels'])
     if panel == 'rules':
         content = rules_panel(t,cfg)
+        reminder = rescore.info(db,task)
+        if 'rescore_command' in reminder:
+            content = (f'<p>{t["old_profile"]}</p><pre>{h(reminder["rescore_command"])}</pre>'
+                       +content)
     if panel == 'selection':
         core.require(basis)
         content = selection_panel(t,cfg,csrf,basis,demo)

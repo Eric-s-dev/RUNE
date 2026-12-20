@@ -22,6 +22,7 @@ TEXT = {
     'invalid_lead': ('无效','Invalid','무효'),
     'save_follow': ('更新跟进','Save outcome','후속 상태 저장'),
     'follow_note': ('替换备注，留空保留各自备注。请勿填写联系方式。','Leave blank to keep each note. Omit contact details.','비우면 각 메모가 유지됩니다. 연락처는 입력하지 마세요.'),
+    'old_profile': ('这个任务用的是旧词表或自定义词表。可预览内置词表，应用前请用 snapshot 备份。','Old or custom profile. Preview bundled terms below. Back up with snapshot before applying.','이전 또는 사용자 지정 단어 목록입니다. 내장 목록을 미리 보고 적용 전에 snapshot으로 백업하세요.'),
     'choose_state': ('状态不同，请选择当前状态','Mixed states. Select current state','상태가 다릅니다. 현재 상태 선택'),
     'clear_note': ('清除所选记录的备注','Clear selected notes','선택한 메모 삭제'),
     'priority': ('综合排序','Priority','종합순'),

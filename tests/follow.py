@@ -236,6 +236,19 @@ class Commands(unittest.TestCase):
         self.assertEqual(self.call('show','t','3')['follow']['note'],'')
 
     def test_cli_days(self):
+        import shlex
+        path = Path(self.cli[-1])/'custom.json'
+        path.write_text(core.dumps(dict(geo=dict(topics=['alt'],intent=['quote'],exclude=[]))))
+        args = ('rescore','t','--profiles',str(path))
+        plan = self.call(*args)
+        self.call(*args,'--apply',plan['plan_id'])
+        info = self.call('info','t')
+        command = shlex.split(info['rescore_command'])
+        self.assertEqual(command[-2:],['rescore','t'])
+        self.assertEqual(command[-3],self.cli[-1])
+        plan = self.call('rescore','t')
+        self.call('rescore','t','--apply',plan['plan_id'])
+        self.assertNotIn('rescore_command',self.call('info','t'))
         first = self.call('export','t','--new')
         self.sheet(5,7)
         self.call('review','t','approved','1','6')
