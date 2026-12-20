@@ -2,7 +2,7 @@
 
 # 离线验收 · Offline checks · 오프라인 검증
 
-2026-12-20 KST · macOS · Python 3.9.6 / SQLite 3.51.0 · Python 3.12.13 / SQLite 3.50.4 · 0.2.0-dev.20261223 development
+2026-12-20 KST · macOS · Python 3.9.6 / SQLite 3.51.0 · Python 3.12.13 / SQLite 3.50.4 · 0.2.0-dev.20261224 development
 
 <!-- example: verify -->
 ```sh
