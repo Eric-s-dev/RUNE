@@ -48,7 +48,9 @@
 claude plugin marketplace add Eric-s-dev/RUNE
 claude plugin install rune@rune-local
 $root = $null
-$p = @((claude plugin list --json | ConvertFrom-Json) | Where-Object { $_.enabled -and $_.id -eq 'rune@rune-local' })
+$p = @(foreach ($plugin in (claude plugin list --json | Microsoft.PowerShell.Utility\ConvertFrom-Json)) {
+    if ($plugin.enabled -and $plugin.id -eq 'rune@rune-local') { $plugin }
+})
 if ($p.Count -ne 1) { throw 'Check Claude plugin registration' }
 $root = if ($p[0].readFromFolder) { $p[0].readFromFolder } else { $p[0].installPath }
 ```
@@ -60,7 +62,7 @@ $root = if ($p[0].readFromFolder) { $p[0].readFromFolder } else { $p[0].installP
 codex plugin marketplace add Eric-s-dev/RUNE
 codex plugin add rune@rune-local
 $root = $null
-$root = (codex mcp get rune --json | ConvertFrom-Json).transport.cwd
+$root = (codex mcp get rune --json | Microsoft.PowerShell.Utility\ConvertFrom-Json).transport.cwd
 ```
 
 **Antigravity**
@@ -71,7 +73,9 @@ agy plugin validate . --strict --json
 if ($LASTEXITCODE -ne 0) { throw 'Check package' }
 agy plugin install .
 $root = $null
-$p = @((agy plugin list --json | ConvertFrom-Json) | Where-Object { $_.enabled -and $_.name -eq 'rune' })
+$p = @(foreach ($plugin in (agy plugin list --json | Microsoft.PowerShell.Utility\ConvertFrom-Json)) {
+    if ($plugin.enabled -and $plugin.name -eq 'rune') { $plugin }
+})
 if ($p.Count -ne 1) { throw 'Check Antigravity registration' }
 $root = $p[0].path
 ```
@@ -80,17 +84,18 @@ $root = $p[0].path
 
 <!-- example: winGrant -->
 ```powershell
-$python = Read-Host 'Full path to python.exe'
-if (!$root -or ![IO.Path]::IsPathRooted($root) -or !(Test-Path -LiteralPath (Join-Path $root 'run.py') -PathType Leaf)) { throw 'Check plugin path' }
-& $python -I -S -B (Join-Path $root 'run.py') grant set --allow-review --allow-export --operator desk-a
-& $python -I -S -B (Join-Path $root 'run.py') grant show
+$Host.UI.Write('Full path to python.exe > ')
+$python = $Host.UI.ReadLine()
+if (!$root -or ![IO.Path]::IsPathRooted($root) -or ![IO.File]::Exists("$root\run.py")) { throw 'Check plugin path' }
+& $python -I -S -B "$root\run.py" grant set --allow-review --allow-export --operator desk-a
+& $python -I -S -B "$root\run.py" grant show
 ```
 
 仅在撤销时运行，之后重连。
 
 <!-- example: winRevoke -->
 ```powershell
-& $python -I -S -B (Join-Path $root 'run.py') grant revoke
+& $python -I -S -B "$root\run.py" grant revoke
 ```
 
 ### macOS / Linux

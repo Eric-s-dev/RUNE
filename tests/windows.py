@@ -99,8 +99,8 @@ class Policy(unittest.TestCase):
             self.assertTrue(portable.win_component(name), name)
 
     def test_quote(self):
-        self.assertEqual(portable.powershell(["D:\\路 径&%!()'\\python.exe", 'a$b', '']),
-                         "& 'D:\\路 径&%!()''\\python.exe' 'a$b' ''")
+        self.assertEqual(portable.powershell(["D:\\路 径&%!()'$x[1]\\python.exe", 'a$b', '']),
+                         "& 'D:\\路 径&%!()''$x[1]\\python.exe' 'a$b' ''")
 
 
 import subprocess
@@ -377,7 +377,9 @@ class Native(unittest.TestCase):
         self.assertIn('[IO.File]::ReadAllText',text)
         self.assertIn('pause\nexit /b 2',text)
         self.assertNotIn('py install',text)
-        steps = ["& $python -I -S -B (Join-Path $root 'run.py') grant "+op for op in
+        guard = (r'if (!$root -or ![IO.Path]::IsPathRooted($root) -or ![IO.File]::Exists("$root\run.py")) '
+                 "{ throw 'Check plugin path' }")
+        steps = [r'& $python -I -S -B "$root\run.py" grant '+op for op in
                  ('set --allow-review --allow-export --operator desk-a','show','revoke')]
         for suffix in ('','.en','.ko'):
             readme = (ROOT/('README'+suffix+'.md')).read_text('utf-8')
@@ -393,8 +395,11 @@ class Native(unittest.TestCase):
             self.assertIn('SYSTEMROOT',body)
             self.assertIn('3.9',body.split('SYSTEMROOT')[1].split('\n')[0])
             self.assertIn('python.org',body.split('SYSTEMROOT')[1].split('\n')[0])
-            for step in steps:
-                self.assertIn(step,body)
+            commands = '\n'.join(block.split('```',1)[0] for block in body.split('```powershell\n')[1:])
+            self.assertNotIn('join-path',commands.lower())
+            self.assertEqual(commands.count(r'Microsoft.PowerShell.Utility\ConvertFrom-Json'),3)
+            for step in (guard, *steps):
+                self.assertIn(step,commands.splitlines())
         if not portable.WINDOWS:
             return
         for name in ('Workbench.cmd','Demo.cmd','profiles.json','run.py'):
@@ -424,7 +429,7 @@ class Native(unittest.TestCase):
                       EXE=sys.executable, INSTALL=str(install))
         ps_env.pop('PSMODULEPATH', None)  # Also when running this suite directly.
         for step,key in zip(steps,('replaced','allow_review','revoked')):
-            script = '$python=$env:EXE\n$root=$env:INSTALL\n'+step+'\nexit $LASTEXITCODE'
+            script = '\n'.join(('$python=$env:EXE','$root=$env:INSTALL',guard,step,'exit $LASTEXITCODE'))
             result = subprocess.run([str(powershell),'-NoProfile','-NonInteractive','-Command',script],
                                     env=ps_env,cwd=install,
                                     capture_output=True,timeout=20,check=True)

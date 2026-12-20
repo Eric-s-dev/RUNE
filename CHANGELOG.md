@@ -5,7 +5,7 @@
 
 ## 0.2.0-dev.20261227 · 未发布
 
-- 新增 Windows 工作台和演示启动文件、私有目录访问检查、表格占用提示和 PowerShell 授权示例。Windows 不支持账号连接和 TED 实时检索。
+- 新增 Windows 工作台和演示启动文件、私有目录访问检查、表格占用提示和 PowerShell 授权示例。安装提示和授权命令直接使用文件路径。Windows 不支持账号连接和 TED 实时检索。
 - 修正 Windows 电话表路径和脚本误开浏览器的问题。启动文件会继续查找可用的 Python，缺文件时提示完整解压。私有目录被重定向时停止。电话表显示完整下载路径，运行中可读取锁文件。修复旧版 SQLite 在启动时无法恢复中断事务的问题。
 - 导回电话表时能看懂“已经签了”“没人接电话”等说法。备注和状态里多检查几种联系方式，旧备注保持原样。
 - 同一份电话表能接着填。看不懂的说法可以成组选，日期填错也能记下成交。即使保留工作台原值，也会处理客户拒绝。请从原表重新生成一次电话表。
@@ -79,7 +79,7 @@
 
 ## 0.2.0-dev.20261227 · Unreleased
 
-- Added Windows desk and demo launchers, private storage checks, locked sheet messages and PowerShell grant examples. Account connections and live TED searches remain disabled there.
+- Added Windows desk and demo launchers, private storage checks, locked sheet messages and PowerShell grant examples. Setup prompts and grant commands now use file paths directly. Account connections and live TED searches remain disabled there.
 - Fixed Windows call sheet paths and unintended browser launches from scripts. Launchers look for the next usable Python and prompt for full extraction if files are missing. Redirected private folders stop startup. Call sheets show the full Downloads path. The active lock file stays readable. Older SQLite versions can recover interrupted transactions at startup.
 - Call sheets recognize more conversational outcomes. New notes and unfamiliar statuses get additional contact checks. Existing notes stay unchanged.
 - Reuse the same call sheet. Choose an outcome for each unfamiliar phrase and keep a sale even when the date is invalid. Refusals still apply when keeping desk values. Regenerate older sheets once.
@@ -153,7 +153,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 
 ## 0.2.0-dev.20261227 · 미배포
 
-- Windows 작업대와 연습용 실행 파일, 개인 폴더 접근 검사, 파일 잠금 안내와 PowerShell 권한 예시를 추가했습니다. Windows에서는 계정 연결과 TED 실시간 검색을 지원하지 않습니다.
+- Windows 작업대와 연습용 실행 파일, 개인 폴더 접근 검사, 파일 잠금 안내와 PowerShell 권한 예시를 추가했습니다. 설치 안내와 권한 명령은 파일 경로를 직접 사용합니다. Windows에서는 계정 연결과 TED 실시간 검색을 지원하지 않습니다.
 - Windows 전화 목록 경로와 스크립트에서 브라우저가 열리는 문제를 수정했습니다. 실행 파일은 다음 Python 후보를 찾고 파일이 없으면 전체 압축 해제를 안내합니다. 개인 폴더 리디렉션이 감지되면 중단합니다. 전화 목록에는 전체 다운로드 경로가 표시되고 실행 중에도 잠금 파일을 읽을 수 있습니다. 구형 SQLite의 시작 시 트랜잭션 복구 오류를 수정했습니다.
 - 전화 목록을 가져올 때 더 많은 일상 표현을 인식합니다. 새 메모와 알 수 없는 상태에서 연락처를 더 꼼꼼히 검사하며 기존 메모는 그대로 유지합니다.
 - 같은 전화 목록을 계속 사용하세요. 모르는 문구별로 상태를 고르고 날짜가 틀려도 계약을 기록합니다. 작업대 값을 유지해도 거부는 반영됩니다. 이전 파일은 한 번 다시 만드세요.
