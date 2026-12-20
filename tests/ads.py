@@ -307,6 +307,20 @@ class Ads(unittest.TestCase):
             self.assertEqual(report['rows'],dict(not_waiting=[2],not_approved=[4]))
             self.assertIn('b,y,',sheets.read(path.read_bytes())[0])
 
+    def test_contact_roles(self):
+        import sheets
+        import tempfile
+        import writeback
+        header = ['id','电话','手机号','电话跟进状态']
+        rows = [header,['a','13800000000','13800000001','未拨'],['b','13800000002','','未拨']]
+        self.apply(leads.Batch(sheets.write(rows),db=self.db))
+        core.review(self.db,'sales',[1,2],'approved')
+        rows[1][1],rows[1][2] = rows[1][2],rows[1][1]
+        rows[2][3] = '已拨'
+        with tempfile.TemporaryDirectory() as tmp:
+            report = writeback.run(self.db,'sales','ads',sheets.write(rows),Path(tmp)/'roles.xlsx')
+            self.assertEqual(report['rows'],dict(contact_changed=[2],changed=[3]))
+
     def test_daily_copy(self):
         import sheets
         import tempfile

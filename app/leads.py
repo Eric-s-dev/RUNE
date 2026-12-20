@@ -188,6 +188,27 @@ def columns(names, mapping=None, *, not_permission=(), refusals=()):
     return result
 
 
+def _contact_columns(names,permission):
+    # Keep a unique phone/handle stable across aliases. With multiple numbers
+    # the header matters too, so swapping primary and secondary is detectable.
+    roles = {}
+    for name in names:
+        if name==permission:
+            continue
+        label = alias(name)
+        if label in IDENTITY:
+            roles[name] = str(IDENTITY[label])
+        elif re.search(r'(电话|手机|座机|微信|phone|mobile|wechat|weixin|휴대|전화|위챗|^tel|^wx)'
+                       r'(号|号码|id|number|no|번호)?[0-9]*$',label):
+            roles[name] = label
+    for role in set(roles.values()):
+        group = [name for name,value in roles.items() if value==role]
+        if len(group)>1:
+            for name in group:
+                roles[name] = core.norm(name)
+    return roles
+
+
 def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None, unsafe=()):
     if fmt is None:
         first = next((line for line in io.StringIO(raw) if line.strip()),'')
@@ -251,9 +272,7 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
     rows = []
     if original is not None:
         original.append(names)
-    contacts = {n:IDENTITY.get(alias(n),key(n)) for n in named
-                if n!=resolved.get('permission') and (alias(n) in IDENTITY or
-                   re.search(r'电话|手机|座机|微信|phone|mobile|wechat|weixin|휴대|전화|위챗|^tel$|^wx$',key(n)))}
+    contacts = _contact_columns(named,resolved.get('permission'))
     for line,cells in enumerate(core.csv_records(stream,fmt),1):
         if not any(c.strip() for c in cells):
             continue
@@ -262,7 +281,7 @@ def project(raw, fmt, mapping, *, not_permission=(), secret=None, original=None,
             original.append(cells)
         row = {field:cells[i] for field,i in indexes.items()}
         if secret:
-            contact = sorted((str(contacts[n]),v) for n,v in zip(names,cells) if n in contacts)
+            contact = sorted((contacts[n],v) for n,v in zip(names,cells) if n in contacts)
             other = sorted((n,v) for n,v in zip(names,cells) if n not in contacts)
             row['_seal'] = dict(contact=adkey.digest(secret,'contact',contact),
                                 other=adkey.digest(secret,'other',other))
