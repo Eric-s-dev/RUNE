@@ -34,6 +34,29 @@ STOP = dict(submission_ref='demo_a', permission='withdrawn')
 
 
 class Intake(unittest.TestCase):
+    def test_wrapped_ids_and_precision(self):
+        import leads
+        args = self.db,'sales','web','synthetic'
+        for value in ['20261218001','7312345678','001234567890','8613800000000']:
+            self.assertEqual(leads.reference(value),value)
+        for value in ['  XS001\t',"'XS001",'="XS001"',"'  XS001 "]:
+            self.assertEqual(leads.reference(value),'XS001')
+        for value in ['7.31235E+18','7e18','1.23e-5','="7.31E+18"']:
+            with self.assertRaisesRegex(core.Problem,'scientific_reference'):
+                leads.reference(value)
+        for value in ['="13800000000"',"'0110000000",'010 0000 0000','+86 13800000000','(02) 000-0000']:
+            with self.assertRaisesRegex(core.Problem,'phone_reference'):
+                leads.reference(value)
+        data = b'id,message\n\tXS001 ,GEO\n\'XS001,GEO\n="XS001",GEO\nxs001,GEO'
+        batch = leads.Batch(data)
+        plan = batch.run(*args)
+        self.assertEqual((plan['would_add'],plan['duplicates']),(2,2))
+        batch.run(*args,expected=plan['plan_id'],confirm_batch=True)
+        stop = leads.Batch(b'id,message,permission\n"=""XS001""",,withdrawn')
+        self.assertEqual(stop.run(*args)['would_hide'],1)
+        stop.run(*args,expected=stop.run(*args)['plan_id'],confirm_holds=True)
+        self.assertEqual(batch.run(*args)['filtered'],{'withheld':3})
+
     def test_skip_missing_messages_but_apply_refusals(self):
         import leads
         args = self.db,'sales','web','synthetic'
@@ -269,7 +292,7 @@ class Intake(unittest.TestCase):
         for value in ('010-0000-0000','13800000000','+82 10 0000 0000','02-000-0000'):
             with self.assertRaisesRegex(core.Problem,'phone_reference'):
                 leads.reference(value)
-        for value in ('=formula',' XS001','a/b','x'*65):
+        for value in ('=formula','X S001','a/b','x'*65):
             with self.assertRaisesRegex(core.Problem,'invalid_reference'):
                 leads.reference(value)
         with self.assertRaisesRegex(core.Problem,'invalid_reference'):

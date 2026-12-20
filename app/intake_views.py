@@ -34,6 +34,9 @@ TEXT = {
     'split_sheet': ('共 {received} 行。请保留表头，按每份最多 {limit} 行拆分，先处理撤回和拒绝。',
                     '{received} rows. Keep the header and split into up to {limit} rows per file. Process holds first.',
                     '총 {received}행입니다. 머리글을 유지하고 파일당 {limit}행 이하로 나눠 철회와 거절부터 처리하세요.'),
+    'scientific_reference': ('编号显示为科学计数法，可能已丢失数字。请在原表将编号列设为文本后重新导出。',
+                             'This ID may have lost digits in scientific notation. Set the original ID column to text and export again.',
+                             '번호가 지수 표기여서 숫자가 손실됐을 수 있습니다. 원본 번호 열을 텍스트로 설정하고 다시 내보내세요.'),
     'phone_reference': ('编号像电话号码，请改用原始线索编号。','This looks like a phone number. Use the original lead ID.','전화번호로 보입니다. 원래 리드 번호를 사용하세요.'),
     'invalid_offset': ('请填 +09:00 这样的偏移或留空。','Enter an offset such as +09:00 or leave blank.','+09:00 형식으로 입력하거나 비워 두세요.'),
     'invalid_reference': ('请检查编号格式。线索编号限 1–64 位英文字母、数字、点、下划线或连字符，并以字母或数字开头。严格表单只允许小写、数字、下划线和连字符。',
@@ -339,7 +342,7 @@ def _error(t, error, back):
     elif reason in ('invalid_mapping','invalid_json','duplicate_key'):
         key = 'bad_mapping'
     elif reason in ('invalid_reference','invalid_time','missing_text','invalid_sheet_header',
-                    'invalid_offset','phone_reference','save_csv_utf8','invalid_csv','invalid_permission','split_sheet','unnamed_column'):
+                    'invalid_offset','scientific_reference','phone_reference','save_csv_utf8','invalid_csv','invalid_permission','split_sheet','unnamed_column'):
         key = reason
     elif reason=='confirm_batch_required':
         key = 'batch_needed'

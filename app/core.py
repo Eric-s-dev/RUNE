@@ -71,6 +71,8 @@ def error_detail(error):
     result = dict(error=code)
     if isinstance(error, Problem):
         result.update(error.details)
+    if code.endswith(':scientific_reference'):
+        result['hint'] = 'This ID may have lost digits. Set the original ID column to text and export again.'
     if code.endswith(':phone_reference'):
         result['hint'] = 'This ID looks like a phone number. Use the original non-contact lead ID.'
     if code in HINTS:

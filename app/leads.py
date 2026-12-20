@@ -179,11 +179,16 @@ def project(raw, fmt, mapping, *, not_permission=()):
 
 
 def reference(value):
+    value = value.strip(" \t").removeprefix("'").strip(" \t")
+    quoted = re.fullmatch(r'="([^"]+)"',value)
+    if quoted:
+        value = quoted[1].strip(" \t")
     normalized = core.norm(value)
-    if re.fullmatch(r'[+\d ().-]+',normalized):
-        digits = re.sub(r'\D','',normalized)
-        require(not (9<=len(digits)<=11 or re.fullmatch(r'(?:00)?(?:86|82|1)\d{9,11}',digits)
-                     or (12<=len(digits)<=15 and not normalized.isdigit())),'phone_reference')
+    require(not re.fullmatch(r'[+-]?\d+(?:\.\d*)?e[+-]?\d+',normalized),'scientific_reference')
+    if normalized.isdigit():
+        require(not core.MOBILE.fullmatch(normalized),'phone_reference')
+    elif re.fullmatch(r'[+\d ().-]+',normalized):
+        require(not 7<=len(re.sub(r'\D','',normalized))<=15,'phone_reference')
     require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}',value),'invalid_reference')
     return value
 
@@ -242,7 +247,7 @@ class Batch(intake.Batch):
 
     def _convert(self,row):
         with core.validating('source_id','Original ID matching [A-Za-z0-9][A-Za-z0-9_.-]{0,63}, never a phone number.'):
-            reference(row['source_id'])
+            row['source_id'] = reference(row['source_id'])
         with core.validating('permission','allowed, declined, withdrawn or unknown'):
             state = PERMISSIONS.get(core.norm(row.get('permission','allowed')))
             require(state,'invalid_permission')
