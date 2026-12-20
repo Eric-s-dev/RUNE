@@ -47,11 +47,11 @@ _DIRECT = re.compile(
     r'|(?:전화|연락|문자)(?:를|을|이|가)?(?:하면|하시면|오면|주시면|할경우)(?:경찰에)?(?:신고|고소|민원|항의)'
     r'|(?:전화|연락|문자)(?:를|을|은|는)?(?:다시|더이상|일체|절대)?(?:안받겠|받지않겠|걸지마|걸지말|수신거부|발송중단|그만|사절|하지말|하지마)',re.I)
 _CONCERN = re.compile(
-    r'拒|投诉|举报|报警|起诉|警告|抗议|告你|报案|撤销|反感|反对|不愿|不许|不想|禁|打扰|骚扰|屏蔽|拉黑|勿|不要|别再|不让|停止|暂停|取消|撤|退订|删|清除|去掉|移除|注销|打来|再打就|别给|不准|谢绝|不允|免除|勿扰|禁用|别发|不再|不接收|不接受|移出|清空|清理|拉入黑名单|再来'
-    r'|\b(?:object\w*|prohibit\w*|ban\w*|sue|legal action|unsubscribe\w*|refus\w*|reject\w*|declin\w*|never|no|stop\w*|complain\w*|report\w*|police|harass\w*|threat\w*|block\w*|delete\w*|eras\w*|remov\w*|cease|withdraw\w*|revok\w*|cancel\w*|don[’\x27]t|not|off)\b'
+    r'拒|投诉|举报|报警|起诉|警告|抗议|告你|报案|撤销|反感|反对|不愿|不许|不同意|不想|不准许|不欢迎|禁|打扰|骚扰|屏蔽|拉黑|勿|不要|别再|不让|停止|暂停|取消|撤|退订|删|清除|去掉|移除|注销|打来|再打就|别给|不准|谢绝|不允|免除|勿扰|禁用|别发|不再|不接收|不接受|移出|清空|清理|清掉|清空|去除|抹|擦除|移走|消除|停发|停用|终止|结束|拉入黑名单|再来'
+    r'|\b(?:object\w*|prohibit\w*|delet\w*|quit|ban\w*|sue|legal action|unsubscribe\w*|refus\w*|reject\w*|declin\w*|never|no|stop\w*|complain\w*|report\w*|police|harass\w*|threat\w*|block\w*|delete\w*|eras\w*|remov\w*|cease|withdraw\w*|revok\w*|cancel\w*|don[’\x27]t|not|off)\b'
     r'|거부|거절|신고|민원|항의|차단|취소|철회|삭제|제외|빼|중단|금지|사절|고소|지우|지워|도용|차단|싫|하지|말아|그만|않|안받',re.I)
 _CHANNEL = re.compile(
-    r'联[络系]|电话|号码|手机|来电|回电|致电|拨|再打|打来|外呼|回访|消息|信息|短信|名单|推销|推送|资料|档案|个人数据|骚扰|打扰|营销|微信|通知|退订|客户档案'
+    r'联[络系]|电话|号码|手机|来电|回电|致电|拨|再打|打来|打了|打给|找我|找他|找她|再找|渠道|外呼|回访|消息|信息|短信|名单|推销|推送|资料|档案|个人数据|骚扰|打扰|营销|微信|通知|退订|客户档案'
     r'|\b(?:call\w*|phon\w*|ring\w*|text\w*|contact\w*|messag\w*|email\w*|marketing|outreach|follow.up|communication\w*|list\w*|numbers?|details|data|information|hear from|harassment|promotions?|offers?|records?|sms|whatsapp|mail|personal|outbound)\b'
     r'|전화|연락|문자|번호|휴대폰|메시지|수신|광고|마케팅|명단|정보|상담|구독',re.I)
 _REDIRECT = re.compile(
@@ -63,17 +63,41 @@ _REDIRECT = re.compile(
     r'|(?:전화|문자|연락)(?:는|은)?(?:대신|말고)|(?:카톡|문자|이메일)(?:으로|로)(?:연락|문의|주세요)|(?:취소|삭제)(?:방법|절차)',re.I)
 
 
+# A quoted rule, denial, complaint about a third party or conditional
+# scheduling request merits review rather than automatic exclusion.
+_QUALIFIED = re.compile(
+    r'没(?:有)?(?:说|表示|明确|要求|提过|让)|并不|并非|不是|帮忙|协助|代为|别的公司|其他平台|同行|对家'
+    r'|功能|政策|怎么|如何|流程|入口|操作方法|按钮|教程|方案|链接|是什么|是什么意思'
+    r'|(?:打|联系|回访|来电|短信|拨号).{0,10}(?:改用|改走|改为|微信|邮箱|邮件|明天|下周|有空|稍后|再试|再约)'
+    r'|(?:不用|别|勿|不要)(?:再)?(?:接收|打|发|回访|联系).{0,6}(?:之后|之前|期间|时段)'
+    r'|\b(?:did not|didn[’\x27]t|has not|had not|does not ask|not asking|never asked|never said|not saying)'
+    r'.{0,25}(?:stop|refus|request|tell|ask|say|cancel|declin|report)'
+    r'|\b(?:policy|policies|feature|option|button|link|procedure|instructions|how to|how do|how can|other company)\b'
+    r'|\b(?:calls?|contact|texts?|emails?|phone|ring)\b.{0,18}\b(?:before|after|while|during|until|today|tonight|on|at|received|missed)\b'
+    r'|\b(?:call|text|email|phone|message)\w*\b.{0,20}\b(?:only|instead|use|via|switch to|prefer)\b'
+    r'|\b(?:only|instead|use|prefer)\b.{0,20}\b(?:call|text|email|phone|message)\w*\b'
+    r'|(?:거부|취소|거절|철회)(?:를|을|는|이|가)?(?:아니|아님|해제|취소|철회|방법|절차|문의)'
+    r'|(?:전화|연락|문자).{0,12}(?:말고|대신|나중|다음에|다시연락|연락요청)'
+    r'|(?:공휴일|휴일|저녁|점심|새벽|평일|주중|근무시간|회의중).{0,9}(?:전화|연락|문자)',re.I)
+_ESCALATION = re.compile(
+    r'投诉|举报|报案|警告|报警|起诉|骚扰|威胁|拒绝再|退订|勿扰|谢绝|不要再打|不愿再打|禁止打'
+    r'|\b(?:complain\w*|harassment|threaten\w*|deletion|erasure|opt.out|unsubscribe\w*)\b'
+    r'|민원|신고|고소|수신거부|철회',re.I)
+
+
 def classify(note):
     text = ' '.join(unicodedata.normalize('NFKC',note).split())
     text = re.sub(r'(?<=[가-힣一-鿿]) +(?=[가-힣一-鿿])','',text)
     if not text:
         return '',False
+    qualified = False
     for pattern in (_STOP,_DIRECT):
         for match in pattern.finditer(text):
             context = text[max(0,match.start()-24):match.end()+36]
-            if not (_EXCEPTION.search(context) or _REDIRECT.search(context)):
+            if not (_EXCEPTION.search(context) or _REDIRECT.search(context) or _QUALIFIED.search(context)):
                 return match[0],False
-    return '',bool(_CONCERN.search(text) and _CHANNEL.search(text))
+            qualified = True
+    return '',bool(qualified or _ESCALATION.search(text) or (_CONCERN.search(text) and _CHANNEL.search(text)))
 
 
 def refusal(note):
