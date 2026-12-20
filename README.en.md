@@ -150,7 +150,7 @@ Again expect 2 new items and 1 unmatched. Confirm before importing.
 python3 -I -S -B run.py --user-state import fair trial.csv --basis synthetic
 python3 -I -S -B run.py --user-state list fair
 ```
-Now only `q2` appears in the main list, scoring 100. Changes to the file apply to new tasks only.
+Now only `q2` appears in the main list, scoring 100. File edits leave existing tasks unchanged. Back up, preview term edits with [`rescore`](docs/guide.en.md#industry) and confirm to apply.
 ## Storage, backups and deletion
 The plugin and `--user-state` use `$XDG_DATA_HOME/rune` when absolute, otherwise `~/.local/share/rune`. Codex filtered this variable in testing. Use the default across apps. Other commands default to `.state` beside the source. The database is unencrypted. Close all sessions before backup.
 <!-- example: saveTrial -->

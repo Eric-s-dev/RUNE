@@ -75,6 +75,10 @@ Discuss short, broad or overlapping terms and missing languages. Script detectio
 
 Without a plugin, `python3 -I -S -B run.py --user-state profile fair2 expo --topic 展会搭建 --sample 展会搭建报价` returns 100. Repeat term and sample flags as needed. Use `--no-common` to opt out. Confirm by appending `--apply PLAN_ID`. To revise a task in the same industry, stop sessions and back up first. The operator runs `python3 -I -S -B run.py --user-state rescore fair1 --from-task fair2`, reviews the changes, confirms using this new preview ID and reconnects.
 
+The desk splits terms on commas, Chinese list separators, semicolons and new lines. Switching languages retains the draft. Run the trial again. Each result shows the first 240 characters. Confirming after a term change refreshes the trial and requires another confirmation. Defaults matching within topics are skipped across all groups and listed in `removed_common`. A match for 招聘, hiring or 채용 skips all three. An explicit exclusion that filters a topic raises `topic_excluded`. For capacity see `defaults` and `available`.
+
+Edit a task directly. Stop sessions and back up. The operator previews `python3 -I -S -B run.py --user-state rescore fair2 --add-topic 展台设计`, reviews changes, repeats with `--apply PLAN_ID` and reconnects. Remove with `--remove-topic 展会搭建`. Repeat or mix additions and removals while keeping at least one topic. Other suffixes are `intent`, `buyer`, `promotion`, `promotion-prefix`, `intent-ignore`, `exclude`, for example `--remove-exclude hiring`. Avoid combining edits with `--profiles` or `--from-task`. New custom tasks check conflicting defaults on edits and never restore deleted terms automatically. Older stores lack term origins. Review their existing exclusions manually.
+
 ### Limit logistics inquiries by region and trigger
 
 <!-- example: lane -->
@@ -717,7 +721,7 @@ See the [offline MCP check](guide.en.md#mcp) and [host configuration matrix](age
 python3 -I -S -B verify.py
 ```
 
-Quick mode stops at the first failing suite. With `--full`, all 15 suites run (464 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
+Quick mode stops at the first failing suite. With `--full`, all 15 suites run (466 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
 
 <!-- example: verify -->
 ```sh

@@ -150,7 +150,7 @@ python3 -I -S -B run.py --user-state import fair trial.csv --basis synthetic --d
 python3 -I -S -B run.py --user-state import fair trial.csv --basis synthetic
 python3 -I -S -B run.py --user-state list fair
 ```
-이제 일반 목록에는 100점인 `q2`만 보입니다. 단어 파일 수정은 새 작업부터 적용됩니다.
+이제 일반 목록에는 100점인 `q2`만 보입니다. 파일 수정은 기존 작업에 자동 반영되지 않습니다. 백업 후 [`rescore`](docs/guide.ko.md#industry)로 변경을 미리 보고 확인한 뒤 적용하세요.
 ## 저장과 백업, 삭제
 플러그인과 `--user-state`는 절대 경로인 `$XDG_DATA_HOME/rune`을 우선 사용하고 그 외에는 `~/.local/share/rune`에 저장합니다. 시험에서 Codex는 이 변수를 전달하지 않아 앱마다 기본 위치를 권장합니다. 일반 명령의 기본 위치는 소스 옆 `.state`입니다. DB는 암호화되지 않습니다. 모든 세션을 종료한 뒤 백업하세요.
 <!-- example: saveTrial -->

@@ -8,7 +8,7 @@
 
 如果有同一工单的多条客户发言或有序修订，请使用[工单流程](support.md#demo)。同一编号在两条流程中独立，撤回必须在原来的类型和来源内处理。
 
-仅由本人运行 `python3 -I -S -B run.py leads sales`。默认与插件共用目录，打开本次可导入、审核、跟进和导出的本地工作台，不改插件权限。未自动打开时复制终端地址。非交互示例 `python3 -I -S -B run.py leads sales --business geo --basis synthetic --source ads` 只用于合成练习。已有任务无需行业。真实许可依据请在终端输入。来源默认 `ads`，每个广告账号固定一个名称，避免编号碰撞、误去重或误撤回。超过 500 行按表头拆分或分成多个 JSON 数组，先处理拒绝与撤回。 新建时选“其他行业”或传 `--business other`，可在本地试词。CSV 引号错误的 `line` 是该条记录的起始行。混合状态页的两个审核选项均需选择。
+仅由本人运行 `python3 -I -S -B run.py leads sales`。默认与插件共用目录，打开本次可导入、审核、跟进和导出的本地工作台，不改插件权限。未自动打开时复制终端地址。非交互示例 `python3 -I -S -B run.py leads sales --business geo --basis synthetic --source ads` 只用于合成练习。已有任务无需行业。真实许可依据请在终端输入。来源默认 `ads`，每个广告账号固定一个名称，避免编号碰撞、误去重或误撤回。超过 500 行按表头拆分或分成多个 JSON 数组，先处理拒绝与撤回。 新建时选“其他行业”或传 `--business other`，可在本地试词。CSV 引号错误的 `line` 是该条记录的起始行。混合状态页的两个审核选项均需选择。 在已有任务上用 `rescore TASK --add-topic WORD` 或 `--remove-topic WORD` 预览，先备份，确认后加 `--apply PLAN_ID`。
 
 <a name="leads"></a>
 

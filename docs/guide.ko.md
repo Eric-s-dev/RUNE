@@ -75,6 +75,10 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" tasks
 
 플러그인 없이 `python3 -I -S -B run.py --user-state profile fair2 expo --topic 展会搭建 --sample 展会搭建报价`를 실행하면 100점입니다. 키워드와 예시 옵션은 반복할 수 있고 `--no-common`으로 공통 표현을 끕니다. 승인 후 `--apply PLAN_ID`를 추가하세요. 같은 업종의 기존 작업을 바꿀 때는 세션 종료와 백업 후 운영자가 `python3 -I -S -B run.py --user-state rescore fair1 --from-task fair2`로 변경 내역을 확인하고 새 미리보기 번호로 적용한 뒤 다시 연결합니다.
 
+작업대에서는 쉼표, 모점, 세미콜론 또는 줄바꿈으로 구분합니다. 언어를 바꿔도 입력은 유지됩니다. 다시 시험하세요. 결과마다 앞 240자가 표시됩니다. 키워드를 바꾼 후 확인하면 새 결과를 먼저 보여 줍니다. 다시 확인해야 생성됩니다. 업종 키워드에 포함된 모든 그룹의 기본 표현은 `removed_common`에 표시하고 건너뜁니다. 招聘, hiring, 채용 중 하나가 일치하면 셋 다 제외 목록에서 뺍니다. 직접 입력한 제외 표현과 업종이 충돌하면 `topic_excluded`가 나옵니다. 한도 초과 시 `defaults`와 `available`을 확인하세요.
+
+기존 작업을 바로 수정할 수 있습니다. 세션을 종료하고 백업한 뒤 운영자가 `python3 -I -S -B run.py --user-state rescore fair2 --add-topic 展台设计`로 미리 봅니다. 확인 후 같은 명령에 `--apply PLAN_ID`를 추가하고 다시 연결하세요. 삭제 예시는 `--remove-topic 展会搭建`입니다. 추가와 삭제를 함께 쓰거나 반복해도 업종 키워드는 하나 이상 남겨야 합니다. 다른 접미사는 `intent`, `buyer`, `promotion`, `promotion-prefix`, `intent-ignore`, `exclude`입니다. 예를 들어 `--remove-exclude hiring`을 사용할 수 있습니다. `--profiles` 또는 `--from-task`와 함께 쓰지 마세요. 새 맞춤 작업을 수정할 때도 기본 표현의 충돌을 확인하며 삭제한 표현을 자동 복원하지 않습니다. 이전 저장소에는 표현의 출처가 없어 기존 제외 표현을 직접 확인해야 합니다.
+
 ### 지역과 필수 키워드로 물류 문의 선별
 
 <!-- example: lane -->
@@ -717,7 +721,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 python3 -I -S -B verify.py
 ```
 
-빠른 검사는 실패한 묶음에서 멈춥니다. `--full`은 15개 묶음의 464개 검사를 모두 실행합니다. 실패한 묶음만 다시 실행할 수 있습니다. `--json`으로 `ok`와 `skipped`를 확인하세요.
+빠른 검사는 실패한 묶음에서 멈춥니다. `--full`은 15개 묶음의 466개 검사를 모두 실행합니다. 실패한 묶음만 다시 실행할 수 있습니다. `--json`으로 `ok`와 `skipped`를 확인하세요.
 
 <!-- example: verify -->
 ```sh

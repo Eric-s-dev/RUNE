@@ -5,6 +5,7 @@
 
 ## 0.2.0-dev.20261222 · 未发布
 
+- 自定义行业跳过与业务词冲突的通用词，工作台保留输入并显示逐条试算。已有任务可用 `rescore` 预览单个词的增删。
 - 插件和工作台可用虚构留言试算行业词，再确认建空任务。可复制词表，或通过 `rescore --from-task` 预览后更新。
 - 混合状态的批量审核需要选择两项。行业提示识别中英韩常用名，缺少选项时给出命令，CSV 引号错误标出起始行。
 
@@ -64,6 +65,7 @@
 
 ## 0.2.0-dev.20261222 · Unreleased
 
+- Custom profiles skip defaults that conflict with topics. The desk retains drafts and shows sample text. Preview individual term edits with `rescore`.
 - Try industry terms with synthetic messages in the plugin or desk, then confirm an empty task. Copy terms or preview an update with `rescore --from-task`.
 - Mixed review pages require both choices. Industry prompts accept common names in three languages. Missing options show a command and CSV quoting errors show the starting line.
 
@@ -123,6 +125,7 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 
 ## 0.2.0-dev.20261222 · 미배포
 
+- 맞춤 업종에서 충돌하는 기본 표현을 건너뜁니다. 작업대는 입력을 유지하고 예시 문장을 표시합니다. 기존 작업에서 `rescore`로 키워드 추가와 삭제를 미리 확인하세요.
 - 플러그인과 작업대에서 가상 문의로 업종 키워드를 시험한 뒤 빈 작업을 만드세요. 키워드를 복사하거나 `rescore --from-task`로 변경 내역을 미리 볼 수 있습니다.
 - 상태가 섞인 검토 화면에서 두 항목 모두 선택해야 합니다. 세 언어의 업종명을 인식하고 옵션이 빠지면 명령을, CSV 따옴표 오류에는 시작 줄을 표시합니다.
 

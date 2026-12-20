@@ -75,6 +75,10 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" tasks
 
 不用插件也能运行 `python3 -I -S -B run.py --user-state profile fair2 expo --topic 展会搭建 --sample 展会搭建报价`，应得 100 分。可重复传词和样例，用 `--no-common` 关闭默认词。确认后原命令加 `--apply PLAN_ID`。要更新同业旧任务，先停止会话并备份，再由本人运行 `python3 -I -S -B run.py --user-state rescore fair1 --from-task fair2`，核对变化后用这次预览的编号确认，随后重连。
 
+工作台可用逗号、顿号、分号或换行分词。切换语言会保留输入，需重新试算。每句在结果区显示前 240 字。若改词后直接点确认，会先更新试算，需再次确认。各组自动加入的通用词若在业务词中命中，会列在 `removed_common` 并跳过。招聘、hiring、채용 有一项命中就一起跳过。手填排除词若会过滤业务词则报 `topic_excluded`。超限时看 `defaults` 和 `available`。
+
+修改现有任务无需再建任务。先停会话并备份，由本人用 `python3 -I -S -B run.py --user-state rescore fair2 --add-topic 展台设计` 预览，确认差异后重复原命令加 `--apply PLAN_ID`，随后重连。删除示例为 `--remove-topic 展会搭建`。同组可重复，可混用增删，至少保留一个业务词。其余后缀为 `intent`、`buyer`、`promotion`、`promotion-prefix`、`intent-ignore`、`exclude`，例如 `--remove-exclude hiring`。不要与 `--profiles` 或 `--from-task` 合用。新自定义任务增词时也检查通用词冲突，不自动补回已删词。旧库未记录词的来源，增删时按已有词表处理，需自行核对排除词。
+
 ### 限定物流业务的地区和触发词
 
 <!-- example: lane -->
@@ -717,7 +721,7 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 python3 -I -S -B verify.py
 ```
 
-快速检查遇到失败就停止。加 `--full` 会跑完全部 15 组 464 项，可单跑失败组。加 `--json` 检查 `ok` 和 `skipped`。
+快速检查遇到失败就停止。加 `--full` 会跑完全部 15 组 466 项，可单跑失败组。加 `--json` 检查 `ok` 和 `skipped`。
 
 <!-- example: verify -->
 ```sh

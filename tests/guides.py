@@ -353,6 +353,9 @@ class Documentation(unittest.TestCase):
             body = source('README',lang)
             self.assertIn('`agy plugin uninstall '+plugin+'`', body)
             self.assertLessEqual(len(body.splitlines()),180)
+            self.assertIn('`rescore`',body.split('<!-- example: fairConfirm -->')[1].split('##')[0])
+            for term in ('--add-topic','--remove-topic','removed_common'):
+                self.assertIn(term,source('docs/guide',lang))
             self.assertEqual(collections.Counter(re.findall(r'\d+', body)),
                              collections.Counter(re.findall(r'\d+', source('README'))))
             self.assertIn('`would_add=2`',body)

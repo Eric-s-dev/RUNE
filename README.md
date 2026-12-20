@@ -150,7 +150,7 @@ python3 -I -S -B run.py --user-state import fair trial.csv --basis synthetic --d
 python3 -I -S -B run.py --user-state import fair trial.csv --basis synthetic
 python3 -I -S -B run.py --user-state list fair
 ```
-现在普通列表只有 `q2`，得 100 分。修改词表只影响新任务。
+现在普通列表只有 `q2`，得 100 分。文件修改不会自动更新已有任务。先备份，再用 [`rescore`](docs/guide.md#industry) 预览词表增删，确认后才生效。
 ## 数据、备份和删除
 插件和 `--user-state` 优先用绝对路径 `$XDG_DATA_HOME/rune`，否则用 `~/.local/share/rune`。实测 Codex 会过滤这个变量，建议各端都用默认位置。普通命令默认用源码旁的 `.state`。数据库未加密，先退出所有会话再备份。
 <!-- example: saveTrial -->
