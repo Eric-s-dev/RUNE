@@ -24,7 +24,7 @@ Windows 待验证。工作台与命令行默认使用 `%LOCALAPPDATA%\rune` 的�
 - `Workbench.command` 把上次任务和来源记在 `desk_settings`，工作台按任务、来源把许可依据记在 `ad_sources`。只填非个人代号。设置随 `local.sqlite` 存在本机私有数据目录，文件权限 `0600`。`snapshot` 包含设置、日期、跟进和校验密钥，不含 `.desk.lock` 或电话表。备份同样要保密。删除任务会清掉该任务设置。删除某条线索不会清除整个来源的依据。
 - 分组预览只显示通过备注检查的说法，选择仅本次生效。冲突不会取消拒绝。身份不明时只能提示，请人工核实后再联系。始终整行排序，单独移动可编辑的三格与手填结果无法区分。
 - 电话表只能由本人导回。原列只在内存里核对，隐藏列含本机编号、版本和带密钥的校验信息。不会备份上传文件。状态、合规备注、日期和拒绝判断按确认结果入库。自由文字无法保证识别所有个人资料，填写和导回前请核对。多文件页仅允许固定脚本逐份提交到同一工作台。macOS 双击入口通过管道传递本机网址，不把它放进进程参数。不要记录或分享终端显示的备用网址。
-- **版本**　已发布的 `0.1.x` 不识别表单限制。用 `0.2.0-dev.20261226` 开发版导入表单后，切勿用旧版读取该库或其备份。两版均停用联网订阅读取，CLI 和工作进程返回 `offline_build`。用 `python3 -I -S -B run.py --version` 确认版本。
+- **版本**　已发布的 `0.1.x` 不识别表单限制。用 `0.2.0-dev.20261227` 开发版导入表单后，切勿用旧版读取该库或其备份。两版均停用联网订阅读取，CLI 和工作进程返回 `offline_build`。用 `python3 -I -S -B run.py --version` 确认版本。
 
 若发现越权、意外外连或越界写入，立即停止进程。请使用 [GitHub 私密漏洞报告](https://github.com/Eric-s-dev/RUNE/security/advisories/new)，附上版本、环境、预期和实际行为、最小合成复现。请勿发送原始数据、会话链接或密钥。若入口不可用，只在公开议题中请求私下联系渠道，不披露漏洞细节。
 
@@ -52,7 +52,7 @@ Windows pending verification. The desk and CLI default to local ACLs at `%LOCALA
 - `Workbench.command` records the last task and source in `desk_settings`. The desk remembers the permission basis by task and source in `ad_sources`. Use non-personal labels only. Settings live in the private local database `local.sqlite` with mode `0600`. A `snapshot` includes settings, dates, outcomes and the verification key. It excludes `.desk.lock` and call sheets. Protect backups. Task deletion removes its settings. Removing an individual lead retains the account basis.
 - Grouped previews show phrases only after note checks. Choices apply once. Conflicts never cancel refusals. Verify unidentified refusal rows manually before contact. Sort whole rows. Moving just the editable cells is indistinguishable from typing new results.
 - Only the operator may return call sheets. Original fields are checked in memory. The hidden column contains local IDs, versions and keyed verification data. Uploaded files are never backed up. Confirmed outcomes, permitted notes, dates and refusal decisions are stored. Free text checks can miss personal data. Review before entry and return. Multi-file pages allow a fixed script to submit one file at a time to the same desk. The macOS launcher passes the local URL through a pipe, outside process arguments. Never log or share a terminal fallback link.
-- **Versions**　Released `0.1.x` versions cannot enforce form holds. After form intake with the `0.2.0-dev.20261226` development version, never use an earlier version to open that store or its backups. Both versions disable online feed retrieval. CLI and worker return `offline_build`. Verify with `python3 -I -S -B run.py --version`.
+- **Versions**　Released `0.1.x` versions cannot enforce form holds. After form intake with the `0.2.0-dev.20261227` development version, never use an earlier version to open that store or its backups. Both versions disable online feed retrieval. CLI and worker return `offline_build`. Verify with `python3 -I -S -B run.py --version`.
 
 Stop the process on unexpected access, traffic or writes. Use [GitHub private vulnerability reporting](https://github.com/Eric-s-dev/RUNE/security/advisories/new) and include the version, environment, expected and actual behavior, and a minimal synthetic reproduction. Keep original data, session URLs and secrets out. If unavailable, open a public issue asking only for a private contact method and omit all vulnerability details.
 
@@ -80,6 +80,6 @@ Windows 검증 대기 중입니다. 작업대와 CLI는 기본적으로 `%LOCALA
 - `Workbench.command`는 마지막 작업과 출처를 `desk_settings`에, 작업대는 작업과 출처별 처리 근거를 `ad_sources`에 기억합니다. 개인정보 없는 코드만 쓰세요. 설정은 개인 데이터 폴더의 `local.sqlite`에 권한 `0600`으로 저장합니다. `snapshot`에는 설정, 날짜, 후속 결과와 확인 키가 포함됩니다. `.desk.lock`과 전화 목록은 제외됩니다. 백업도 보호하세요. 작업 삭제 시 해당 설정도 삭제됩니다. 개별 리드를 지워도 출처의 근거는 유지됩니다.
 - 그룹 미리보기에는 메모 검사를 통과한 문구만 표시하고 선택은 한 번만 적용합니다. 충돌해도 거부는 유지합니다. 신원이 불분명한 거부 행은 연락 전에 직접 확인하세요. 행 전체를 정렬하세요. 편집 가능한 셀만 옮기면 직접 입력한 결과와 구분할 수 없습니다.
 - 전화 결과는 사람만 가져옵니다. 원래 열은 메모리에서만 확인합니다. 숨김 열에는 로컬 번호, 버전, 키로 만든 확인 값이 있습니다. 올린 파일은 백업하지 않습니다. 확인된 상태, 허용된 메모, 날짜와 거부 판단을 저장합니다. 자유 입력에서 개인정보를 놓칠 수 있으므로 입력과 가져오기 전에 확인하세요. 다중 파일 화면은 고정 스크립트로 같은 작업대에 한 번에 한 파일만 보냅니다. macOS 실행기는 파이프로 주소를 전달해 프로세스 인수에 남기지 않습니다. 터미널에 표시되는 대체 주소를 기록하거나 공유하지 마세요.
-- **버전**　출시된 `0.1.x` 버전은 양식 차단을 처리하지 못합니다. `0.2.0-dev.20261226` 개발 버전에서 양식을 가져온 저장소나 백업을 구버전으로 열지 마세요. 두 버전 모두 온라인 피드 가져오기가 꺼져 있습니다. CLI와 하위 프로세스는 `offline_build`를 반환합니다. `python3 -I -S -B run.py --version`으로 버전을 확인하세요.
+- **버전**　출시된 `0.1.x` 버전은 양식 차단을 처리하지 못합니다. `0.2.0-dev.20261227` 개발 버전에서 양식을 가져온 저장소나 백업을 구버전으로 열지 마세요. 두 버전 모두 온라인 피드 가져오기가 꺼져 있습니다. CLI와 하위 프로세스는 `offline_build`를 반환합니다. `python3 -I -S -B run.py --version`으로 버전을 확인하세요.
 
 예상하지 못한 접근, 외부 통신이나 범위 밖의 쓰기가 발생하면 즉시 중지하세요. [GitHub 비공개 취약점 신고](https://github.com/Eric-s-dev/RUNE/security/advisories/new)에 버전, 환경, 기대 동작, 실제 동작과 최소한의 가상 재현 절차를 적어 주세요. 원본, 세션 URL과 인증 정보는 제외하세요. 신고 기능을 사용할 수 없으면 공개 이슈에서는 세부 내용을 밝히지 않고 비공개 연락 방법만 요청하세요.

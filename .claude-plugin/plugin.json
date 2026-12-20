@@ -1,6 +1,6 @@
 {
   "name": "rune",
-  "version": "0.2.0-dev.20261226",
+  "version": "0.2.0-dev.20261227",
   "description": "Review permitted excerpts offline, preview local imports and check unmatched evidence. No live platform connections or outreach.",
   "author": {
     "name": "Eric-s-dev"
