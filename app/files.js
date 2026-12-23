@@ -85,13 +85,54 @@ document.addEventListener("submit", event => {
   next(0);
 });
 
-// A company upload keeps the native file chooser and never sends on drop.
-document.querySelectorAll(".company-drop").forEach(zone => {
-  const input = zone.querySelector("input[type=file]");
-  zone.addEventListener("dragover", event => event.preventDefault());
-  zone.addEventListener("drop", event => {
-    event.preventDefault();
-    const files = event.dataTransfer.files;
-    if (files.length === 1) input.files = files;
-  });
+// Keep a company file in the browser until the operator confirms the preview.
+document.addEventListener("dragover", event => {
+  if (event.target.closest?.(".company-drop")) event.preventDefault();
+});
+document.addEventListener("drop", event => {
+  const zone = event.target.closest?.(".company-drop");
+  if (!zone) return;
+  event.preventDefault();
+  const files = event.dataTransfer.files;
+  if (files.length === 1) zone.querySelector("input[type=file]").files = files;
+});
+document.addEventListener("submit", async event => {
+  const form = event.target;
+  if (!form.matches("form[data-company-preview]")) return;
+  const files = form.elements.upload.files;
+  if (files.length !== 1) return;
+  event.preventDefault();
+  const button = form.querySelector("button");
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const response = await fetch(form.action, {method:"POST",body:new FormData(form),
+      cache:"no-store",redirect:"error",mode:"same-origin"});
+    const page = new DOMParser().parseFromString(await response.text(),"text/html");
+    const panel = page.querySelector("main");
+    if (!panel) throw Error();
+    const next = document.importNode(panel, true);
+    const confirm = response.ok && next.querySelector('form[action="./business-apply"]');
+    if (confirm) {
+      try {
+        confirm.elements.upload.files = files;
+        if (confirm.elements.upload.files.length === 1) {
+          confirm.querySelector("[data-company-file-reselect]").hidden = true;
+          confirm.querySelector("[data-company-file-ready]").hidden = false;
+        }
+      } catch {
+        // A browser that cannot transfer the FileList can use its file chooser.
+      }
+    }
+    document.querySelector("main").replaceWith(next);
+    const heading = next.querySelector("[role=alert],h2");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  } catch {
+    // Submit the same read-only preview using the native form.
+    button.disabled = false;
+    form.submit();
+  }
 });

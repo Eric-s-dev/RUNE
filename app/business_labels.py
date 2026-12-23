@@ -11,6 +11,7 @@ TEXT = {
     'basis': ('许可依据（不含个人信息）','Permission reference (no personal data)','처리 근거 (개인정보 제외)'),
     'drop': ('拖入或选取表格','Drag a sheet here or choose a file','표를 끌어 놓거나 파일 선택'),
     'choose_again': ('再次选取同一份表格','Choose the same file again','같은 파일 다시 선택'),
+    'file_ready': ('已保留所选文件供确认','Selected file ready for confirmation','선택한 파일을 확인 단계에 유지했습니다'),
     'same_bytes': ('必须与预览中的文件一致。','The file must match the preview.','미리 본 파일과 일치해야 합니다.'),
     'local_permission': ('我已核实每行资料均获准作本地筛选。','I verified permission to review every row locally.',
                          '모든 행의 로컬 검토 권한을 확인했습니다.'),

@@ -430,3 +430,16 @@ dd input[readonly]{width:100%;font-family:monospace}
     padding: .5rem;
     cursor: pointer;
 }
+
+.target-rule {
+    margin-block: 1rem;
+    min-inline-size: 0;
+    border: 1px solid var(--line);
+    border-radius: .5rem;
+}
+.target-conditions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+.target-conditions > div { display: grid; align-content: start; gap: .5rem; min-width: 0; }
+.target-conditions label { display: grid; gap: .25rem; }
+@media (max-width:650px) {
+    .target-conditions { grid-template-columns: minmax(0,1fr); }
+}

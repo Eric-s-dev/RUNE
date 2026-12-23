@@ -47,10 +47,10 @@ def edit(t, ui, csrf, current, sample=False):
     for key in target.RULES:
         pref = spec['prefer'].get(key,{})
         exclude = spec['exclude'].get(key,{})
-        rows.append(f'''<fieldset><legend>{_name(t,key)}</legend><div class="advanced">
-          <div><b>{t['prefer']}</b>{_control(t,'prefer_'+key,pref,key)}</div>
+        rows.append(f'''<fieldset class="target-rule"><legend>{_name(t,key)}</legend>
+          <div class="target-conditions"><div><b>{t['prefer']}</b>{_control(t,'prefer_'+key,pref,key)}
           <label>{t['weight']}<input type="number" name="weight_{key}" min="1" max="100"
-          value="{pref.get('weight',1)}"></label>
+          value="{pref.get('weight',1)}"></label></div>
           <div><b>{t['exclusions']}</b>{_control(t,'exclude_'+key,exclude,key)}</div></div></fieldset>''')
     sample_link = href({},path='./business',ui=ui,panel='target',sample='yes')
     return f'''<section class="panel"><h2>{t["target"]}</h2>{version}<p>{t["target_help"]}</p>

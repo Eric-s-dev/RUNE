@@ -44,7 +44,10 @@ def _header(s, ui, t, query):
 
 
 def _upload(t, label):
-    return f'''<label class="company-drop">{t[label]}
+    title = (f'<span data-company-file-reselect>{t[label]}</span>'
+             f'<span data-company-file-ready hidden>{t["file_ready"]}</span>'
+             if label=='choose_again' else t[label])
+    return f'''<label class="company-drop">{title}
         <input type="file" name="upload" accept=".xlsx,.csv,.tsv" required></label>'''
 
 
@@ -54,7 +57,7 @@ def _confirm(t, key):
 
 
 def _form(t, csrf):
-    return f'''<section class="panel"><form data-files action="./business-import" method="post" enctype="multipart/form-data">
+    return f'''<section class="panel"><form data-files data-company-preview action="./business-import" method="post" enctype="multipart/form-data">
         {csrf}<div class="advanced">
         <label>{t['source']} <input name="source" pattern="[a-z][a-z0-9_-]{{0,29}}" maxlength="30" placeholder="catalog" required></label>
         <label>{t['basis']} <input name="basis" maxlength="240" required></label></div>
@@ -87,7 +90,8 @@ def _preview(t, csrf, report):
              {csrf}{hidden('plan',report['plan_id'])}<p>{t['same_bytes']}</p>
              {_upload(t,'choose_again')}{_confirm(t,'local_permission')}</form>'''
     title = t['reviewed'] if report.get('applied') else t['preview']
-    return (f'<section class="panel"><h2>{title}</h2><p>{t["source"]} {h(report["source"])} · '
+    result = ' data-business-import-result' if report.get('applied') else ''
+    return (f'<section class="panel"{result}><h2>{title}</h2><p>{t["source"]} {h(report["source"])} · '
             f'{t["basis"]} {h(report["basis"])}</p><p>{summary}</p>'
             f'<p>{t["stored_rows"]} {report["evidence_rows"]}</p>{ignored}{save}'
             f'<div class="grid"><table><thead><tr><th>{t["row"]}</th><th>{t["name"]}</th>'

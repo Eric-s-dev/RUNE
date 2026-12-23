@@ -372,6 +372,15 @@ class Desk(unittest.TestCase):
         import re
         return re.search(f'name="{name}" value="([^"]+)"',html)[1]
 
+    @unittest.skipUnless(sys.platform=='darwin' and Path('/usr/bin/osascript').is_file(),'macOS WebKit only')
+    def test_webkit_drag_confirm_and_narrow_profile(self):
+        import subprocess
+        url = 'http://'+self.host+self.prefix+'/business'
+        run = subprocess.run(['/usr/bin/osascript','-l','JavaScript',str(ROOT/'tests/loopback.js'),'company'],
+                             input=url,encoding='utf-8',capture_output=True,timeout=45)
+        self.assertEqual(run.returncode,0,run.stderr)
+        self.assertEqual(run.stdout.strip(),'company imported')
+
     def test_http_target_preview_confirmation_and_match_filters(self):
         import subprocess
         status,workbench = self.request('business?ui=en&panel=target')

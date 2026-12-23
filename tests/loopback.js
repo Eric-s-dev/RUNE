@@ -7,12 +7,14 @@ function run(argv) {
   const data = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
   const url = ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data,$.NSUTF8StringEncoding));
   const intake=['many','intake','intake-file','support','support-file'].includes(argv[0]);
-  const path=intake && url.endsWith('/intake') ? url.slice(0,-6) : url;
+  const company=argv[0]==='company';
+  const path=intake && url.endsWith('/intake') ? url.slice(0,-6) :
+    company && url.endsWith('/business') ? url.slice(0,-8) : url;
   if (!/^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/[A-Za-z0-9_-]{32}\/$/.test(path)) throw Error('loopback only');
   $.NSApplication.sharedApplication;
   const config = $.WKWebViewConfiguration.alloc.init;
   config.websiteDataStore = $.WKWebsiteDataStore.nonPersistentDataStore;
-  const view = $.WKWebView.alloc.initWithFrameConfiguration($.NSMakeRect(0,0,1000,790),config);
+  const view = $.WKWebView.alloc.initWithFrameConfiguration($.NSMakeRect(0,0,company?320:1000,790),config);
   function tick() {
     $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.02));
   }
@@ -60,6 +62,41 @@ function run(argv) {
     waitFor(expected);
   }
   view.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(url+'?ui=en')));
+  if (company) {
+    waitFor('input[name=upload]');
+    const state=evaluate(`(() => {
+      const form=document.querySelector('form[action="./business-import"]');
+      const files=new DataTransfer();
+      files.items.add(new File(['company,region\\nSynthetic Kiln,Busan\\n'],'test-company.csv',{type:'text/csv'}));
+      form.elements.source.value='fixture';
+      form.elements.basis.value='Synthetic WebKit data';
+      form.querySelector('.company-drop').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:files}));
+      if (form.elements.upload.files.length!==1) return 'drop failed';
+      form.querySelector('button').click();
+      return 'preview clicked';
+    })()`);
+    if (state!=='preview clicked') throw Error(state);
+    waitFor('form[action="./business-apply"]');
+    if (evaluate(`(() => {
+      const form=document.querySelector('form[action="./business-apply"]');
+      return form.elements.upload.files.length===1 && !form.elements.confirm.checked ? 'retained' : 'file missing';
+    })()`)!=='retained') throw Error('the preview discarded the selected file or confirmed it automatically');
+    evaluate(`(() => {
+      const form=document.querySelector('form[action="./business-apply"]');
+      form.elements.confirm.click();
+      form.querySelector('button').click();
+    })()`);
+    waitFor('[data-business-import-result]');
+    if (!String(evaluate('document.body.innerText')).includes('Synthetic Kiln')) throw Error('company not saved');
+    click('a[href*="panel=target"]','input[name="exclude_age_min"]');
+    const arrangement=evaluate(`(() => {
+      const pref=document.querySelector('[name=prefer_age_min]').getBoundingClientRect();
+      const excl=document.querySelector('[name=exclude_age_min]').getBoundingClientRect();
+      return excl.top-pref.bottom>=8 && excl.right<=innerWidth ? 'spaced' : 'overlap';
+    })()`);
+    if (arrangement!=='spaced') throw Error('narrow target age rows overlap');
+    return 'company imported';
+  }
   if (argv[0]==='many') {
     waitFor('.sheet [multiple]');
     evaluate(`(() => {
