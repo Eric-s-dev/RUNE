@@ -4,6 +4,8 @@ import time
 
 import business
 import business_labels
+import business_target
+import business_target_views
 import core
 import views
 from views import h, hidden, href
@@ -34,9 +36,11 @@ def _header(s, ui, t, query):
         for code,name in views.LANGUAGES.items())+'</nav>'
     ad = (f'<a class="btn" href="{href({},path="./intake",ui=ui)}">{t["ad_desk"]}</a>'
           if s.intake and s.intake.lead_sheet else '')
+    target = href({},path='./business',ui=ui,panel='target')
     return f'''<header><div class="title">{views.MARK}<h1>{t["company"]}</h1>
         <span class="project">{h(s.task)}</span></div>{langs}</header>
-        <nav class="intake-nav">{link(ui)}{ad}<a class="btn" href="{href({},ui=ui)}">{t["queue"]}</a></nav>'''
+        <nav class="intake-nav">{link(ui)}<a class="btn" href="{target}">{t["target"]}</a>
+        {ad}<a class="btn" href="{href({},ui=ui)}">{t["queue"]}</a></nav>'''
 
 
 def _upload(t, label):
@@ -64,22 +68,30 @@ def _preview(t, csrf, report):
     ignored = ''.join(f'<li>{t["column"]} {entry["column"]} · {_reason(t,entry["reason"])}</li>'
                       for entry in report['ignored_columns'])
     ignored = '<ul>'+ignored+'</ul>' if ignored else ''
-    rows = ''.join(
-        f'<tr><td>{row["row"]}</td><td>{h(row.get("fields",{}).get("name",""))}</td>'
-        f'<td>{t[row["outcome"]]}</td><td>{_reason(t,row["reason"]) if row.get("reason") else ""}'
-        f' {h(", ".join(t["operating_status" if key=="status" else key] for key in row.get("conflicts",())))}'
-        f' {h(", ".join("#"+str(i) for i in row.get("candidates",())))}</td></tr>'
-        for row in report['rows'])
+    rows = []
+    for row in report['rows']:
+        fields = row.get('fields')
+        name = ''
+        if fields:
+            name = (f'<details><summary>{h(fields["name"])}</summary>'
+                    +_fields(t,dict(fields,source_id=row['source_id']))+'</details>')
+        reason = _reason(t,row['reason']) if row.get('reason') else ''
+        conflicts = ', '.join(t['operating_status' if key=='status' else key] for key in row.get('conflicts',()))
+        candidates = ', '.join('#'+str(i) for i in row.get('candidates',()))
+        rows.append(f'<tr><td>{row["row"]}</td><td>{name}</td><td>{t[row["outcome"]]}</td>'
+                    f'<td>{reason} {h(conflicts)} {h(candidates)}</td></tr>')
+    table_rows = ''.join(rows)
     save = ''
     if report.get('plan_id') and report['evidence_rows']:
         save = f'''<form data-files action="./business-apply" method="post" enctype="multipart/form-data">
              {csrf}{hidden('plan',report['plan_id'])}<p>{t['same_bytes']}</p>
              {_upload(t,'choose_again')}{_confirm(t,'local_permission')}</form>'''
     title = t['reviewed'] if report.get('applied') else t['preview']
-    return (f'<section class="panel"><h2>{title}</h2><p>{summary}</p>'
+    return (f'<section class="panel"><h2>{title}</h2><p>{t["source"]} {h(report["source"])} · '
+            f'{t["basis"]} {h(report["basis"])}</p><p>{summary}</p>'
             f'<p>{t["stored_rows"]} {report["evidence_rows"]}</p>{ignored}{save}'
             f'<div class="grid"><table><thead><tr><th>{t["row"]}</th><th>{t["name"]}</th>'
-            f'<th>{t["disposition"]}</th><th>{t["reason"]}</th></tr></thead><tbody>{rows}</tbody></table></div></section>')
+            f'<th>{t["disposition"]}</th><th>{t["reason"]}</th></tr></thead><tbody>{table_rows}</tbody></table></div></section>')
 
 
 def _id(raw):
@@ -106,6 +118,7 @@ def _dossier(s,ui,t,csrf,query,ident,offset):
     return f'''<section class="panel"><h2>{h(item['fields']['name'])} #{ident}</h2>
         <nav class="actions"><a class="btn" href="{path}">{t['review_company']}</a></nav>
         <p>{t[status]}</p>{_fields(t,item['fields'])}
+        {business_target_views.explanation(t,item['match'])}
         <h3>{t['sources_company']} · {item['source_total']}</h3>{cards}
         {_pager(query,t,item['source_total'],offset)}
         <form action="./business-withdraw" method="post">{csrf}{hidden('id',ident)}
@@ -115,28 +128,44 @@ def _dossier(s,ui,t,csrf,query,ident,offset):
 def _directory(s, ui, t, query, offset):
     phrase = query.get('query','')
     state = query.get('status','')
-    page = business.list_companies(s.db,s.task,query=phrase,status=state,offset=offset)
+    order = query.get('order','recent')
+    minimum = query.get('minimum','')
+    eligibility = query.get('eligibility','')
+    core.require(not minimum or re.fullmatch('[0-9]{1,3}',minimum),'invalid_range')
+    page = business.list_companies(s.db,s.task,query=phrase,status=state,offset=offset,order=order,
+                                   minimum=int(minimum) if minimum else None,eligibility=eligibility)
+    order_labels = dict(t,recent=t['recent_company'],match=t['match_score'])
+    def score(item):
+        if 'match_score' not in item:
+            return '—'
+        text = str(item['match_score'])
+        return text+' · '+t['excluded'] if item['match_excluded'] else text
     rows = ''.join(f'''<tr><td><a href="{href({},path="./business",ui=ui,id=item['id'])}">
         {h(item['fields']['name'])}</a></td><td>{h(item['fields'].get('region',''))}</td>
-        <td>{h(item['fields'].get('industry',''))}</td><td>{t[item['status']]}</td></tr>''' for item in page['items'])
+        <td>{h(item['fields'].get('industry',''))}</td><td>{h(score(item))}</td><td>{t[item['status']]}</td></tr>''' for item in page['items'])
     approved = href({},ui=ui,platform='company',status='approved',panel='approved_export')
     export = f'<a class="btn" href="{approved}">{t["export_company"]}</a>' if s.allow_export else ''
     return f'''<section class="panel"><form action="./business" method="get" class="search">
         {hidden('ui',ui)}<label>{t['query_company']}<input name="query" value="{h(phrase)}" maxlength="200"></label>
         <label>{t['status']}{views.choice(t,'status',('',*core.STATES),state)}</label>
+        <label>{t['order']}{views.choice(order_labels,'order',('recent','match'),order)}</label>
+        <label>{t['minimum_match']}<input type="number" name="minimum" min="0" max="100" value="{h(minimum)}"></label>
+        <label>{t['eligibility']}{views.choice(t,'eligibility',('','eligible','excluded'),eligibility)}</label>
         <button>{t['search']}</button></form><p>{t['matches'].format(n=page['total'])} {export}</p>
         <div class="grid"><table><thead><tr><th>{t['name']}</th><th>{t['region']}</th>
-        <th>{t['industry']}</th><th>{t['status']}</th></tr></thead><tbody>{rows}</tbody></table></div>
+        <th>{t['industry']}</th><th>{t['match_score']}</th><th>{t['status']}</th></tr></thead><tbody>{rows}</tbody></table></div>
         {_pager(query,t,page['total'],offset)}</section>'''
 
 
-def render(s, ui, query=None, *, report=None, withdrawal=None, error=None):
+def render(s, ui, query=None, *, report=None, withdrawal=None, target=None, error=None):
     query = dict(query or {},ui=ui)
     t = _labels(ui)
     csrf = hidden('csrf',s.token)+hidden('ui',ui)
     content = _header(s,ui,t,query)
     if error:
         content += f'<p role="alert">{_reason(t,error)}</p>'
+    elif target:
+        content += business_target_views.impact(t,csrf,target)
     elif report:
         content += _preview(t,csrf,report)
     elif withdrawal:
@@ -144,7 +173,12 @@ def render(s, ui, query=None, *, report=None, withdrawal=None, error=None):
                     f'{hidden("id",withdrawal["id"])}{hidden("plan",withdrawal["plan_id"])}'
                     f'<h2>{t["withdraw"]} #{withdrawal["id"]}</h2>{_confirm(t,"confirm_withdraw")}</form></section>'
                     if withdrawal.get('plan_id') else f'<p role="status">{t["withdrawn"]}</p>')
+    elif query.get('panel'):
+        core.require(query['panel']=='target' and set(query)<={'ui','panel','sample'}
+                     and query.get('sample','') in ('','yes'))
+        content += business_target_views.edit(t,ui,csrf,business_target.show(s.db,s.task),query.get('sample')=='yes')
     else:
+        core.require('sample' not in query)
         raw_offset = query.get('offset','0')
         core.require(re.fullmatch(r'[0-9]{1,8}',raw_offset),'invalid_range')
         offset = int(raw_offset)
@@ -164,18 +198,34 @@ def post(s, ui, action, fields):
         scope = fields['source'],fields['basis'],fmt
         report = business.process(s.db,s.task,*scope[:2],fields['upload'],fmt)
         if report['evidence_rows']:
-            s.company_pending = time.monotonic()+300,report['plan_id'],scope
+            s.company_pending = time.monotonic()+300,report['plan_id'],('import',*scope)
         return render(s,ui,report=report)
     if action=='apply':
         core.require(set(fields)-{'confirm'}=={'plan','suffix','upload'})
         core.require(fields.get('confirm')=='yes','confirm_business_required')
         pending,s.company_pending = s.company_pending,None
         core.require(pending and pending[0]>time.monotonic() and pending[1]==fields['plan'],'plan_changed')
-        source,basis,fmt = pending[2]
+        core.require(pending[2][0]=='import','plan_changed')
+        _,source,basis,fmt = pending[2]
         core.require(fmt==fields['suffix'][1:],'plan_changed')
         result = business.process(s.db,s.task,source,basis,fields['upload'],fmt,
                                   expected=fields['plan'],confirm=True)
         return render(s,ui,report=result)
+    if action=='target-preview':
+        s.company_pending = None
+        spec,day = business_target_views.parse(fields)
+        report = business_target.change(s.db,s.task,spec,as_of=day)
+        s.company_pending = time.monotonic()+300,report['plan_id'],('target',spec,day)
+        return render(s,ui,target=report)
+    if action=='target-apply':
+        core.require(set(fields)-{'confirm'}=={'plan'})
+        core.require(fields.get('confirm')=='yes','confirm_business_required')
+        pending,s.company_pending = s.company_pending,None
+        core.require(pending and pending[0]>time.monotonic() and pending[1]==fields['plan']
+                     and pending[2][0]=='target','plan_changed')
+        _,spec,day = pending[2]
+        report = business_target.change(s.db,s.task,spec,as_of=day,expected=fields['plan'],confirm=True)
+        return render(s,ui,target=report)
     core.require(action=='withdraw' and set(fields)<={'id','plan','confirm'} and 'id' in fields)
     result = business.withdraw(s.db,s.task,_id(fields['id']),expected=fields.get('plan'),
                                confirm=fields.get('confirm')=='yes')

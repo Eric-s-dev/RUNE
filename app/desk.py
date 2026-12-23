@@ -156,7 +156,7 @@ class Page(BaseHTTPRequestHandler):
             core.require(q.get('ui','zh') in LANGUAGES)
             ui = q.get('ui','zh')
             if company_page:
-                core.require(set(params)<={'ui','query','status','id','offset'})
+                core.require(set(params)<={'ui','query','status','id','offset','panel','sample','order','minimum','eligibility'})
                 return self.reply(200,business_desk.render(s,ui,q))
             check_query({k:v[0] for k,v in params.items()}, page_export=u.path == s.prefix+'/export')
             if intake_page:
@@ -252,7 +252,7 @@ class Page(BaseHTTPRequestHandler):
     def do_POST(self):
         s = self.server
         action = {s.prefix+'/intake-'+key:key for key in ('preview','apply','cancel','writeback','return','source')}.get(self.path)
-        company = {s.prefix+'/business-'+key:key for key in ('import','apply','withdraw')}.get(self.path)
+        company = {s.prefix+'/business-'+key:key for key in ('import','apply','withdraw','target-preview','target-apply')}.get(self.path)
         if company and (s.setup_profile or not s.company_enabled):
             return self.reply(403,'Disabled')
         company_upload = company in ('import','apply')
@@ -272,11 +272,12 @@ class Page(BaseHTTPRequestHandler):
         try:
             core.require(len(self.headers.get_all('Content-Length',[])) == 1)
             length = self.headers['Content-Length']
-            core.require(re.fullmatch(r'[0-9]{1,8}' if multipart or action=='apply' else r'[0-9]{1,5}',length))
+            large_form = action=='apply' or company=='target-preview'
+            core.require(re.fullmatch(r'[0-9]{1,8}' if multipart or large_form else r'[0-9]{1,5}',length))
             size = int(length)
             if multipart and size > intake_desk.MAX_BODY:
                 return self.reply(413, 'Upload too large')
-            core.require(0 < size <= (intake_desk.MAX_BODY if multipart else 262144 if action=="apply" else 65536))
+            core.require(0 < size <= (intake_desk.MAX_BODY if multipart else 262144 if large_form else 65536))
             raw = self.rfile.read(size)
             core.require(len(raw) == size)
             if multipart:

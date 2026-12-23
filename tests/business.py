@@ -253,6 +253,27 @@ class Command(unittest.TestCase):
             invoke('snapshot',str(backup))
             self.assertEqual(invoke('business-show','sales','1',state=backup)['source_total'],1)
 
+    def test_cli_profile_preview_confirmation(self):
+        import subprocess
+        with testenv.TemporaryDirectory() as tmp:
+            command = [sys.executable,'-I','-S','-B',str(ROOT/'run.py'),'--state',str(Path(tmp)/'state')]
+            def cli(*args, status=0):
+                run = subprocess.run(command+list(args),capture_output=True,encoding='utf-8')
+                self.assertEqual(run.returncode,status,run.stderr)
+                return core.decode(run.stdout if status==0 else run.stderr)
+            cli('create','sales','geo')
+            path = Path(tmp)/'target.json'
+            path.write_text('{"prefer":{"region":{"values":["North"],"weight":100}},"exclude":{}}',encoding='utf-8')
+            self.assertIsNone(cli('business-target','sales')['target'])
+            args = ('business-target','sales',str(path),'--as-of','2025-03-01')
+            plan = cli(*args)['plan_id']
+            self.assertEqual(cli(*args,'--apply',plan,status=2)['error'],'confirm_business_required')
+            self.assertTrue(cli(*args,'--apply',plan,'--confirm')['applied'])
+            self.assertEqual(cli('business-target','sales')['target']['version'],1)
+            cli('business-target','sales',str(path),'--as-of','2025-03-02')
+            self.assertEqual(cli('business-target','sales')['target']['as_of'],'2025-03-01')
+
+
 class Desk(unittest.TestCase):
     def setUp(self):
         import subprocess
@@ -312,6 +333,53 @@ class Desk(unittest.TestCase):
     def hidden(html, name):
         import re
         return re.search(f'name="{name}" value="([^"]+)"',html)[1]
+
+    def test_http_target_preview_confirmation_and_match_filters(self):
+        import subprocess
+        status,workbench = self.request('business?ui=en&panel=target')
+        self.assertEqual(status,200)
+        self.assertIn('Target customer profile',workbench)
+        token = self.hidden(workbench,'csrf')
+        fields = dict(csrf=token,ui='en',asof='2025-03-01',prefer_region='North',weight_region='70',
+                      prefer_website='yes',weight_website='30')
+        status,preview = self.request('business-target-preview',fields)
+        self.assertEqual(status,200)
+        self.assertIn('Profile impact',preview)
+        confirm = dict(csrf=token,ui='en',plan=self.hidden(preview,'plan'),confirm='yes')
+        status,result = self.request('business-target-apply',confirm)
+        self.assertEqual(status,200)
+        self.assertIn('Profile saved',result)
+        output = subprocess.run(self.command+['business-target','sales'],capture_output=True,
+                                encoding='utf-8',check=True)
+        self.assertEqual(core.decode(output.stdout)['target']['version'],1)
+        _,preview = self.request('business-import',dict(csrf=token,ui='en',source='fixture',basis='synthetic'),
+                                 ('fixture.csv',b'company,region,website\nKiln,North,https://kiln.example.invalid\n'))
+        confirm['plan'] = self.hidden(preview,'plan')
+        status,_ = self.request('business-apply',confirm,
+                                ('fixture.csv',b'company,region,website\nKiln,North,https://kiln.example.invalid\n'))
+        self.assertEqual(status,200)
+        status,listing = self.request('business?ui=en&minimum=100&order=match&eligibility=eligible')
+        self.assertEqual(status,200)
+        self.assertIn('Kiln',listing)
+        detail = self.request('business?ui=en&id=1')[1]
+        self.assertIn('Target match',detail)
+        self.assertIn('100 / 100',detail)
+        self.assertIn('Pending',detail)
+        self.assertIn('Matched',detail)
+        status,preview = self.request('business-target-preview',dict(fields,weight_region='65'))
+        self.assertEqual(status,200)
+        self.assertIn('Kiln',preview)
+        confirm['plan'] = self.hidden(preview,'plan')
+        subprocess.run(self.command+['review','sales','approved','1'],check=True,capture_output=True)
+        self.assertEqual(self.request('business-target-apply',confirm)[0],409)
+        meta = {'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{}}
+        query = dict(jsonrpc='2.0',id=1,method='tools/call',params=dict(_meta=meta,name='item',arguments=dict(id=1)))
+        output = subprocess.run(self.command+['mcp','sales'],input=core.dumps(query)+'\n',
+                                capture_output=True,encoding='utf-8',check=True)
+        result = core.decode(core.decode(output.stdout)['result']['content'][0]['text'])
+        self.assertEqual(result['company']['match']['score'],100)
+        self.assertEqual(result['score'],0)
+        self.assertNotIn('basis',result)
 
     def test_http_upload_confirmation_and_review(self):
         self.assertEqual(self.entry,'business')
@@ -410,6 +478,17 @@ class Target(unittest.TestCase):
                     dict(prefer=dict(scope=dict(values=['kiln'],weight=True)),exclude={})):
             with self.subTest(bad=bad), self.assertRaises(core.Problem):
                 target.validate(bad)
+
+    def test_profile_write_rolls_back_with_audit_failure(self):
+        from unittest.mock import patch
+        import business_target as target
+        preview = target.change(self.db,'sales',self.spec,as_of='2025-03-01')
+        with patch.object(ledger,'log',side_effect=RuntimeError('synthetic audit failure')):
+            with self.assertRaisesRegex(RuntimeError,'synthetic audit failure'):
+                target.change(self.db,'sales',self.spec,as_of=preview['as_of'],
+                              expected=preview['plan_id'],confirm=True)
+        self.assertIsNone(target.show(self.db,'sales'))
+        self.assertFalse(ledger.exists(self.db,'business_targets'))
 
     def test_preview_save_stale_and_keep_human_state(self):
         import business, business_target as target, follow

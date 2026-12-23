@@ -196,7 +196,7 @@ def process(db, task, source, basis, raw, fmt, *, expected=None, confirm=False):
         counts = dict.fromkeys(OUTCOMES,0)
         for result in results:
             counts[result['outcome']] += 1
-        report = dict(task=task,source=source,counts=counts,ignored_columns=ignored,rows=results,
+        report = dict(task=task,source=source,basis=basis,counts=counts,ignored_columns=ignored,rows=results,
                       evidence_rows=len(batch.writes))
         ident = plan(db,task,['import',fmt,basis,hashlib.sha256(raw).hexdigest(),report])
         if expected is None:

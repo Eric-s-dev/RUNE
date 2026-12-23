@@ -206,6 +206,9 @@ def parser():
                         help='Apply previewed ad changes or replace older ticket versions')
     companies = command('business-list','Search local company dossiers')
     companies.add_argument('--query',default='')
+    companies.add_argument('--order',choices=('recent','match'),default='recent')
+    companies.add_argument('--minimum',type=int)
+    companies.add_argument('--eligibility',choices=('eligible','excluded'),default='')
     companies.add_argument('--status',choices=core.STATES,default='')
     company = command('business-show','Read a company dossier and page through its sources')
     company.add_argument('id',type=int)
@@ -219,7 +222,10 @@ def parser():
     sheet.add_argument('--format',choices=('xlsx','csv','tsv'))
     withdraw = command('business-withdraw','Preview withdrawing a company and all its source evidence')
     withdraw.add_argument('id',type=int)
-    for cmd in (sheet,withdraw):
+    target = command('business-target','Show a task target or preview and confirm a replacement from JSON')
+    target.add_argument('file',nargs='?')
+    target.add_argument('--as-of',help='Scoring date YYYY-MM-DD (defaults to the local date)')
+    for cmd in (sheet,withdraw,target):
         cmd.add_argument('--apply',metavar='PLAN_ID')
         cmd.add_argument('--confirm',action='store_true')
     adopt = command('adopt-ads','Preview moving older unmatched leads from an ad-only source to owned ad scoring')
@@ -425,9 +431,17 @@ def execute(db, args):
     if op.startswith('business-'):
         import business
         if op=='business-list':
-            return business.list_companies(db,t,query=args.query,status=args.status,limit=args.limit,offset=args.offset)
+            return business.list_companies(db,t,query=args.query,status=args.status,limit=args.limit,offset=args.offset,
+                                           order=args.order,minimum=args.minimum,eligibility=args.eligibility)
         if op=='business-show':
             return business.show(db,t,args.id,limit=args.limit,offset=args.offset)
+        if op=='business-target':
+            import business_target
+            if args.file is None:
+                core.require(args.apply is None and args.as_of is None and not args.confirm,'preview_required')
+                return dict(task=t,target=business_target.show(db,t))
+            return business_target.change(db,t,core.decode(read(args.file)),as_of=args.as_of,
+                                          expected=args.apply,confirm=args.confirm)
         if op=='business-withdraw':
             return business.withdraw(db,t,args.id,expected=args.apply,confirm=args.confirm)
         import sheets
@@ -603,7 +617,7 @@ def task_connection(args):
         readonly = args.apply is None
     if args.action in ('business-list','business-show'):
         readonly = True
-    if args.action in ('business-import','business-withdraw'):
+    if args.action in ('business-import','business-withdraw','business-target'):
         readonly = args.apply is None
     if args.action in ('intake','intake-log'):
         readonly = args.action == 'intake-log' or args.apply is None
