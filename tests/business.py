@@ -1,6 +1,5 @@
 """Offline company-intake regression tests using only invented organizations."""
 from pathlib import Path
-from tempfile import TemporaryDirectory
 import sys
 import unittest
 
@@ -152,6 +151,95 @@ class Registry(unittest.TestCase):
         self.assertEqual(self.apply(enrich)['rows'][0]['outcome'],'update')
         self.assertEqual(business.list_companies(self.db,'sales')['total'],1)
         self.assertEqual(business.show(self.db,'sales',2)['fields']['industry'],'Ceramics')
+
+    def test_review_follow_export_revoke_and_purge(self):
+        import business, exports, follow, lifecycle, performance
+        raw = self.sheet(f'a,Quiet Kiln,{valid_code(CODE)},North,Ceramics,,')
+        self.apply(raw)
+        core.review(self.db,'sales',[1],'approved')
+        follow.save(self.db,'sales',[dict(id=1,status='interested',expected=0,note='Requested local review')])
+        self.assertEqual(business.show(self.db,'sales',1)['follow']['status'],'interested')
+        self.assertEqual(performance.summary(self.db,'sales')['total'],0)
+        self.assertEqual(len(exports.approved(self.db,'sales',dict(platform='company'))['items']),1)
+        self.assertEqual(len(exports.approved(self.db,'sales',{})['items']),0)
+        p = business.withdraw(self.db,'sales',1)
+        business.withdraw(self.db,'sales',1,expected=p['plan_id'],confirm=True)
+        self.assertEqual(business.list_companies(self.db,'sales')['total'],0)
+        self.assertEqual(core.search(self.db,'sales',platform='company')['total'],0)
+        with self.assertRaisesRegex(core.Problem,'not_found'):
+            business.show(self.db,'sales',1)
+        p = lifecycle.purge(self.db,'sales','withdrawn')
+        self.assertEqual(p['would_erase'],1)
+        lifecycle.purge(self.db,'sales','withdrawn',expected=p['plan_id'],confirm=True)
+        self.assertNotIn('Quiet Kiln',' '.join(self.db.iterdump()))
+        self.assertEqual(self.apply(raw,'third')['rows'][0]['reason'],'unavailable_company')
+        p = lifecycle.delete_task(self.db,'sales')
+        with self.assertRaisesRegex(core.Problem,'confirm_holds_required'):
+            lifecycle.delete_task(self.db,'sales',expected=p['plan_id'],confirm=True)
+        lifecycle.delete_task(self.db,'sales',expected=p['plan_id'],confirm=True,confirm_holds=True)
+        self.assertIsNone(self.db.execute('PRAGMA foreign_key_check').fetchone())
+
+    def test_expiry_and_mcp_grants(self):
+        import business, lifecycle, mcp
+        raw = self.sheet(f'a,Quiet Kiln,{valid_code(CODE)},North,Ceramics,,')
+        self.apply(raw)
+        session = mcp.Server(self.db,'sales',writable=True,allow_assess=True,allow_follow=True)
+        ledger.bind(self.db,None,'mcp')
+        self.assertNotIn('business_import',session.tools)
+        found = session.invoke('item',dict(id=1))
+        self.assertEqual(found['company']['fields']['industry'],'Ceramics')
+        self.assertNotIn('synthetic reference',core.dumps(found))
+        for tool,args in (
+                ('review',dict(id=1,status='approved',expected='pending')),
+                ('assess',dict(items=[dict(id=1,category='customer',reason='Qualified',expected=0)])),
+                ('follow',dict(items=[dict(id=1,status='contacted',expected=0)]))):
+            with self.subTest(tool=tool), self.assertRaisesRegex(core.Problem,'local_operator_required'):
+                session.invoke(tool,args)
+        ledger.bind(self.db,'operator','cli')
+        p = lifecycle.retention(self.db,'sales',days=1)
+        lifecycle.retention(self.db,'sales',days=1,expected=p['plan_id'])
+        with self.db:
+            self.db.execute("UPDATE leads SET observed='2000-01-01T00:00:00.000000+00:00'")
+        self.assertEqual(business.list_companies(self.db,'sales')['total'],0)
+        self.assertEqual(self.apply(raw)['rows'][0]['reason'],'unavailable_company')
+        p = lifecycle.purge(self.db,'sales','expired')
+        lifecycle.purge(self.db,'sales','expired',expected=p['plan_id'],confirm=True)
+        self.assertIsNone(self.db.execute('SELECT 1 FROM business_sources').fetchone())
+        self.assertEqual(self.apply(raw)['rows'][0]['reason'],'unavailable_company')
+
+
+class Command(unittest.TestCase):
+    def test_cli_legacy_staleness_and_snapshot(self):
+        import subprocess
+        with testenv.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = root/'state'
+            sheet = root/'companies.tsv'
+            sheet.write_text('company\tregion\nExample Kiln\tNorth\n',encoding='utf-8')
+            def invoke(*args, state=store, error=None):
+                call = subprocess.run([sys.executable,'-I','-S','-B',str(ROOT/'run.py'),
+                                       '--state',str(state),*args],capture_output=True,encoding='utf-8')
+                if error:
+                    self.assertEqual(call.returncode,2,call.stderr)
+                    self.assertEqual(core.decode(call.stderr)['error'],error)
+                    return
+                self.assertEqual(call.returncode,0,call.stderr)
+                return core.decode(call.stdout)
+            invoke('create','sales','logistics')
+            old = (store/'local.sqlite').read_bytes()
+            self.assertEqual(invoke('business-list','sales')['total'],0)
+            args = ('business-import','sales',str(sheet),'--source','directory','--basis','synthetic')
+            plan = invoke(*args)['plan_id']
+            self.assertEqual((store/'local.sqlite').read_bytes(),old)
+            invoke(*args,'--apply',plan,error='confirm_business_required')
+            self.assertTrue(invoke(*args,'--apply',plan,'--confirm')['applied'])
+            invoke(*args,'--apply',plan,'--confirm',error='plan_changed')
+            self.assertEqual(invoke('business-show','sales','1')['fields']['region'],'North')
+            backup = root/'backup'
+            import portable
+            portable.mkdir(backup)
+            invoke('snapshot',str(backup))
+            self.assertEqual(invoke('business-show','sales','1',state=backup)['source_total'],1)
 
 
 if __name__=='__main__':

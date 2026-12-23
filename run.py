@@ -201,6 +201,24 @@ def parser():
     intake.add_argument('--confirm-holds', action='store_true', help='Accept the previewed reference holds')
     intake.add_argument('--confirm-updates', action='store_true',
                         help='Apply previewed ad changes or replace older ticket versions')
+    companies = command('business-list','Search local company dossiers')
+    companies.add_argument('--query',default='')
+    companies.add_argument('--status',choices=core.STATES,default='')
+    company = command('business-show','Read a company dossier and page through its sources')
+    company.add_argument('id',type=int)
+    for cmd in (companies,company):
+        cmd.add_argument('--limit',type=int,default=20)
+        cmd.add_argument('--offset',type=int,default=0)
+    sheet = command('business-import','Preview a company XLSX, CSV or TSV; apply only with confirmation')
+    sheet.add_argument('file')
+    sheet.add_argument('--source',required=True)
+    sheet.add_argument('--basis',required=True)
+    sheet.add_argument('--format',choices=('xlsx','csv','tsv'))
+    withdraw = command('business-withdraw','Preview withdrawing a company and all its source evidence')
+    withdraw.add_argument('id',type=int)
+    for cmd in (sheet,withdraw):
+        cmd.add_argument('--apply',metavar='PLAN_ID')
+        cmd.add_argument('--confirm',action='store_true')
     adopt = command('adopt-ads','Preview moving older unmatched leads from an ad-only source to owned ad scoring')
     adopt.add_argument('--source',required=True)
     adopt.add_argument('--apply',metavar='PLAN_ID')
@@ -400,6 +418,18 @@ def execute(db, args):
                                    ignore_extra_columns=args.ignore_extra_columns,
                                    skip_invalid_rows=args.skip_invalid_rows,
                                    direct=not args.dry_run and args.expect_plan is None)
+    if op.startswith('business-'):
+        import business
+        if op=='business-list':
+            return business.list_companies(db,t,query=args.query,status=args.status,limit=args.limit,offset=args.offset)
+        if op=='business-show':
+            return business.show(db,t,args.id,limit=args.limit,offset=args.offset)
+        if op=='business-withdraw':
+            return business.withdraw(db,t,args.id,expected=args.apply,confirm=args.confirm)
+        import sheets
+        fmt = args.format or Path(args.file).suffix.lower().lstrip('.')
+        return business.process(db,t,args.source,args.basis,read_bytes(args.file,sheets.LIMIT),fmt,
+                                expected=args.apply,confirm=args.confirm)
     if op=='adopt-ads':
         import leads
         return leads.adopt(db,t,args.source,args.apply)
@@ -566,6 +596,10 @@ def task_connection(args):
     if args.action == 'import':
         readonly = args.dry_run
     if args.action in ('delete-task','purge','retention','rescore','adopt-ads','return-calls'):
+        readonly = args.apply is None
+    if args.action in ('business-list','business-show'):
+        readonly = True
+    if args.action in ('business-import','business-withdraw'):
         readonly = args.apply is None
     if args.action in ('intake','intake-log'):
         readonly = args.action == 'intake-log' or args.apply is None

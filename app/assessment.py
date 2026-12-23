@@ -65,6 +65,7 @@ def save(db, task, items):
             try:
                 _validate(entry)
                 ident = entry['id']
+                require(not core.is_company(db,task,ident),'local_operator_required')
                 prior = core.get(db,task,ident)['assessment']
                 require(entry['expected']==(prior['version'] if prior else 0),
                         'stale_assessment')

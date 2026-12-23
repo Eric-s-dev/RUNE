@@ -30,6 +30,11 @@ def _check(db,task,entry):
     if entry.get('note','')!='':
         assessment.validate_reason(entry['note'])
     validate_date(entry.get('next_contact',''))
+    if core.is_company(db,task,entry['id']):
+        require(db.via!='mcp','local_operator_required')
+        if entry.get('note'):
+            import business_input
+            business_input.text(entry['note'],240)
     prior = core.get(db,task,entry['id']).get('follow')
     require(prior,'not_approved')
     require(prior['version']==entry['expected'],'stale_follow')

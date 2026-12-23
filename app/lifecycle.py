@@ -89,11 +89,12 @@ def _targets(db,task,mode,ident):
         where += ' AND l.observed<=?'
         params.append(ledger.boundary(days))
     elif mode=='withdrawn':
-        where += ' AND h.ref IS NOT NULL' if initialized else ' AND 0'
+        withheld = f"(l.origin='{core.BUSINESS_ORIGIN}' AND l.status='withheld')"
+        where += f' AND (h.ref IS NOT NULL OR {withheld})' if initialized else ' AND '+withheld
     else:
         require(False,'invalid_scope')
     # The cursor is closed before deleting. Receipt fields never include evidence.
-    rows = list(db.execute(f"""SELECT l.id,l.fingerprint,l.status,l.observed,{fields}
+    rows = list(db.execute(f"""SELECT l.id,l.fingerprint,l.status,l.observed,l.origin,{fields}
                                 FROM leads l {joins} WHERE {where} ORDER BY l.id LIMIT ?""",
                            params+[-1 if mode=='id' else 501]))
     return rows,registry
@@ -110,6 +111,9 @@ def _erase(db,task,rows,registry,plan,mode):
                           ON CONFLICT(task,ref) DO NOTHING""", (task,ref,core.stamp(),'erased'))
     for row in rows:
         ident = row['id']
+        if row['origin']==core.BUSINESS_ORIGIN:
+            import business
+            business.hold(db,task,ident)
         db.execute('INSERT INTO erased_leads VALUES(?,?,?)',(ident,task,row['fingerprint']))
         if row['ref'] is not None:
             # Keep precision aliases only for the non-reimportable reference
@@ -204,7 +208,13 @@ def delete_task(db,task,*,expected=None,confirm=False,confirm_holds=False):
                       batches=count('approval_batches'),runs=count('browser_runs'),events=count('audit_events'))
         if count('ad_stops'):
             counts['contact_stops'] = count('ad_stops')
-        restricted = bool(counts['holds'] or counts['erased'] or counts.get('contact_stops'))
+        for table,key in (('business_companies','companies'),('business_sources','company_sources'),
+                          ('business_holds','company_holds'),('business_targets','company_targets')):
+            amount = count(table)
+            if amount:
+                counts[key] = amount
+        restricted = bool(counts['holds'] or counts['erased'] or counts.get('contact_stops')
+                          or counts.get('company_holds'))
         plan = core.digest(['delete_task',db.store_id,task,db.operator,counts,rescore._revision(db,task)])
         if expected is None:
             warning = ('Deleting refusals, withdrawals or erasure holds allows re-import without those restrictions. '
@@ -227,7 +237,8 @@ def delete_task(db,task,*,expected=None,confirm=False,confirm_holds=False):
                 db.execute(f'DELETE FROM {table} WHERE '+linked,(task,))
         if ledger.exists(db,'browser_events'):
             db.execute('DELETE FROM browser_events WHERE run IN (SELECT run FROM browser_runs WHERE task=?)',(task,))
-        for table in ('ad_notes','ad_stops','ad_people','ad_changes','ad_minutes','support_cases','intake_keys','intake_holds','intake_log','approval_batches',
+        for table in ('business_sources','business_refs','business_companies','business_holds','business_targets',
+                      'ad_notes','ad_stops','ad_people','ad_changes','ad_minutes','support_cases','intake_keys','intake_holds','intake_log','approval_batches',
                       'retention','erased_leads','selections','browser_runs','audit_events','leads'):
             if ledger.exists(db,table):
                 db.execute(f'DELETE FROM {table} WHERE task=?',(task,))
