@@ -28,14 +28,15 @@ PART = re.compile(rb'Content-Disposition: form-data; name="([a-z0-9]{2,12})"'
 FILE_MIME = re.compile(rb'Content-Type: [a-z0-9_.+-]+/[a-z0-9_.+-]+(?:; charset=utf-8)?', re.I)
 
 
-def form(raw, content_type):
+def form(raw, content_type, *, company=False):
     """Accept the exact flat form emitted by this desk. No filename, path or MIME dispatch."""
     boundary = BOUNDARY.fullmatch(content_type)
     require(boundary and 0 < len(raw) <= MAX_BODY, 'invalid_upload')
     sep = b'--' + (boundary[1] or boundary[2]).encode('ascii')
     require(raw.startswith(sep+b'\r\n'), 'invalid_upload')
     parts = raw[len(sep):].split(b'\r\n'+sep, len(FIELDS)+len(EXTRAS)+1)
-    require(len(parts) >= len(FIELDS)+1 and parts[-1] in (b'--',b'--\r\n'), 'invalid_upload')
+    require(len(parts) >= (4 if company else len(FIELDS)+1) and parts[-1] in (b'--',b'--\r\n'), 'invalid_upload')
+    allowed = {'csrf','ui','upload','source','basis','plan','confirm'} if company else FIELDS | SHEET_FIELDS | EXTRAS
     fields = {}
     suffix = ''
     for part in parts[:-1]:
@@ -46,17 +47,21 @@ def form(raw, content_type):
         disp = PART.fullmatch(headers[0])
         require(disp, 'invalid_upload')
         key = disp[1].decode('ascii')
-        require(key in FIELDS | SHEET_FIELDS | EXTRAS and key not in fields, 'invalid_upload')
+        require(key in allowed and key not in fields, 'invalid_upload')
         if key == 'upload':
             require(disp[2] is not None and (disp[2] or not payload)
                     and (len(headers)==1 or (len(headers)==2 and FILE_MIME.fullmatch(headers[1]))),
                     'invalid_upload')
-            suffix = next((s for s in ('.xls','.xlsm','.xlsx') if disp[2].lower().endswith(s.encode())), '')
+            extensions = ('.xlsx','.csv','.tsv') if company else ('.xls','.xlsm','.xlsx')
+            suffix = next((s for s in extensions if disp[2].lower().endswith(s.encode())), '')
         else:
             require(disp[2] is None and len(headers)==1, 'invalid_upload')
         require(len(payload) <= (leads.sheets.LIMIT if key in ('upload','pasted') else 4096), 'size_limit')
         fields[key] = [payload if key == 'upload' else payload.decode('utf-8')]
-    if fields.get('fmt')==['leads']:
+    if company:
+        require('upload' in fields and suffix,'invalid_company_format')
+        fields['suffix'] = [suffix]
+    elif fields.get('fmt')==['leads']:
         require(set(fields)-EXTRAS==SHEET_FIELDS,'invalid_upload')
         if suffix:
             fields['suffix'] = [suffix]

@@ -187,6 +187,7 @@ class Intake:
 
 def process(db, task, source, basis, raw, fmt, *, expected=None, confirm=False):
     intake.source_name(source)
+    business_input.text(source,30)
     basis = business_input.text(basis,240)
     rows,ignored = business_input.parse(raw,fmt)
     with operation(db,task,expected,confirm):

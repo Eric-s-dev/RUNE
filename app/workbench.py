@@ -15,10 +15,14 @@ import storage
 def remember(session):
     db = session.db
     session.remember()
+    _save_desk(db,session.task,session.source)
+
+
+def _save_desk(db,task,source):
     db.execute("""CREATE TABLE IF NOT EXISTS desk_settings(
         id INTEGER PRIMARY KEY CHECK(id=1),task TEXT REFERENCES tasks(name) ON DELETE CASCADE,
         source TEXT NOT NULL)""")
-    db.execute('INSERT OR REPLACE INTO desk_settings VALUES(1,?,?)',(session.task,session.source))
+    db.execute('INSERT OR REPLACE INTO desk_settings VALUES(1,?,?)',(task,source))
 
 
 def attach(session):
@@ -28,6 +32,13 @@ def attach(session):
         remember(session)
     session.daily = True
     return session
+
+
+def remember_companies(db,task):
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        core.config(db,task)
+        _save_desk(db,task,'')
 
 
 def prompt(message,default=''):
@@ -48,22 +59,34 @@ def launch(args,lead_desk,ask_industry):
             return
         args.basis = args.business = None
         args.allow_delete = False
+        resume = False
         existing = set()
         if (folder/'local.sqlite').exists():
             with closing(storage.open_existing(folder,readonly=True)) as db:
                 existing = {name for name, in db.execute('SELECT name FROM tasks')}
                 if ledger.exists(db,'desk_settings'):
-                    saved = db.execute("""SELECT d.task,d.source,a.basis FROM desk_settings d JOIN ad_sources a
-                        ON d.task=a.task AND d.source=a.source""").fetchone()
+                    saved = db.execute('SELECT task,source FROM desk_settings').fetchone()
                     if saved and (not args.task or args.task==saved[0]):
-                        args.task,args.source,args.basis = saved
-        if not args.basis:
+                        if args.companies or (not args.ads and saved[1]==''):
+                            args.task,args.companies = saved[0],True
+                            resume = True
+                        elif saved[1] and ledger.exists(db,'ad_sources'):
+                            basis = db.execute('SELECT basis FROM ad_sources WHERE task=? AND source=?',tuple(saved)).fetchone()
+                            if basis:
+                                args.task,args.source,args.basis = *saved,basis[0]
+                                resume = True
+        if not resume:
             args.task = args.task or prompt('任务 / Task / 작업 [sales]','sales')
             intake.source_name(args.task)
             if args.task not in existing:
                 args.business = ask_industry()
-            args.source = prompt('广告账号代号 / Source / 출처 [ads]','ads')
-            args.basis = prompt('许可依据（不含个人资料） / Permission basis (no personal data) / 처리 근거')
-            assessment.validate_reason(args.basis)
+            if not (args.companies or args.ads):
+                mode = prompt('广告 / Ads / 광고 [ads] · 企业 / Companies / 기업 [business]','ads')
+                core.require(mode in ('ads','business'),'invalid_workbench_mode')
+                args.companies = mode=='business'
+            if not args.companies:
+                args.source = prompt('广告账号代号 / Source / 출처 [ads]','ads')
+                args.basis = prompt('许可依据（不含个人资料） / Permission basis (no personal data) / 처리 근거')
+                assessment.validate_reason(args.basis)
         print('RUNE · 真实工作台 / Workbench / 작업대 · Ctrl+C 退出 / stop / 종료',file=sys.stderr,flush=True)
         return lead_desk(args)

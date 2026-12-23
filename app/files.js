@@ -84,3 +84,14 @@ document.addEventListener("submit", event => {
   }
   next(0);
 });
+
+// A company upload keeps the native file chooser and never sends on drop.
+document.querySelectorAll(".company-drop").forEach(zone => {
+  const input = zone.querySelector("input[type=file]");
+  zone.addEventListener("dragover", event => event.preventDefault());
+  zone.addEventListener("drop", event => {
+    event.preventDefault();
+    const files = event.dataTransfer.files;
+    if (files.length === 1) input.files = files;
+  });
+});

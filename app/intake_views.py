@@ -753,12 +753,12 @@ def _error(t, error, back, csrf, task=None, copy=False):
             f'<a class="btn" href="{back}">← {t["again"]}</a></section>')
 
 
-def render(session, ui, token, *, result=None, error=None, cancelled=False, copy=False):
+def render(session, ui, token, *, result=None, error=None, cancelled=False, copy=False, company=False):
     with core.read_snapshot(session.db):
-        return _render(session,ui,token,result,error,cancelled,copy)
+        return _render(session,ui,token,result,error,cancelled,copy,company)
 
 
-def _render(session, ui, token, result, error, cancelled, copy):
+def _render(session, ui, token, result, error, cancelled, copy, company):
     t = labels(ui)
     index = tuple(LANGUAGES).index(ui)
     t.update({k:v[index] for k,v in TEXT.items()})
@@ -773,6 +773,9 @@ def _render(session, ui, token, result, error, cancelled, copy):
     unmatched = task['counts'].get('unmatched',0)
     queue = (f'<a class="btn accent" data-queue href="{href({},ui=ui)}">'
              f'{t["queue"].format(n=task["total"]-unmatched)} →</a>')
+    if company:
+        from business_desk import link
+        queue += link(ui)
     if unmatched:
         queue += (f'<a class="btn" href="{href({},ui=ui,status="unmatched")}">'
                   f'{t["unmatched"]} · {unmatched} →</a>')

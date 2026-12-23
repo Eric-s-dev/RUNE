@@ -253,5 +253,116 @@ class Command(unittest.TestCase):
             invoke('snapshot',str(backup))
             self.assertEqual(invoke('business-show','sales','1',state=backup)['source_total'],1)
 
+class Desk(unittest.TestCase):
+    def setUp(self):
+        import subprocess
+        from urllib.parse import urlsplit
+        temp = testenv.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.state = Path(temp.name)/'state'
+        self.command = [sys.executable,'-I','-S','-B',str(ROOT/'run.py'),'--state',str(self.state)]
+        subprocess.run(self.command+['create','sales','logistics'],check=True,capture_output=True)
+        process = subprocess.Popen(self.command+['desk','sales','--allow-company','--allow-review','--allow-export'],
+                                   stderr=subprocess.PIPE,stdout=subprocess.PIPE,encoding='utf-8')
+        def close():
+            process.kill()
+            process.communicate(timeout=10)
+        self.addCleanup(close)
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(process.stderr.readline)
+            try:
+                address = urlsplit(pending.result(timeout=10).strip())
+            except TimeoutError:
+                process.kill()
+                raise
+        self.assertEqual(address.scheme,'http',process.stderr.read() if process.poll() is not None else '')
+        self.host,self.prefix = address.netloc,address.path.rsplit('/',1)[0]
+        self.entry = address.path.rsplit('/',1)[-1]
+
+    def request(self,path,fields=None,upload=None,origin=None):
+        from http.client import HTTPConnection
+        from urllib.parse import urlencode
+        headers = {}
+        body = None
+        if fields is not None:
+            headers['Origin'] = origin or 'http://'+self.host
+            if upload is None:
+                headers['Content-Type'] = 'application/x-www-form-urlencoded'
+                body = urlencode(fields)
+            else:
+                boundary = 'CompanyTestBoundary'
+                headers['Content-Type'] = 'multipart/form-data; boundary='+boundary
+                parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode('utf-8')
+                         for key,value in fields.items()]
+                name,raw = upload
+                parts.extend([f'--{boundary}\r\nContent-Disposition: form-data; name="upload"; filename="{name}"\r\n'
+                              'Content-Type: application/octet-stream\r\n\r\n'.encode('utf-8'),
+                              raw,f'\r\n--{boundary}--\r\n'.encode()])
+                body = b''.join(parts)
+        conn = HTTPConnection(self.host,timeout=6)
+        try:
+            conn.request('POST' if fields is not None else 'GET',self.prefix+'/'+path,body,headers)
+            reply = conn.getresponse()
+            return reply.status,reply.read().decode('utf-8')
+        finally:
+            conn.close()
+
+    @staticmethod
+    def hidden(html, name):
+        import re
+        return re.search(f'name="{name}" value="([^"]+)"',html)[1]
+
+    def test_http_upload_confirmation_and_review(self):
+        self.assertEqual(self.entry,'business')
+        status,landing = self.request('business?ui=en')
+        self.assertEqual(status,200)
+        self.assertIn('Company prospecting',landing)
+        self.assertIn('Drag a sheet',landing)
+        token = self.hidden(landing,'csrf')
+        fields = dict(csrf=token,ui='en',source='catalog',basis='Synthetic directory')
+        sheet = ('fake.xlsx',sheets.write([['회사명','지역','credit_code','email'],['Example Board','Busan','919999990123456703','fake@example.invalid']]))
+        self.assertEqual(self.request('business-import',fields,sheet,origin='http://example.invalid')[0],403)
+        status,preview = self.request('business-import',fields,sheet)
+        self.assertEqual(status,200)
+        self.assertIn('Example Board',preview)
+        self.assertNotIn('fake@example.invalid',preview)
+        confirm = dict(csrf=token,ui='en',plan=self.hidden(preview,'plan'),confirm='yes')
+        changed = ('fake.xlsx',sheets.write([['회사명','지역'],['Other Board','Busan']]))
+        self.assertEqual(self.request('business-apply',confirm,changed)[0],409)
+        self.assertNotIn('Other Board',self.request('business?ui=en')[1])
+        status,preview = self.request('business-import',fields,sheet)
+        self.assertEqual(status,200)
+        confirm['plan'] = self.hidden(preview,'plan')
+        self.assertEqual(self.request('business-apply',confirm,sheet)[0],200)
+        status,dossier = self.request('business?ui=ko&id=1')
+        self.assertEqual(status,200)
+        self.assertIn('Example Board',dossier)
+        self.assertIn('catalog',dossier)
+        self.assertIn('platform=company',dossier)
+        self.assertIn('Example Board',self.request('business?ui=en&query=919999990123456703')[1])
+        status,private = self.request('business?ui=en&query=010-0000-0000')
+        self.assertEqual(status,400)
+        self.assertNotIn('010-0000-0000',private)
+        import subprocess
+        modern = {'io.modelcontextprotocol/protocolVersion':'2026-07-28',
+                  'io.modelcontextprotocol/clientCapabilities':{}}
+        def rpc(needle):
+            request = dict(jsonrpc='2.0',id=1,method='tools/call',params=dict(_meta=modern,
+                           name='list_items',arguments=dict(platform='company',query=needle)))
+            reply = subprocess.run(self.command+['mcp','sales'],input=core.dumps(request)+'\n',
+                                   capture_output=True,encoding='utf-8',check=True)
+            return core.decode(reply.stdout)['result']
+        self.assertEqual(core.decode(rpc('919999990123456703')['content'][0]['text'])['total'],1)
+        self.assertTrue(rpc('010-0000-0000')['isError'])
+        self.assertEqual(self.request('?ui=en&platform=company&id=1')[0],200)
+        review = dict(csrf=token,ui='en',ids=1,expected='pending',status='approved')
+        self.assertEqual(self.request('review',review)[0],200)
+        status,dossier = self.request('business?ui=en&id=1')
+        self.assertEqual(status,200)
+        self.assertIn('Approved',dossier)
+        self.assertEqual(self.request('?ui=en&platform=company&status=approved&panel=approved_export')[0],200)
+
+
 if __name__=='__main__':
     unittest.main()

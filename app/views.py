@@ -158,7 +158,7 @@ def languages(current, params):
         f'href="{href(params,ui=code)}">{name}</a>' for code,name in LANGUAGES.items()) + '</nav>'
 
 
-def toolbar(t, info, params, basis, browser=False, intake_enabled=False):
+def toolbar(t, info, params, basis, browser=False, intake_enabled=False, company_enabled=False):
     counts = info['counts']
     totals = t['totals'].format(total=info['total'], **dict({'unmatched':0},**counts))
     result = f'<div class="actions"><nav class="tabs" aria-label="{totals}">'
@@ -178,11 +178,15 @@ def toolbar(t, info, params, basis, browser=False, intake_enabled=False):
     if intake_enabled:
         title = t['support'] if intake_enabled=='support' else t['intake']
         result += f'<a class="btn" data-intake href="{href({},path="./intake",ui=params["ui"])}">{title}</a>'
+    if company_enabled:
+        from business_desk import link
+        result += link(params['ui'])
     if basis:
         result += f'<a class="btn accent" href="{href(params,panel="selection")}">＋ {t["import"]}</a>'
-    links = ''.join(f'<a href="{href({},ui=params["ui"],status="approved",follow=k)}">'
+    platform = 'company' if params['platform']=='company' else ''
+    links = ''.join(f'<a href="{href({},ui=params["ui"],status="approved",follow=k,platform=platform)}">'
                     f'{t[k]} <b>{v}</b></a>' for k,v in info['follow_counts'].items())
-    links += f'<a href="{href({},ui=params["ui"],due="yes")}">{t["due"]} <b>{info.get("due",0)}</b></a>'
+    links += f'<a href="{href({},ui=params["ui"],due="yes",platform=platform)}">{t["due"]} <b>{info.get("due",0)}</b></a>'
     return result + f'</nav><nav class="tabs">{t["follow"]} {links}</nav></div>'
 
 
@@ -711,19 +715,19 @@ def delete_preview(ui,csrf,report):
 
 
 def render(db, task, q, token, basis, writable, demo=None, allow_stop=False, allow_export=False, *,
-           guided=None, intake_enabled=False, intake_demo=False, page_export=False, allow_delete=False, undo=None):
+           guided=None, intake_enabled=False, intake_demo=False, page_export=False, allow_delete=False, undo=None, company_enabled=False):
     # GuidedSample owns an isolated in-memory DB and its own preview transaction.
     with (nullcontext() if guided is not None else core.read_snapshot(db)):
         return _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
-                       guided,intake_enabled,intake_demo,page_export,allow_delete,undo)
+                       guided,intake_enabled,intake_demo,page_export,allow_delete,undo,company_enabled)
 
 
 def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
-            guided,intake_enabled,intake_demo,page_export,allow_delete,undo):
+            guided,intake_enabled,intake_demo,page_export,allow_delete,undo,company_enabled):
     ui = q.get('ui','zh')
     t = labels(ui)
-    info = core.details(db,task)
-    info['due'] = core.search(db,task,due='yes',limit=1)['total'] if core.ledger.exists(db,'follow_dates') else 0
+    info = core.details(db,task,company=q.get('platform')=='company')
+    info['due'] = core.search(db,task,due='yes',limit=1,platform='company' if q.get('platform')=='company' else '')['total'] if core.ledger.exists(db,'follow_dates') else 0
     cfg = info['config']
     args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status','assessment','follow','updated','possible_refusal','due') if k not in NUMERIC}
     args.update({k:int(q.get(k,v)) for k,v in NUMERIC.items()})
@@ -825,7 +829,7 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     <div class="title">{MARK}<h1 title="{h(notice.PRODUCT)}">RUNE <span>{t["title"]}</span></h1><span class="project">{h(task)}</span>
     <span class="profile">{h(cfg['business'])}</span></div>
     <div class="right"><span class="mode">{mode}</span>{languages(ui,params)}</div></header>
-    {banner}<section class="workspace">{toolbar(t,info,params,basis,browser,intake_enabled)}{filters(t,params)}
+    {banner}<section class="workspace">{toolbar(t,info,params,basis,browser,intake_enabled,company_enabled)}{filters(t,params)}
     <nav class="meta"><b>{t["matches"].format(n=result['total'])}</b>
     {page_link}{approved_link}</nav>"""
     grid = table(t,params,result,writable)

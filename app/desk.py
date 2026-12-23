@@ -16,6 +16,7 @@ import time
 import sys
 from urllib.parse import parse_qs, urlsplit
 import core
+import business_desk
 import exports
 import follow
 import selection
@@ -131,6 +132,7 @@ class Page(BaseHTTPRequestHandler):
                 and self.headers.get_all('Sec-Fetch-Mode') == ['navigate']
                 and self.headers.get_all('Sec-Fetch-Dest') == ['document']
                 and (entry == self.server.prefix+'/' or
+                     (self.server.company_enabled and entry == self.server.prefix+'/business') or
                      ((self.server.intake is not None or self.server.setup_profile) and entry == self.server.prefix+'/intake')))
 
     def do_GET(self):
@@ -143,16 +145,20 @@ class Page(BaseHTTPRequestHandler):
             if s.setup_profile and u.path != s.prefix+'/intake':
                 return self.reply(403,'Disabled')
             intake_page = u.path == s.prefix+'/intake' and (s.intake is not None or s.setup_profile)
-            if u.scheme or u.netloc or (not intake_page and u.path not in (s.prefix+'/', s.prefix+'/export')):
+            company_page = s.company_enabled and u.path==s.prefix+'/business'
+            if u.scheme or u.netloc or (not (intake_page or company_page) and u.path not in (s.prefix+'/', s.prefix+'/export')):
                 return self.reply(404,'Not found')
             core.require(not u.fragment and not re.search(r'%(?![a-fA-F0-9]{2})', u.query))
             params = (parse_qs(u.query, max_num_fields=22, errors='strict',
                                strict_parsing=True, keep_blank_values=True) if u.query else {})
             core.require(all(len(values) == 1 for values in params.values()))
-            check_query({k:v[0] for k,v in params.items()}, page_export=u.path == s.prefix+'/export')
             q = {k:v[0] for k,v in params.items() if v[0]}
             core.require(q.get('ui','zh') in LANGUAGES)
             ui = q.get('ui','zh')
+            if company_page:
+                core.require(set(params)<={'ui','query','status','id','offset'})
+                return self.reply(200,business_desk.render(s,ui,q))
+            check_query({k:v[0] for k,v in params.items()}, page_export=u.path == s.prefix+'/export')
             if intake_page:
                 copy = q.get('panel')=='writeback'
                 core.require(set(params) <= ({'ui','panel'} if copy else {'ui'}))
@@ -161,11 +167,11 @@ class Page(BaseHTTPRequestHandler):
                     return self.reply(403,'Disabled')
                 if s.setup_profile:
                     return self.reply(200,industry_desk.render(s.task,ui,s.token))
-                return self.reply(200, intake_views.render(s.intake,ui,s.token,copy=copy))
+                return self.reply(200, intake_views.render(s.intake,ui,s.token,copy=copy,company=s.company_enabled))
             body, result = render(s.db,s.task,q,s.token,s.basis,s.writable,s.demo,s.allow_stop,s.allow_export,
                                   undo=s.undo,allow_delete=s.allow_delete,page_export=u.path == s.prefix+'/export',
                                   guided=s.guided,intake_enabled=s.intake.kind if s.intake else None,
-                                  intake_demo=s.intake is not None and s.intake.synthetic)
+                                  intake_demo=s.intake is not None and s.intake.synthetic,company_enabled=s.company_enabled)
             if u.path == s.prefix+'/export':
                 # The existing page download has no agent fields.
                 result.pop('unmatched_customers')
@@ -240,16 +246,22 @@ class Page(BaseHTTPRequestHandler):
                     q['id'] = target
             body,_ = render(db,task,q,s.token,s.basis,s.writable,s.demo,s.allow_stop,s.allow_export,
                             undo=s.undo,allow_delete=s.allow_delete,intake_enabled=s.intake.kind if s.intake else None,
-                            intake_demo=s.intake is not None and s.intake.synthetic)
+                            intake_demo=s.intake is not None and s.intake.synthetic,company_enabled=s.company_enabled)
         return self.reply(200,body)
 
     def do_POST(self):
         s = self.server
         action = {s.prefix+'/intake-'+key:key for key in ('preview','apply','cancel','writeback','return','source')}.get(self.path)
+        company = {s.prefix+'/business-'+key:key for key in ('import','apply','withdraw')}.get(self.path)
+        if company and (s.setup_profile or not s.company_enabled):
+            return self.reply(403,'Disabled')
+        company_upload = company in ('import','apply')
         multipart = (self.headers.get_content_type()=='multipart/form-data' and action in ('preview','writeback','return')
-                     and s.intake is not None and not s.intake.synthetic)
+                     and s.intake is not None and not s.intake.synthetic) or (
+                         company_upload and self.headers.get_content_type()=='multipart/form-data')
         if (not self.same_site(writing=True) or self.headers.get_all('Origin') != ['http://'+s.host]
                 or len(self.headers.get_all('Content-Type', [])) != 1
+                or (company_upload and not multipart)
                 or (action in ('preview','writeback','return') and s.intake is not None and not s.intake.synthetic and not multipart)
                 or (not multipart and self.headers.get_content_type() != 'application/x-www-form-urlencoded')
                 or self.headers.get('Transfer-Encoding') is not None):
@@ -268,7 +280,7 @@ class Page(BaseHTTPRequestHandler):
             raw = self.rfile.read(size)
             core.require(len(raw) == size)
             if multipart:
-                fields = intake_desk.form(raw, self.headers['Content-Type'])
+                fields = intake_desk.form(raw, self.headers['Content-Type'],company=company_upload)
             else:
                 core.require(not re.search(rb'%(?![a-fA-F0-9]{2})',raw))
                 fields = parse_qs(raw.decode(), max_num_fields=10010 if action=="apply" else 110, errors='strict',
@@ -297,16 +309,21 @@ class Page(BaseHTTPRequestHandler):
                     if expected!=report['plan_id']:
                         return self.reply(200,industry_desk.render(s.task,ui,s.token,data,report,
                                                                    error=core.Problem('plan_changed')))
-                    s.intake = create(cfg)
-                    s.intake.can_return = True
+                    s.db,s.task,s.intake = create(cfg)
+                    if s.intake:
+                        s.intake.can_return = True
                 except core.Problem as exc:
                     return self.reply(400,industry_desk.render(s.task,ui,s.token,data,error=exc))
                 except (OSError,sqlite3.Error):
                     return self.reply(503,industry_desk.render(s.task,ui,s.token,data,
                                                                error=core.Problem('storage_error')))
                 s.setup_profile = None
-                s.task,s.db = s.intake.task,s.intake.db
-                return self.reply(200,intake_views.render(s.intake,ui,s.token))
+                if s.intake:
+                    return self.reply(200,intake_views.render(s.intake,ui,s.token,company=s.company_enabled))
+                return self.reply(200,business_desk.render(s,ui))
+            if company:
+                core.require(not ids)
+                return self.reply(200,business_desk.post(s,ui,company,data))
             if s.writable and s.guided is None and (
                     self.path in {s.prefix+'/review-'+key for key in ('page','confirm','undo','next')}
                     or (self.path==s.prefix+'/review' and 'version' in data)):
@@ -332,7 +349,7 @@ class Page(BaseHTTPRequestHandler):
                     if not s.intake.lead_sheet or not s.writable:
                         return self.reply(403,'Disabled')
                     s.intake.switch(data['source'],data.get('basis',''))
-                    return self.reply(200,intake_views.render(s.intake,ui,s.token,copy=data.get('copy')=='yes'))
+                    return self.reply(200,intake_views.render(s.intake,ui,s.token,copy=data.get('copy')=='yes',company=s.company_enabled))
                 if action=='return':
                     if not (s.allow_export and s.writable and s.intake.kind=='form' and multipart):
                         return self.reply(403,'Disabled')
@@ -351,7 +368,7 @@ class Page(BaseHTTPRequestHandler):
                 else:
                     result = s.intake.finish(action,data,ids)
                 return self.reply(200,intake_views.render(s.intake,ui,s.token,result=result,
-                                                         cancelled=action=='cancel'))
+                                                         cancelled=action=='cancel',company=s.company_enabled))
             if self.path in (s.prefix+'/select', s.prefix+'/selection-json') and s.basis:
                 core.require(not ids and data.pop('allowed',None)=='yes')
                 if self.path == s.prefix+'/selection-json':
@@ -431,11 +448,15 @@ class Page(BaseHTTPRequestHandler):
                 return self.reply(409,receipt(ui,error='reconnect'))
             if authenticated and str(exc) in ('stale_page','close_readers','deleted_close_readers_checkpoint_required'):
                 return self.reply(409,receipt(ui,error=str(exc)))
+            if company:
+                code = str(exc) if isinstance(exc,core.Problem) else 'invalid_company_input'
+                status = 409 if code=='plan_changed' else 413 if code=='size_limit' else 400
+                return self.reply(status,business_desk.render(s,ui,error=code))
             if authenticated and action and s.intake is not None:
                 code = str(exc) if isinstance(exc,core.Problem) else 'invalid_input_or_storage'
                 status = 409 if code=='plan_changed' else 413 if code=='size_limit' else 400
                 try:
-                    page = intake_views.render(s.intake,ui,s.token,copy=action=='writeback',error=exc if isinstance(exc,core.Problem) else code)
+                    page = intake_views.render(s.intake,ui,s.token,copy=action=='writeback',error=exc if isinstance(exc,core.Problem) else code,company=s.company_enabled)
                 except (ValueError,sqlite3.Error):
                     return self.reply(503,'Could not read local state. Check intake-log before retrying.')
                 return self.reply(status, page)
@@ -520,6 +541,8 @@ class Local(LoopbackServer):
     def service_actions(self):
         if self.intake is not None:
             self.intake.expire()
+        if self.company_pending and self.company_pending[0]<=time.monotonic():
+            self.company_pending = None
         for key, _ in self.waiting.select(0) if self.waiting.get_map() else ():
             client = key.fileobj
             address, incoming = key.data
@@ -563,7 +586,7 @@ class Local(LoopbackServer):
 
 
 def server(db, task, basis, writable, demo=None, allow_stop=False, allow_export=False, *, guided=None,
-           intake=None):
+           intake=None,company=False,company_first=False):
     task = core.SessionTask(db,task)
     core.require(guided is None or (not basis and writable and not demo and not allow_stop and allow_export))
     core.require(intake is None or (isinstance(intake, intake_desk.Session)
@@ -572,12 +595,13 @@ def server(db, task, basis, writable, demo=None, allow_stop=False, allow_export=
     if intake is not None:
         core.require(task.identity == intake.task.identity,'task_changed_reconnect')
     trial = GuidedSample(db,task,guided) if guided is not None else None
-    return _listener(db,task,basis,writable,demo,trial,intake,allow_stop,allow_export)
+    return _listener(db,task,basis,writable,demo,trial,intake,allow_stop,allow_export,company,company_first)
 
 
-def _listener(db,task,basis,writable,demo,trial,intake,allow_stop,allow_export):
+def _listener(db,task,basis,writable,demo,trial,intake,allow_stop,allow_export,company,company_first):
     s = Local(('127.0.0.1',0),Page)
-    s.undo = s.review_plan = None
+    s.undo = s.review_plan = s.company_pending = None
+    s.company_enabled,s.company_first = company,company_first
     s.allow_delete = False
     s.demo = demo
     s.guided = trial
@@ -593,14 +617,14 @@ def _listener(db,task,basis,writable,demo,trial,intake,allow_stop,allow_export):
     return s
 
 
-def serve(db,task,basis,writable,demo=None,allow_stop=False,allow_export=False,*,guided=None,intake=None,allow_delete=False,launch=None):
-    with server(db,task,basis,writable,demo,allow_stop,allow_export,guided=guided,intake=intake) as s:
+def serve(db,task,basis,writable,demo=None,allow_stop=False,allow_export=False,*,guided=None,intake=None,allow_delete=False,launch=None,company=False,company_first=False):
+    with server(db,task,basis,writable,demo,allow_stop,allow_export,guided=guided,intake=intake,company=company,company_first=company_first) as s:
         s.allow_delete = allow_delete
         _start(s,launch)
 
 
-def setup_industry(task,profiles,create,*,allow_delete=False,launch=None):
-    with _listener(None,task,'',True,None,None,None,False,True) as s:
+def setup_industry(task,profiles,create,*,allow_delete=False,launch=None,company=False):
+    with _listener(None,task,'',True,None,None,None,False,True,company,False) as s:
         s.allow_delete = allow_delete
         s.setup_profile = profiles,create
         try:
@@ -612,7 +636,7 @@ def setup_industry(task,profiles,create,*,allow_delete=False,launch=None):
 
 def _start(s,launch):
     intake = s.intake
-    entry = '/intake' if intake is not None or s.setup_profile else '/'
+    entry = '/business' if s.company_first else '/intake' if intake is not None or s.setup_profile else '/'
     address = 'http://'+s.host+s.prefix+entry
     interactive = s.setup_profile or (intake and intake.lead_sheet)
     if launch=='auto' or (launch is None and interactive and portable.console(sys.stdin)):

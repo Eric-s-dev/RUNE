@@ -106,6 +106,9 @@ def parser():
     batch.add_argument('business',choices=['geo','logistics'],nargs='?',default='geo')
     daily = commands.add_parser('workbench',allow_abbrev=False,help='Open or resume the private sales desk')
     daily.add_argument('--task',help='Choose another local task')
+    lane = daily.add_mutually_exclusive_group()
+    lane.add_argument('--companies',action='store_true',help='Open company prospecting directly')
+    lane.add_argument('--ads',action='store_true',help='Open ad lead intake directly')
     daily.add_argument('--manual',action='store_true',help='Show the link on an interactive terminal only')
     leads = command('leads','Open the shared lead sheet desk with local review, follow-up and export')
     leads.add_argument('--source',default='ads',help='Use a stable distinct name per ad account')
@@ -343,6 +346,7 @@ def parser():
             s.add_argument('--browser-run',help='Expose only a single authorized browser handoff')
         elif mode=='desk':
             s.add_argument('--allow-delete',action='store_true',help='Enable confirmed task deletion')
+            s.add_argument('--allow-company',action='store_true',help='Open confirmed local company prospecting')
             s.add_argument('--intake-kind',choices=('form','support'),help='Schema for this session, default form')
             s.add_argument('--intake-source',help='Enable confirmed intake for one local source name')
             s.add_argument('--intake-basis',help='Operator permission for that source, no personal information')
@@ -583,7 +587,7 @@ def execute(db, args):
             intake_session = Session(db,t,args.intake_source,args.intake_basis,kind=args.intake_kind or 'form')
         return desk.serve(db,t,args.selection_basis,args.allow_review,
                           allow_stop=args.allow_browser_stop,allow_export=args.allow_export,
-                          intake=intake_session,allow_delete=args.allow_delete)
+                          intake=intake_session,allow_delete=args.allow_delete,company=args.allow_company,company_first=args.allow_company)
 
 
 def task_connection(args):
@@ -607,7 +611,7 @@ def task_connection(args):
         readonly = not (args.selection_basis or args.allow_review
                         or getattr(args, 'allow_assess', False) or getattr(args, 'allow_follow', False)
                         or getattr(args, 'browser_run', None) is not None
-                        or getattr(args, 'allow_delete', False) or getattr(args, 'allow_browser_stop', False)
+                        or getattr(args, 'allow_company', False) or getattr(args, 'allow_delete', False) or getattr(args, 'allow_browser_stop', False)
                         or getattr(args, 'intake_source', None))
     # Grant operations can expire or revoke tickets, even during a status check.
     return storage.open_existing(args.state, readonly=readonly)
@@ -665,12 +669,17 @@ def lead_desk(args):
     folder = args.state or permissions.user_state()
     import workbench
     daily = args.action=='workbench'
+    companies = daily and args.companies
     def session_for(db,name):
+        if companies:
+            workbench.remember_companies(db,name)
+            return None
         session = Session(db,name,args.source,args.basis,lead_sheet=True)
         return workbench.attach(session) if daily else session
     launch = ('manual' if args.manual else 'auto') if daily else None
     task = core.tag(args.task)
-    intake.source_name(args.source)
+    if not companies:
+        intake.source_name(args.source)
     try:
         with closing(storage.open_existing(folder,readonly=True)) as db:
             existing = core.SessionTask(db,task)
@@ -681,7 +690,7 @@ def lead_desk(args):
     prompts = {}
     if not existing and not args.business:
         prompts['business'] = None
-    if not args.basis:
+    if not companies and not args.basis:
         prompts['basis'] = 'Permission reference / 许可依据 / 허가 근거 (no personal data)'
     missing = ['--'+key for key in prompts]
     if missing and not portable.console(sys.stdin):
@@ -699,18 +708,20 @@ def lead_desk(args):
         value = sys.stdin.readline().strip()
         core.require(value,'missing_'+key)
         setattr(args,key,value)
-    selection.excerpt(args.basis,240)
+    if not companies:
+        selection.excerpt(args.basis,240)
     if not existing and args.business=='other':
         def create(cfg):
             db = core.database(storage.database_path(folder))
             try:
                 ledger.bind(db,args.operator,'desk')
                 new = core.create(db,task,cfg,pin=True)['task']
-                return session_for(db,new)
+                session = session_for(db,new)
+                return db,new,session
             except BaseException:
                 db.close()
                 raise
-        return desk.setup_industry(task,core.decode(read(ROOT/'profiles.json')),create,allow_delete=args.allow_delete,launch=launch)
+        return desk.setup_industry(task,core.decode(read(ROOT/'profiles.json')),create,allow_delete=args.allow_delete,launch=launch,company=daily)
     if existing:
         connection = storage.open_existing(folder,readonly=False)
     else:
@@ -724,7 +735,8 @@ def lead_desk(args):
         else:
             existing = core.create(db,task,cfg,pin=True)['task']
         session = session_for(db,existing)
-        return desk.serve(db,existing,'',True,allow_export=True,intake=session,allow_delete=args.allow_delete,launch=launch)
+        return desk.serve(db,existing,'',True,allow_export=True,intake=session,allow_delete=args.allow_delete,
+                          launch=launch,company=daily,company_first=companies)
 
 
 def main():

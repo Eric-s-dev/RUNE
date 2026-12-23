@@ -413,3 +413,20 @@ dd input[readonly]{width:100%;font-family:monospace}
 .group-picks select{max-width:100%;min-width:0}
 .group-picks small{max-height:5em;overflow:auto}
 .returned [role=alert]{max-height:12em;overflow:auto}
+
+.company-drop {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 4rem;
+    margin-block: .75rem;
+    border: 2px dashed currentColor;
+    border-radius: .5rem;
+    cursor: pointer;
+}
+.company-drop:focus-within { outline: 2px solid #2456d0; outline-offset: 2px; }
+.company-drop input[type=file] {
+    max-width: 100%;
+    padding: .5rem;
+    cursor: pointer;
+}
