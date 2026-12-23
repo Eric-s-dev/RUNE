@@ -880,6 +880,20 @@ def _unmatched_customers(db, task, scope, params):
                       [task]+params).fetchone()[0]
 
 
+BUSINESS_ORIGIN = 'business-directory'
+
+
+def is_company(db,task,ident):
+    return bool(db.execute('SELECT 1 FROM leads WHERE task=? AND id=? AND origin=?',
+                           (task,ident,BUSINESS_ORIGIN)).fetchone())
+
+
+def company_scope(platform='', column='origin'):
+    if platform=='company':
+        return ''
+    return f" AND {column} IS NOT '{BUSINESS_ORIGIN}'"
+
+
 FOLLOW = ('waiting','contacted','interested','won','invalid_lead')
 
 
@@ -898,10 +912,11 @@ def _follow(db,items):
 
 
 @consistent_read
-def details(db, task):
+def details(db, task, *, company=False):
     cfg = config(db, task)
     counts = dict.fromkeys(REVIEW_FROM if cfg.get('keep_unmatched') else STATES, 0)
     scope,params = ledger.visible(db,task)
+    scope += (f" AND origin='{BUSINESS_ORIGIN}'" if company else company_scope())
     counts.update(dict(db.execute("SELECT status,count(*) FROM leads WHERE task=? AND status!='withheld'"
                                   + scope + " GROUP BY status", [task]+params)))
     follow_counts = dict.fromkeys(FOLLOW,0)
@@ -976,7 +991,7 @@ def _assess(cfg, items, origin, basis, *, skip=False, ignore=False, strip=False,
     return assessed
 
 
-def _insert(db, task, assessed, origin, basis):
+def _insert(db, task, assessed, origin, basis, *, initial=None):
     if not db.in_transaction:
         db.execute('BEGIN IMMEDIATE')
     # A SQLite INTEGER PRIMARY KEY alone would reuse the last deleted number.
@@ -994,7 +1009,7 @@ def _insert(db, task, assessed, origin, basis):
             result["filtered"][scored] = result["filtered"].get(scored, 0) + 1
             continue
         points, why = scored
-        status = initial_status(why)
+        status = initial or initial_status(why)
         change = db.execute(f"""INSERT INTO leads(id,task,fingerprint,origin,basis,observed,
             published_utc,evidence,score,reasons,status) VALUES({next_id},?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(task,fingerprint) DO NOTHING""",
@@ -1153,6 +1168,11 @@ def review_changes(db, task, changes, note=''):
     import calls
     calls.release(db,task,changes)
     for ident,previous,current in changes:
+        if is_company(db,task,ident):
+            require(db.via!='mcp','local_operator_required')
+            if note:
+                import business_input
+                business_input.text(note,300)
         require(db.execute("UPDATE leads SET status=? WHERE task=? AND id=? AND status=?"+scope,
                            [current,task,ident,previous]+params).rowcount, "missing_or_stale")
         db.execute("INSERT INTO history VALUES(?,?,?,?,?)",(ident,previous,current,stamp(),note))
@@ -1168,7 +1188,7 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
     require(in_range('after_id', after_id), 'invalid_cursor')
     require(status in STATUS_FILTERS, "invalid_filter")
     scope,params = ledger.visible(db,task)
-    conditions = ["task=?", "status!='withheld'"+scope, "score>=?"]
+    conditions = ["task=?", "status!='withheld'"+scope+company_scope(platform), "score>=?"]
     bind = [task]+params+[minimum]
     conditions.append("id>?")
     bind.append(after_id)

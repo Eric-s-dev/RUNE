@@ -177,7 +177,7 @@ def _eligible(db,task,batch=None):
     extra = '' if batch is None else ' AND m.batch=?'
     sql = f""" FROM leads l
               LEFT JOIN history h ON h.rowid=(SELECT max(rowid) FROM history WHERE lead=l.id)
-              WHERE l.task=? AND l.status='approved'{scope}
+              WHERE l.task=? AND l.status='approved'{scope}{core.company_scope(column='l.origin')}
               AND {membership} (SELECT 1 FROM approval_members m WHERE m.lead=l.id
               AND m.version=(SELECT count(*) FROM history WHERE lead=l.id){extra})"""
     return sql,[task]+params+([] if batch is None else [batch])

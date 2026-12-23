@@ -74,6 +74,85 @@ class Input(unittest.TestCase):
         with self.assertRaisesRegex(core.Problem,'xlsx_formula'):
             business_input.parse(out.getvalue(),'xlsx')
 
+class Registry(unittest.TestCase):
+    def setUp(self):
+        self.db = core.database(':memory:')
+        self.addCleanup(self.db.close)
+        ledger.bind(self.db,'operator','cli')
+        cfg = core.task_config(core.decode((ROOT/'profiles.json').read_text('utf-8')),'logistics')
+        for task in ('sales','other'):
+            core.create(self.db,task,cfg)
+
+    @staticmethod
+    def sheet(*rows):
+        return ('source_id,company,credit_code,region,industry,business_scope,email\n'+'\n'.join(rows)).encode()
+
+    def preview(self,raw,source='one',task='sales'):
+        import business
+        return business.process(self.db,task,source,'synthetic reference',raw,'csv')
+
+    def apply(self,raw,source='one',task='sales'):
+        import business
+        plan = self.preview(raw,source,task)
+        return business.process(self.db,task,source,'synthetic reference',raw,'csv',
+                                expected=plan['plan_id'],confirm=True)
+
+    def test_cross_source_replay_and_conflicts(self):
+        import business
+        code, other = map(valid_code,(CODE,OTHER))
+        first = self.sheet(f'a,Example Kiln,{code},North,,,test@example.invalid',
+                           f'b,Example Kiln,{other},South,,,')
+        self.assertEqual([row['outcome'] for row in self.apply(first)['rows']],['new','new'])
+        newer = self.sheet(f'c,Example Kiln,{code.lower()},West,Ceramics,Safe scope,',
+                           f'd,Wrong name,{code},East,Wrong,Untrusted,',
+                           'e,Example Kiln,,North,,,','f,Bad,000,East,,,')
+        result = self.apply(newer,'two')
+        self.assertEqual([entry['outcome'] for entry in result['rows']],
+                         ['conflict','conflict','conflict','invalid'])
+        self.assertEqual([entry['outcome'] for entry in self.apply(newer,'two')['rows']],
+                         ['duplicate','duplicate','conflict','invalid'])
+        item = business.show(self.db,'sales',1)
+        self.assertEqual(item['fields'],dict(name='Example Kiln',credit_code=code,region='North',industry='Ceramics',
+                                             scope='Safe scope'))
+        self.assertEqual([(row['source'],row['source_id']) for row in item['sources']],
+                         [('one','a'),('two','c'),('two','d')])
+        self.assertEqual(item['sources'][-1]['issue'],'same_code_different_name')
+        self.assertNotIn('test@example.invalid',' '.join(self.db.iterdump()))
+        self.assertEqual(business.list_companies(self.db,'sales',query='example kiln')['total'],2)
+        self.assertEqual(business.list_companies(self.db,'other')['total'],0)
+        self.assertEqual(self.apply(first,'one','other')['counts']['new'],2)
+        self.assertEqual(core.details(self.db,'sales')['total'],0)
+
+    def test_updates_staleness_and_rollback(self):
+        import business
+        raw = self.sheet('a,Silent Kiln,,North,,,')
+        p = self.preview(raw)
+        self.assertFalse(ledger.exists(self.db,'business_companies'))
+        for changed in (self.sheet('a,Silent Kiln,,South,,,'),raw):
+            if raw==changed:
+                core.ingest(self.db,'sales',[dict(platform='manual',source_id='report',
+                                                text='freight quote')],'json','synthetic')
+            with self.assertRaisesRegex(core.Problem,'plan_changed'):
+                business.process(self.db,'sales','one','synthetic reference',changed,'csv',
+                                 expected=p['plan_id'],confirm=True)
+        p = self.preview(raw)
+        from unittest.mock import patch
+        log = ledger.log
+        def fail(db,task,action,**kw):
+            if action=='business_import':
+                raise RuntimeError('synthetic rollback')
+            log(db,task,action,**kw)
+        with patch.object(ledger,'log',fail), self.assertRaisesRegex(RuntimeError,'synthetic rollback'):
+            business.process(self.db,'sales','one','synthetic reference',raw,'csv',
+                             expected=p['plan_id'],confirm=True)
+        self.assertFalse(ledger.exists(self.db,'business_companies'))
+        self.assertEqual(core.details(self.db,'sales')['total'],1)
+        self.apply(raw)
+        enrich = self.sheet(f'a,Silent Kiln,{valid_code(CODE)},North,Ceramics,,')
+        self.assertEqual(self.apply(enrich)['rows'][0]['outcome'],'update')
+        self.assertEqual(business.list_companies(self.db,'sales')['total'],1)
+        self.assertEqual(business.show(self.db,'sales',2)['fields']['industry'],'Ceramics')
+
 
 if __name__=='__main__':
     unittest.main()

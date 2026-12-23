@@ -29,6 +29,7 @@ def _revision(db,task):
     revision = hashlib.sha256()
     for table in ('tasks','leads','history','assessments','followups','call_versions','follow_dates','approval_members',
                   'approval_batches','ad_sources','ad_stops','ad_people','ad_changes','ad_minutes','intake_keys','intake_holds','intake_log','support_cases',
+                  'business_companies','business_sources','business_refs','business_holds',
                   'retention','erased_leads','selections','browser_runs','browser_events','audit_events'):
         if not ledger.exists(db,table):
             continue
@@ -85,7 +86,7 @@ def run(db,task,profiles,expected=None,*,from_task=None,edits=None):
                               'Excluded IDs stay available for manual review. Take a snapshot before applying.')
         scope,params = ledger.visible(db,task)
         rows = db.execute("""SELECT id,status,score,reasons,evidence FROM leads
-                             WHERE task=? AND status!='withheld'"""+scope+' ORDER BY id',[task]+params)
+                             WHERE task=? AND status!='withheld'"""+scope+core.company_scope()+' ORDER BY id',[task]+params)
         updates = []
         for ident,status,score,reasons,raw in rows:
             evidence = core.decode(raw)
