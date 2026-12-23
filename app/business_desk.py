@@ -137,14 +137,16 @@ def _directory(s, ui, t, query, offset):
     order_labels = dict(t,recent=t['recent_company'],match=t['match_score'])
     def score(item):
         if 'match_score' not in item:
-            return '—'
+            return t['unscored']
         text = str(item['match_score'])
         return text+' · '+t['excluded'] if item['match_excluded'] else text
     rows = ''.join(f'''<tr><td><a href="{href({},path="./business",ui=ui,id=item['id'])}">
         {h(item['fields']['name'])}</a></td><td>{h(item['fields'].get('region',''))}</td>
         <td>{h(item['fields'].get('industry',''))}</td><td>{h(score(item))}</td><td>{t[item['status']]}</td></tr>''' for item in page['items'])
     approved = href({},ui=ui,platform='company',status='approved',panel='approved_export')
-    export = f'<a class="btn" href="{approved}">{t["export_company"]}</a>' if s.allow_export else ''
+    batches = href({},ui=ui,platform='company',panel='batches')
+    export = (f'<a class="btn" href="{approved}">{t["export_company"]}</a>'
+              f'<a class="btn" href="{batches}">{t["company_batches"]}</a>' if s.allow_export else '')
     return f'''<section class="panel"><form action="./business" method="get" class="search">
         {hidden('ui',ui)}<label>{t['query_company']}<input name="query" value="{h(phrase)}" maxlength="200"></label>
         <label>{t['status']}{views.choice(t,'status',('',*core.STATES),state)}</label>

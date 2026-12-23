@@ -295,6 +295,11 @@ def customer(t,item,ui):
 
 
 def table(t, params, result, writable):
+    company = params.get('platform')=='company'
+    if company:
+        from business_labels import get
+        ui = params.get('ui','zh')
+        t = dict(t,score=get(ui,'match_score'))
     head = ''.join(f'<th scope="col">{t[k]}</th>' for k in COLUMNS)
     rows = []
     for item in result['items']:
@@ -320,11 +325,18 @@ def table(t, params, result, writable):
         if item['platform']==core.IG_INTERACTION:
             source+='<br>'+h(t['ig_notice'])
         state = item['status']
-        score = item['score']
+        if company:
+            source = h(get(ui,'company'))
+            score = item.get('match_score')
+            score_cell = (h(get(ui,'unscored')) if score is None else
+                          f'<b class="score{" high" if score>=80 else ""}">{score}</b>')
+        else:
+            score = item['score']
+            score_cell = f'<b class="score{" high" if score>=80 else ""}">{score}</b>'
         values = [
             f'<label>{check}{i}</label>', source,
             '<div dir="auto">'+excerpt+'</div>'+suggestion(t,item), signals,
-            f'<b class="score{" high" if score >= 80 else ""}">{score}</b>',
+            score_cell,
             h(item.get('heat','—')), h(item.get('region','—')), time_cell(item.get('published')),
             f'<span class="state {state}">{t[state]}</span>'+outcome(t,item),
             f'<a href="{href(params,id=i)}">{t["view"]}</a>',
@@ -431,7 +443,7 @@ def browser_panel(t, db, task, params, csrf, allow_stop, demo):
     return body + f'<ul class="channels">{lines}</ul>'
 
 
-def evidence_panel(t, item):
+def evidence_panel(t, item, *, company_summary=None):
     record, reasons = item['evidence'], item['reasons']
     why = reasons['points']
     body = f'<h2>{t["evidence"]} #{item["id"]}</h2><blockquote dir="auto">{h(record["text"])}</blockquote>'
@@ -447,22 +459,26 @@ def evidence_panel(t, item):
     if record.get('context'):
         label = t['context_truncated' if record.get('context_truncated') else 'context']
         body += f'<small>{label}</small><p dir="auto">{h(record["context"])}</p>'
-    body += '<section class="points"><b>'+t['points'].format(n=item['score'])+'</b>'
-    if 'own_ad' in why:
-        body += f'<div>{t["own_ad"]} +{why["own_ad"]}</div>'
-        if reasons['exclude']:
-            body += t['exclude']+tags(reasons['exclude'])
-    for field_name, label in [('topics','body'),('context','context'),('intent','demand')]:
-        body += f'<div><span>{t[label]} +{why[field_name]}</span>{tags(reasons[field_name])}</div>'
-    for key in ('buyer','promotion'):
-        if key in why:
-            body += f'<div><span>{t[key]} {why[key]:+d}</span>{tags(reasons[key])}</div>'
-    if 'promotion' in why:
-        if reasons.get('buyer'):
-            body += f'<small>{t["mixed_signals"]}</small>'
-        elif why['intent'] and (why['topics'] or why['context']) and item['score']==50:
-            body += f'<small>{t["inquiry_floor"]}</small>'
-    body += '</section><dl>'
+    if company_summary is not None:
+        body += company_summary
+    else:
+        body += '<section class="points"><b>'+t['points'].format(n=item['score'])+'</b>'
+        if 'own_ad' in why:
+            body += f'<div>{t["own_ad"]} +{why["own_ad"]}</div>'
+            if reasons['exclude']:
+                body += t['exclude']+tags(reasons['exclude'])
+        for field_name, label in [('topics','body'),('context','context'),('intent','demand')]:
+            body += f'<div><span>{t[label]} +{why[field_name]}</span>{tags(reasons[field_name])}</div>'
+        for key in ('buyer','promotion'):
+            if key in why:
+                body += f'<div><span>{t[key]} {why[key]:+d}</span>{tags(reasons[key])}</div>'
+        if 'promotion' in why:
+            if reasons.get('buyer'):
+                body += f'<small>{t["mixed_signals"]}</small>'
+            elif why['intent'] and (why['topics'] or why['context']) and item['score']==50:
+                body += f'<small>{t["inquiry_floor"]}</small>'
+        body += '</section>'
+    body += '<dl>'
     if reasons.get('intent_ignore'):
         body += kv(t['intent_ignore'],tags(reasons['intent_ignore']))
     body += kv(t['origin'], h(item['origin'])+' · '+h(record['platform']))
@@ -496,44 +512,53 @@ def export_options(fields):
     return {key:True for key in EXPORT_OPTIONS if key in fields}
 
 
-def batch_download(t,csrf,row):
+def batch_download(t,csrf,row,company=False):
     return f"""<form method="post" action="./batch" class="points">{csrf}
-        {hidden('batch',row['batch'])}<p>{t['batch_count'].format(**row)}</p>
+        {hidden('batch',row['batch'])}{hidden('platform','company') if company else ''}<p>{t['batch_count'].format(**row)}</p>
         <small>{h(row.get('at',''))}</small>
         <nav><button name="format" value="json">↓ JSON</button>
         <button name="format" value="csv">↓ CSV</button></nav></form>"""
 
 
-def batch_receipt(ui,token,report):
+def batch_receipt(ui,token,report,company=False):
     t = labels(ui)
-    content = f'<h1>{t["batches"]}</h1><p>{t["batch_scope"]}</p>'
+    from business_labels import get
+    title = get(ui,'company_batches') if company else t['batches']
+    content = f'<h1>{title}</h1><p>{t["batch_scope"]}</p>'
     if report:
-        content += batch_download(t,hidden('csrf',token)+hidden('ui',ui),report)
+        content += batch_download(t,hidden('csrf',token)+hidden('ui',ui),report,company)
         if report['remaining']:
             content += f'<p>{t["remaining"].format(n=report["remaining"])}</p>'
     else:
         content += f'<p>{t["no_new"]}</p>'
-    link = href({},ui=ui,panel='batches')
-    return page(ui,t['batches'],f'<main class="receipt">{content}<a class="btn" href="{link}">{t["batches"]}</a></main>')
+    link = href({},ui=ui,panel='batches',platform='company' if company else '')
+    return page(ui,title,f'<main class="receipt">{content}<a class="btn" href="{link}">{title}</a></main>')
 
 
 def batch_panel(t,db,task,csrf,q,writable,ui):
     before = int(q['before']) if 'before' in q else None
-    rows = exports.batches(db,task,before=before)
-    html = f'<h2>{t["batches"]}</h2><p>{t["batch_scope"]}</p>'
+    from business_labels import get
+    company = q.get('platform')=='company'
+    rows = exports.batches(db,task,before=before,company=company)
+    title = get(ui,'company_batches') if company else t['batches']
+    html = f'<h2>{title}</h2><p>{t["batch_scope"]}</p>'
     if writable:
-        html += f'<form method="post" action="./new">{csrf}<button>{t["new_batch"]}</button></form>'
+        scope = hidden('platform','company') if company else ''
+        html += f'<form method="post" action="./new">{csrf}{scope}<button>{t["new_batch"]}</button></form>'
     for row in rows:
-        html += batch_download(t,csrf,row)
+        html += batch_download(t,csrf,row,company)
     if len(rows)==20:
-        target = href({},ui=ui,panel='batches',before=rows[-1]['batch'])
+        target = href({},ui=ui,panel='batches',before=rows[-1]['batch'],platform=q.get('platform',''))
         html += f'<a class="btn" href="{target}">{t["older"]}</a>'
     return html
 
 
 def export_panel(t, db, task, params, csrf, q):
     selected = {key:params[key] for key in exports.FILTERS if params.get(key)}
-    body = f'<h2>{t["approved_export"]}</h2>'
+    from business_labels import get
+    company = params['platform']=='company'
+    title = get(params['ui'],'export_company') if company else t['approved_export']
+    body = f'<h2>{title}</h2>'
     if params['assessment'] or params.get('updated') or params.get('possible_refusal'):
         body += f'<p>{t["export_advice"]}</p>'
     try:
@@ -726,7 +751,12 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
             guided,intake_enabled,intake_demo,page_export,allow_delete,undo,company_enabled):
     ui = q.get('ui','zh')
     t = labels(ui)
-    info = core.details(db,task,company=q.get('platform')=='company')
+    company_queue = q.get('platform')=='company'
+    from business_labels import get as company_label
+    if company_queue:
+        t.update(title=company_label(ui,'company'),score=company_label(ui,'match_score'),
+                 minimum=company_label(ui,'minimum_match'))
+    info = core.details(db,task,company=company_queue)
     info['due'] = core.search(db,task,due='yes',limit=1,platform='company' if q.get('platform')=='company' else '')['total'] if core.ledger.exists(db,'follow_dates') else 0
     cfg = info['config']
     args = {k:q.get(k,'') for k in (*MAIN,*MORE,'status','assessment','follow','updated','possible_refusal','due') if k not in NUMERIC}
@@ -787,7 +817,20 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
         content = selection_panel(t,cfg,csrf,basis,demo)
     if 'id' in q:
         item = core.get(db,task,int(q['id']))
-        content = customer(t,item,ui)+evidence_panel(t,item)
+        company_summary = None
+        if item['origin']==core.BUSINESS_ORIGIN:
+            import business
+            import business_target
+            from business_desk import _labels
+            from business_target_views import explanation
+            profile = business.fields(db,task,item['id'])
+            match = business_target.match(profile,business_target.show(db,task))
+            company_summary = (f'<p>{company_label(ui,"company")}</p>'+explanation(_labels(ui),match)
+                               +f'<p>{company_label(ui,"intent_score")} · {item["score"]}</p>')
+            if company_enabled:
+                target = href({},path='./business',ui=ui,id=item['id'])
+                company_summary += f'<a class="btn" href="{target}">{company_label(ui,"sources_company")}</a>'
+        content = customer(t,item,ui)+evidence_panel(t,item,company_summary=company_summary)
         if writable and item.get('possible_refusal'):
             import calls
             version = calls.note_version(db,task,item['id'])
@@ -809,8 +852,10 @@ def _render(db,task,q,token,basis,writable,demo,allow_stop,allow_export,
     if can_export and result['total']:
         approved_link = f'<a href="{href(params,panel="approved_export")}">↓ {t["approved_export"]}</a>'
     if allow_export:
-        approved_link += f'<a class="btn" href="{href({},ui=ui,panel="batches")}">{t["batches"]}</a>'
-    if allow_export and writable and intake_enabled=='form' and not intake_demo:
+        batch_label = company_label(ui,'company_batches') if company_queue else t['batches']
+        batch_link = href({},ui=ui,panel='batches',platform=params['platform'] if company_queue else '')
+        approved_link += f'<a class="btn" href="{batch_link}">{batch_label}</a>'
+    if allow_export and writable and intake_enabled=='form' and not intake_demo and not company_queue:
         target = href({},path='./intake',ui=ui,panel='writeback')
         approved_link += f'<a class="btn" href="{target}#return">{t["return_calls"]}</a>'
         approved_link += f'<a class="btn accent" data-writeback href="{target}">{t["call_sheet"]}</a>'

@@ -189,6 +189,44 @@ class Registry(unittest.TestCase):
         lifecycle.delete_task(self.db,'sales',expected=p['plan_id'],confirm=True,confirm_holds=True)
         self.assertIsNone(self.db.execute('PRAGMA foreign_key_check').fetchone())
 
+    def test_company_scope_matches_review_queues_batches_and_exports(self):
+        import business, business_target as target, exports, views
+        db = self.db
+        ordinary = dict(platform='company',source_id='ordinary',text='freight quote')
+        core.ingest(db,'sales',[ordinary],'json','synthetic')
+        self.apply(self.sheet('a,Quiet Kiln,,North,Ceramics,,'))
+        self.assertEqual(business.list_companies(db,'sales')['total'],1)
+        self.assertEqual([i['id'] for i in core.search(db,'sales',platform='company')['items']],[2])
+        self.assertEqual([i['id'] for i in core.search(db,'sales')['items']],[1])
+        core.review(db,'sales',[1,2],'approved')
+        plain = exports.approved(db,'sales',{})
+        self.assertEqual([i['id'] for i in plain['items']],[1])
+        self.assertNotIn('match_score',plain['items'][0])
+        unscored = exports.approved(db,'sales',{'platform':'company'})
+        self.assertEqual([i['id'] for i in unscored['items']],[2])
+        self.assertEqual(unscored['items'][0]['record_type'],'company')
+        self.assertEqual(unscored['items'][0]['match_status'],'unscored')
+        self.assertIsNone(unscored['items'][0]['match_score'])
+        spec = dict(prefer=dict(region=dict(values=['North'],weight=100)),exclude={})
+        plan = target.change(db,'sales',spec,as_of='2025-03-01')
+        target.change(db,'sales',spec,as_of=plan['as_of'],expected=plan['plan_id'],confirm=True)
+        page = views.render(db,'sales',dict(platform='company',ui='en',id='2'),'token','',True)[0]
+        self.assertIn('Target match · 100 / 100',page)
+        self.assertIn('Company prospecting',page)
+        regular = exports.new_batch(db,'sales')
+        companies = exports.new_batch(db,'sales',company=True)
+        self.assertEqual([i['id'] for i in regular['items']],[1])
+        self.assertEqual([i['id'] for i in companies['items']],[2])
+        self.assertEqual(companies['items'][0]['match_score'],100)
+        self.assertEqual(companies['items'][0]['purchase_intent_score'],0)
+        self.assertEqual([r['batch'] for r in exports.batches(db,'sales',company=True)],[companies['batch']])
+        self.assertEqual([r['batch'] for r in exports.batches(db,'sales')],[regular['batch']])
+        with self.assertRaisesRegex(core.Problem,'not_found'):
+            exports.replay(db,'sales',companies['batch'])
+        replay = exports.replay(db,'sales',companies['batch'],company=True)
+        self.assertEqual(replay['items'][0]['match_score'],100)
+        self.assertIn(b'"match_score"',exports.serialize(replay,'csv'))
+
     def test_expiry_and_mcp_grants(self):
         import business, lifecycle, mcp
         raw = self.sheet(f'a,Quiet Kiln,{valid_code(CODE)},North,Ceramics,,')
@@ -370,7 +408,10 @@ class Desk(unittest.TestCase):
         self.assertEqual(status,200)
         self.assertIn('Kiln',preview)
         confirm['plan'] = self.hidden(preview,'plan')
-        subprocess.run(self.command+['review','sales','approved','1'],check=True,capture_output=True)
+        ordinary = core.dumps([dict(platform='company',source_id='ordinary',text='freight quote')])
+        subprocess.run(self.command+['import','sales','-','--basis','synthetic'],input=ordinary,
+                       encoding='utf-8',check=True,capture_output=True)
+        subprocess.run(self.command+['review','sales','approved','1','2'],check=True,capture_output=True)
         self.assertEqual(self.request('business-target-apply',confirm)[0],409)
         meta = {'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{}}
         query = dict(jsonrpc='2.0',id=1,method='tools/call',params=dict(_meta=meta,name='item',arguments=dict(id=1)))
@@ -380,6 +421,36 @@ class Desk(unittest.TestCase):
         self.assertEqual(result['company']['match']['score'],100)
         self.assertEqual(result['score'],0)
         self.assertNotIn('basis',result)
+        from html import unescape
+        company = self.request('?ui=en&platform=company&id=1&status=approved')[1]
+        self.assertIn('Target match · 100 / 100',company)
+        self.assertIn('Purchase intent score · 0',company)
+        self.assertNotIn('freight quote',company)
+        follow = dict(csrf=token,ui='en',queue=unescape(self.hidden(company,'queue')),ids='1:0',status='interested')
+        self.assertEqual(self.request('follow',follow)[0],200)
+        status,dialog = self.request('?ui=en&platform=company&status=approved&panel=approved_export')
+        self.assertEqual(status,200)
+        export = dict(csrf=token,ui='en',filters=unescape(self.hidden(dialog,'filters')),
+                      expected=self.hidden(dialog,'expected'),format='json')
+        status,raw = self.request('approved',export)
+        self.assertEqual(status,200)
+        self.assertEqual([(i['id'],i['match_score']) for i in core.decode(raw)['items']],[(1,100)])
+        status,receipt = self.request('new',dict(csrf=token,ui='en',platform='company'))
+        self.assertEqual(status,200)
+        batch_id = self.hidden(receipt,'batch')
+        status,raw = self.request('batch',dict(csrf=token,ui='en',batch=batch_id,format='csv',platform='company'))
+        self.assertEqual(status,200)
+        self.assertIn('"match_score"',raw)
+        self.assertNotIn('freight quote',raw)
+        cli = subprocess.run(self.command+['export','sales','--batch',batch_id,'--platform','company'],
+                             capture_output=True,encoding='utf-8',check=True)
+        item, = core.decode(cli.stdout)['items']
+        self.assertEqual((item['match_score'],item['follow']),(100,'interested'))
+        ordinary = subprocess.run(self.command+['export','sales'],capture_output=True,encoding='utf-8',check=True)
+        item, = core.decode(ordinary.stdout)['items']
+        self.assertEqual(item['id'],2)
+        self.assertNotIn('match_score',item)
+
 
     def test_http_upload_confirmation_and_review(self):
         self.assertEqual(self.entry,'business')

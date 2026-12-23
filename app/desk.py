@@ -177,6 +177,8 @@ class Page(BaseHTTPRequestHandler):
                 result.pop('unmatched_customers')
                 for item in result['items']:
                     item.pop('assessment')
+                    if item.get('record_type')=='company':
+                        item['purchase_intent_score'] = item.pop('score')
                     item.pop('follow',None)
                     for signal in ('promotion','buyer'):
                         item['matches'].pop(signal,None)
@@ -385,12 +387,15 @@ class Page(BaseHTTPRequestHandler):
                         return self.reply(409, receipt(ui,error='stale_plan'))
                     raise
             elif self.path == s.prefix+'/new' and s.allow_export and s.writable:
-                core.require(not ids and not data)
-                return self.reply(200,batch_receipt(ui,s.token,exports.new_batch(s.db,s.task)))
+                core.require(not ids and (not data or data=={'platform':'company'}))
+                company_batch = bool(data)
+                report = exports.new_batch(s.db,s.task,company=company_batch)
+                return self.reply(200,batch_receipt(ui,s.token,report,company_batch))
             elif self.path == s.prefix+'/batch' and s.allow_export:
-                core.require(not ids and set(data)=={'batch','format'})
+                company_batch = data.pop('platform',None)
+                core.require(not ids and set(data)=={'batch','format'} and company_batch in (None,'company'))
                 core.require(re.fullmatch('[1-9][0-9]{0,18}',data['batch']))
-                report = exports.replay(s.db,s.task,int(data['batch']))
+                report = exports.replay(s.db,s.task,int(data['batch']),company=company_batch=='company')
                 raw = exports.serialize(report,data['format'])
                 name = f"batch-{report['batch']}-skipped-{report['skipped']}.{data['format']}"
                 return self.reply(200,raw,name)

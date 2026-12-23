@@ -306,6 +306,7 @@ def parser():
     download = command('export', 'Export all approved summaries matching the filters, in arrival order')
     batches = command('batches','List the latest 20 approval batches for replay')
     batches.add_argument('--before',type=int,help='List older batches before this number')
+    batches.add_argument('--platform',choices=('company',),help='List only company approval batches')
     mode = download.add_mutually_exclusive_group()
     mode.add_argument('--new',action='store_true',help='Claim new approvals in review order, without filters')
     mode.add_argument('--batch',type=int,help='Replay a batch, omitting ineligible records')
@@ -540,14 +541,17 @@ def execute(db, args):
             return dict(received=0,added=0,duplicates=0,filtered={},task=t)
         return core.ingest(db,t,items,'feed:'+spec['url'],spec['basis'])
     if op == 'batches':
-        return dict(task=t,items=exports.batches(db,t,before=args.before))
+        return dict(task=t,items=exports.batches(db,t,before=args.before,company=args.platform=='company'))
     if op == 'export':
         filters = {key:getattr(args,key) for key in exports.FILTERS}
         if args.new or args.batch is not None:
+            company = filters.get('platform')=='company'
+            if company:
+                filters.pop('platform')
             core.require(not any(filters.values()) and not args.include_context and not args.include_notes
                          and (args.new or args.limit is None),'invalid_filter')
-            report = (exports.new_batch(db,t,limit=args.limit) if args.new else
-                      exports.replay(db,t,args.batch))
+            report = (exports.new_batch(db,t,limit=args.limit,company=company) if args.new else
+                      exports.replay(db,t,args.batch,company=company))
             if report is None:
                 return dict(task=t,total=0,message='没有新通过的线索')
         else:

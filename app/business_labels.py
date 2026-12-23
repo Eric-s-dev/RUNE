@@ -90,6 +90,8 @@ TEXT = {
     'target_impact': ('画像影响预览','Profile impact','프로필 적용 영향'),
     'target_saved': ('画像已保存','Profile saved','프로필이 저장되었습니다'),
     'target_same': ('画像已是此版本','This profile is already current','이미 현재 프로필입니다'),
+    'unscored': ('未评分','Unscored','미평가'),
+    'company_batches': ('企业审批批次','Company approval batches','기업 승인 묶음'),
     'target_none': ('尚未保存画像','No target profile saved','저장된 프로필이 없습니다'),
     'asof': ('评分基准日','Scoring date','평가 기준일'),
     'target_version': ('画像版本','Profile version','프로필 버전'),

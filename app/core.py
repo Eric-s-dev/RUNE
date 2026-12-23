@@ -890,7 +890,7 @@ def is_company(db,task,ident):
 
 def company_scope(platform='', column='origin'):
     if platform=='company':
-        return ''
+        return f" AND {column}='{BUSINESS_ORIGIN}'"
     return f" AND {column} IS NOT '{BUSINESS_ORIGIN}'"
 
 
@@ -1180,6 +1180,19 @@ def review_changes(db, task, changes, note=''):
     check_intake_links(db,task,[i for i,_,_ in changes])
 
 
+def company_match_sql(db,task):
+    if not ledger.exists(db,'business_companies'):
+        return 'NULL'
+    import business_target
+    current = business_target.show(db,task)
+    if current is None:
+        return 'NULL'
+    def score(raw):
+        return business_target.match(decode(raw),current)['score']
+    db.create_function('queue_company_score',1,score,deterministic=True)
+    return '(SELECT queue_company_score(c.fields) FROM business_companies c WHERE c.lead=leads.id)'
+
+
 def matching(db, task, *, status='', region='', platform='', query='', alias='', bio='',
              since='', until='', minimum=0, work_url='', author_ref='', after_id=0, follow='', source_id=None, desk_search=False):
     """A single definition of task scope and filters for the desk, MCP and exports."""
@@ -1188,8 +1201,15 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
     require(in_range('after_id', after_id), 'invalid_cursor')
     require(status in STATUS_FILTERS, "invalid_filter")
     scope,params = ledger.visible(db,task)
-    conditions = ["task=?", "status!='withheld'"+scope+company_scope(platform), "score>=?"]
-    bind = [task]+params+[minimum]
+    conditions = ["task=?", "status!='withheld'"+scope+company_scope(platform)]
+    bind = [task]+params
+    if platform=='company':
+        if minimum:
+            conditions.append(company_match_sql(db,task)+'>=?')
+            bind.append(minimum)
+    else:
+        conditions.append("score>=?")
+        bind.append(minimum)
     conditions.append("id>?")
     bind.append(after_id)
     require(follow in ('',*FOLLOW),'invalid_filter')
@@ -1318,12 +1338,19 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
                    ELSE 1 END, """ + sort)
     if not due and desk_search and 'desk_lookup(evidence,status)' in where and order=='priority':
         sort = "desk_lookup(evidence,status) DESC, " + sort
+    fields = "SELECT id,status,score,evidence,reasons,observed"
+    if platform=='company':
+        fields += ','+company_match_sql(db,task)+' AS match_score'
+        if not due and order in ('score','priority'):
+            sort = "match_score DESC,id DESC"
     total = db.execute("SELECT count(*)" + where, bind).fetchone()[0]
-    rows = db.execute("SELECT id,status,score,evidence,reasons,observed" + where +
+    rows = db.execute(fields + where +
                       " ORDER BY " + sort + " LIMIT ? OFFSET ?", bind + [limit, offset])
     page = []
     for row in rows:
         item = dict(row)
+        if platform=='company':
+            item.update(record_type='company',match_status='unscored' if item['match_score'] is None else 'scored')
         r = review_evidence(decode(item.pop('evidence')))
         item.update({k: v for k,v in r.items() if k not in ('text','context')})
         item['assessment'] = None
@@ -1351,9 +1378,12 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
     calls.related(db,task,page)
     result = dict(task=task, total=total, offset=offset, items=page)
     scope,params = ledger.visible(db,task)
-    result['unmatched'] = db.execute("SELECT count(*) FROM leads WHERE task=? AND status='unmatched'"
-                                     +scope,[task]+params).fetchone()[0]
-    result['unmatched_customers'] = _unmatched_customers(db,task,scope,params)
+    if platform=='company':
+        result.update(unmatched=0,unmatched_customers=0)
+    else:
+        result['unmatched'] = db.execute("SELECT count(*) FROM leads WHERE task=? AND status='unmatched'"
+                                         +scope,[task]+params).fetchone()[0]
+        result['unmatched_customers'] = _unmatched_customers(db,task,scope,params)
     if not due and order == 'arrival' and not offset:
         result['next_after_id'] = page[-1]['id'] if page else after_id
     return result

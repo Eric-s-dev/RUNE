@@ -16,6 +16,10 @@ COLUMNS = ('task', 'id', 'status', 'platform', 'source_id', 'url', 'region',
            'language', 'published', 'observed_utc', 'reviewed_utc', 'heat',
            'score', 'topic_points', 'context_points', 'intent_points', 'excerpt',
            'excerpt_truncated', 'evidence_sha256')
+COMPANY_COLUMNS = tuple('purchase_intent_score' if key=='score' else key for key in COLUMNS) + (
+    'record_type','company_name','credit_code','match_status','match_score','match_excluded','match_version','match_as_of')
+COMPANY_SCHEMA = 'local-review.company.approved.v1'
+COMPANY_BATCH_SCHEMA = 'local-review.company.batch.v1'
 MAX_ROWS = 2000
 MAX_BYTES = 4 * 1024 * 1024
 AGENT_ROWS = 100
@@ -48,12 +52,34 @@ def _summary(task, row):
                 excerpt_truncated=len(text) > 240, evidence_sha256=core.digest(evidence))
 
 
+def _company_item(db,task,item,current):
+    import business
+    import business_target
+    fields = business.fields(db,task,item['id'])
+    match = business_target.match(fields,current)
+    item.update(record_type='company',company_name=fields['name'],credit_code=fields.get('credit_code'),
+                purchase_intent_score=item.pop('score'),match_status='scored' if match else 'unscored',
+                match_score=match['score'] if match else None,
+                match_excluded=match['excluded'] if match else None,
+                match_version=match['version'] if match else None,match_as_of=match['as_of'] if match else None)
+    return item
+
+
+def _columns(report):
+    columns = COMPANY_COLUMNS if report['schema'] in (COMPANY_SCHEMA,COMPANY_BATCH_SCHEMA) else COLUMNS
+    return columns+(('batch','follow') if 'batch' in report else ())
+
+
 @core.consistent_read
 def approved(db, task, filters, *, agent=False, limit=None, include_context=False, include_notes=False):
     """One read snapshot. Reject overflow instead of emitting a partial set."""
     core.require(isinstance(filters, dict) and set(filters) <= set(FILTERS)
                  and all(type(v) is (int if k in NUMBER_FILTERS else str) for k,v in filters.items()),
                  'invalid_filter')
+    company = filters.get('platform')=='company'
+    if company:
+        import business_target
+        current = business_target.show(db,task)
     where, values = core.matching(db, task, status='approved', **filters)
     ceiling = AGENT_ROWS if agent else MAX_ROWS
     byte_limit = AGENT_BYTES if agent else MAX_BYTES
@@ -71,7 +97,7 @@ def approved(db, task, filters, *, agent=False, limit=None, include_context=Fals
              SELECT max(rowid) FROM history WHERE lead=chosen.id)
              ORDER BY chosen.id"""
     records = []
-    report = dict(schema=SCHEMA, task=task, status='approved', total=0,
+    report = dict(schema=COMPANY_SCHEMA if company else SCHEMA, task=task, status='approved', total=0,
                   items=records, items_sha256='0'*64)
     if include_context:
         report['include_context'] = True
@@ -90,6 +116,8 @@ def approved(db, task, filters, *, agent=False, limit=None, include_context=Fals
                 report['next_after_id'] = records[-1]['id']
                 break
             item = _summary(task, row)
+            if company:
+                _company_item(db,task,item,current)
             if include_context:
                 evidence = core.decode(row['evidence'])
                 item.update(context=evidence.get('context'),context_truncated=evidence.get('context_truncated',False))
@@ -138,7 +166,7 @@ def serialize(report, fmt):
         return json_bytes(report)
     text = io.StringIO(newline='')
     writer = csv.writer(text, quoting=csv.QUOTE_ALL, lineterminator='\r\n')
-    columns = COLUMNS + (('batch','follow') if 'batch' in report else ())
+    columns = _columns(report)
     if report.get('include_context'):
         columns += ('context','context_truncated')
     if report.get('include_notes'):
@@ -171,39 +199,46 @@ def _batch_tables(db):
     db.execute("CREATE INDEX IF NOT EXISTS by_batch ON approval_members(batch)")
 
 
-def _eligible(db,task,batch=None):
+def _eligible(db,task,batch=None,*,company=False):
     scope,params = ledger.visible(db,task)
     membership = 'NOT EXISTS' if batch is None else 'EXISTS'
     extra = '' if batch is None else ' AND m.batch=?'
+    platform = 'company' if company else ''
     sql = f""" FROM leads l
               LEFT JOIN history h ON h.rowid=(SELECT max(rowid) FROM history WHERE lead=l.id)
-              WHERE l.task=? AND l.status='approved'{scope}{core.company_scope(column='l.origin')}
+              WHERE l.task=? AND l.status='approved'{scope}{core.company_scope(platform,column='l.origin')}
               AND {membership} (SELECT 1 FROM approval_members m WHERE m.lead=l.id
               AND m.version=(SELECT count(*) FROM history WHERE lead=l.id){extra})"""
     return sql,[task]+params+([] if batch is None else [batch])
 
 
-def _assemble(db,task,batch,where,params,count,limit,original=None):
+def _assemble(db,task,batch,where,params,count,limit,original=None,*,company=False):
+    if company:
+        import business_target
+        current = business_target.show(db,task)
     state = ("coalesce((SELECT f.status FROM followups f WHERE lead=l.id),'waiting')"
              if ledger.exists(db,'followups') else "'waiting'")
     sql = f"""SELECT l.id,l.status,l.observed,l.evidence,l.score,l.reasons,
               h.at AS reviewed_at,h.current AS reviewed_state,{state} AS follow,
               (SELECT count(*) FROM history WHERE lead=l.id) AS version""" + where
     records,members = [],[]
-    report = dict(schema='local-review.batch.v1',task=task,batch=batch,status='approved',
+    report = dict(schema=COMPANY_BATCH_SCHEMA if company else 'local-review.batch.v1',task=task,batch=batch,status='approved',
                   total=0,remaining=0,skipped=0,items=records,items_sha256='0'*64)
     # Reserve enough space to replay in either format after a follow-up edit.
     used = len(json_bytes(report)) + 3*len(str(original or count))
     csv_size = len(serialize(report,'csv'))
+    columns = _columns(report)
     longest = max(core.FOLLOW,key=len)
     buf = io.StringIO(newline='')
     writer = csv.writer(buf,quoting=csv.QUOTE_ALL,lineterminator='\r\n')
     for row in db.execute(sql+' ORDER BY h.rowid LIMIT ?',params+[limit]):
         item = dict(_summary(task,row),batch=batch,follow=longest)
+        if company:
+            _company_item(db,task,item,current)
         used += len(core.dumps(item).encode()) + (2 if records else 0)
         buf.seek(0)
         buf.truncate()
-        writer.writerow(_cell(item[key]) for key in COLUMNS+('batch','follow'))
+        writer.writerow(_cell(item[key]) for key in columns)
         csv_size += len(buf.getvalue().encode())
         if max(used,csv_size)>MAX_BYTES:
             core.require(original is None and records,'export_item_too_large')
@@ -219,7 +254,7 @@ def _assemble(db,task,batch,where,params,count,limit,original=None):
     return report,members
 
 
-def new_batch(db,task,*,limit=None):
+def new_batch(db,task,*,limit=None,company=False):
     ceiling = MAX_ROWS if limit is None else limit
     core.require(type(ceiling) is int and 1<=ceiling<=MAX_ROWS,'invalid_range')
     core.require(not db.in_transaction,'transaction_in_progress')
@@ -227,14 +262,18 @@ def new_batch(db,task,*,limit=None):
         db.execute('BEGIN IMMEDIATE')
         core.config(db,task)
         _batch_tables(db)
-        where,params = _eligible(db,task)
+        where,params = _eligible(db,task,company=company)
         count = db.execute('SELECT count(*)'+where,params).fetchone()[0]
         if not count:
             db.rollback()
             return None
         batch = db.execute('INSERT INTO approval_batches(task,at,total) VALUES(?,?,0)',
                            (task,core.stamp())).lastrowid
-        report,members = _assemble(db,task,batch,where,params,count,ceiling)
+        if company:
+            db.execute("""CREATE TABLE IF NOT EXISTS approval_company_batches(
+                       batch INTEGER PRIMARY KEY REFERENCES approval_batches(batch) ON DELETE CASCADE)""")
+            db.execute('INSERT INTO approval_company_batches VALUES(?)',(batch,))
+        report,members = _assemble(db,task,batch,where,params,count,ceiling,company=company)
         db.executemany('INSERT INTO approval_members VALUES(?,?,?)',members)
         db.execute('UPDATE approval_batches SET total=? WHERE batch=?',(len(members),batch))
         ledger.log(db,task,'batch',amount=len(members),receipt=str(batch))
@@ -243,22 +282,31 @@ def new_batch(db,task,*,limit=None):
 
 
 @core.consistent_read
-def batches(db,task,*,before=None):
+def batches(db,task,*,before=None,company=False):
     core.config(db,task)
     core.require(before is None or core.in_range('id',before),'invalid_cursor')
     if not ledger.exists(db,'approval_batches'):
         return []
-    return [dict(row) for row in db.execute("""SELECT batch,at,total FROM approval_batches
-            WHERE task=? AND (? IS NULL OR batch<?) ORDER BY batch DESC LIMIT 20""",
+    if ledger.exists(db,'approval_company_batches'):
+        restriction = ' AND batch '+('IN' if company else 'NOT IN')+' (SELECT batch FROM approval_company_batches)'
+    elif company:
+        return []
+    else:
+        restriction = ''
+    return [dict(row) for row in db.execute("SELECT batch,at,total FROM approval_batches "
+            "WHERE task=? AND (? IS NULL OR batch<?)"+restriction+" ORDER BY batch DESC LIMIT 20",
             (task,before,before))]
 
 
 @core.consistent_read
-def replay(db,task,batch):
+def replay(db,task,batch,*,company=False):
     core.config(db,task)
     core.require(core.in_range('id',batch) and ledger.exists(db,'approval_batches'),'not_found')
     row = db.execute('SELECT total FROM approval_batches WHERE task=? AND batch=?',(task,batch)).fetchone()
     core.require(row,'not_found')
-    where,params = _eligible(db,task,batch)
-    report,_ = _assemble(db,task,batch,where,params,row[0],row[0],original=row[0])
+    is_company = ledger.exists(db,'approval_company_batches') and bool(db.execute(
+        'SELECT 1 FROM approval_company_batches WHERE batch=?',(batch,)).fetchone())
+    core.require(is_company==company,'not_found')
+    where,params = _eligible(db,task,batch,company=company)
+    report,_ = _assemble(db,task,batch,where,params,row[0],row[0],original=row[0],company=company)
     return report

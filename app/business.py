@@ -264,13 +264,19 @@ def list_companies(db, task, *, query='', status='', limit=20, offset=0, order='
                 target_version=current['version'] if current else None)
 
 
+def fields(db, task, ident):
+    require(ledger.exists(db,'business_companies'),'not_found')
+    row = db.execute('SELECT fields FROM business_companies WHERE task=? AND lead=?',(task,ident)).fetchone()
+    require(row,'not_found')
+    return core.decode(row[0])
+
+
 @core.consistent_read
 def show(db, task, ident, *, limit=20, offset=0):
     require(core.in_range('limit',limit) and core.in_range('offset',offset),'invalid_range')
     item = core.get(db,task,ident)
-    require(item['origin']==core.BUSINESS_ORIGIN and ledger.exists(db,'business_companies'),'not_found')
-    row = db.execute('SELECT fields FROM business_companies WHERE task=? AND lead=?',(task,ident)).fetchone()
-    require(row,'not_found')
+    require(item['origin']==core.BUSINESS_ORIGIN,'not_found')
+    profile = fields(db,task,ident)
     sql = """ FROM business_sources s JOIN business_refs r
               ON r.task=s.task AND r.source=s.source AND r.ref=s.ref WHERE r.task=? AND r.lead=?"""
     total = db.execute('SELECT count(*)'+sql,(task,ident)).fetchone()[0]
@@ -278,9 +284,8 @@ def show(db, task, ident, *, limit=20, offset=0):
                          ' ORDER BY s.id LIMIT ? OFFSET ?',(task,ident,limit,offset))
     sources = [dict(entry,fields=core.decode(entry['fields'])) for entry in entries]
     import business_target
-    fields = core.decode(row[0])
-    return dict(task=task,id=ident,fields=fields,status=item['status'],
-                match=business_target.match(fields,business_target.show(db,task)),
+    return dict(task=task,id=ident,fields=profile,status=item['status'],
+                match=business_target.match(profile,business_target.show(db,task)),
                 follow=item.get('follow'),sources=sources,source_total=total,offset=offset)
 
 

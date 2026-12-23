@@ -24,7 +24,13 @@ def _revision(db,task,ids):
 
 def snapshot(db,task,args,page):
     ids = [row['id'] for row in page['items']]
-    return core.digest([args,ids,page['total'],_revision(db,task,ids)])
+    revision = [args,ids,page['total'],_revision(db,task,ids)]
+    if args.get('platform')=='company':
+        import business
+        import business_target
+        revision.append(business_target.show(db,task))
+        revision.append([business.fields(db,task,i) for i in ids])
+    return core.digest(revision)
 
 
 def targets(db,task,args,version,status,ids=None,expected=None):
