@@ -491,7 +491,7 @@ class Documentation(unittest.TestCase):
         self.assertEqual(readme['practiceFresh'].splitlines()[0],
                          'REVIEW_DIR="$(mktemp -d "$PWD/.review.XXXXXXXX")"')
         self.assertEqual(readme['verify'].splitlines(), [
-            'python3 -I -S -B tests/'+name+'.py' for name in ('ads','follow','workspace','check','offline','contracts','browser','sources','exports','intake','support','lifecycle','titlehost','ted','connectors','guides','windows')])
+            'python3 -I -S -B tests/'+name+'.py' for name in ('business','ads','follow','workspace','check','offline','contracts','browser','sources','exports','intake','support','lifecycle','titlehost','ted','connectors','guides','windows')])
         steps = recipes('docs/open-data')['notice'].splitlines()
         self.assertEqual(steps[:2], readme['practiceFresh'].replace('REVIEW_DIR','NOTICE_DIR').splitlines())
         base = 'python3 -I -S -B run.py --state "${NOTICE_DIR:?}" '

@@ -80,13 +80,16 @@ def launch(args,lead_desk,ask_industry):
             intake.source_name(args.task)
             if args.task not in existing:
                 args.business = ask_industry()
-            if not (args.companies or args.ads):
-                mode = prompt('广告 / Ads / 광고 [ads] · 企业 / Companies / 기업 [business]','ads')
-                core.require(mode in ('ads','business'),'invalid_workbench_mode')
-                args.companies = mode=='business'
             if not args.companies:
-                args.source = prompt('广告账号代号 / Source / 출처 [ads]','ads')
-                args.basis = prompt('许可依据（不含个人资料） / Permission basis (no personal data) / 처리 근거')
-                assessment.validate_reason(args.basis)
+                source_prompt = ('广告账号代号 / Ad source / 광고 출처 코드 [ads]' if args.ads else
+                                 '广告账号代号 / Ad source / 광고 출처 코드 [ads] · '
+                                 '企业 / Companies / 기업 [/business]')
+                source = prompt(source_prompt,'ads')
+                if source=='/business' and not args.ads:
+                    args.companies = True
+                else:
+                    args.source = source
+                    args.basis = prompt('许可依据（不含个人资料） / Permission basis (no personal data) / 처리 근거')
+                    assessment.validate_reason(args.basis)
         print('RUNE · 真实工作台 / Workbench / 작업대 · Ctrl+C 退出 / stop / 종료',file=sys.stderr,flush=True)
         return lead_desk(args)

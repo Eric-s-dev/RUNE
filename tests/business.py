@@ -291,6 +291,28 @@ class Command(unittest.TestCase):
             invoke('snapshot',str(backup))
             self.assertEqual(invoke('business-show','sales','1',state=backup)['source_total'],1)
 
+    def test_first_launch_keeps_old_ad_source_codes(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import workbench
+        with testenv.TemporaryDirectory() as tmp:
+            for number,source in enumerate(('shop','ads','business','/business')):
+                with self.subTest(source=source):
+                    args = SimpleNamespace(task='sales',companies=False,ads=False)
+                    with patch.object(workbench.permissions,'user_state',return_value=Path(tmp)/str(number)), \
+                            patch.object(workbench,'prompt',side_effect=[source,'synthetic']) as prompt, \
+                            redirect_stderr(StringIO()):
+                        result = workbench.launch(args,lambda a:(a.companies,getattr(a,'source',None),a.basis),
+                                                  lambda:'geo')
+                    if source=='/business':
+                        self.assertEqual(result,(True,None,None))
+                        self.assertEqual(prompt.call_count,1)
+                    else:
+                        self.assertEqual(result,(False,source,'synthetic'))
+                        self.assertEqual(prompt.call_count,2)
+
     def test_cli_profile_preview_confirmation(self):
         import subprocess
         with testenv.TemporaryDirectory() as tmp:

@@ -30,7 +30,7 @@ python3 -I -S -B tests/windows.py
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
-| [business.py](../tests/business.py) | 17 | OK |
+| [business.py](../tests/business.py) | 18 | OK |
 | [ads.py](../tests/ads.py) | 48 | OK |
 | [follow.py](../tests/follow.py) | 16 | OK |
 | [workspace.py](../tests/workspace.py) | 35 | OK |
@@ -48,7 +48,7 @@ python3 -I -S -B tests/windows.py
 | [connectors.py](../tests/connectors.py) | 15 | OK |
 | [guides.py](../tests/guides.py) | 34 | OK |
 | [windows.py](../tests/windows.py) | 20 | OK |
-| **Total** | **574** | **OK** |
+| **Total** | **575** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录
