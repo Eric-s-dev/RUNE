@@ -1209,6 +1209,16 @@ def matching(db, task, *, status='', region='', platform='', query='', alias='',
         if target:
             db.create_function('exact_'+field,1,lambda raw,key=field,v=target: decode(raw).get(key)==v)
             conditions.append('exact_'+field+'(evidence)')
+    if platform=='company' and query:
+        import business_input
+        code,_ = business_input.lookup(query)
+        if code:
+            if ledger.exists(db,'business_companies'):
+                conditions.append("id IN (SELECT lead FROM business_companies WHERE task=? AND code=?)")
+                bind.extend([task,code])
+            else:
+                conditions.append('0')
+            query = ''
     if source_id is not None or (desk_search and query):
         needle = clean(query if desk_search else source_id,240).strip(" \t'").casefold()
         require(needle,'invalid_filter')
@@ -1306,7 +1316,7 @@ def search(db, task, status='', region='', platform='', query='', alias='', bio=
         sort = ("""CASE (SELECT category FROM assessments WHERE lead=id)
                    WHEN 'customer' THEN 0 WHEN 'seller' THEN 2 WHEN 'irrelevant' THEN 3
                    ELSE 1 END, """ + sort)
-    if not due and desk_search and query and order=='priority':
+    if not due and desk_search and 'desk_lookup(evidence,status)' in where and order=='priority':
         sort = "desk_lookup(evidence,status) DESC, " + sort
     total = db.execute("SELECT count(*)" + where, bind).fetchone()[0]
     rows = db.execute("SELECT id,status,score,evidence,reasons,observed" + where +

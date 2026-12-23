@@ -216,17 +216,20 @@ def list_companies(db, task, *, query='', status='', limit=20, offset=0):
     core.config(db,task)
     require(status in ('',*core.STATES) and core.in_range('limit',limit) and core.in_range('offset',offset),
             'invalid_filter')
-    needle = core.norm(business_input.text(query,200)) if query else ''
+    code,needle = business_input.lookup(query)
     if not ledger.exists(db,'business_companies'):
         return dict(task=task,total=0,items=[],offset=offset)
     sql,params = _available(db,task)
     if status:
         sql += ' AND l.status=?'
         params.append(status)
+    if code:
+        sql += ' AND c.code=?'
+        params.append(code)
     if needle:
-        sql += """ AND (instr(c.name,?) OR lower(c.code)=? OR EXISTS (
+        sql += """ AND (instr(c.name,?) OR EXISTS (
                     SELECT 1 FROM business_refs r WHERE r.lead=c.lead AND r.ref=?))"""
-        params.extend([needle]*3)
+        params.extend([needle]*2)
     total = db.execute('SELECT count(*)'+sql,params).fetchone()[0]
     rows = db.execute('SELECT c.lead,l.status,c.fields'+sql+' ORDER BY c.lead DESC LIMIT ? OFFSET ?',
                       params+[limit,offset])

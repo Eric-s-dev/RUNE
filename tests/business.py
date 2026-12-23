@@ -122,6 +122,16 @@ class Registry(unittest.TestCase):
         self.assertEqual(self.apply(first,'one','other')['counts']['new'],2)
         self.assertEqual(core.details(self.db,'sales')['total'],0)
 
+    def test_complete_numeric_credit_code_search(self):
+        import business, mcp
+        code = '919999990123456703'
+        self.apply(self.sheet(f'a,Fictional Numeric Company,{code},North,,,'))
+        self.assertEqual(business.list_companies(self.db,'sales',query=code)['total'],1)
+        self.assertEqual(mcp.Server(self.db,'sales').invoke('list_items',dict(platform='company',query=code))['total'],1)
+        for needle in (code[:-1]+'4','010-0000-0000','fake@example.invalid'):
+            with self.subTest(needle=needle), self.assertRaisesRegex(core.Problem,'sensitive_or_markup'):
+                business.list_companies(self.db,'sales',query=needle)
+
     def test_updates_staleness_and_rollback(self):
         import business
         raw = self.sheet('a,Silent Kiln,,North,,,')
@@ -215,7 +225,7 @@ class Command(unittest.TestCase):
             root = Path(tmp)
             store = root/'state'
             sheet = root/'companies.tsv'
-            sheet.write_text('company\tregion\nExample Kiln\tNorth\n',encoding='utf-8')
+            sheet.write_text('company\tregion\tcredit_code\nExample Kiln\tNorth\t919999990123456703\n',encoding='utf-8')
             def invoke(*args, state=store, error=None):
                 call = subprocess.run([sys.executable,'-I','-S','-B',str(ROOT/'run.py'),
                                        '--state',str(state),*args],capture_output=True,encoding='utf-8')
@@ -235,12 +245,13 @@ class Command(unittest.TestCase):
             self.assertTrue(invoke(*args,'--apply',plan,'--confirm')['applied'])
             invoke(*args,'--apply',plan,'--confirm',error='plan_changed')
             self.assertEqual(invoke('business-show','sales','1')['fields']['region'],'North')
+            self.assertEqual(invoke('business-list','sales','--query','919999990123456703')['total'],1)
+            invoke('business-list','sales','--query','010-0000-0000',error='sensitive_or_markup')
             backup = root/'backup'
             import portable
             portable.mkdir(backup)
             invoke('snapshot',str(backup))
             self.assertEqual(invoke('business-show','sales','1',state=backup)['source_total'],1)
-
 
 if __name__=='__main__':
     unittest.main()

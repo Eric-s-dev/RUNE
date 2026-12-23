@@ -49,6 +49,16 @@ def text(raw, limit):
     return raw
 
 
+def lookup(raw):
+    """Only a complete, checksum-valid credit code bypasses the text guard."""
+    if not raw:
+        return '', ''
+    try:
+        return credit_code(raw), ''
+    except core.Problem:
+        return '', core.norm(text(raw,200))
+
+
 def _value(field,value,numeric):
     core.safe_prefix(value)
     if field=='credit_code':
