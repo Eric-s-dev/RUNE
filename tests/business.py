@@ -321,7 +321,7 @@ class Desk(unittest.TestCase):
         self.state = Path(temp.name)/'state'
         self.command = [sys.executable,'-I','-S','-B',str(ROOT/'run.py'),'--state',str(self.state)]
         subprocess.run(self.command+['create','sales','logistics'],check=True,capture_output=True)
-        process = subprocess.Popen(self.command+['desk','sales','--allow-company','--allow-review','--allow-export'],
+        process = subprocess.Popen(self.command+['desk','sales','--allow-company','--allow-review','--allow-export','--allow-delete'],
                                    stderr=subprocess.PIPE,stdout=subprocess.PIPE,encoding='utf-8')
         def close():
             process.kill()
@@ -371,6 +371,37 @@ class Desk(unittest.TestCase):
     def hidden(html, name):
         import re
         return re.search(f'name="{name}" value="([^"]+)"',html)[1]
+
+    def test_withdrawn_company_task_requires_hold_acknowledgement_in_three_languages(self):
+        import subprocess
+        _,landing = self.request('business?ui=en')
+        token = self.hidden(landing,'csrf')
+        raw = ('companies.csv',b'company,credit_code\nSynthetic Kiln,919999990123456703\n')
+        for source in ('one','two'):
+            fields = dict(csrf=token,ui='en',source=source,basis='synthetic')
+            status,preview = self.request('business-import',fields,raw)
+            self.assertEqual(status,200)
+            confirm = dict(csrf=token,ui='en',plan=self.hidden(preview,'plan'),confirm='yes')
+            self.assertEqual(self.request('business-apply',confirm,raw)[0],200)
+        status,preview = self.request('delete-task',dict(csrf=token,ui='en'))
+        self.assertEqual(status,200)
+        self.assertNotIn('name="holds"',preview)
+        status,withdrawal = self.request('business-withdraw',dict(csrf=token,ui='en',id='1'))
+        self.assertEqual(status,200)
+        confirm = dict(csrf=token,ui='en',id='1',plan=self.hidden(withdrawal,'plan'),confirm='yes')
+        self.assertEqual(self.request('business-withdraw',confirm)[0],200)
+        for ui,warning in (('zh','含 3 条'),('en','3 refusal'),('ko','차단 3건')):
+            status,preview = self.request('delete-task',dict(csrf=token,ui=ui))
+            self.assertEqual(status,200)
+            self.assertIn('name="holds" value="yes"',preview)
+            self.assertIn(warning,preview)
+        confirm = dict(csrf=token,ui='en',confirm='yes',plan_id=self.hidden(preview,'plan_id'))
+        self.assertEqual(self.request('delete-task',confirm)[0],400)
+        saved = subprocess.run(self.command+['tasks'],check=True,capture_output=True,encoding='utf-8')
+        self.assertEqual(core.decode(saved.stdout),['sales'])
+        self.assertEqual(self.request('delete-task',dict(confirm,holds='yes'))[0],200)
+        ended = subprocess.run(self.command+['tasks'],check=True,capture_output=True,encoding='utf-8')
+        self.assertEqual(core.decode(ended.stdout),[])
 
     @unittest.skipUnless(sys.platform=='darwin' and Path('/usr/bin/osascript').is_file(),'macOS WebKit only')
     def test_webkit_drag_confirm_and_narrow_profile(self):

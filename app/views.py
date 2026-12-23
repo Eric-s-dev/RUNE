@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 import core
 import exports
 import handoff
+import lifecycle
 import notice
 import rescore
 import performance
@@ -726,7 +727,7 @@ def fast_form(t,fields,rows,item=None):
 
 def delete_preview(ui,csrf,report):
     t = labels(ui)
-    holds = report['holds'] + report['erased'] + report.get('contact_stops',0)
+    holds = lifecycle.deletion_hold_count(report)
     warning = (f'<label class="hold"><input type="checkbox" required name="holds" value="yes">'
                f'{t["lost_holds"].format(n=holds)}</label>') if holds else ''
     return page(ui,t['delete_task'],f"""<main class="receipt">

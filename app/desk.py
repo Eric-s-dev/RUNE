@@ -341,6 +341,7 @@ class Page(BaseHTTPRequestHandler):
                                       confirm_holds=data.get('holds')=='yes')
                 if s.intake:
                     s.intake.pending = None
+                s.company_pending = None
                 return self.reply(200,views.page(ui,'RUNE','<main class="receipt">'+views.labels(ui)['deleted']+'</main>'))
             if action:
                 if s.intake is None:

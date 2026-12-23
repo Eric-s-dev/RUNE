@@ -181,6 +181,10 @@ def purge(db,task,mode,*,ident=None,expected=None,confirm=False):
         return dict(report,erased=len(rows),applied_plan=plan)
 
 
+def deletion_hold_count(report):
+    return sum(report.get(key,0) for key in ('holds','erased','contact_stops','company_holds'))
+
+
 def delete_task(db,task,*,expected=None,confirm=False,confirm_holds=False):
     """Erase an entire local task, including the tombstones that prevent re-import."""
     import rescore
@@ -213,8 +217,7 @@ def delete_task(db,task,*,expected=None,confirm=False,confirm_holds=False):
             amount = count(table)
             if amount:
                 counts[key] = amount
-        restricted = bool(counts['holds'] or counts['erased'] or counts.get('contact_stops')
-                          or counts.get('company_holds'))
+        restricted = deletion_hold_count(counts)>0
         plan = core.digest(['delete_task',db.store_id,task,db.operator,counts,rescore._revision(db,task)])
         if expected is None:
             warning = ('Deleting refusals, withdrawals or erasure holds allows re-import without those restrictions. '
