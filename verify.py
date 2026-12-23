@@ -14,6 +14,7 @@ sys.path.insert(0,str(ROOT/'app'))
 import portable
 # Fixed test selectors. Never execute commands taken from docs or input files.
 QUICK = {
+    'business': ('Input.test_headers_and_private_cells',),
     'ads': ('Ads.test_workbook',),
     'follow': ('Follow.test_separate_review',),
     'workspace': ('Numbers.test_import_warnings','Numbers.test_strict_channels','Numbers.test_readable_status',

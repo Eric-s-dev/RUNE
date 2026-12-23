@@ -16,7 +16,7 @@ from core import Problem, require
 MAX_ROWS = 5000
 
 
-def decode(data):
+def decode(data, *, header_keys=None):
     require(isinstance(data,bytes) and 0 < len(data) <= sheets.LIMIT,'size_limit')
     require(not data.startswith((b'PK\x03\x04',b'\xd0\xcf\x11\xe0')),'save_csv_utf8')
     for bom,codec,label in [(codecs.BOM_UTF8,'utf-8-sig','UTF-8 BOM'),
@@ -42,7 +42,7 @@ def decode(data):
         scores = {}
         for raw in candidates:
             header = re.split(r'[,\t]',raw.split('\n',1)[0])
-            scores[raw] = sum(alias(n) in HEADER_KEYS for n in header)
+            scores[raw] = sum(alias(n) in (HEADER_KEYS if header_keys is None else header_keys) for n in header)
         require(len(set(scores.values()))>1,'save_csv_utf8')
         raw = max(scores,key=scores.get)
     else:

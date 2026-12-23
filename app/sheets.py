@@ -105,7 +105,7 @@ def _cell(cell,strings,dates,epoch):
     return format(n,'f').split('.')[0] if n==int(n) else format(n,'f'), abs(n)>=10**15 or n!=int(n)
 
 
-def _table(raw,strings,dates,epoch,budget):
+def _table(raw,strings,dates,epoch,budget,*,values_only=False):
     root = _xml(raw)
     require(root.tag=='worksheet','xlsx_invalid')
     rows, unsafe = [],set()
@@ -126,6 +126,9 @@ def _table(raw,strings,dates,epoch,budget):
                 for ch in ref[1]:
                     col = 26*col+ord(ch)-64
             require(len(values)<col<=128,'xlsx_limit')
+            if values_only:
+                require(cell.find('f') is None, 'xlsx_formula')
+                require(cell.get('t')!='e', 'xlsx_invalid')
             value,risky = _cell(cell,strings,dates,epoch)
             budget[1] -= len(value)
             require(budget[1]>=0,'xlsx_limit')
@@ -146,7 +149,7 @@ def _table(raw,strings,dates,epoch,budget):
     return stream.getvalue(),hidden,unsafe
 
 
-def read(data,sheet_name=None,*,call_sheet=False):
+def read(data,sheet_name=None,*,call_sheet=False,values_only=False):
     try:
         files = _archive(data)
         book = _xml(files['xl/workbook.xml'])
@@ -172,7 +175,7 @@ def read(data,sheet_name=None,*,call_sheet=False):
             require(name and len(name)<=128 and name not in seen and path.startswith('xl/worksheets/')
                     and '..' not in path.split('/'),'xlsx_unsafe')
             seen.add(name)
-            table = _table(files[path],strings,dates,epoch,budget)
+            table = _table(files[path],strings,dates,epoch,budget,values_only=values_only)
             if table:
                 tables[name] = table
         require(tables,'xlsx_empty')
