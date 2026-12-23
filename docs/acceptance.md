@@ -2,10 +2,13 @@
 
 # 离线验收 · Offline checks · 오프라인 검증
 
-2026-12-20 KST · macOS · Python 3.9.6 / SQLite 3.51.0 · Python 3.12.13 / SQLite 3.50.4 · 0.2.0-dev.20261227 development
+2026-12-23 KST · macOS · Python 3.9.6 / SQLite 3.51.0 · Python 3.12.13 / SQLite 3.50.4 · 0.2.0-dev.20261228 development
+
+Company coverage includes the real loopback HTTP desk, CLI and MCP stdio with synthetic sheets, as well as file retention through confirmation and a narrow target form in system WebKit. Company intake has no Windows, Linux or external host run in this batch. Earlier dated checks below remain historical.
 
 <!-- example: verify -->
 ```sh
+python3 -I -S -B tests/business.py
 python3 -I -S -B tests/ads.py
 python3 -I -S -B tests/follow.py
 python3 -I -S -B tests/workspace.py
@@ -27,6 +30,7 @@ python3 -I -S -B tests/windows.py
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
+| [business.py](../tests/business.py) | 16 | OK |
 | [ads.py](../tests/ads.py) | 48 | OK |
 | [follow.py](../tests/follow.py) | 16 | OK |
 | [workspace.py](../tests/workspace.py) | 35 | OK |
@@ -44,7 +48,7 @@ python3 -I -S -B tests/windows.py
 | [connectors.py](../tests/connectors.py) | 15 | OK |
 | [guides.py](../tests/guides.py) | 34 | OK |
 | [windows.py](../tests/windows.py) | 20 | OK |
-| **Total** | **557** | **OK** |
+| **Total** | **573** | **OK** |
 
 <a name="zh"></a>
 ## 中文记录

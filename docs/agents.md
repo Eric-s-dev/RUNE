@@ -206,6 +206,8 @@ macOS/Linux 上，`--user-state` 选用 `$XDG_DATA_HOME/rune`。变量未设或�
 
 升级和卸载保留 `local.sqlite` 与 `plugin-grants.json`，重装会恢复原权限。要清除时先退出所有会话，核对上面的实际位置，在文件管理器中仅删除自己的 `rune` 数据目录。另行管理原库、备份和导出。
 
+在已经授权的任务内，`list_items` 加 `platform=company` 可查真实企业档案。`item` 返回非个人企业字段与匹配理由。已有导出许可时 `export_approved` 加 `platform=company` 可读已通过企业摘要。来源许可依据、完整来源行和私有备注只留在操作员的本机入口。企业导入、画像确认、审核和跟进由人操作。已有普通写入授权也不会赋予这些企业写权限。[企业工作台](intake.md#companies)
+
 <a name="workspace"></a>
 ## 工作区模式
 

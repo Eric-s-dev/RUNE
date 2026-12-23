@@ -169,6 +169,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 
 **출력 범위**　목록, 상세 화면, 작업대, MCP, 내보내기에서 구조화된 `alias`, `bio`, `author_ref`를 제외합니다. 로컬 데이터베이스에는 선택 필드가 남아 검색에 사용할 수 있습니다. `evidence_sha256`는 화면에 표시되는 근거 객체의 해시입니다. MCP는 내부 허가 근거와 검토 메모도 제외합니다. 본문, 출처 번호, 링크, 사용자가 입력한 검색 조건에 개인 정보가 포함될 수 있으므로 미리 정리하세요.
 
+기업 명단용 기업 발굴을 여세요. 검색, 검토, 후속 관리와 내보내기 전에 기업 범위와 적합도를 확인하세요. `export --platform company --new`로 새 승인 목록을 받고 `batches --platform company`로 묶음을 조회하세요. `export --platform company --batch BATCH`로 아직 내보낼 수 있는 기업의 현재 적합도와 프로필 버전을 확인합니다. [기업 명단과 프로필](intake.ko.md#companies)
+
 <a name="plan"></a>
 ### 가져오기 확인
 
@@ -744,17 +746,18 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 검증 및 문제 해결
 
-**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 17개 묶음에서 78개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
+**먼저 빠른 검사를 실행하세요.** 소스 루트에서 아래 명령을 실행하면 18개 묶음에서 79개를 검사합니다. 마지막 줄이 `OK`로 시작하는지 확인하세요. 로컬 ZIP을 풀면 Git 이력 없이도 실행할 수 있습니다.
 
 <!-- example: quickCheck -->
 ```sh
 python3 -I -S -B verify.py
 ```
 
-빠른 검사는 실패한 묶음에서 멈춥니다. `--full`은 17개 묶음의 557개 검사를 모두 실행합니다. 실패한 묶음만 다시 실행할 수 있습니다. `--json`으로 `ok`와 `skipped`를 확인하세요.
+빠른 검사는 실패한 묶음에서 멈춥니다. `--full`은 18개 묶음의 573개 검사를 모두 실행합니다. 실패한 묶음만 다시 실행할 수 있습니다. `--json`으로 `ok`와 `skipped`를 확인하세요.
 
 <!-- example: verify -->
 ```sh
+python3 -I -S -B tests/business.py
 python3 -I -S -B tests/ads.py
 python3 -I -S -B tests/follow.py
 python3 -I -S -B tests/workspace.py

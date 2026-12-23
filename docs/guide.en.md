@@ -169,6 +169,8 @@ These commands create a separate `inbox` task. The review state of `sales` stays
 
 **Outputs**　Lists, details, desk, MCP and exports omit structured `alias`, `bio` and `author_ref`. These optional fields remain in the local database for filtering. `evidence_sha256` covers the displayed evidence object. MCP also omits internal permission statements and review notes. Text, source IDs, links and user-entered filters can still contain personal data. Sanitize inputs before import.
 
+Open Company prospecting for company lists. Check company scope and fit when searching, reviewing, following up or exporting. Use `export --platform company --new` to claim new approvals, `batches --platform company` to find batches and `export --platform company --batch BATCH` to replay still-eligible records with current fit and profile version. [Company lists and profiles](intake.en.md#companies)
+
 <a name="plan"></a>
 ### Guarded import
 
@@ -744,17 +746,18 @@ See the [offline MCP check](guide.en.md#mcp) and [host configuration matrix](age
 
 ## Verification and troubleshooting
 
-**Start with a quick check.** From the source root run the command below. It covers 78 tests across seventeen suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
+**Start with a quick check.** From the source root run the command below. It covers 79 tests across eighteen suites. The last line should begin with `OK`. An extracted local ZIP works without Git history.
 
 <!-- example: quickCheck -->
 ```sh
 python3 -I -S -B verify.py
 ```
 
-Quick mode stops at the first failing suite. With `--full`, all 17 suites run (557 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
+Quick mode stops at the first failing suite. With `--full`, all 18 suites run (573 tests). Rerun failed suites individually. Add `--json` to inspect `ok` and `skipped`.
 
 <!-- example: verify -->
 ```sh
+python3 -I -S -B tests/business.py
 python3 -I -S -B tests/ads.py
 python3 -I -S -B tests/follow.py
 python3 -I -S -B tests/workspace.py

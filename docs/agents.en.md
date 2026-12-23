@@ -206,6 +206,8 @@ Stop all sessions first. Run the one-time migration from the old repository root
 
 Upgrades and removal preserve `local.sqlite` and `plugin-grants.json`. Reinstallation restores those grants. To erase them, exit all sessions, verify the location above and use your file manager to delete only your own `rune` data directory. Manage originals, backups and exports separately.
 
+Within an authorized task, use `list_items` with `platform=company` to find company dossiers. `item` returns non-personal company fields and match reasons. With existing export permission, use `export_approved` with `platform=company` for approved company summaries. Operators use local tools for permission references, source rows and private notes. Company imports, profile confirmation, review and follow-up require an operator. Existing ordinary write grants do not give company write access. [Company workbench](intake.en.md#companies)
+
 <a name="workspace"></a>
 ## Workspace mode
 

@@ -8,6 +8,56 @@
 
 여러 고객 발화나 순차적인 수정이 있다면 [티켓 흐름](support.ko.md#demo)을 사용하세요. 두 흐름의 같은 번호는 별개입니다. 철회는 처음 사용한 유형과 출처에 적용하세요.
 
+<a name="companies"></a>
+## 기업 명단과 목표 고객 프로필
+
+작업대를 더블 클릭하고 최초 설정에서 `business`를 입력하거나 광고 작업대에서 기업 발굴을 누르세요. 특정 작업과 경로를 바로 열려면 `workbench --task catalog --companies`, 광고를 열려면 `workbench --task catalog --ads`를 사용하세요. 기업 기록은 작업별로 저장됩니다. 출처 코드와 개인정보가 없는 처리 근거를 입력하고 XLSX, CSV 또는 TSV를 끌어 놓거나 선택하세요. 신규, 중복, 갱신, 충돌, 유효하지 않은 행과 제외 열을 확인하고 행을 펼쳐 필드를 검토하세요. 로컬 선별이 허용된 자료만 확정하세요. 브라우저는 확인 단계까지 선택 파일을 보관합니다. 스크립트가 꺼져 있으면 같은 파일을 다시 선택하세요. 확인할 때 업로드한 바이트를 검사합니다. 파일, 작업 또는 기록이 바뀌면 다시 미리 보세요. 기업, 광고, 전화 목록은 각각 별도의 입력 경로를 사용합니다.
+
+첫 행에 열 제목을 넣으세요. 한 파일에 최대 128열, 5,000행, 12 MiB까지 사용할 수 있습니다. XLSX에는 데이터가 있는 시트 하나만 남기고 수식은 값으로 내보내세요. 필수 필드는 기업명입니다. 중국어, 영어, 한국어의 흔한 열 제목을 지원합니다. 원본 행 ID를 일관되게 사용하면 비교가 쉽습니다. 없으면 안전한 필드에서 행 식별자를 만듭니다. 통합사회신용코드는 텍스트로 저장하세요. 전각과 대소문자를 정규화하고 문자와 검증 숫자를 확인합니다. 홈페이지는 안전한 HTTPS 주소를 쓰거나 없음이 명확한 경우 `none`을 입력하세요. 알 수 없으면 비워 두세요. 연락처와 신원 정보 열은 제외하고 본문에 연락처가 의심되는 행은 거부합니다. 안내는 행이나 열 번호를 표시합니다. 예시는 두 지역, 누락 필드, 제외 및 중복을 포함합니다. [기업 명단 CSV](../examples/business-companies.csv)
+
+출처 간에는 동일한 유효 코드를 우선 사용합니다. 같은 코드의 다른 기업명은 이의가 있는 출처 근거로 남기고 기존 기록 값을 유지합니다. 같은 이름과 다른 유효 코드는 별개입니다. 출처 행 ID와 기업명이 같으면 빈 값을 보완할 수 있습니다. 충돌한 값은 출처에 기록하되 기업 기록은 이전 값을 유지합니다. 확실하지 않은 중복은 표시 후 건너뜁니다. 원본을 확인하세요. 같은 출처 근거를 다시 가져와도 추가되지 않습니다. 기업명, 전체 코드 또는 원본 행 ID로 검색할 수 있습니다.
+
+기업 기록에서 출처를 확인하고 검토 및 후속 관리를 선택하세요. 기업 검토와 기업 승인 묶음의 범위는 별도입니다. 일반 리드와 광고 집계는 각각의 범위를 사용합니다. 승인 기업은 JSON이나 CSV로 내보낼 수 있으며 `record_type`, `match_status`, `match_score`, `purchase_intent_score` 필드를 확인할 수 있습니다. 철회 범위를 미리 보고 확인하면 기업 기록과 모든 출처가 숨겨집니다. 작업 보존 기간과 삭제 명령은 [로컬 데이터 수명 주기](lifecycle.ko.md)를 참고하세요. 다시 가져오기로 보존 기간을 연장할 수 없습니다. 삭제 후에도 확인된 코드와 원본 행 ID로 재입력을 차단합니다. 코드가 없고 출처가 바뀌면 직접 확인하세요. 전체 저장소 백업에는 기업 기록, 프로필 및 철회 제한이 포함됩니다.
+
+목표 고객 프로필에서 가상 예시를 불러오거나 지역, 업종, 사업 범위, 설립 후 만 연수, 영업 상태, 홈페이지 조건을 작업별로 편집합니다. 지역과 상태는 정규화 후 정확히 비교하고 업종과 사업 범위는 키워드를 찾습니다. 각 선호의 가중치는 1–100입니다. 일치한 가중치를 전체 가중치로 나누고 0–100으로 반올림합니다. 제외 조건에 하나라도 일치하면 0점이며 이유를 표시합니다. 누락 필드와 기준일보다 뒤의 설립일은 알 수 없음으로 처리하고 가점을 주지 않습니다. 설립 연수는 지난 기념일 기준으로 세며, 2월 29일 설립의 기념일은 평년 3월 1일입니다. 영향 및 예시를 본 뒤 저장하세요. 저장된 기준일은 새 입력에도 적용되며 변경은 다시 확인해야 합니다. 점수는 선별에 사용하고 검토, 후속 관리와 연락 허가는 운영자가 결정합니다. [목표 프로필 JSON](../examples/business-target.json)
+
+아래 명령을 빈 임시 저장소에서 실행하세요. 명단 미리 보기에서 신규 3건과 중복 1건이 표시됩니다. `PLAN_ID`를 해당 가져오기 또는 프로필의 미리 보기 번호로 바꾸세요. 확인 후 적합도는 100, 40, 0입니다. 예시는 첫 기업만 승인하므로 1건이 내보내지며 적합도는 100입니다.
+
+<!-- example: companyTask -->
+```sh
+BIZ=$(mktemp -d)
+python3 -I -S -B run.py --state "${BIZ:?}" create catalog logistics
+```
+
+<!-- example: companyPreview -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" business-import catalog examples/business-companies.csv --source directory --basis synthetic
+```
+
+<!-- example: companyConfirm -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" business-import catalog examples/business-companies.csv --source directory --basis synthetic --apply PLAN_ID --confirm
+python3 -I -S -B run.py --state "${BIZ:?}" business-show catalog 1
+```
+
+<!-- example: companyTargetPreview -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" business-target catalog examples/business-target.json --as-of 2026-12-28
+```
+
+<!-- example: companyTargetConfirm -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" business-target catalog examples/business-target.json --as-of 2026-12-28 --apply PLAN_ID --confirm
+python3 -I -S -B run.py --state "${BIZ:?}" business-list catalog --order match --minimum 40 --eligibility eligible
+python3 -I -S -B run.py --state "${BIZ:?}" business-show catalog 1
+```
+
+<!-- example: companyExport -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" review catalog approved 1 --expected pending
+python3 -I -S -B run.py --state "${BIZ:?}" export catalog --platform company --format csv
+```
+
 <a name="leads"></a>
 
 **Windows 10/11**

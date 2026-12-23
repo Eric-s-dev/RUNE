@@ -1,0 +1,5 @@
+source_id,company,credit_code,region,industry,business_scope,operating_status,founded,website
+r1,Example Kiln,,Busan,Ceramics,Kiln equipment,Active,2020-02-29,https://kiln.example.invalid
+r2,Example Warehouse,,Seoul,Distribution,Warehousing,Active,2024-03-01,
+r3,Example Closed Works,,Busan,Ceramics,Kiln equipment,Closed,2019-01-15,none
+r1,Example Kiln,,Busan,Ceramics,Kiln equipment,Active,2020-02-29,https://kiln.example.invalid

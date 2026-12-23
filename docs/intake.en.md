@@ -8,6 +8,56 @@ Turn a minimal export from your own form or incoming inquiry into a review queue
 
 For multiple customer turns or ordered revisions use the [ticket workflow](support.en.md#demo). The same reference is independent across these workflows. Apply a withdrawal under its original kind and source.
 
+<a name="companies"></a>
+## Company lists and target profiles
+
+Double-click the workbench and choose the company lane (enter `business` at first setup), or choose Company prospecting on the ad intake page. Use `workbench --task catalog --companies` to open a specific task and lane, or `workbench --task catalog --ads` for ads. Dossiers are stored per task. Enter a source code and a permission reference without personal data. Drop or choose an XLSX, CSV or TSV. Review new, duplicate, updated, conflicting and invalid rows and ignored columns. Expand a row to inspect its fields. Confirm only data permitted for local screening. The browser keeps the selected file for confirmation. With scripts disabled, choose the same file again. Confirmation checks the uploaded bytes. Preview again after a file, task or record changes. Company intake, ad intake and call sheets have separate entry points.
+
+Use headings in the first row, up to 128 columns and 5,000 rows, with a 12 MiB file limit. Keep one data worksheet per XLSX and export formulas as values. Company name is the only required column. Common Chinese, English and Korean headings are supported. A stable source row ID makes reconciliation easier. When omitted, RUNE generates a row identifier from the safe fields. Save a unified social credit code as text. Width and case are normalized and the alphabet and check digit are verified. Use a safe HTTPS website or `none` for explicit absence. Leave unknown websites blank. Contact and identity columns are ignored. Rows with possible contacts in text are rejected. Feedback identifies row or column numbers. The sample includes two regions, missing fields, an exclusion and a duplicate. [Company list CSV](../examples/business-companies.csv)
+
+The same valid code is the strongest cross-source match. A different name with the same code is stored as disputed source evidence, with the dossier values retained. Identical names with different valid codes remain separate. A matching source row ID and name can fill blank fields. A conflicting value is recorded in the source evidence while the dossier keeps its earlier value. Uncertain duplicate rows are flagged and skipped until you check the source. Exact source evidence is idempotent. Search by name, full code or source row ID.
+
+See all sources and choose Review and follow up in a dossier. Company review and company batches have their own scope. Ordinary leads and ad summaries keep their own queues. Approved companies can be exported as JSON or CSV with `record_type`, `match_status`, `match_score` and `purchase_intent_score`. Preview a withdrawal before confirming. Withdrawal hides the dossier and all its sources. See the task retention and erasure commands in [Local lifecycle](lifecycle.en.md). Reimport does not extend retention. After erasure, known codes and source row IDs block replay. Check a changed source manually when the company has no code. Whole-store snapshots include company records, profiles and withdrawal restrictions.
+
+Open Target customer profile and load the synthetic example, or edit region, industry, business scope, completed years since founding, operating status and website rules for the task. Region and status use normalized exact matching. Industry and scope use keywords. Each preference has a weight of 1–100. RUNE divides matched weight by all preference weights and rounds to 0–100. Any matching exclusion sets the score to zero and is explained. Missing fields and dates after the scoring date are unknown and earn zero. Age counts completed anniversaries. A February 29 founding reaches its anniversary on March 1 in a non-leap year. Review the impact and examples before saving. The scoring date applies to new imports as well. Changing it requires another preview and confirmation. Fit is for screening. People decide review, follow-up and permission to contact. [Target profile JSON](../examples/business-target.json)
+
+Practice in an empty temporary store with the following commands. The list preview should show 3 new rows and 1 duplicate. Replace `PLAN_ID` with the corresponding import or profile preview ID. After confirmation, the fit scores are 100, 40 and 0. The export example approves only the first company and returns 1 record with a fit score of 100.
+
+<!-- example: companyTask -->
+```sh
+BIZ=$(mktemp -d)
+python3 -I -S -B run.py --state "${BIZ:?}" create catalog logistics
+```
+
+<!-- example: companyPreview -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" business-import catalog examples/business-companies.csv --source directory --basis synthetic
+```
+
+<!-- example: companyConfirm -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" business-import catalog examples/business-companies.csv --source directory --basis synthetic --apply PLAN_ID --confirm
+python3 -I -S -B run.py --state "${BIZ:?}" business-show catalog 1
+```
+
+<!-- example: companyTargetPreview -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" business-target catalog examples/business-target.json --as-of 2026-12-28
+```
+
+<!-- example: companyTargetConfirm -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" business-target catalog examples/business-target.json --as-of 2026-12-28 --apply PLAN_ID --confirm
+python3 -I -S -B run.py --state "${BIZ:?}" business-list catalog --order match --minimum 40 --eligibility eligible
+python3 -I -S -B run.py --state "${BIZ:?}" business-show catalog 1
+```
+
+<!-- example: companyExport -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" review catalog approved 1 --expected pending
+python3 -I -S -B run.py --state "${BIZ:?}" export catalog --platform company --format csv
+```
+
 <a name="leads"></a>
 
 **Windows 10/11**

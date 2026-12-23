@@ -206,6 +206,8 @@ macOS/Linux 기준으로 `--user-state`는 `$XDG_DATA_HOME/rune`을 사용합니
 
 업그레이드와 제거 후에도 `local.sqlite`와 `plugin-grants.json`이 남아 재설치하면 권한이 복원됩니다. 삭제하려면 모든 세션을 종료하고 실제 위치를 확인한 뒤 파일 관리자에서 본인의 `rune` 데이터 폴더만 삭제하세요. 원본, 백업, 내보낸 파일은 별도로 관리하세요.
 
+이미 허가된 작업에서 `list_items`에 `platform=company`를 지정해 기업 기록을 찾으세요. `item`은 비개인 기업 필드와 적합도 이유를 반환합니다. 내보내기 권한이 있으면 `export_approved`에 `platform=company`를 넣어 승인 기업 요약을 읽을 수 있습니다. 처리 근거, 출처 행 및 비공개 메모는 운영자가 로컬에서 확인합니다. 기업 가져오기, 프로필 확정, 검토와 후속 관리는 운영자가 합니다. 기존 일반 쓰기 권한에 기업 쓰기는 포함되지 않습니다. [기업 작업대](intake.ko.md#companies)
+
 <a name="workspace"></a>
 ## 작업 공간 모드
 

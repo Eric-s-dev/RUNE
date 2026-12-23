@@ -6,7 +6,7 @@ Fixed walkthroughs here use `--discard-unmatched` to preserve example IDs and co
 
 A staff reply mentions GEO and a quote. The customer only asks about price. Should this count as GEO demand? RUNE skips the ticket. Only permitted customer turns affect scoring. Staff and system message text stays out of evidence.
 
-Local development version `0.2.0-dev.20261227`, tested with synthetic data only. Start at the source root with Python ≥ 3.9 including SQLite, a UTF-8 terminal and zsh or Bash. No dependencies to install, login or keys. Keep raw chats, personal information, internal notes and credentials out of all inputs.
+Local development version `0.2.0-dev.20261228`, tested with synthetic data only. Start at the source root with Python ≥ 3.9 including SQLite, a UTF-8 terminal and zsh or Bash. No dependencies to install, login or keys. Keep raw chats, personal information, internal notes and credentials out of all inputs.
 
 Several earlier development snapshots reported `0.2.0`. Before opening a ticket store, run `python3 -I -S -B run.py intake --help` and look for `--kind {form,support}`. Then run `python3 -I -S -B run.py sources` and check `local_intake.schema` equals `rune.intake.v1`. If either check fails, stop. Keep the store and backups intact and use source containing both features.
 

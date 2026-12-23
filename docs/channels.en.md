@@ -68,6 +68,8 @@ python3 -I -S -B run.py contract tiktok --capability authorized_videos --trace
 - The [request encoder](../app/adapters/wire.py) restricts the nine read contracts by host, path, parameter, method and cursor. Six event contracts check decoded payloads only. `dispatched` is `false`. The commands accept no account or secret. MCP returns only bundled summaries and accepts no external contract data.
 - [Synthetic loopback tests](../tests/sources.py) send the path, headers and body for 17 pages only to a temporary local port. They check encoding, size, charset, redirects, authorization and quota errors. This verifies local protocol handling only. Update `READS` and page-level tests for new HTTP contracts. Stop and recheck the documentation on `endpoint_changed`, `request_scope_changed` or `unexpected_content_type`.
 
+Local company lists use the company XLSX, CSV or TSV intake and retain source and row evidence. Use separate source codes for company records and ads when useful. The workbench does not visit company websites or initiate contact. [Company intake](intake.en.md#companies)
+
 <a name="rehearse"></a>
 ### From a synthetic delivery to withdrawal
 

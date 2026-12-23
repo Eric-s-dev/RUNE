@@ -169,6 +169,8 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" info focused
 
 **输出边界**　列表、详情、工作台、MCP 和导出均不返回结构化的 `alias`、`bio` 和 `author_ref`。本地仍存储这些可选字段，可用于过滤。`evidence_sha256` 对显示的证据对象计算。MCP 还省略内部说明和备注。原文、来源编号、链接、用户输入的筛选条件仍可能包含个人信息，导入前务必清理。
 
+企业名单用单独的工作台入口。查找、审核、跟进和下载时核对企业范围及画像分。`export --platform company --new` 领取新通过企业，`batches --platform company` 查批次，`export --platform company --batch BATCH` 重读仍符合条件的记录，使用当前匹配分和画像版本。[企业名单与画像](intake.md#companies)
+
 <a name="plan"></a>
 ### 锁定导入内容
 
@@ -744,17 +746,18 @@ python3 -I -S -B run.py --state "${REVIEW_DIR:?}" preview sales codex
 
 ## 验证与排错
 
-**先做快速自检。** 在源码根目录运行下面的命令，十七组共 78 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
+**先做快速自检。** 在源码根目录运行下面的命令，十八组共 79 项，预期最后一行以 `OK` 开头。解压本地 ZIP 后可直接运行，无需 Git 历史。
 
 <!-- example: quickCheck -->
 ```sh
 python3 -I -S -B verify.py
 ```
 
-快速检查遇到失败就停止。加 `--full` 会跑完全部 17 组 557 项，可单跑失败组。加 `--json` 检查 `ok` 和 `skipped`。
+快速检查遇到失败就停止。加 `--full` 会跑完全部 18 组 573 项，可单跑失败组。加 `--json` 检查 `ok` 和 `skipped`。
 
 <!-- example: verify -->
 ```sh
+python3 -I -S -B tests/business.py
 python3 -I -S -B tests/ads.py
 python3 -I -S -B tests/follow.py
 python3 -I -S -B tests/workspace.py

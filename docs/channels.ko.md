@@ -68,6 +68,8 @@ python3 -I -S -B run.py contract tiktok --capability authorized_videos --trace
 - [요청 인코더](../app/adapters/wire.py)는 조회 규격 9개의 호스트, 경로, 인자, 메서드, 페이지 필드를 제한합니다. 이벤트 6개는 디코딩된 데이터만 검사합니다. `dispatched` 는 `false` 입니다. 명령은 계정이나 비밀값을 받지 않습니다. MCP는 내장 요약만 반환하며 연동 검사에 외부 데이터를 받지 않습니다.
 - [가상 루프백 테스트](../tests/sources.py)는 17페이지의 경로, 헤더, 본문을 로컬 임시 포트에만 보냅니다. 인코딩, 크기, 문자 집합, 리디렉션, 권한, 한도 오류를 검사합니다. 로컬 프로토콜 처리만 검증합니다. HTTP 규격을 추가할 때 `READS` 와 페이지별 테스트를 갱신하세요. `endpoint_changed`, `request_scope_changed` 또는 `unexpected_content_type` 이면 중지하고 공식 문서를 다시 확인하세요.
 
+로컬 기업 명단은 기업 XLSX, CSV 또는 TSV 입력 경로에서 가져오며 출처와 행 근거를 보관합니다. 기업 자료와 광고에 다른 출처 코드를 쓸 수 있습니다. 작업대는 기업 홈페이지에 접속하거나 연락을 시작하지 않습니다. [기업 가져오기](intake.ko.md#companies)
+
 <a name="rehearse"></a>
 ### 가상 수신부터 철회까지
 

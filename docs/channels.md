@@ -68,6 +68,8 @@ python3 -I -S -B run.py contract tiktok --capability authorized_videos --trace
 - 9 个读取契约由[请求编码器](../app/adapters/wire.py)限定域名、路径、参数、方法与分页字段。6 个事件契约只检查已解码载荷。`dispatched` 为 `false`。命令不接收账号和密钥。MCP 只返回内置汇总，外部输入不能通过它进入契约测试。
 - [合成回环测试](../tests/sources.py)把 17 页的路径、请求头和正文仅送到临时本机端口，校验 JSON 编码、大小、字符集、跳转、授权和配额错误。此测试只证明本机协议处理。扩展 HTTP 契约时须更新 `READS` 和逐页回归用例。遇到 `endpoint_changed`、`request_scope_changed` 或 `unexpected_content_type` 时停下核对官方文档。
 
+本机企业名单使用 XLSX、CSV 或 TSV 的企业入口，保留来源和原始行证据。企业资料与广告来源可以使用不同代号。工作台不会访问企业官网或发起联系。[企业名单导入](intake.md#companies)
+
 <a name="rehearse"></a>
 ### 从合成事件到撤回
 

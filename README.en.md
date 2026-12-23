@@ -10,7 +10,7 @@ Drop in a lead sheet from your ad account. Review inquiries by intent, make a ca
 5. Check Due today or earlier and Source summary each morning, delete finished copies and press `Ctrl+C` to quit.
 
 RUNE never signs into ad accounts, calls, sends messages or determines permission to contact someone. Try `Demo.command` / `Demo.cmd` for practice.
-**Development build 0.2.0-dev.20261227** · Public `v0.1.0` predates these features. [Download and demo](#demo) · [First launch, outcomes and conflicts](docs/intake.en.md#leads)
+**Development build 0.2.0-dev.20261228** · Public `v0.1.0` predates these features. [Download and demo](#demo) · [First launch, outcomes and conflicts](docs/intake.en.md#leads) Choose Company prospecting for company lists, source evidence and task profile filtering. [Company lists and target profiles](docs/intake.en.md#companies)
 You can also run this from the extracted folder
 <!-- example: dailyDesk -->
 ```sh

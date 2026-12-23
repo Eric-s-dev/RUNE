@@ -3,8 +3,10 @@
 <a name="zh"></a>
 # RUNE 版本记录
 
-## 0.2.0-dev.20261227 · 未发布
+## 0.2.0-dev.20261228 · 未发布
 
+- 企业获客可拖入 XLSX、CSV 或 TSV。确认前核对非个人字段、来源行、重复和冲突。跨来源按校验过的统一社会信用代码识别档案。企业审核和导出有明确的范围。
+- 每个任务可维护一份目标画像。确认前可预览影响和评分明细。企业匹配分与购买意向分分别展示。
 - 新增 Windows 工作台和演示启动文件、私有目录访问检查、表格占用提示和 PowerShell 授权示例。安装提示和授权命令直接使用文件路径。Windows 不支持账号连接和 TED 实时检索。
 - 修正 Windows 电话表路径和脚本误开浏览器的问题。启动文件会继续查找可用的 Python，缺文件时提示完整解压。私有目录被重定向时停止。电话表显示完整下载路径，运行中可读取锁文件。修复旧版 SQLite 在启动时无法恢复中断事务的问题。
 - 导回电话表时能看懂“已经签了”“没人接电话”等说法。备注和状态里多检查几种联系方式，旧备注保持原样。
@@ -77,8 +79,10 @@
 <a name="en"></a>
 # RUNE changelog
 
-## 0.2.0-dev.20261227 · Unreleased
+## 0.2.0-dev.20261228 · Unreleased
 
+- Company prospecting accepts XLSX, CSV or TSV. Preview permitted company fields, source rows, duplicates and conflicts. Validated credit codes identify dossiers across sources. Company review and exports have a dedicated scope.
+- Save one target profile per task after previewing impact and match explanations. Company fit and purchase intent are displayed separately.
 - Added Windows desk and demo launchers, private storage checks, locked sheet messages and PowerShell grant examples. Setup prompts and grant commands now use file paths directly. Account connections and live TED searches remain disabled there.
 - Fixed Windows call sheet paths and unintended browser launches from scripts. Launchers look for the next usable Python and prompt for full extraction if files are missing. Redirected private folders stop startup. Call sheets show the full Downloads path. The active lock file stays readable. Older SQLite versions can recover interrupted transactions at startup.
 - Call sheets recognize more conversational outcomes. New notes and unfamiliar statuses get additional contact checks. Existing notes stay unchanged.
@@ -151,8 +155,10 @@ First public source release under [GPL-3.0-only](LICENSE). Run locally without a
 <a name="ko"></a>
 # RUNE 변경 기록
 
-## 0.2.0-dev.20261227 · 미배포
+## 0.2.0-dev.20261228 · 미배포
 
+- 기업 발굴에서 XLSX, CSV 또는 TSV를 가져옵니다. 허용된 기업 필드, 출처 행, 중복과 충돌을 미리 확인합니다. 검증한 코드를 사용해 출처 간 기업 기록을 식별합니다. 기업 검토와 내보내기의 범위를 분리했습니다.
+- 영향과 점수 이유를 확인한 후 작업별 목표 프로필을 저장합니다. 기업 적합도와 구매 의향 점수는 별도로 표시합니다.
 - Windows 작업대와 연습용 실행 파일, 개인 폴더 접근 검사, 파일 잠금 안내와 PowerShell 권한 예시를 추가했습니다. 설치 안내와 권한 명령은 파일 경로를 직접 사용합니다. Windows에서는 계정 연결과 TED 실시간 검색을 지원하지 않습니다.
 - Windows 전화 목록 경로와 스크립트에서 브라우저가 열리는 문제를 수정했습니다. 실행 파일은 다음 Python 후보를 찾고 파일이 없으면 전체 압축 해제를 안내합니다. 개인 폴더 리디렉션이 감지되면 중단합니다. 전화 목록에는 전체 다운로드 경로가 표시되고 실행 중에도 잠금 파일을 읽을 수 있습니다. 구형 SQLite의 시작 시 트랜잭션 복구 오류를 수정했습니다.
 - 전화 목록을 가져올 때 더 많은 일상 표현을 인식합니다. 새 메모와 알 수 없는 상태에서 연락처를 더 꼼꼼히 검사하며 기존 메모는 그대로 유지합니다.

@@ -1,0 +1,11 @@
+{
+  "prefer": {
+    "region": {"values": ["Busan", "Seoul"], "weight": 35},
+    "industry": {"values": ["Ceramics"], "weight": 25},
+    "scope": {"values": ["equipment"], "weight": 15},
+    "age": {"min": 3, "max": 15, "weight": 15},
+    "status": {"values": ["Active"], "weight": 5},
+    "website": {"value": true, "weight": 5}
+  },
+  "exclude": {"status": {"values": ["Closed"]}}
+}

@@ -8,6 +8,56 @@
 
 如果有同一工单的多条客户发言或有序修订，请使用[工单流程](support.md#demo)。同一编号在两条流程中独立，撤回必须在原来的类型和来源内处理。
 
+<a name="companies"></a>
+## 企业名单与目标客户画像
+
+双击工作台后选企业入口（首次提示输入 `business`），或在广告页点「企业获客」。指定任务和入口可用 `workbench --task catalog --companies`，要打开广告入口可用 `workbench --task catalog --ads`。企业档案按任务存放。输入来源代号和不含个人资料的许可依据。拖入或选择 XLSX、CSV、TSV，核对新增、重复、更新、冲突、无效行及忽略列，逐项展开看字段。只确认已获准用于本地筛选的资料。浏览器会保留所选文件供确认，禁用脚本时请再选同一份表。确认会重读上传字节。文件、任务或资料变更后须重新预览。企业页面与广告导入、电话表各有入口。
+
+首行必须是表头，最多 128 列和 5,000 行，文件不超过 12 MiB。XLSX 只留一张有数据的工作表并将公式导出为值。企业名称是唯一必填列。支持中文、英文、韩文常见表头。填写稳定的原始行编号便于对账，省略时由安全字段生成行标识。统一社会信用代码请保存为文本，可用全角或小写输入，程序按字符和校验位规范化和核验。官网可填安全的 HTTPS 地址或明确无官网的 `none`，不确定就留空。联系方式和身份列会忽略，正文疑有联系方式的行会拒绝。提示按列号或行号定位。样例含两个地区、缺字段、排除和重复行。[企业名单 CSV](../examples/business-companies.csv)
+
+跨来源优先按同一个有效代码匹配。同码异名保留为有争议的来源证据，原档值保留。异码同名保留各自档案。同一来源编号且同名可补空字段。矛盾字段保留原值，来源证据记录变化。无可靠身份的疑似重复会提示并跳过，可核实原表后再导。完全相同的来源证据重放不新增。搜索支持企业名、完整代码和原始行编号。
+
+在档案里看各来源和「审核与跟进」。企业列表使用单独的审核队列和企业批次，普通线索和广告汇总继续使用各自队列。通过后可导出企业 JSON 或 CSV，核对 `record_type`、`match_status`、`match_score` 与 `purchase_intent_score`。查看企业撤回的范围后再确认，撤回隐藏此档案及全部来源。清除与任务保留期参照[本地删除与保留](lifecycle.md)。续导不会延长保留期。清除后已知代码和原来源编号仍阻止重录，无代码且换来源时须人工核实。整库快照包含企业资料、画像和撤回限制。
+
+「目标客户画像」里可载入合成示例，按任务编辑地区、行业、经营范围、成立满年数、经营状态和官网条件。地区和经营状态规范化后精确匹配，行业和经营范围查关键词。每个偏好填 1–100 权重。命中的偏好权重除以所有偏好权重，四舍五入为 0–100。有任何排除命中则为 0 并标明排除理由。缺字段和晚于评分基准日的成立日期显示未知，不给分。成立年数以基准日满周年计，闰日成立的企业在非闰年 3 月 1 日满周年。预览影响和样例后确认。保留的基准日也适用于新导入，换日期须再预览确认。匹配分用于筛选，审核、跟进和联系许可由人决定。[目标画像 JSON](../examples/business-target.json)
+
+用以下命令在空的临时库演练。表格预览应有 3 个新增、1 个重复。把 `PLAN_ID` 替换为刚得到的编号，导入和画像分别使用对应编号。确认后匹配分依次为 100、40、0。审核和导出示例只通过第一家，导出中有 1 条；它的匹配分为 100。
+
+<!-- example: companyTask -->
+```sh
+BIZ=$(mktemp -d)
+python3 -I -S -B run.py --state "${BIZ:?}" create catalog logistics
+```
+
+<!-- example: companyPreview -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" business-import catalog examples/business-companies.csv --source directory --basis synthetic
+```
+
+<!-- example: companyConfirm -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" business-import catalog examples/business-companies.csv --source directory --basis synthetic --apply PLAN_ID --confirm
+python3 -I -S -B run.py --state "${BIZ:?}" business-show catalog 1
+```
+
+<!-- example: companyTargetPreview -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" business-target catalog examples/business-target.json --as-of 2026-12-28
+```
+
+<!-- example: companyTargetConfirm -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" business-target catalog examples/business-target.json --as-of 2026-12-28 --apply PLAN_ID --confirm
+python3 -I -S -B run.py --state "${BIZ:?}" business-list catalog --order match --minimum 40 --eligibility eligible
+python3 -I -S -B run.py --state "${BIZ:?}" business-show catalog 1
+```
+
+<!-- example: companyExport -->
+```sh
+python3 -I -S -B run.py --state "${BIZ:?}" review catalog approved 1 --expected pending
+python3 -I -S -B run.py --state "${BIZ:?}" export catalog --platform company --format csv
+```
+
 <a name="leads"></a>
 
 **Windows 10/11**

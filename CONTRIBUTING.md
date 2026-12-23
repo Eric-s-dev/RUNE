@@ -55,6 +55,7 @@ For every merge to `main` that changes plugin contents, bump `app/notice.py`, bo
 ## 检查命令 · Checks · 점검 명령
 
 ```sh
+python3 -I -S -B tests/business.py
 python3 -I -S -B tests/ads.py
 python3 -I -S -B tests/follow.py
 python3 -I -S -B tests/workspace.py
