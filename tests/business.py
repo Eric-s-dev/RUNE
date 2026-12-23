@@ -364,5 +364,92 @@ class Desk(unittest.TestCase):
         self.assertEqual(self.request('?ui=en&platform=company&status=approved&panel=approved_export')[0],200)
 
 
+class Target(unittest.TestCase):
+    def setUp(self):
+        import business
+        self.db = db = core.database(':memory:')
+        self.addCleanup(db.close)
+        ledger.bind(db,'local-op','cli')
+        cfg = core.task_config(core.decode((ROOT/'profiles.json').read_text('utf-8')),'logistics')
+        core.create(db,'sales',cfg)
+        core.create(db,'other',cfg)
+        core.ingest(db,'sales',[dict(platform='manual',source_id='ordinary',text='freight quote')],'json','synthetic')
+        raw = (b'company,region,industry,business_scope,operating_status,founded,website\n'
+               b'Quiet Kiln,North,Ceramics,Equipment,Open,2020-02-29,https://kiln.example.invalid\n'
+               b'Missing Kiln,North,Ceramics,,Open,,\n'
+               b'Closed Kiln,North,Ceramics,Equipment,Closed,2020-02-29,https://closed.example.invalid\n'
+               b'Far Kiln,South,Distribution,Storage,Open,2030-02-28,\n')
+        p = business.process(db,'sales','directory','synthetic',raw,'csv')
+        business.process(db,'sales','directory','synthetic',raw,'csv',expected=p['plan_id'],confirm=True)
+        self.spec = dict(prefer=dict(region=dict(values=['North'],weight=40),
+                                     industry=dict(values=['ceramics'],weight=20),
+                                     age=dict(min=5,max=5,weight=30),website=dict(value=True,weight=10)),
+                         exclude=dict(status=dict(values=['closed'])))
+
+    def test_explanations_ages_and_exclusions(self):
+        import business_target as target
+        spec = target.validate(self.spec)
+        fields = dict(region=' North ',industry='Technical Ceramics',status='Open',founded='2020-02-29',
+                      website='https://kiln.example.invalid')
+        for as_of,score,age in (('2025-02-28',70,4),('2025-03-01',100,5),('2026-02-28',100,5),('2026-03-01',70,6)):
+            with self.subTest(as_of=as_of):
+                result = target.evaluate(fields,spec,as_of)
+                self.assertEqual(result['score'],score)
+                self.assertEqual(next(r['actual'] for r in result['preferences'] if r['field']=='age'),age)
+        incomplete = target.evaluate(dict(region='north',founded='2025-03-02'),spec,'2025-03-01')
+        self.assertEqual(incomplete['score'],40)
+        no_site = target.validate(dict(prefer=dict(website=dict(value=False,weight=2)),exclude={}))
+        self.assertEqual(target.evaluate({},no_site,'2025-03-01')['score'],0)
+        self.assertEqual(target.evaluate(dict(website='none'),no_site,'2025-03-01')['score'],100)
+        self.assertEqual([r['state'] for r in incomplete['preferences'] if r['field']!='region'],
+                         ['unknown','unknown','unknown'])
+        self.assertEqual(target.evaluate(dict(fields,status='Closed'),spec,'2025-03-01')['score'],0)
+        for bad in (dict(prefer=dict(age=dict(min=7,max=2,weight=2)),exclude={}),
+                    dict(prefer=dict(region=dict(values=['fake@example.invalid'],weight=2)),exclude={}),
+                    dict(prefer=dict(website=dict(value='true',weight=2)),exclude={}),
+                    dict(prefer=dict(scope=dict(values=['kiln'],weight=True)),exclude={})):
+            with self.subTest(bad=bad), self.assertRaises(core.Problem):
+                target.validate(bad)
+
+    def test_preview_save_stale_and_keep_human_state(self):
+        import business, business_target as target, follow
+        db = self.db
+        before = core.get(db,'sales',1)
+        p = target.change(db,'sales',self.spec,as_of='2025-03-01')
+        self.assertFalse(ledger.exists(db,'business_targets'))
+        self.assertEqual((p['total'],p['up'],p['newly_excluded']),(4,2,1))
+        core.review(db,'sales',[2],'approved')
+        follow.save(db,'sales',[dict(id=2,status='interested',expected=0,note='Requested review')])
+        with self.assertRaisesRegex(core.Problem,'plan_changed'):
+            target.change(db,'sales',self.spec,as_of='2025-03-01',expected=p['plan_id'],confirm=True)
+        def save(spec,day):
+            p = target.change(db,'sales',spec,as_of=day)
+            return target.change(db,'sales',spec,as_of=day,expected=p['plan_id'],confirm=True)
+        self.assertEqual(save(self.spec,'2025-03-01')['version'],1)
+        first = business.show(db,'sales',2)
+        self.assertEqual(first['follow']['status'],'interested')
+        self.assertEqual(first['match']['score'],100)
+        self.assertEqual(business.show(db,'sales',3)['match']['score'],60)
+        self.assertTrue(business.show(db,'sales',4)['match']['excluded'])
+        score_list = business.list_companies(db,'sales',order='match',minimum=50)
+        self.assertEqual([v['id'] for v in score_list['items']],[2,3])
+        self.assertEqual(target.show(db,'other'),None)
+        self.assertEqual(core.get(db,'sales',1),before)
+        self.assertEqual(core.get(db,'sales',2)['score'],0)
+        older = target.change(db,'sales',self.spec,as_of='2025-02-28')
+        replacement = dict(prefer=dict(region=dict(values=['South'],weight=100)),exclude={})
+        self.assertEqual(save(replacement,'2025-03-01')['version'],2)
+        with self.assertRaisesRegex(core.Problem,'plan_changed'):
+            target.change(db,'sales',self.spec,as_of='2025-02-28',expected=older['plan_id'],confirm=True)
+        self.assertEqual(business.show(db,'sales',2)['match']['score'],0)
+        self.assertEqual(business.show(db,'sales',2)['sources'],first['sources'])
+        self.assertEqual(business.show(db,'sales',2)['follow'],first['follow'])
+        raw = b'company,region\nNew Storage Co,South\n'
+        draft = business.process(db,'sales','invented','synthetic',raw,'csv')
+        business.process(db,'sales','invented','synthetic',raw,'csv',expected=draft['plan_id'],confirm=True)
+        new = business.show(db,'sales',6)
+        self.assertEqual((new['match']['score'],new['status'],new['follow']),(100,'pending',None))
+
+
 if __name__=='__main__':
     unittest.main()

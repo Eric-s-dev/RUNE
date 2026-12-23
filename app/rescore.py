@@ -29,7 +29,7 @@ def _revision(db,task):
     revision = hashlib.sha256()
     for table in ('tasks','leads','history','assessments','followups','call_versions','follow_dates','approval_members',
                   'approval_batches','ad_sources','ad_stops','ad_people','ad_changes','ad_minutes','intake_keys','intake_holds','intake_log','support_cases',
-                  'business_companies','business_sources','business_refs','business_holds',
+                  'business_companies','business_sources','business_refs','business_holds','business_targets',
                   'retention','erased_leads','selections','browser_runs','browser_events','audit_events'):
         if not ledger.exists(db,table):
             continue

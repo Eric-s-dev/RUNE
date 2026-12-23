@@ -69,6 +69,8 @@ def _value(field,value,numeric):
         follow.validate_date(value)
         return value
     if field=='website':
+        if core.norm(value) in ('none','no','无','没有','없음','아니요'):
+            return 'none'
         link = core.provenance_url(value)
         core.check_numbers(link.hostname)
         if link.path.strip('/'):

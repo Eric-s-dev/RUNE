@@ -213,10 +213,15 @@ def _available(db, task):
 
 
 @core.consistent_read
-def list_companies(db, task, *, query='', status='', limit=20, offset=0):
+def list_companies(db, task, *, query='', status='', limit=20, offset=0, order='recent',
+                   minimum=None, eligibility=''):
     core.config(db,task)
     require(status in ('',*core.STATES) and core.in_range('limit',limit) and core.in_range('offset',offset),
             'invalid_filter')
+    require(order in ('recent','match') and eligibility in ('','eligible','excluded')
+            and (minimum is None or core.in_range('minimum',minimum)), 'invalid_filter')
+    import business_target
+    current = business_target.show(db,task)
     code,needle = business_input.lookup(query)
     if not ledger.exists(db,'business_companies'):
         return dict(task=task,total=0,items=[],offset=offset)
@@ -231,11 +236,32 @@ def list_companies(db, task, *, query='', status='', limit=20, offset=0):
         sql += """ AND (instr(c.name,?) OR EXISTS (
                     SELECT 1 FROM business_refs r WHERE r.lead=c.lead AND r.ref=?))"""
         params.extend([needle]*2)
+    if minimum is not None or eligibility or order=='match':
+        def score(raw):
+            result = business_target.match(core.decode(raw),current)
+            return result['score'] if result else None
+        def excluded(raw):
+            result = business_target.match(core.decode(raw),current)
+            return int(result['excluded']) if result else None
+        db.create_function('company_match_score',1,score,deterministic=True)
+        db.create_function('company_match_excluded',1,excluded,deterministic=True)
+    if minimum is not None:
+        sql += ' AND company_match_score(c.fields)>=?'
+        params.append(minimum)
+    if eligibility:
+        sql += ' AND company_match_excluded(c.fields)=?'
+        params.append(int(eligibility=='excluded'))
     total = db.execute('SELECT count(*)'+sql,params).fetchone()[0]
-    rows = db.execute('SELECT c.lead,l.status,c.fields'+sql+' ORDER BY c.lead DESC LIMIT ? OFFSET ?',
+    sort = 'company_match_score(c.fields) DESC, ' if order=='match' else ''
+    rows = db.execute('SELECT c.lead,l.status,c.fields'+sql+' ORDER BY '+sort+'c.lead DESC LIMIT ? OFFSET ?',
                       params+[limit,offset])
     items = [dict(id=i,status=state,fields=core.decode(fields)) for i,state,fields in rows]
-    return dict(task=task,total=total,items=items,offset=offset)
+    for item in items:
+        match = business_target.match(item['fields'],current)
+        if match:
+            item.update(match_score=match['score'],match_excluded=match['excluded'])
+    return dict(task=task,total=total,items=items,offset=offset,
+                target_version=current['version'] if current else None)
 
 
 @core.consistent_read
@@ -251,7 +277,10 @@ def show(db, task, ident, *, limit=20, offset=0):
     entries = db.execute('SELECT s.source,s.source_id,s.row,s.format,s.basis,s.fields,s.issue,s.observed'+sql+
                          ' ORDER BY s.id LIMIT ? OFFSET ?',(task,ident,limit,offset))
     sources = [dict(entry,fields=core.decode(entry['fields'])) for entry in entries]
-    return dict(task=task,id=ident,fields=core.decode(row[0]),status=item['status'],
+    import business_target
+    fields = core.decode(row[0])
+    return dict(task=task,id=ident,fields=fields,status=item['status'],
+                match=business_target.match(fields,business_target.show(db,task)),
                 follow=item.get('follow'),sources=sources,source_total=total,offset=offset)
 
 

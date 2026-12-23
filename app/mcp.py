@@ -349,7 +349,7 @@ class Server:
             if result['origin']==core.BUSINESS_ORIGIN:
                 import business
                 dossier = business.show(db,task,a['id'],limit=1)
-                result['company'] = dict(fields=dossier['fields'])
+                result['company'] = dict(fields=dossier['fields'],match=dossier['match'])
             result.get('follow',{}).pop('note',None)
             for event in result['history']:
                 event.pop('note',None)
